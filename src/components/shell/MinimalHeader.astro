@@ -1,0 +1,55 @@
+---
+/**
+ * Minimal header for focused flows (checkout, confirmation, auth, maintenance):
+ * back link on the left, centred wordmark, optional secure note on the right.
+ * Parchment bar with a 1px Champagne Gold hairline; 64px tall.
+ */
+import { ArrowLeft, Lock } from '@/lib/icons';
+import Logo from '@/components/ui/Logo.astro';
+
+interface Props {
+  /** Omit or pass null to hide the back link (e.g. order confirmation). */
+  backHref?: string | null;
+  backLabel?: string;
+  /** Show the lock note, e.g. "Secure checkout". */
+  secureLabel?: string;
+  /** Keep the wordmark as plain text instead of a home link (confirmation). */
+  linkHome?: boolean;
+}
+
+const { backHref = '/', backLabel = 'Back to store', secureLabel, linkHome = true } = Astro.props;
+const wordmark = linkHome ? undefined : null;
+---
+
+<header class="border-b border-champagne-gold bg-parchment">
+  <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-sm">
+    <div class="flex items-center justify-start">
+      {backHref && (
+        <a
+          href={backHref}
+          class="inline-flex min-h-[44px] min-w-[44px] items-center gap-xs rounded-xs font-body text-small font-medium text-burgundy transition-colors duration-200 ease-brand hover:text-rose-wax"
+        >
+          <ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+          <span class="sr-only sm:not-sr-only">{backLabel}</span>
+        </a>
+      )}
+    </div>
+
+    <Logo href={wordmark} class="justify-self-center" />
+
+    <div class="flex items-center justify-end">
+      {secureLabel && (
+        <span class="inline-flex items-center gap-xs font-body text-small text-charcoal-muted">
+          <Lock
+            size={18}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            focusable="false"
+            className="text-burgundy"
+          />
+          <span class="sr-only sm:not-sr-only">{secureLabel}</span>
+        </span>
+      )}
+    </div>
+  </div>
+</header>

@@ -1,0 +1,34 @@
+---
+/**
+ * VERAAH wordmark — display font, uppercase, 0.35em tracking.
+ * Use Burgundy/Parchment on light/dark; the link variant has a 44px target.
+ */
+import { cn } from '@/lib/format';
+
+interface Props {
+  href?: string | null;
+  tone?: 'burgundy' | 'parchment' | 'charcoal';
+  class?: string;
+}
+
+const { href = '/', tone = 'burgundy', class: className } = Astro.props;
+const toneClass = {
+  burgundy: 'text-burgundy',
+  parchment: 'text-parchment',
+  charcoal: 'text-charcoal',
+}[tone];
+const classes = cn(
+  'inline-flex items-center font-display text-wordmark tracking-wordmark uppercase',
+  toneClass,
+  href && 'min-h-[44px] rounded-xs',
+  className,
+);
+---
+
+{href ? (
+  <a href={href} class={classes} aria-label="Veraah — home">
+    VERAAH
+  </a>
+) : (
+  <span class={classes}>VERAAH</span>
+)}

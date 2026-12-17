@@ -1,0 +1,22 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+---
+
+<StorefrontLayout
+  title="Your account"
+  description="Manage your Veraah orders, saved sizes and addresses. The account dashboard arrives in milestone (f)."
+  noindex
+  nofollow
+>
+  <PageStub
+    eyebrow="Account"
+    title="Welcome to your account."
+    lead="Order history, saved sizes and addresses arrive in milestone (f)."
+    milestone="f"
+    primaryHref="/account/login/"
+    primaryLabel="Sign in"
+    secondaryHref="/account/orders/"
+    secondaryLabel="Order history"
+  />
+</StorefrontLayout>

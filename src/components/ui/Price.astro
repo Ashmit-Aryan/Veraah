@@ -1,0 +1,32 @@
+---
+/**
+ * Price display — Jost 500 in Burgundy with an optional struck compare-at price.
+ */
+import { cn, formatINR } from '@/lib/format';
+
+interface Props {
+  price: number;
+  compareAtPrice?: number;
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+}
+
+const { price, compareAtPrice, size = 'md', class: className } = Astro.props;
+const sizeClass = {
+  sm: 'text-small',
+  md: 'text-body',
+  lg: 'text-title',
+}[size];
+---
+
+<span class={cn('inline-flex flex-wrap items-baseline gap-sm', className)}>
+  <span class={cn('font-body font-medium text-burgundy tabular-nums', sizeClass)}>
+    {formatINR(price)}
+  </span>
+  {compareAtPrice && compareAtPrice > price && (
+    <span class="font-body text-small text-charcoal-muted tabular-nums">
+      <span class="sr-only">Original price </span>
+      <span class="line-through">{formatINR(compareAtPrice)}</span>
+    </span>
+  )}
+</span>

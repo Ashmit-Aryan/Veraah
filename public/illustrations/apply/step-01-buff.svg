@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Buff and clean nails">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 67 V53 Q58 42 69 42 H73 Q84 42 84 53 V67 Q84 78 73 78 H69 Q58 78 58 67 Z" fill="#F6EEE2" />
+    <path d="M65 54 L78 50 M64 61 L80 57 M65 68 L77 65" stroke="#C4A672" stroke-width="1.4"/>
+    <path d="M98 46 L114 86 M106 43 L120 81" stroke="#B9AACB" stroke-width="3"/>
+    <path d="M98 46 L106 43 M114 86 L120 81" stroke="#6E1B2B" stroke-width="1.6"/>
+    <path d="M48 37 V43 M45 40 H51" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/><path d="M112 35.8 V40.2 M109.8 38 H114.2" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

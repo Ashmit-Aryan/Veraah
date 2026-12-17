@@ -1,0 +1,137 @@
+---
+/**
+ * Veraah BaseLayout — the document shell every page renders through.
+ * Owns local Fontsource imports (Cormorant Garamond + Jost), global tokens,
+ * default SEO metadata, the skip link, the shared scroll-reveal script and the
+ * global ToastHost (client:load).
+ *
+ * Fontsource files are bundled locally; no Google Fonts or Material Symbols
+ * requests are made at runtime.
+ */
+import '@fontsource/cormorant-garamond/latin-500.css';
+import '@fontsource/cormorant-garamond/latin-500-italic.css';
+import '@fontsource/cormorant-garamond/latin-600.css';
+import '@fontsource/jost/latin-400.css';
+import '@fontsource/jost/latin-500.css';
+import '../styles/global.css';
+import { allowIndexing, isPrivatePath } from '@/lib/config';
+import ToastHost from '@/components/islands/ToastHost';
+
+interface Props {
+  /** Page title. The brand suffix is added unless `title` already contains it. */
+  title: string;
+  description?: string;
+  /** Root-relative or absolute social share image. */
+  ogImage?: string;
+  ogType?: 'website' | 'article' | 'product';
+  /** Private/utility pages: `noindex, follow` (add `nofollow` for account/checkout/admin). */
+  noindex?: boolean;
+  nofollow?: boolean;
+  /** Set to false only if a page renders its own navigation/skip handling. */
+  showSkipLink?: boolean;
+}
+
+const {
+  title,
+  description = 'Premium, reusable press-on nail sets, hand-finished in small batches and delivered across India. Salon artistry, sealed for keeps.',
+  ogImage = '/og-default.jpg',
+  ogType = 'website',
+  noindex = false,
+  nofollow = false,
+  showSkipLink = true,
+} = Astro.props;
+
+const site = Astro.site ?? new URL('https://veraah.in');
+const brand = 'Veraah';
+const fullTitle = title.includes(brand) ? title : `${title} — ${brand}`;
+const canonical = new URL(Astro.url.pathname, site).href;
+const ogImageUrl = new URL(ogImage, site).href;
+const privatePage = noindex || isPrivatePath(Astro.url.pathname);
+// PUBLIC_ALLOW_INDEXING=false (the default) keeps the whole site out of search
+// engines: every page emits noindex, nofollow and robots.txt disallows all.
+const robots = !allowIndexing
+  ? 'noindex, nofollow'
+  : privatePage
+    ? `noindex, ${nofollow ? 'nofollow' : 'follow'}`
+    : null;
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {robots && <meta name="robots" content={robots} />}
+
+    <!-- Open Graph & Twitter -->
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={brand} />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Veraah editorial photograph with the wax seal and wordmark card"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    <!-- Icons & web app manifest (theme colours live in /site.webmanifest) -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Flag JS early so scroll-reveal elements only hide when JS can reveal them -->
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+
+    <slot name="head" />
+  </head>
+  <body>
+    {showSkipLink && (
+      <a
+        href="#main"
+        class="sr-only rounded-xs bg-burgundy px-base py-sm font-body text-small font-medium text-parchment focus:not-sr-only focus:fixed focus:left-base focus:top-base focus:z-50 focus:inline-flex focus:min-h-[44px] focus:min-w-[44px] focus:items-center"
+      >
+        Skip to content
+      </a>
+    )}
+    <slot />
+    <ToastHost client:load />
+    <script is:inline>
+      (() => {
+        const items = document.querySelectorAll('.reveal');
+        if (!items.length) return;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || !('IntersectionObserver' in window)) {
+          items.forEach((item) => item.classList.add('is-visible'));
+          return;
+        }
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+        );
+        items.forEach((item) => observer.observe(item));
+      })();
+    </script>
+    <slot name="scripts" />
+  </body>
+</html>

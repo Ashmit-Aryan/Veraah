@@ -1,0 +1,62 @@
+---
+/**
+ * Semantic breadcrumb trail with chevron separators and aria-current on the
+ * final item. The final item falls back to a non-link when `href` is omitted.
+ */
+import { ChevronRight } from '@/lib/icons';
+import { cn } from '@/lib/format';
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  items: Crumb[];
+  class?: string;
+}
+
+const { items, class: className } = Astro.props;
+const crumbs = items.map((item, index) => ({
+  ...item,
+  isLast: index === items.length - 1,
+}));
+---
+
+<nav aria-label="Breadcrumbs" class={cn('font-body text-small', className)}>
+  <ol class="flex flex-wrap items-center gap-x-xs gap-y-0 text-charcoal-muted">
+    {crumbs.map((item) => (
+      <li class="inline-flex items-center gap-xs">
+        {!item.isLast && (
+          <>
+            <ChevronRight
+              size={14}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              focusable="false"
+              className="shrink-0 text-blush-mauve"
+            />
+            {item.href ? (
+              <a
+                href={item.href}
+                class="inline-flex min-h-[44px] min-w-[44px] items-center underline-offset-4 hover:text-burgundy hover:underline"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <span class="inline-flex min-h-[44px] items-center">{item.label}</span>
+            )}
+          </>
+        )}
+        {item.isLast && (
+          <span
+            class="inline-flex min-h-[44px] items-center font-medium text-charcoal"
+            aria-current="page"
+          >
+            {item.label}
+          </span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

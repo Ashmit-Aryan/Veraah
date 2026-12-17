@@ -1,0 +1,52 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { sampleProducts } from '@/lib/api';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Hairline from '@/components/ui/Hairline.astro';
+
+export const getStaticPaths = (() =>
+  sampleProducts.map((product) => ({
+    params: { slug: product.slug },
+    props: { product },
+  }))) satisfies GetStaticPaths;
+
+const { product } = Astro.props;
+---
+
+<StorefrontLayout
+  title={product.name}
+  description={`${product.shortDescription} Product detail is completed in milestone (d); this is the milestone (b) specimen stub.`}
+  ogType="product"
+>
+  <section class="container-page py-2xl lg:py-3xl">
+    <div class="grid gap-xl lg:grid-cols-[1fr_1fr] lg:gap-2xl">
+      <div>
+        <Eyebrow>{product.eyebrow ?? 'Specimen set'}</Eyebrow>
+        <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
+          {product.name}
+        </h1>
+        <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+          {product.shortDescription} The full gallery, variant picker and accordions arrive in
+          milestone (d).
+        </p>
+        <Hairline class="mt-xl" />
+        <p class="mt-lg font-body text-small text-charcoal-muted">
+          This specimen uses the shared ProductCard so its Astro and React versions can be compared
+          side by side on{' '}
+          <a
+            href="/styleguide/#product-cards"
+            class="font-medium text-burgundy underline decoration-champagne-gold underline-offset-4 hover:text-rose-wax"
+          >
+            the styleguide
+          </a>
+          .
+        </p>
+      </div>
+      <div class="mx-auto w-full max-w-[22rem]">
+        <ProductCard product={product} priority />
+      </div>
+    </div>
+  </section>
+</StorefrontLayout>

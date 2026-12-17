@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Peel a sticky tab onto the nail">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="52" y="40" width="44" height="44" rx="3" fill="#FCF8F1" stroke="#6E1B2B"/>
+    <path d="M52 76 H72 V84 H52 Z" fill="#B9AACB" stroke="#6E1B2B" stroke-width="1.4"/>
+    <path d="M64 68 V54 Q64 46 72 46 H76 Q84 46 84 54 V68 Q84 76 76 76 H72 Q64 76 64 68 Z" fill="#F6EEE2" />
+    <path d="M110 64 C110 50 126 46 134 56 C140 64 134 76 124 78" stroke="#6E1B2B"/>
+    <path d="M124 78 L130 72 M124 78 L118 73" stroke="#6E1B2B"/>
+    <path d="M44 47.6 V52.4 M41.6 50 H46.4" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

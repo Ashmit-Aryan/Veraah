@@ -1,0 +1,19 @@
+---
+/** Semantic horizontal rule in either hairline colour. */
+import { cn } from '@/lib/format';
+
+interface Props {
+  tone?: 'gold' | 'blush';
+  class?: string;
+}
+
+const { tone = 'gold', class: className } = Astro.props;
+---
+
+<hr
+  class={cn(
+    'h-px w-full border-0',
+    tone === 'gold' ? 'bg-champagne-gold' : 'bg-blush-mauve',
+    className,
+  )}
+/>

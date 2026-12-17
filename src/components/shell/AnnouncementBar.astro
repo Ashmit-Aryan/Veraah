@@ -1,0 +1,24 @@
+---
+/**
+ * Announcement bar — Deep Oxblood strip at the very top of every storefront
+ * page. Jost 12px uppercase, 0.15em tracking, Parchment text.
+ * Standard copy comes from the store config threshold; campaign pages can pass
+ * their own `message`.
+ */
+import { freeShippingThreshold } from '@/lib/config';
+import { formatINR } from '@/lib/format';
+
+interface Props {
+  message?: string;
+}
+
+const { message } = Astro.props;
+const copy =
+  message ?? `Complimentary shipping across India above ${formatINR(freeShippingThreshold)}`;
+---
+
+<div class="bg-deep-oxblood text-parchment" data-surface="dark">
+  <p class="container-page flex min-h-9 items-center justify-center py-xs text-center font-body text-announce uppercase tracking-announce">
+    {copy}
+  </p>
+</div>

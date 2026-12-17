@@ -1,0 +1,179 @@
+---
+/**
+ * AdminLayout — Oxblood sidebar on desktop (≥1024px), Oxblood top bar +
+ * bottom navigation on mobile, Parchment content canvas. Always noindex and
+ * nofollow. Admin screens themselves are deferred; Phase 1 stubs use this shell
+ * so navigation and the responsive sidebar/bottom nav are reviewable now.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import {
+  ArrowUpRight,
+  Boxes,
+  ClipboardList,
+  ExternalLink,
+  LayoutDashboard,
+  Package,
+} from '@/lib/icons';
+
+interface Props {
+  title: string;
+  description?: string;
+  active: 'dashboard' | 'products' | 'inventory' | 'orders' | 'later';
+}
+
+const { title, description = 'Veraah admin (placeholder shell).', active } = Astro.props;
+
+const primaryNav = [
+  { id: 'dashboard', label: 'Dashboard', href: '/admin/', Icon: LayoutDashboard },
+  { id: 'orders', label: 'Orders', href: '/admin/orders/', Icon: ClipboardList },
+  { id: 'products', label: 'Products', href: '/admin/products/', Icon: Package },
+  { id: 'inventory', label: 'Inventory', href: '/admin/inventory/', Icon: Boxes },
+] as const;
+
+const deferredNav = [
+  { label: 'Customers' },
+  { label: 'Discounts' },
+  { label: 'Custom orders' },
+  { label: 'Reviews' },
+  { label: 'Content' },
+  { label: 'Settings' },
+];
+---
+
+<BaseLayout title={title} description={description} noindex nofollow>
+  <div class="flex min-h-dvh bg-parchment">
+    <!-- Desktop sidebar -->
+    <aside
+      class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-deep-oxblood text-parchment lg:flex"
+      data-surface="dark"
+    >
+      <div class="border-b border-champagne-gold/40 px-lg py-lg">
+        <a
+          href="/admin/"
+          class="inline-flex min-h-[44px] items-center font-display text-wordmark uppercase tracking-wordmark text-parchment"
+          aria-label="Veraah admin dashboard"
+        >
+          VERAAH
+        </a>
+        <p class="font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold">Admin</p>
+      </div>
+
+      <nav aria-label="Admin" class="flex-1 overflow-y-auto px-sm py-lg">
+        <p class="px-md pb-xs font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold/80">
+          Overview
+        </p>
+        <ul class="flex flex-col gap-xs">
+          {primaryNav.map((item) => {
+            const isActive = active === item.id;
+            return (
+              <li>
+                <a
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  class:list={[
+                    'flex min-h-[44px] items-center gap-sm rounded-xs px-md font-body text-small font-medium transition-colors duration-200 ease-brand',
+                    isActive
+                      ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
+                      : 'border-l-2 border-transparent text-blush-mauve hover:bg-parchment/5 hover:text-parchment',
+                  ]}
+                >
+                  <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                  {item.label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p class="mt-lg px-md pb-xs font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold/80">
+          Later milestones
+        </p>
+        <ul class="flex flex-col gap-xs" aria-label="Admin sections deferred to later milestones">
+          {deferredNav.map((item) => (
+            <li>
+              <span
+                class="flex min-h-[44px] cursor-not-allowed items-center justify-between gap-sm rounded-xs border-l-2 border-transparent px-md font-body text-small text-blush-mauve/60"
+                aria-disabled="true"
+              >
+                {item.label}
+                <span class="badge badge-soft text-xs">Soon</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div class="border-t border-champagne-gold/40 px-lg py-md">
+        <a
+          href="/"
+          class="inline-flex min-h-[44px] items-center gap-sm font-body text-small font-medium text-champagne-gold transition-colors duration-200 ease-brand hover:text-parchment"
+        >
+          <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+          View storefront
+        </a>
+      </div>
+    </aside>
+
+    <!-- Mobile top bar -->
+    <div class="flex min-w-0 flex-1 flex-col lg:pl-64">
+      <header
+        class="sticky top-0 z-30 flex items-center justify-between gap-sm border-b border-champagne-gold/40 bg-deep-oxblood px-base py-sm text-parchment lg:hidden"
+        data-surface="dark"
+      >
+        <a
+          href="/admin/"
+          class="inline-flex min-h-[44px] items-center font-display text-wordmark uppercase tracking-wordmark text-parchment"
+          aria-label="Veraah admin dashboard"
+        >
+          VERAAH
+        </a>
+        <span class="font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold">
+          Admin
+        </span>
+        <a
+          href="/"
+          class="btn-icon text-champagne-gold hover:bg-champagne-gold/10 hover:text-parchment"
+          aria-label="View storefront"
+        >
+          <ArrowUpRight size={20} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+        </a>
+      </header>
+
+      <main
+        id="main"
+        tabindex="-1"
+        class="flex-1 px-base py-lg pb-24 focus:outline-none lg:px-2xl lg:py-xl lg:pb-xl"
+      >
+        <slot />
+      </main>
+    </div>
+
+    <!-- Mobile bottom navigation -->
+    <nav
+      aria-label="Admin mobile"
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-champagne-gold/40 bg-deep-oxblood text-parchment lg:hidden"
+      data-surface="dark"
+    >
+      <ul class="grid grid-cols-4">
+        {primaryNav.map((item) => {
+          const isActive = active === item.id;
+          return (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                class:list={[
+                  'flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-xs py-xs font-body text-xs font-medium',
+                  isActive ? 'text-champagne-gold' : 'text-blush-mauve hover:text-parchment',
+                ]}
+              >
+                <item.Icon size={20} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  </div>
+</BaseLayout>

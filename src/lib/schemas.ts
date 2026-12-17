@@ -1,0 +1,453 @@
+import { z } from 'zod';
+
+/* ==========================================================================
+   Shared option lists (single source of truth for selectors, filters & data)
+   ========================================================================== */
+
+export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval'] as const;
+export const LENGTHS = ['short', 'medium', 'long'] as const;
+export const FINISHES = ['glossy', 'pearl-glaze', 'cat-eye'] as const;
+export const COLOR_FAMILIES = [
+  'oxblood',
+  'rose',
+  'pearl',
+  'champagne',
+  'lavender',
+  'assorted',
+] as const;
+export const SIZE_SETS = ['XS', 'S', 'M', 'L', '24-Nail Full Set', 'Custom'] as const;
+
+export const COLLECTION_SLUGS = ['evening-oxblood', 'swan-lake-pearl', 'french-atelier'] as const;
+export const PRODUCT_CATEGORIES = ['sets', 'tools'] as const;
+export const PRODUCT_TAGS = ['new', 'bestseller', 'sale', 'bundle', 'tool'] as const;
+
+export const ORDER_STATUSES = [
+  'new',
+  'packed',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+] as const;
+export const PAYMENT_STATUSES = ['paid', 'pending', 'refunded'] as const;
+export const PAYMENT_METHODS = ['upi', 'card', 'wallet', 'cod'] as const;
+export const SHIPPING_METHODS = ['standard', 'express'] as const;
+
+export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
+export const CUSTOM_ORDER_BUDGETS = ['₹1,800–₹2,500', '₹2,500–₹3,500', '₹3,500+ (Bridal)'] as const;
+export const RETURN_RESOLUTIONS = ['size-exchange', 'refund'] as const;
+export const RETURN_REASONS = [
+  'wrong-size',
+  'damaged',
+  'not-as-described',
+  'changed-mind',
+] as const;
+
+export const shapeSchema = z.enum(SHAPES);
+export const lengthSchema = z.enum(LENGTHS);
+export const finishSchema = z.enum(FINISHES);
+export const colorFamilySchema = z.enum(COLOR_FAMILIES);
+export const sizeSetSchema = z.enum(SIZE_SETS);
+export const collectionSlugSchema = z.enum(COLLECTION_SLUGS);
+export const orderStatusSchema = z.enum(ORDER_STATUSES);
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export const shippingMethodSchema = z.enum(SHIPPING_METHODS);
+
+export type Shape = z.infer<typeof shapeSchema>;
+export type Length = z.infer<typeof lengthSchema>;
+export type Finish = z.infer<typeof finishSchema>;
+export type ColorFamily = z.infer<typeof colorFamilySchema>;
+export type SizeSet = z.infer<typeof sizeSetSchema>;
+export type CollectionSlug = z.infer<typeof collectionSlugSchema>;
+export type OrderStatus = z.infer<typeof orderStatusSchema>;
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+export type ShippingMethod = z.infer<typeof shippingMethodSchema>;
+
+/* ==========================================================================
+   Small reusable field primitives
+   ========================================================================== */
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the YYYY-MM-DD date format');
+const isoDateTime = z.string().min(1);
+const indianMobile = z
+  .string()
+  .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number');
+const pincode = z.string().regex(/^\d{6}$/, 'Enter a valid 6-digit PIN code');
+const orderNumber = z
+  .string()
+  .trim()
+  .regex(/^#?VRH-\d{4}$/, 'Order numbers look like VRH-2048');
+const money = z.number().int().nonnegative();
+
+export const imageRefSchema = z.object({
+  src: z.string().min(1),
+  alt: z.string().min(1),
+});
+
+export type ImageRef = z.infer<typeof imageRefSchema>;
+
+/* ==========================================================================
+   Catalogue
+   ========================================================================== */
+
+export const variantSchema = z.object({
+  id: z.string().min(1), // `${productId}:${shape}:${length}:${sizeSet}`
+  sku: z.string().min(1), // e.g. VRH-VO-AMM
+  shape: shapeSchema,
+  length: lengthSchema,
+  sizeSet: sizeSetSchema,
+  price: z.number().int().positive(), // whole rupees
+  compareAtPrice: z.number().int().positive().optional(),
+  stock: z.number().int().min(0),
+});
+
+export type Variant = z.infer<typeof variantSchema>;
+
+export const productDetailsSchema = z.object({
+  inTheBox: z.string().min(1),
+  howToApply: z.string().min(1),
+  howToRemove: z.string().min(1),
+  shipping: z.string().min(1),
+});
+
+export const productSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: z.string().min(1),
+  category: z.enum(PRODUCT_CATEGORIES),
+  /** Many-to-many; the first entry is the primary collection (eyebrow/breadcrumb). */
+  collectionSlugs: z.array(collectionSlugSchema).min(1),
+  eyebrow: z.string().optional(),
+  shortDescription: z.string().min(1),
+  description: z.string().min(1),
+  /** Display / from price in whole rupees. */
+  price: z.number().int().positive(),
+  compareAtPrice: z.number().int().positive().optional(),
+  currency: z.literal('INR'),
+  colorFamily: colorFamilySchema,
+  finish: finishSchema,
+  shapes: z.array(shapeSchema).min(1),
+  lengths: z.array(lengthSchema).min(1),
+  sizeSets: z.array(sizeSetSchema).min(1),
+  images: z.array(imageRefSchema).min(1),
+  tags: z.array(z.enum(PRODUCT_TAGS)),
+  rating: z.number().min(0).max(5),
+  reviewCount: z.number().int().min(0),
+  details: productDetailsSchema,
+  variants: z.array(variantSchema).min(1),
+});
+
+export type Product = z.infer<typeof productSchema>;
+
+export const collectionSchema = z.object({
+  slug: collectionSlugSchema,
+  title: z.string().min(1),
+  index: z.number().int().min(1), // "Collection 01"
+  description: z.string().min(1),
+  story: z.string().min(1),
+  image: imageRefSchema,
+  accent: z.string().optional(),
+});
+
+export type Collection = z.infer<typeof collectionSchema>;
+
+export const bundleItemSchema = z.object({
+  productSlug: z.string().min(1),
+  shape: shapeSchema,
+  length: lengthSchema,
+  sizeSet: sizeSetSchema,
+  qty: z.number().int().min(1).default(1),
+});
+
+export const bundleSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: z.string().min(1),
+  price: z.number().int().positive(),
+  compareAtPrice: z.number().int().positive().optional(),
+  savings: z.number().int().nonnegative(),
+  contents: z.array(z.string().min(1)).min(1),
+  description: z.string().min(1),
+  image: imageRefSchema,
+  items: z.array(bundleItemSchema).min(1),
+});
+
+export type Bundle = z.infer<typeof bundleSchema>;
+export type BundleItem = z.infer<typeof bundleItemSchema>;
+
+export const discountSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{4,20}$/),
+  type: z.enum(['percent', 'fixed']),
+  value: z.number().int().positive(),
+  minOrder: z.number().int().nonnegative(),
+  appliesTo: z.enum(['all', 'bundles']).default('all'),
+  usageLimit: z.number().int().positive(),
+  used: z.number().int().nonnegative().default(0),
+  status: z.enum(['active', 'paused']).default('active'),
+  startsAt: isoDate.optional(),
+  endsAt: isoDate.optional(),
+  description: z.string().optional(),
+});
+
+export type Discount = z.infer<typeof discountSchema>;
+
+/* ==========================================================================
+   Reviews
+   ========================================================================== */
+
+export const reviewSchema = z.object({
+  id: z.string().min(1),
+  productSlug: z.string().min(1),
+  author: z.string().min(1),
+  city: z.string().min(1),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().optional(),
+  body: z.string().min(1),
+  shape: shapeSchema.optional(),
+  length: lengthSchema.optional(),
+  sizeSet: sizeSetSchema.optional(),
+  photo: z.string().optional(),
+  verified: z.boolean().default(false),
+  status: z.enum(['published', 'pending', 'hidden']).default('published'),
+  createdAt: isoDate,
+});
+
+export type Review = z.infer<typeof reviewSchema>;
+
+/* ==========================================================================
+   Cart, checkout & orders
+   ========================================================================== */
+
+export const giftCardDetailsSchema = z.object({
+  amount: z.number().int().min(500).max(10000),
+  recipientName: z.string().min(2, 'Enter the recipient’s name'),
+  recipientEmail: z.email('Enter a valid email address'),
+  note: z.string().max(200).optional(),
+  deliveryDate: isoDate,
+});
+
+export type GiftCardDetails = z.infer<typeof giftCardDetailsSchema>;
+
+export const cartItemSchema = z
+  .object({
+    key: z.string().min(1),
+    kind: z.enum(['variant', 'bundle', 'gift-card']),
+    productSlug: z.string().optional(),
+    variantId: z.string().optional(),
+    name: z.string().min(1),
+    image: z.string().min(1),
+    optionsLabel: z.string().optional(),
+    sku: z.string().optional(),
+    unitPrice: z.number().int().positive(),
+    compareAtPrice: z.number().int().positive().optional(),
+    qty: z.number().int().min(1).max(10),
+    bundleItems: z.array(z.string()).optional(),
+    giftCard: giftCardDetailsSchema.optional(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.kind === 'gift-card' && !item.giftCard) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['giftCard'],
+        message: 'Gift card details are required',
+      });
+    }
+    if (item.kind === 'variant' && (!item.productSlug || !item.variantId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['variantId'],
+        message: 'Variant lines need a product and variant id',
+      });
+    }
+  });
+
+export type CartItem = z.infer<typeof cartItemSchema>;
+
+export const addressSchema = z.object({
+  firstName: z.string().min(2, 'Enter your first name'),
+  lastName: z.string().min(2, 'Enter your last name'),
+  street: z.string().min(4, 'Enter your street address'),
+  city: z.string().min(2, 'Enter your city'),
+  state: z.string().min(2, 'Select your state'),
+  pin: pincode,
+  phone: indianMobile,
+});
+
+export type Address = z.infer<typeof addressSchema>;
+
+export const checkoutInputSchema = z.object({
+  email: z.email('Enter a valid email address'),
+  phone: indianMobile,
+  shippingAddress: addressSchema,
+  shippingMethod: shippingMethodSchema,
+  paymentMethod: paymentMethodSchema,
+  paymentDetail: z.string().optional(),
+  promoCode: z.string().optional(),
+  items: z.array(cartItemSchema).min(1, 'Your bag is empty'),
+  notes: z.string().max(300).optional(),
+});
+
+export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
+
+export const orderTimelineStepSchema = z.object({
+  step: z.enum(['placed', 'packed', 'shipped', 'out_for_delivery', 'delivered']),
+  label: z.string().min(1),
+  timestamp: z.string().optional(),
+  done: z.boolean(),
+});
+
+export const orderSchema = z.object({
+  id: z.string().regex(/^VRH-\d{4}$/),
+  createdAt: isoDateTime,
+  status: orderStatusSchema,
+  paymentStatus: z.enum(['paid', 'pending', 'refunded']),
+  paymentLabel: z.string().min(1),
+  customer: z.object({
+    name: z.string().min(1),
+    email: z.email(),
+    phone: z.string().min(10),
+    city: z.string().min(1),
+  }),
+  shippingAddress: addressSchema,
+  shippingMethod: shippingMethodSchema,
+  items: z.array(cartItemSchema).min(1),
+  subtotal: money,
+  discount: money,
+  shipping: money,
+  codFee: money,
+  total: money,
+  promoCode: z.string().optional(),
+  etaLabel: z.string().min(1),
+  tracking: z
+    .object({
+      courier: z.string().min(1),
+      awb: z.string().min(1),
+    })
+    .optional(),
+  timeline: z.array(orderTimelineStepSchema),
+  invoiceNumber: z.string().optional(),
+});
+
+export type Order = z.infer<typeof orderSchema>;
+export type OrderTimelineStep = z.infer<typeof orderTimelineStepSchema>;
+
+/* ==========================================================================
+   Forms, account & mock services
+   ========================================================================== */
+
+export const contactInputSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name').max(80),
+  email: z.email('Enter a valid email address'),
+  orderNumber: orderNumber.optional().or(z.literal('')),
+  message: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1500),
+});
+
+export type ContactInput = z.infer<typeof contactInputSchema>;
+
+export const newsletterInputSchema = z.object({
+  email: z.email('Enter a valid email address'),
+});
+
+export type NewsletterInput = z.infer<typeof newsletterInputSchema>;
+
+export const customOrderInputSchema = z.object({
+  measurements: z
+    .string()
+    .trim()
+    .min(5, 'Add your nail measurements or upload a reference')
+    .max(400),
+  referencePhotoName: z.string().optional(),
+  designNotes: z.string().trim().min(10, 'Describe the set you have in mind').max(1200),
+  budget: z.enum(CUSTOM_ORDER_BUDGETS),
+  eventDate: isoDate.optional(),
+  name: z.string().trim().min(2, 'Enter your name'),
+  email: z.email('Enter a valid email address'),
+  whatsapp: z.string().trim().max(20).optional(),
+});
+
+export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
+
+export const returnRequestInputSchema = z.object({
+  orderId: z.string().regex(/^VRH-\d{4}$/, 'Choose an order'),
+  itemKey: z.string().min(1, 'Choose an item'),
+  resolution: z.enum(RETURN_RESOLUTIONS),
+  reason: z.enum(RETURN_REASONS),
+  photoName: z.string().optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export type ReturnRequestInput = z.infer<typeof returnRequestInputSchema>;
+
+export const trackOrderInputSchema = z.object({
+  orderNumber,
+  email: z.email('Enter the email used for the order'),
+});
+
+export type TrackOrderInput = z.infer<typeof trackOrderInputSchema>;
+
+export const signInInputSchema = z.object({
+  email: z.email('Enter a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+export const signUpInputSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name'),
+  email: z.email('Enter a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+export const resetPasswordInputSchema = z.object({
+  email: z.email('Enter a valid email address'),
+});
+
+export type SignInInput = z.infer<typeof signInInputSchema>;
+export type SignUpInput = z.infer<typeof signUpInputSchema>;
+
+export const authUserSchema = z.object({
+  name: z.string().min(1),
+  email: z.email(),
+});
+
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const reviewInputSchema = z.object({
+  productSlug: z.string().min(1, 'Choose a set'),
+  author: z.string().trim().min(2, 'Enter your name'),
+  city: z.string().trim().min(2, 'Enter your city'),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(80).optional(),
+  body: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1000),
+  photoName: z.string().optional(),
+});
+
+export type ReviewInput = z.infer<typeof reviewInputSchema>;
+
+export const savedAddressSchema = addressSchema.extend({
+  id: z.string().min(1),
+  label: z.string().optional(),
+  isDefault: z.boolean().default(false),
+});
+
+export type SavedAddress = z.infer<typeof savedAddressSchema>;
+
+export const handSizesSchema = z.object({
+  thumb: z.number().int().min(0).max(9),
+  index: z.number().int().min(0).max(9),
+  middle: z.number().int().min(0).max(9),
+  ring: z.number().int().min(0).max(9),
+  pinky: z.number().int().min(0).max(9),
+});
+
+export type HandSizes = z.infer<typeof handSizesSchema>;
+
+export const savedProfileSchema = z.object({
+  leftHand: handSizesSchema,
+  rightHand: handSizesSchema,
+  addresses: z.array(savedAddressSchema),
+  defaultAddressId: z.string().optional(),
+});
+
+export type SavedProfile = z.infer<typeof savedProfileSchema>;

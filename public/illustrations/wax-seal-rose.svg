@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Veraah wax-seal rose">
+  <g fill="#8E2F36">
+    <circle cx="103.6" cy="66.1" r="9.5"/><circle cx="94.7" cy="87.1" r="9.5"/><circle cx="76.5" cy="100.8" r="9.5"/><circle cx="53.9" cy="103.6" r="9.5"/><circle cx="32.9" cy="94.7" r="9.5"/><circle cx="19.2" cy="76.5" r="9.5"/><circle cx="16.4" cy="53.9" r="9.5"/><circle cx="25.3" cy="32.9" r="9.5"/><circle cx="43.5" cy="19.2" r="9.5"/><circle cx="66.1" cy="16.4" r="9.5"/><circle cx="87.1" cy="25.3" r="9.5"/><circle cx="100.8" cy="43.5" r="9.5"/>
+    <circle cx="60" cy="60" r="46"/>
+  </g>
+  <circle cx="60" cy="60" r="45.5" fill="none" stroke="#3F070C" stroke-opacity=".35" stroke-width="1.5"/>
+  <circle cx="60" cy="60" r="38" fill="none" stroke="#C4A672" stroke-width="1.25" stroke-opacity=".85"/>
+  <g fill="none" stroke="#F6EEE2" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 58 C62 55 66 56 66 60 C66 65 60 68 55 65 C49 61 50 52 56 48 C64 43 75 47 78 56 C81 67 73 77 62 79"/>
+    <path d="M60 58 C57 57 55 60 57 62 C60 64 63 61 61 59"/>
+    <path d="M71 66 C76 73 72 82 63 85"/>
+    <path d="M60 84 L60 93"/>
+  </g>
+
+    <path d="M60 84 C56 88 52 90 48 90 C50 86 54 83 60 84 Z" fill="#C4A672" fill-opacity=".9"/>
+    <path d="M60 84 C64 88 68 90 72 90 C70 86 66 83 60 84 Z" fill="#C4A672" fill-opacity=".9"/>
+</svg>

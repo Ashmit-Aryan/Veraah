@@ -1,0 +1,129 @@
+---
+/**
+ * ProductCard — Astro card with 4:5 media, tag, wishlist heart, meta, name,
+ * price and Add to bag. Markup and labels match the React ProductCard island
+ * (src/components/islands/ProductCard.tsx) for parity; only the two small
+ * controls hydrate (`client:idle`).
+ */
+import { formatINR } from '@/lib/format';
+import {
+  CARD_TAG_CLASSES,
+  CARD_TAG_LABELS,
+  formatVariantOptions,
+  getAddToBagData,
+  getCardMeta,
+  getCardTag,
+  getDefaultVariant,
+  type ProductCardProps,
+} from '@/lib/product-card';
+import AddToBagButton from '@/components/islands/AddToBagButton';
+import WishlistButton from '@/components/islands/WishlistButton';
+
+interface Props extends ProductCardProps {
+  /** Optional class overrides forwarded to the article. */
+  class?: string;
+}
+
+const { product, priority = false, headingLevel = 'h3', class: className = '' } = Astro.props;
+const Heading = headingLevel;
+const primary = product.images[0];
+const secondary = product.images[1];
+const tag = getCardTag(product);
+const meta = getCardMeta(product);
+const variant = getDefaultVariant(product);
+const addData = getAddToBagData(product);
+const href = `/products/${product.slug}/`;
+---
+
+<article
+  class:list={[
+    'group flex h-full flex-col rounded-md border border-blush-mauve bg-ivory p-md',
+    className,
+  ]}
+>
+  <div class="relative">
+    <a
+      href={href}
+      class="block overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
+    >
+      <div class="relative aspect-[4/5] w-full overflow-hidden">
+        {primary && (
+          <img
+            src={primary.src}
+            alt={primary.alt}
+            width="800"
+            height="1000"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchpriority={priority ? 'high' : 'auto'}
+            decoding="async"
+            class:list={[
+              'h-full w-full object-cover transition-[transform,opacity] duration-300 ease-brand group-hover:scale-[1.04]',
+              secondary && 'group-hover:opacity-0',
+            ]}
+          />
+        )}
+        {secondary && (
+          <img
+            src={secondary.src}
+            alt=""
+            aria-hidden="true"
+            width="800"
+            height="1000"
+            loading="lazy"
+            decoding="async"
+            class="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 ease-brand group-hover:opacity-100"
+          />
+        )}
+      </div>
+    </a>
+    {tag && (
+      <span class:list={['absolute left-sm top-sm', CARD_TAG_CLASSES[tag]]}>
+        {CARD_TAG_LABELS[tag]}
+      </span>
+    )}
+    <WishlistButton
+      client:idle
+      slug={product.slug}
+      name={product.name}
+      className="absolute right-sm top-sm border border-blush-mauve bg-ivory/95"
+    />
+  </div>
+
+  <div class="flex flex-1 flex-col gap-xs pt-md">
+    <p class="font-body text-small text-charcoal-muted">{meta}</p>
+    <Heading class="font-body text-[0.9375rem] leading-snug font-medium text-charcoal">
+      <a
+        href={href}
+        class="inline-flex min-h-[44px] items-center rounded-xs transition-colors duration-200 ease-brand hover:text-burgundy"
+      >
+        {product.name}
+      </a>
+    </Heading>
+    <div class="flex flex-wrap items-baseline gap-sm">
+      <span class="font-body text-body font-medium text-burgundy tabular-nums">
+        {formatINR(variant.price)}
+      </span>
+      {variant.compareAtPrice && variant.compareAtPrice > variant.price && (
+        <span class="font-body text-small text-charcoal-muted tabular-nums">
+          <span class="sr-only">Original price </span>
+          <span class="line-through">{formatINR(variant.compareAtPrice)}</span>
+        </span>
+      )}
+    </div>
+  </div>
+
+  <div class="mt-md">
+    <AddToBagButton
+      client:idle
+      productSlug={addData.productSlug}
+      variantId={addData.variantId}
+      sku={addData.sku}
+      name={addData.name}
+      image={addData.image}
+      optionsLabel={formatVariantOptions(variant)}
+      unitPrice={addData.unitPrice}
+      compareAtPrice={addData.compareAtPrice}
+      stock={addData.stock}
+    />
+  </div>
+</article>

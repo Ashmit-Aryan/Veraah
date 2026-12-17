@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Match each nail to the right size">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#6E1B2B" stroke-width="1.6">
+      <path d="M42 78 V60 Q42 50 50 50 H54 Q62 50 62 60 V78" fill="#F6EEE2"/>
+      <path d="M68 80 V52 Q68 42 77 42 H82 Q91 42 91 52 V80" fill="#F6EEE2"/>
+      <path d="M97 80 V58 Q97 48 105 48 H110 Q118 48 118 58 V80" fill="#F6EEE2"/>
+      <path d="M36 86 H124 M44 86 V90 M60 86 V90 M76 86 V90 M92 86 V90 M108 86 V90 M122 86 V90" stroke-width="1.2"/>
+    </g>
+    <path d="M34 90 H126" stroke="#C4A672" stroke-width="1.4"/>
+  </g>
+
+</svg>

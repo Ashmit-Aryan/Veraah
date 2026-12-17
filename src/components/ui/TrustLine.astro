@@ -1,0 +1,56 @@
+---
+/**
+ * Reassurance line pulled from store-config policy numbers (never hard-coded).
+ */
+import { RotateCcw, Sparkles, Truck } from '@/lib/icons';
+import { formatINR } from '@/lib/format';
+import { freeShippingThreshold, policies } from '@/lib/config';
+import { cn } from '@/lib/format';
+
+interface Props {
+  tone?: 'light' | 'dark';
+  class?: string;
+}
+
+const { tone = 'light', class: className } = Astro.props;
+const items = [
+  `Complimentary shipping above ${formatINR(freeShippingThreshold)}`,
+  `${policies.returns.windowDays}-day returns on unopened sets`,
+  'Reusable, hand-finished sets',
+];
+const iconClass = tone === 'dark' ? 'text-champagne-gold' : 'text-burgundy';
+const textClass = tone === 'dark' ? 'text-blush-mauve' : 'text-charcoal-muted';
+---
+
+<ul
+  class={cn(
+    'flex flex-wrap items-center gap-x-lg gap-y-xs font-body text-small',
+    textClass,
+    className,
+  )}
+>
+  <li class="inline-flex items-center gap-xs">
+    <Truck size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" className={iconClass} />
+    {items[0]}
+  </li>
+  <li class="inline-flex items-center gap-xs">
+    <RotateCcw
+      size={16}
+      strokeWidth={1.5}
+      aria-hidden="true"
+      focusable="false"
+      className={iconClass}
+    />
+    {items[1]}
+  </li>
+  <li class="inline-flex items-center gap-xs">
+    <Sparkles
+      size={16}
+      strokeWidth={1.5}
+      aria-hidden="true"
+      focusable="false"
+      className={iconClass}
+    />
+    {items[2]}
+  </li>
+</ul>

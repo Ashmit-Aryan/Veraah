@@ -1,0 +1,59 @@
+---
+/**
+ * Storefront navigation bar — sticky Parchment bar with a 1px Champagne Gold
+ * hairline. Five exact links (Shop · Collections · Sizing guide · Journal ·
+ * About) with an active underline; mobile shows the hamburger + centred
+ * wordmark; icons live in the HeaderActions island and the mobile drawer in the
+ * MobileMenu island (both `client:load`).
+ */
+import { isNavActive, PRIMARY_NAV } from '@/lib/config';
+import HeaderActions from '@/components/islands/HeaderActions';
+import MobileMenu from '@/components/islands/MobileMenu';
+import Logo from '@/components/ui/Logo.astro';
+
+interface Props {
+  /** Defaults to the current page pathname; overridable for the styleguide specimen. */
+  currentPath?: string;
+}
+
+const pathname = Astro.props.currentPath ?? Astro.url.pathname;
+---
+
+<header class="sticky top-0 z-40 border-b border-champagne-gold bg-parchment/95 backdrop-blur-sm">
+  <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-sm lg:flex lg:justify-between">
+    <div class="flex items-center justify-start lg:hidden">
+      <MobileMenu client:load pathname={pathname} />
+    </div>
+
+    <Logo class="justify-self-center lg:justify-self-auto" />
+
+    <nav aria-label="Primary" class="hidden lg:block">
+      <ul class="flex items-center gap-x-lg">
+        {PRIMARY_NAV.map((link) => {
+          const active = isNavActive(pathname, link.href);
+          return (
+            <li>
+              <a
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                class:list={[
+                  'relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center font-body text-small font-medium transition-colors duration-200 ease-brand hover:text-burgundy',
+                  active ? 'text-burgundy' : 'text-charcoal',
+                ]}
+              >
+                {link.label}
+                {active && (
+                  <span class="absolute inset-x-0 bottom-2 h-0.5 bg-burgundy" aria-hidden="true" />
+                )}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <div class="flex justify-end">
+      <HeaderActions client:load />
+    </div>
+  </div>
+</header>

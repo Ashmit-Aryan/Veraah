@@ -1,0 +1,83 @@
+---
+/**
+ * Pagination nav with 44×44px targets and aria-current on the active page.
+ * `baseHref` is the listing URL; `?page=N` is appended (or `&page=N`).
+ */
+import { ChevronLeft, ChevronRight } from '@/lib/icons';
+import { cn } from '@/lib/format';
+
+interface Props {
+  currentPage: number;
+  totalPages: number;
+  baseHref?: string;
+  class?: string;
+}
+
+const { currentPage, totalPages, baseHref = '#', class: className } = Astro.props;
+const pages = Array.from({ length: Math.max(1, totalPages) }, (_, i) => i + 1);
+const pageHref = (page: number) => `${baseHref}${baseHref.includes('?') ? '&' : '?'}page=${page}`;
+const linkBase =
+  'inline-flex h-11 min-w-[44px] items-center justify-center rounded-xs border px-sm font-body text-small font-medium tabular-nums transition-colors duration-200 ease-brand';
+---
+
+<nav aria-label="Pagination" class={cn('flex items-center justify-center gap-xs', className)}>
+  {currentPage > 1 ? (
+    <a
+      href={pageHref(currentPage - 1)}
+      class={cn(linkBase, 'border-blush-mauve bg-ivory text-charcoal hover:border-burgundy')}
+      aria-label="Previous page"
+    >
+      <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+    </a>
+  ) : (
+    <span
+      class={cn(
+        linkBase,
+        'cursor-not-allowed border-blush-mauve/60 bg-ivory/60 text-charcoal-muted',
+      )}
+      aria-disabled="true"
+    >
+      <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+      <span class="sr-only">No previous page</span>
+    </span>
+  )}
+  <ol class="flex items-center gap-xs">
+    {pages.map((page) => (
+      <li>
+        <a
+          href={pageHref(page)}
+          class={cn(
+            linkBase,
+            page === currentPage
+              ? 'border-burgundy bg-burgundy text-parchment'
+              : 'border-blush-mauve bg-ivory text-charcoal hover:border-burgundy',
+          )}
+          aria-current={page === currentPage ? 'page' : undefined}
+          aria-label={`Page ${page}`}
+        >
+          {page}
+        </a>
+      </li>
+    ))}
+  </ol>
+  {currentPage < totalPages ? (
+    <a
+      href={pageHref(currentPage + 1)}
+      class={cn(linkBase, 'border-blush-mauve bg-ivory text-charcoal hover:border-burgundy')}
+      aria-label="Next page"
+    >
+      <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+    </a>
+  ) : (
+    <span
+      class={cn(
+        linkBase,
+        'cursor-not-allowed border-blush-mauve/60 bg-ivory/60 text-charcoal-muted',
+      )}
+      aria-disabled="true"
+    >
+      <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+      <span class="sr-only">No next page</span>
+    </span>
+  )}
+</nav>

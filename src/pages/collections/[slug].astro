@@ -1,0 +1,51 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { COLLECTION_SLUGS, type CollectionSlug } from '@/lib/schemas';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+
+const meta: Record<CollectionSlug, { title: string; lead: string }> = {
+  'evening-oxblood': {
+    title: 'Evening Oxblood',
+    lead: 'Deep oxblood tips finished with a fine champagne hairline — the collection that opens the atelier.',
+  },
+  'swan-lake-pearl': {
+    title: 'Swan Lake Pearl',
+    lead: 'Milky pearl glazes and soft lavender mist, inspired by still water at dawn.',
+  },
+  'french-atelier': {
+    title: 'French Atelier',
+    lead: 'A modern French tip, hand-painted with a steady line and sealed in gloss.',
+  },
+};
+
+export const getStaticPaths = (() =>
+  COLLECTION_SLUGS.map((slug) => ({ params: { slug }, props: { slug } }))) satisfies GetStaticPaths;
+
+const { slug } = Astro.props;
+const collection = meta[slug];
+---
+
+<StorefrontLayout
+  title={`${collection.title} — Collection`}
+  description={`${collection.lead} Full collection page arrives in milestone (d).`}
+>
+  <PageStub
+    eyebrow="Collection"
+    title={collection.title}
+    lead={collection.lead}
+    milestone="d"
+    primaryHref="/collections/"
+    primaryLabel="All collections"
+    secondaryHref="/shop/"
+    secondaryLabel="Shop all sets"
+  >
+    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Coming in milestone (d)</h2>
+      <p class="mt-sm font-body text-body text-charcoal-muted">
+        An editorial banner, the collection story, presets applied to the catalogue grid and a
+        mid-grid editorial note.
+      </p>
+    </div>
+  </PageStub>
+</StorefrontLayout>

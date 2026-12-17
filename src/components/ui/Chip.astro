@@ -1,0 +1,33 @@
+---
+/**
+ * Selection chip — 44px minimum target; selected state uses a Burgundy fill,
+ * Parchment text, a Check icon and aria-pressed (never colour alone).
+ */
+import { Check } from '@/lib/icons';
+import { cn } from '@/lib/format';
+
+interface Props {
+  label?: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  value?: string;
+  name?: string;
+  class?: string;
+}
+
+const { label, pressed = false, disabled = false, value, name, class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  class={cn('chip', className)}
+  aria-pressed={pressed}
+  disabled={disabled}
+  value={value}
+  name={name}
+>
+  <slot>{label}</slot>
+  {pressed && (
+    <Check size={16} strokeWidth={2} aria-hidden="true" focusable="false" className="shrink-0" />
+  )}
+</button>

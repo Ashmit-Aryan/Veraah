@@ -1,0 +1,57 @@
+---
+/**
+ * Section heading pair: optional eyebrow + responsive display H2 (or H3).
+ */
+import { cn } from '@/lib/format';
+import Eyebrow from './Eyebrow.astro';
+
+interface Props {
+  eyebrow?: string;
+  title: string;
+  id?: string;
+  tone?: 'light' | 'dark';
+  align?: 'left' | 'center';
+  headingLevel?: 'h2' | 'h3';
+  as?: 'h2' | 'h3';
+  class?: string;
+}
+
+const {
+  eyebrow,
+  title,
+  id,
+  tone = 'light',
+  align = 'left',
+  headingLevel = 'h2',
+  class: className,
+} = Astro.props;
+const Heading = headingLevel;
+const headingSize =
+  headingLevel === 'h3' ? 'text-h3-mobile sm:text-h3' : 'text-h2-mobile sm:text-h2';
+const hasSlot = Astro.slots.has('default');
+---
+
+<div class={cn(align === 'center' && 'text-center', className)}>
+  {eyebrow && (
+    <Eyebrow tone={tone === 'dark' ? 'gold' : 'burgundy'} class="mb-sm">
+      {eyebrow}
+    </Eyebrow>
+  )}
+  <Heading
+    id={id}
+    class={cn('font-display', headingSize, tone === 'dark' ? 'text-parchment' : 'text-burgundy')}
+  >
+    {title}
+  </Heading>
+  {hasSlot && (
+    <div
+      class={cn(
+        'mt-sm max-w-prose font-body text-body',
+        tone === 'dark' ? 'text-blush-mauve' : 'text-charcoal-muted',
+        align === 'center' && 'mx-auto',
+      )}
+    >
+      <slot />
+    </div>
+  )}
+</div>

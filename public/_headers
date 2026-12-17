@@ -1,0 +1,19 @@
+# Cloudflare Pages headers (static-host fallback; Vercel uses vercel.json if added later)
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Fingerprinted JS, CSS and fonts produced by Astro
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Local placeholder art and brand images
+/illustrations/*
+  Cache-Control: public, max-age=86400
+
+# Font files bundled through Fontsource (fallback path, normally under /_astro)
+/files/*
+  Cache-Control: public, max-age=31536000, immutable

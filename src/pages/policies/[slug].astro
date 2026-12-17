@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { POLICY_STUBS } from '@/lib/policy-stubs';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+
+export const getStaticPaths = (() =>
+  POLICY_STUBS.map((policy) => ({
+    params: { slug: policy.slug },
+    props: { policy },
+  }))) satisfies GetStaticPaths;
+
+const { policy } = Astro.props;
+---
+
+<StorefrontLayout title={policy.title} description={policy.lead}>
+  <PageStub
+    eyebrow="Policy"
+    title={policy.title}
+    lead={policy.lead}
+    milestone="f"
+    primaryHref="/policies/"
+    primaryLabel="All policies"
+    secondaryHref="/contact/"
+    secondaryLabel="Contact us"
+  />
+</StorefrontLayout>

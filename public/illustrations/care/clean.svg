@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Clean gently after each wear">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="80" cy="66" r="22" fill="#F6EEE2" stroke="#6E1B2B"/>
+    <path d="M72 66 C74 60 82 58 86 62 C90 66 86 74 78 74 C72 74 68 68 72 62" stroke="#6E1B2B" stroke-width="1.6"/>
+    <circle cx="112" cy="44" r="6" fill="#B9AACB" fill-opacity=".45" stroke="#6E1B2B" stroke-width="1.4"/>
+    <circle cx="47" cy="52" r="4" fill="#B9AACB" fill-opacity=".45" stroke="#6E1B2B" stroke-width="1.4"/>
+    <circle cx="120" cy="78" r="3.2" fill="#B9AACB" fill-opacity=".45" stroke="#6E1B2B" stroke-width="1.4"/>
+    <path d="M50 81.6 V86.4 M47.6 84 H52.4" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

@@ -1,0 +1,9 @@
+dist/
+node_modules/
+.astro/
+package-lock.json
+veraah/
+PLAN.md
+public/
+src/assets/
+coverage/

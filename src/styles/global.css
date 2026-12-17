@@ -1,0 +1,728 @@
+@import 'tailwindcss' source(none);
+
+/* Only scan application source — never the read-only ./veraah reference export. */
+@source '../pages';
+@source '../layouts';
+@source '../components';
+@source '../lib';
+@source '../stores';
+
+@plugin '@tailwindcss/typography';
+
+/* ==========================================================================
+   Veraah design tokens (Tailwind CSS v4, CSS-first)
+   Source of truth: DESIGN.md + veraah_design_system.md.
+   This is the ONLY file allowed to contain colour literals.
+   ========================================================================== */
+
+@theme {
+  /* ---------- Colours: replace Tailwind's default palette, then add Veraah ---------- */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-inherit: inherit;
+
+  --color-deep-oxblood: #3f070c;
+  --color-burgundy: #6e1b2b;
+  --color-rose-wax: #8e2f36;
+  --color-parchment: #f6eee2;
+  --color-ivory: #fcf8f1;
+  --color-blush-mauve: #d8c2ca;
+  --color-lavender-mist: #b9aacb;
+  --color-champagne-gold: #c4a672;
+  --color-charcoal: #2b2627;
+  --color-charcoal-muted: #5e5758;
+  --color-success: #4f6b4a;
+  --color-error: #a3262f;
+
+  /* Semantic aliases (DESIGN.md names → usable as bg-surface, text-primary, border-hairline…) */
+  --color-bg: var(--color-parchment);
+  --color-surface: var(--color-ivory);
+  --color-surface-soft: var(--color-blush-mauve);
+  --color-surface-dark: var(--color-deep-oxblood);
+  --color-text: var(--color-charcoal);
+  --color-text-muted: var(--color-charcoal-muted);
+  --color-text-on-dark: var(--color-parchment);
+  --color-text-muted-on-dark: var(--color-blush-mauve);
+  --color-primary: var(--color-burgundy);
+  --color-primary-hover: var(--color-rose-wax);
+  --color-on-primary: var(--color-parchment);
+  --color-accent-soft: var(--color-lavender-mist);
+  --color-hairline: var(--color-champagne-gold);
+  --color-border: var(--color-blush-mauve);
+  --color-sale: var(--color-rose-wax);
+
+  /* ---------- Font families (Cormorant Garamond + Jost, self-hosted via Fontsource) ---------- */
+  --font-*: initial;
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Jost', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* ---------- Type scale (desktop values via sm:; mobile values are the base) ---------- */
+  --text-*: initial;
+  --text-display: 3.5rem;
+  --text-display--line-height: 1.1;
+  --text-display--font-weight: 500;
+  --text-display--letter-spacing: -0.03125rem;
+
+  --text-h1: 2.75rem;
+  --text-h1--line-height: 1.15;
+  --text-h1--font-weight: 500;
+
+  --text-h2: 2rem;
+  --text-h2--line-height: 1.2;
+  --text-h2--font-weight: 500;
+
+  --text-h3: 1.5rem;
+  --text-h3--line-height: 1.25;
+  --text-h3--font-weight: 500;
+
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.3;
+  --text-title--font-weight: 500;
+
+  --text-display-mobile: 2.25rem;
+  --text-display-mobile--line-height: 1.1;
+  --text-display-mobile--font-weight: 500;
+  --text-display-mobile--letter-spacing: -0.015625rem;
+
+  --text-h1-mobile: 2rem;
+  --text-h1-mobile--line-height: 1.15;
+  --text-h1-mobile--font-weight: 500;
+
+  --text-h2-mobile: 1.625rem;
+  --text-h2-mobile--line-height: 1.2;
+  --text-h2-mobile--font-weight: 500;
+
+  --text-h3-mobile: 1.25rem;
+  --text-h3-mobile--line-height: 1.25;
+  --text-h3-mobile--font-weight: 500;
+
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.7;
+  --text-body-lg--font-weight: 400;
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.7;
+  --text-body--font-weight: 400;
+
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+  --text-small--font-weight: 400;
+
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--font-weight: 500;
+  --text-eyebrow--letter-spacing: 0.3em;
+
+  --text-button: 0.8125rem;
+  --text-button--line-height: 1;
+  --text-button--font-weight: 500;
+  --text-button--letter-spacing: 0.12em;
+
+  --text-wordmark: 1.125rem;
+  --text-wordmark--line-height: 1.2;
+  --text-wordmark--font-weight: 500;
+  --text-wordmark--letter-spacing: 0.35em;
+
+  --text-announce: 0.75rem;
+  --text-announce--line-height: 1.2;
+  --text-announce--font-weight: 500;
+  --text-announce--letter-spacing: 0.15em;
+
+  --tracking-*: initial;
+  --tracking-eyebrow: 0.3em;
+  --tracking-button: 0.12em;
+  --tracking-wordmark: 0.35em;
+  --tracking-announce: 0.15em;
+
+  /* ---------- Spacing (8px base; 128px = 4xl) ----------
+     Note: Tailwind resolves max-w-{xs,sm,md,lg,xl,2xl,3xl,4xl} from these named
+     spacing tokens, not the default container scale. Use max-w-prose, max-w-page
+     or an explicit arbitrary value (e.g. max-w-[28rem]) instead. */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 0.75rem;
+  --spacing-base: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 3rem;
+  --spacing-3xl: 6rem;
+  --spacing-4xl: 8rem;
+  --spacing-section-mobile: 4rem;
+  --spacing-section-desktop: 7rem;
+  --spacing-page-margin-mobile: 1.5rem;
+  --spacing-page-margin-desktop: 3rem;
+
+  /* ---------- Layout containers & breakpoints (tablet 640, desktop 1024) ---------- */
+  --container-page: 75rem;
+  --container-prose: 65ch;
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* ---------- Radius ---------- */
+  --radius-*: initial;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-full: 9999px;
+
+  /* ---------- Elevation: one soft popover shadow only ---------- */
+  --shadow-*: initial;
+  --shadow-popover: 0 8px 24px rgb(63 7 12 / 0.12);
+
+  /* ---------- Motion ---------- */
+  --ease-*: initial;
+  --ease-brand: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-up: fade-up 500ms var(--ease-brand) both;
+  --animate-fade-in: fade-in 600ms var(--ease-brand) both;
+  --animate-slide-in-right: slide-in-right 300ms var(--ease-brand) both;
+  --animate-zoom-subtle: zoom-subtle 300ms var(--ease-brand) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes zoom-subtle {
+    from {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(1.04);
+    }
+  }
+}
+
+/* Motion durations from the design-system YAML (available in custom CSS and components). */
+:root {
+  --motion-micro: 200ms;
+  --motion-state: 300ms;
+  --motion-reveal: 500ms;
+  --motion-page: 600ms;
+}
+
+/* ==========================================================================
+   Base layer
+   ========================================================================== */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-parchment font-body text-body text-charcoal antialiased;
+    min-height: 100dvh;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-display text-burgundy;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--color-blush-mauve);
+    color: var(--color-deep-oxblood);
+  }
+
+  /* Visible focus ring everywhere (2px Burgundy on light; Gold on dark surfaces below). */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-burgundy);
+    outline-offset: 2px;
+  }
+
+  :where(.bg-deep-oxblood, .bg-burgundy, [data-surface='dark'])
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: var(--color-champagne-gold);
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-charcoal-muted);
+    opacity: 1;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Shared component classes (available to Astro components and React islands)
+   ========================================================================== */
+
+@layer components {
+  /* Layout helpers */
+  .container-page {
+    width: 100%;
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-margin-mobile);
+  }
+
+  @media (min-width: 64rem) {
+    .container-page {
+      padding-inline: var(--spacing-page-margin-desktop);
+    }
+  }
+
+  .section-y {
+    padding-block: var(--spacing-section-mobile);
+  }
+
+  @media (min-width: 64rem) {
+    .section-y {
+      padding-block: var(--spacing-section-desktop);
+    }
+  }
+
+  .hairline-top-gold {
+    border-top: 1px solid var(--color-champagne-gold);
+  }
+
+  .hairline-bottom-gold {
+    border-bottom: 1px solid var(--color-champagne-gold);
+  }
+
+  .hairline-horizontal-gold {
+    height: 1px;
+    width: 100%;
+    background-color: var(--color-champagne-gold);
+  }
+
+  /* ---------- Buttons: primary, primary-on-dark, secondary, secondary-on-dark, text ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    min-height: 3rem;
+    padding-inline: 1.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color var(--motion-micro) var(--ease-brand),
+      border-color var(--motion-micro) var(--ease-brand),
+      color var(--motion-micro) var(--ease-brand);
+  }
+
+  @media (min-width: 64rem) {
+    .btn {
+      min-height: 3.25rem;
+    }
+  }
+
+  .btn-primary {
+    background-color: var(--color-burgundy);
+    color: var(--color-parchment);
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-rose-wax);
+  }
+
+  .btn-primary:active {
+    background-color: var(--color-deep-oxblood);
+  }
+
+  .btn-on-dark {
+    background-color: var(--color-parchment);
+    color: var(--color-deep-oxblood);
+  }
+
+  .btn-on-dark:hover {
+    background-color: var(--color-ivory);
+  }
+
+  .btn-on-dark:active {
+    background-color: var(--color-blush-mauve);
+  }
+
+  .btn-secondary {
+    background-color: transparent;
+    border-color: var(--color-burgundy);
+    color: var(--color-burgundy);
+  }
+
+  .btn-secondary:hover {
+    background-color: color-mix(in srgb, var(--color-burgundy) 8%, transparent);
+  }
+
+  .btn-secondary-dark {
+    background-color: transparent;
+    border-color: var(--color-champagne-gold);
+    color: var(--color-champagne-gold);
+  }
+
+  .btn-secondary-dark:hover {
+    background-color: color-mix(in srgb, var(--color-champagne-gold) 12%, transparent);
+  }
+
+  .btn-text {
+    min-height: 2.75rem;
+    padding-inline: 0;
+    background-color: transparent;
+    color: var(--color-burgundy);
+    text-decoration: none;
+  }
+
+  .btn-text:hover {
+    color: var(--color-rose-wax);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    background-color: var(--color-blush-mauve);
+    border-color: transparent;
+    color: color-mix(in srgb, var(--color-charcoal) 40%, transparent);
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .btn-text:disabled {
+    background-color: transparent;
+    color: var(--color-charcoal-muted);
+  }
+
+  /* ---------- Icon button: 44px minimum target ---------- */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    color: var(--color-burgundy);
+    background-color: transparent;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-micro) var(--ease-brand),
+      color var(--motion-micro) var(--ease-brand);
+  }
+
+  .btn-icon:hover {
+    background-color: color-mix(in srgb, var(--color-burgundy) 8%, transparent);
+    color: var(--color-rose-wax);
+  }
+
+  /* ---------- Form fields ---------- */
+  .field-label {
+    display: inline-block;
+    margin-bottom: 0.375rem;
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--color-charcoal);
+  }
+
+  .field-input {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.75rem 1rem;
+    background-color: var(--color-ivory);
+    border: 1px solid var(--color-blush-mauve);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-charcoal);
+    transition:
+      border-color var(--motion-micro) var(--ease-brand),
+      box-shadow var(--motion-micro) var(--ease-brand);
+  }
+
+  .field-input:hover {
+    border-color: color-mix(in srgb, var(--color-burgundy) 45%, var(--color-blush-mauve));
+  }
+
+  .field-input:focus,
+  .field-input:focus-visible {
+    outline: none;
+    border-color: var(--color-burgundy);
+    box-shadow: 0 0 0 3px var(--color-lavender-mist);
+  }
+
+  .field-input[aria-invalid='true'] {
+    border-color: var(--color-error);
+  }
+
+  .field-input[aria-invalid='true']:focus,
+  .field-input[aria-invalid='true']:focus-visible {
+    border-color: var(--color-error);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 22%, transparent);
+  }
+
+  .field-input:disabled {
+    background-color: color-mix(in srgb, var(--color-blush-mauve) 45%, var(--color-ivory));
+    color: var(--color-charcoal-muted);
+    cursor: not-allowed;
+  }
+
+  textarea.field-input {
+    min-height: 7.5rem;
+    resize: vertical;
+  }
+
+  .field-hint {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--color-charcoal-muted);
+  }
+
+  .field-error {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--color-error);
+  }
+
+  /* ---------- Chips & badges ---------- */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-ivory);
+    border: 1px solid var(--color-blush-mauve);
+    border-radius: var(--radius-xs);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    line-height: 1.2;
+    color: var(--color-charcoal);
+    cursor: pointer;
+    transition:
+      background-color var(--motion-micro) var(--ease-brand),
+      border-color var(--motion-micro) var(--ease-brand),
+      color var(--motion-micro) var(--ease-brand);
+  }
+
+  .chip:hover {
+    border-color: var(--color-burgundy);
+  }
+
+  .chip[aria-pressed='true'],
+  .chip-selected {
+    background-color: var(--color-burgundy);
+    border-color: var(--color-burgundy);
+    color: var(--color-parchment);
+  }
+
+  .chip:disabled,
+  .chip[aria-disabled='true'] {
+    background-color: color-mix(in srgb, var(--color-blush-mauve) 45%, var(--color-ivory));
+    border-color: var(--color-blush-mauve);
+    color: var(--color-charcoal-muted);
+    cursor: not-allowed;
+    text-decoration: line-through;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .badge-new {
+    background-color: var(--color-lavender-mist);
+    color: var(--color-deep-oxblood);
+  }
+
+  .badge-sale {
+    background-color: var(--color-rose-wax);
+    color: var(--color-ivory);
+  }
+
+  .badge-soft {
+    background-color: var(--color-blush-mauve);
+    color: var(--color-deep-oxblood);
+  }
+
+  .badge-success {
+    background-color: color-mix(in srgb, var(--color-success) 14%, var(--color-ivory));
+    color: var(--color-success);
+  }
+
+  .badge-error {
+    background-color: color-mix(in srgb, var(--color-error) 12%, var(--color-ivory));
+    color: var(--color-error);
+  }
+
+  /* ---------- Caption / eyebrow helpers ---------- */
+  .eyebrow {
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--color-burgundy);
+  }
+
+  .eyebrow-on-dark {
+    color: var(--color-champagne-gold);
+  }
+}
+
+/* ==========================================================================
+   Utilities: scroll reveal (content stays visible without JS / reduced motion)
+   ========================================================================== */
+
+@layer utilities {
+  /* ---------- Editorial prose (Journal, policies) ----------
+     Lives in the utilities layer with a doubled `.prose.prose-veraah` selector so
+     these tokens and overrides win over @tailwindcss/typography's `.prose` rules. */
+  .prose.prose-veraah {
+    --tw-prose-body: var(--color-charcoal);
+    --tw-prose-headings: var(--color-burgundy);
+    --tw-prose-lead: var(--color-charcoal-muted);
+    --tw-prose-links: var(--color-burgundy);
+    --tw-prose-bold: var(--color-charcoal);
+    --tw-prose-counters: var(--color-charcoal-muted);
+    --tw-prose-bullets: var(--color-blush-mauve);
+    --tw-prose-hr: var(--color-champagne-gold);
+    --tw-prose-quotes: var(--color-burgundy);
+    --tw-prose-quote-borders: var(--color-champagne-gold);
+    --tw-prose-captions: var(--color-charcoal-muted);
+    --tw-prose-code: var(--color-charcoal);
+    --tw-prose-pre-bg: var(--color-deep-oxblood);
+    --tw-prose-th-borders: var(--color-blush-mauve);
+    --tw-prose-td-borders: var(--color-blush-mauve);
+    max-width: 65ch;
+    font-family: var(--font-body);
+  }
+
+  .prose.prose-veraah :where(h1, h2, h3, h4) {
+    font-family: var(--font-display);
+    font-weight: 500;
+    color: var(--color-burgundy);
+  }
+
+  .prose.prose-veraah :where(a):hover {
+    color: var(--color-rose-wax);
+  }
+
+  .prose.prose-veraah :where(blockquote) {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  html.js .reveal {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  html.js .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    animation: fade-up var(--motion-reveal) var(--ease-brand) both;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: turn off all non-essential animation
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html.js .reveal,
+  html.js .reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

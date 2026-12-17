@@ -1,0 +1,33 @@
+---
+/**
+ * Native <details> accordion item with a gold hairline and animated chevron —
+ * keyboard accessible with zero JavaScript.
+ */
+import { ChevronDown } from '@/lib/icons';
+import { cn } from '@/lib/format';
+
+interface Props {
+  question: string;
+  open?: boolean;
+  name?: string;
+  class?: string;
+}
+
+const { question, open = false, name, class: className } = Astro.props;
+---
+
+<details class={cn('group border-b border-champagne-gold/60', className)} open={open} name={name}>
+  <summary class="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-md py-md font-body text-body font-medium text-charcoal transition-colors duration-200 ease-brand hover:text-burgundy [&::-webkit-details-marker]:hidden">
+    <span>{question}</span>
+    <ChevronDown
+      size={20}
+      strokeWidth={1.5}
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0 text-burgundy transition-transform duration-300 ease-brand group-open:rotate-180"
+    />
+  </summary>
+  <div class="pb-lg pr-lg font-body text-body text-charcoal-muted">
+    <slot />
+  </div>
+</details>

@@ -1,0 +1,58 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+---
+
+<StorefrontLayout
+  title="Policies"
+  description="Veraah shipping, returns, privacy and terms policies."
+>
+  <PageStub
+    eyebrow="Policies"
+    title="The fine print, kept clear."
+    lead="Shipping, returns, privacy and terms policy pages are live as stubs until milestone (f) renders the approved copy."
+    milestone="f"
+    primaryHref="/policies/shipping-policy/"
+    primaryLabel="Shipping policy"
+    secondaryHref="/contact/"
+    secondaryLabel="Contact us"
+  >
+    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">All policies</h2>
+      <ul class="mt-sm flex flex-col gap-xs font-body text-body text-charcoal-muted">
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/policies/shipping-policy/"
+          >
+            Shipping policy
+          </a>
+        </li>
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/policies/returns-policy/"
+          >
+            Returns policy
+          </a>
+        </li>
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/policies/privacy-policy/"
+          >
+            Privacy policy
+          </a>
+        </li>
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/policies/terms-of-service/"
+          >
+            Terms of service
+          </a>
+        </li>
+      </ul>
+    </div>
+  </PageStub>
+</StorefrontLayout>

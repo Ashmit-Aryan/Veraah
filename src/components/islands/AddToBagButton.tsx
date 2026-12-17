@@ -1,0 +1,68 @@
+/**
+ * AddToBagButton — adds the product card's default variant to the cart store,
+ * opens the cart drawer and shows a success toast. Hydrated `client:idle` on
+ * Astro cards (used directly inside the React ProductCard parity component).
+ */
+import { ShoppingBag } from '@/lib/icons';
+import { addItem } from '@/stores/cart';
+import { openCartDrawer, showToast } from '@/stores/ui';
+
+export interface AddToBagButtonProps {
+  productSlug: string;
+  variantId: string;
+  sku: string;
+  name: string;
+  image: string;
+  optionsLabel: string;
+  unitPrice: number;
+  compareAtPrice?: number;
+  stock: number;
+  className?: string;
+}
+
+export default function AddToBagButton({
+  productSlug,
+  variantId,
+  sku,
+  name,
+  image,
+  optionsLabel,
+  unitPrice,
+  compareAtPrice,
+  stock,
+  className = '',
+}: AddToBagButtonProps) {
+  const soldOut = stock <= 0;
+
+  function handleAdd() {
+    if (soldOut) return;
+    addItem({
+      key: `${productSlug}:${variantId}`,
+      kind: 'variant',
+      productSlug,
+      variantId,
+      name,
+      image,
+      optionsLabel,
+      sku,
+      unitPrice,
+      compareAtPrice,
+      qty: 1,
+    });
+    openCartDrawer();
+    showToast(`${name} added to your bag`, 'success');
+  }
+
+  return (
+    <button
+      type="button"
+      className={`btn btn-primary min-h-[44px] w-full ${className}`.trim()}
+      aria-label={soldOut ? `${name} is sold out` : `Add ${name} to bag`}
+      disabled={soldOut}
+      onClick={handleAdd}
+    >
+      <ShoppingBag size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+      {soldOut ? 'Sold out' : 'Add to bag'}
+    </button>
+  );
+}

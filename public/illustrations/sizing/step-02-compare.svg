@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Compare with the Veraah size chart">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="46" y="38" width="68" height="54" rx="3" fill="#FCF8F1" stroke="#6E1B2B"/>
+    <path d="M46 49 H114 M66 49 V92 M86 49 V92" stroke="#D8C2CA" stroke-width="1.4"/>
+    <path d="M56 84 V72 Q56 66 62 66 H66 Q70 66 70 72 V84" fill="#B9AACB" fill-opacity=".35" stroke="#6E1B2B" stroke-width="1.5"/>
+    <path d="M76 84 V62 Q76 56 82 56 H86 Q90 56 90 62 V84" fill="#B9AACB" fill-opacity=".6" stroke="#6E1B2B" stroke-width="1.5"/>
+    <path d="M96 84 V68 Q96 62 100 62 H104 Q108 62 108 68 V84" fill="#B9AACB" fill-opacity=".35" stroke="#6E1B2B" stroke-width="1.5"/>
+    <path d="M52 80 H110" stroke="#C4A672" stroke-width="1.4"/>
+  </g>
+
+</svg>

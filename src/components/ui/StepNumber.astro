@@ -1,0 +1,22 @@
+---
+/** Numbered step circle — Burgundy disc with Parchment numeral. */
+import { cn } from '@/lib/format';
+
+interface Props {
+  number: number | string;
+  class?: string;
+  label?: string;
+}
+
+const { number, class: className, label } = Astro.props;
+---
+
+<span
+  class={cn(
+    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-burgundy font-body text-small font-medium leading-none text-parchment tabular-nums',
+    className,
+  )}
+>
+  {label ? <span class="sr-only">{label}</span> : null}
+  <span aria-hidden={label ? 'true' : undefined}>{number}</span>
+</span>

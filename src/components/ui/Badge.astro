@@ -1,0 +1,19 @@
+---
+/**
+ * Status / label badge. Tones map to the `.badge-*` component classes.
+ */
+import { cn } from '@/lib/format';
+
+type Tone = 'soft' | 'new' | 'sale' | 'success' | 'error';
+
+interface Props {
+  tone?: Tone;
+  class?: string;
+}
+
+const { tone = 'soft', class: className } = Astro.props;
+---
+
+<span class={cn('badge', `badge-${tone}`, className)}>
+  <slot />
+</span>

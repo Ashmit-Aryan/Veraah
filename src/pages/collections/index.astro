@@ -1,0 +1,50 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+---
+
+<StorefrontLayout
+  title="Collections"
+  description="Three Veraah collections: Evening Oxblood, Swan Lake Pearl and French Atelier. Milestone (d) adds collection pages."
+>
+  <PageStub
+    eyebrow="Collections"
+    title="Three moods, one atelier."
+    lead="Evening Oxblood, Swan Lake Pearl and French Atelier each receive a collection page in milestone (d). This hub is live as a shell stub."
+    milestone="d"
+    primaryHref="/shop/"
+    primaryLabel="Shop all sets"
+    secondaryHref="/about/"
+    secondaryLabel="About Veraah"
+  >
+    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">The three collections</h2>
+      <ul class="mt-sm flex flex-col gap-xs font-body text-body text-charcoal-muted">
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/collections/evening-oxblood/"
+          >
+            Evening Oxblood
+          </a>
+        </li>
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/collections/swan-lake-pearl/"
+          >
+            Swan Lake Pearl
+          </a>
+        </li>
+        <li>
+          <a
+            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            href="/collections/french-atelier/"
+          >
+            French Atelier
+          </a>
+        </li>
+      </ul>
+    </div>
+  </PageStub>
+</StorefrontLayout>

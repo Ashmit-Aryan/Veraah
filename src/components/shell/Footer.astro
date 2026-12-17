@@ -1,0 +1,120 @@
+---
+/**
+ * Footer — one full Oxblood footer on every storefront page, plus a minimal
+ * variant for focused flows (checkout, confirmation, auth).
+ *
+ * Full variant: wordmark, blurb, @veraahh with custom Instagram glyph, four
+ * link columns from the navigation map, newsletter mini-form (`client:visible`),
+ * payment marks and the legal row, all separated by Champagne Gold hairlines.
+ * Minimal variant: wordmark, © and legal links.
+ */
+import { brand, FOOTER_COLUMNS } from '@/lib/config';
+import NewsletterForm from '@/components/islands/NewsletterForm';
+import InstagramIcon from '@/components/ui/InstagramIcon.astro';
+import Logo from '@/components/ui/Logo.astro';
+import PaymentMarks from '@/components/ui/PaymentMarks.astro';
+
+interface Props {
+  variant?: 'full' | 'minimal';
+}
+
+const { variant = 'full' } = Astro.props;
+const year = 2026;
+const copyright = `© ${year} ${brand.name}. All rights reserved.`;
+const legalLinks = [
+  { label: 'Privacy policy', href: '/policies/privacy-policy/' },
+  { label: 'Terms of service', href: '/policies/terms-of-service/' },
+];
+---
+
+{variant === 'minimal' ? (
+  <footer class="bg-deep-oxblood text-parchment" data-surface="dark">
+    <div class="container-page flex flex-col items-center gap-md py-lg text-center sm:flex-row sm:justify-between sm:text-left">
+      <Logo tone="parchment" />
+      <p class="font-body text-small text-blush-mauve">{copyright}</p>
+      <ul class="flex flex-wrap items-center justify-center gap-x-lg">
+        {legalLinks.map((link) => (
+          <li>
+            <a
+              href={link.href}
+              class="inline-flex min-h-[44px] items-center font-body text-small text-blush-mauve underline decoration-champagne-gold/40 underline-offset-4 transition-colors duration-200 ease-brand hover:text-champagne-gold"
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </footer>
+) : (
+  <footer class="bg-deep-oxblood text-parchment" data-surface="dark">
+    <div class="hairline-horizontal-gold" aria-hidden="true" />
+    <div class="container-page pt-2xl pb-xl">
+      <div class="grid gap-xl lg:grid-cols-[1.15fr_1.85fr] lg:gap-2xl">
+        <div>
+          <Logo tone="parchment" />
+          <p class="mt-sm max-w-[28rem] font-body text-body text-blush-mauve">
+            Premium, reusable press-on nail sets, hand-finished in small batches and delivered
+            across India. Salon artistry, sealed for keeps.
+          </p>
+          <a
+            href={brand.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-md inline-flex min-h-[44px] items-center gap-sm font-body text-small font-medium text-champagne-gold transition-colors duration-200 ease-brand hover:text-parchment"
+          >
+            <InstagramIcon size={20} />
+            {brand.instagramHandle}
+          </a>
+
+          <div class="mt-lg max-w-[26rem]">
+            <NewsletterForm client:visible variant="footer" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-x-lg gap-y-xl sm:grid-cols-4">
+          {FOOTER_COLUMNS.map((column) => (
+            <nav aria-label={`${column.heading} links`}>
+              <h2 class="font-body text-small font-medium uppercase tracking-button text-champagne-gold">
+                {column.heading}
+              </h2>
+              <ul class="mt-sm flex flex-col">
+                {column.links.map((link) => (
+                  <li>
+                    <a
+                      href={link.href}
+                      class="inline-flex min-h-[44px] min-w-[44px] items-center font-body text-small text-blush-mauve transition-colors duration-200 ease-brand hover:text-parchment"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+      </div>
+
+      <div class="hairline-horizontal-gold mt-xl" aria-hidden="true" />
+
+      <div class="mt-lg flex flex-col gap-md sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center gap-x-lg gap-y-xs">
+          <p class="font-body text-small text-blush-mauve">{copyright}</p>
+          <ul class="flex flex-wrap items-center gap-x-lg">
+            {legalLinks.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  class="inline-flex min-h-[44px] items-center font-body text-small text-blush-mauve underline decoration-champagne-gold/40 underline-offset-4 transition-colors duration-200 ease-brand hover:text-champagne-gold"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <PaymentMarks tone="dark" />
+      </div>
+    </div>
+  </footer>
+)}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Wipe away residue with a soft pad">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="80" cy="64" r="22" fill="#F6EEE2" stroke="#6E1B2B"/>
+    <circle cx="80" cy="64" r="15" fill="none" stroke="#D8C2CA" stroke-width="1.5" stroke-dasharray="3 4"/>
+    <path d="M48 46 C58 42 66 42 74 46 M86 46 C94 42 102 42 112 46" stroke="#B9AACB" stroke-width="2.2"/>
+    <path d="M50 86 C60 90 70 90 78 86 M88 86 C96 90 104 90 112 86" stroke="#D8C2CA" stroke-width="2"/>
+    <path d="M118 49.6 V54.4 M115.6 52 H120.4" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/><path d="M42 55.8 V60.2 M39.8 58 H44.2" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

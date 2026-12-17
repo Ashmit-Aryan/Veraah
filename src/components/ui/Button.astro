@@ -1,0 +1,68 @@
+---
+/**
+ * Button primitive — Astro, zero JS. Variants match DESIGN.md §6:
+ * primary, on-dark, secondary, secondary-dark and text. Pass `href` to render
+ * an anchor; otherwise a native <button>. Disabled styling lives in global.css.
+ */
+import { cn } from '@/lib/format';
+
+type Variant = 'primary' | 'on-dark' | 'secondary' | 'secondary-dark' | 'text';
+
+interface Props {
+  variant?: Variant;
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  disabled?: boolean;
+  class?: string;
+  id?: string;
+  ariaLabel?: string;
+  target?: '_blank' | '_self';
+  rel?: string;
+}
+
+const {
+  variant = 'primary',
+  href,
+  type = 'button',
+  disabled = false,
+  class: className,
+  id,
+  ariaLabel,
+  target,
+  rel,
+} = Astro.props;
+
+const variantClasses: Record<Variant, string> = {
+  primary: 'btn-primary',
+  'on-dark': 'btn-on-dark',
+  secondary: 'btn-secondary',
+  'secondary-dark': 'btn-secondary-dark',
+  text: 'btn-text',
+};
+
+const classes = cn('btn', variantClasses[variant], className);
+---
+
+{href && !disabled ? (
+  <a
+    href={href}
+    id={id}
+    class={classes}
+    aria-label={ariaLabel}
+    target={target}
+    rel={rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined)}
+  >
+    <slot />
+  </a>
+) : (
+  <button
+    type={type}
+    id={id}
+    class={classes}
+    disabled={disabled}
+    aria-label={ariaLabel}
+    aria-disabled={href && disabled ? 'true' : undefined}
+  >
+    <slot />
+  </button>
+)}

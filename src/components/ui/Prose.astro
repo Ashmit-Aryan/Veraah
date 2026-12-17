@@ -1,0 +1,14 @@
+---
+/** Long-form editorial wrapper (Journal articles, policies). */
+import { cn } from '@/lib/format';
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class={cn('prose prose-veraah max-w-prose', className)}>
+  <slot />
+</div>

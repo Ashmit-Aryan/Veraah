@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Reuse with fresh tabs or glue">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="54" y="40" width="40" height="40" rx="3" fill="#FCF8F1" stroke="#6E1B2B"/>
+    <path d="M54 72 H72 V82 H54 Z" fill="#B9AACB" stroke="#6E1B2B" stroke-width="1.4"/>
+    <path d="M64 66 V54 Q64 46 72 46 H76 Q84 46 84 54 V66 Q84 74 76 74 H72 Q64 74 64 66 Z" fill="#F6EEE2" />
+    <path d="M112 66 A18 18 0 1 1 100 46" stroke="#6E1B2B" stroke-width="1.8"/>
+    <path d="M100 46 L109 46 M100 46 L103 55" stroke="#6E1B2B" stroke-width="1.8"/>
+    <path d="M44 49.8 V54.2 M41.8 52 H46.2" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

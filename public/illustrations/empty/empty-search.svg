@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160" fill="none" role="img" aria-label="A magnifying glass with a small sparkle">
+  <ellipse cx="100" cy="138" rx="58" ry="7" fill="#D8C2CA" fill-opacity=".55"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="92" cy="70" r="30" fill="#FCF8F1" stroke="#6E1B2B"/>
+  <path d="M114 92 L140 118" stroke="#6E1B2B" stroke-width="3.2"/>
+  <path d="M114 92 L122 100" stroke="#C4A672" stroke-width="1.6"/>
+  <path d="M92 56 C96 52 102 54 102 60 C102 66 94 70 88 74 C84 68 82 60 88 56 C90 54 92 54 92 56 Z" fill="#B9AACB" fill-opacity=".55" stroke="#6E1B2B" stroke-width="1.4"/>
+  <path d="M148 46 V56 M143 51 H153" stroke="#C4A672" stroke-width="1.6"/>
+  <circle cx="50" cy="48" r="3" fill="#B9AACB"/>
+  </g>
+</svg>

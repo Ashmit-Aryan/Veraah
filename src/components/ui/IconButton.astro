@@ -1,0 +1,55 @@
+---
+/**
+ * Icon-only control with a required accessible label and a 44×44 px minimum target.
+ */
+import { cn } from '@/lib/format';
+
+interface Props {
+  label: string;
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  tone?: 'light' | 'dark';
+  disabled?: boolean;
+  pressed?: boolean;
+  controls?: string;
+  expanded?: boolean;
+  class?: string;
+}
+
+const {
+  label,
+  href,
+  type = 'button',
+  tone = 'light',
+  disabled = false,
+  pressed,
+  controls,
+  expanded,
+  class: className,
+} = Astro.props;
+
+const classes = cn(
+  'btn-icon',
+  tone === 'dark' &&
+    'text-champagne-gold hover:bg-champagne-gold/10 hover:text-parchment focus-visible:outline-champagne-gold',
+  className,
+);
+---
+
+{href ? (
+  <a href={href} class={classes} aria-label={label}>
+    <slot />
+  </a>
+) : (
+  <button
+    type={type}
+    class={classes}
+    aria-label={label}
+    aria-pressed={pressed}
+    aria-controls={controls}
+    aria-expanded={expanded}
+    disabled={disabled}
+  >
+    <slot />
+  </button>
+)}

@@ -1,0 +1,62 @@
+---
+/**
+ * 404 — Deep Oxblood, wax-seal mark, Return home / Shop all sets and the
+ * @veraahh handle only (no full header or footer). noindex.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { brand } from '@/lib/config';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import InstagramIcon from '@/components/ui/InstagramIcon.astro';
+---
+
+<BaseLayout
+  title="Page not found"
+  description="The page you were looking for has moved or does not exist. Return to Veraah or explore the shop."
+  noindex
+  nofollow
+>
+  <div class="flex min-h-dvh flex-col bg-deep-oxblood text-parchment" data-surface="dark">
+    <main
+      id="main"
+      tabindex="-1"
+      class="container-page flex flex-1 flex-col items-center justify-center py-3xl text-center focus:outline-none"
+    >
+      <img
+        src="/illustrations/wax-seal-rose.svg"
+        alt=""
+        width="120"
+        height="120"
+        aria-hidden="true"
+        class="h-24 w-24"
+      />
+      <Eyebrow tone="gold" class="mt-lg">
+        404 · Not found
+      </Eyebrow>
+      <h1 class="mt-sm font-display text-display-mobile text-parchment sm:text-display">
+        This page has slipped away.
+      </h1>
+      <p class="mt-lg max-w-prose font-body text-body-lg text-blush-mauve">
+        The page you were looking for has moved or no longer exists. The atelier is still open —
+        start from the home page or browse every set.
+      </p>
+      <div class="mt-xl flex flex-wrap justify-center gap-sm">
+        <Button href="/" variant="on-dark">
+          Return home
+        </Button>
+        <Button href="/shop/" variant="secondary-dark">
+          Shop all sets
+        </Button>
+      </div>
+      <a
+        href={brand.instagramUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mt-xl inline-flex min-h-[44px] items-center gap-sm font-body text-small font-medium text-champagne-gold transition-colors duration-200 ease-brand hover:text-parchment"
+      >
+        <InstagramIcon size={20} />
+        {brand.instagramHandle}
+      </a>
+    </main>
+  </div>
+</BaseLayout>

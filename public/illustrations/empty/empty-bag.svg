@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160" fill="none" role="img" aria-label="An empty shopping bag">
+  <ellipse cx="100" cy="138" rx="58" ry="7" fill="#D8C2CA" fill-opacity=".55"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62 58 H138 L132 126 Q131 134 123 134 H77 Q69 134 68 126 Z" fill="#FCF8F1" stroke="#6E1B2B"/>
+  <path d="M82 58 C82 38 118 38 118 58" stroke="#6E1B2B"/>
+  <path d="M100 82 C95 76 84 78 84 88 C84 96 94 102 100 108 C106 102 116 96 116 88 C116 78 105 76 100 82 Z" fill="#8E2F36" fill-opacity=".85" stroke="#6E1B2B" stroke-width="1.4"/>
+  <path d="M52 44 C50 40 50 36 52 32 M56 36 V28" stroke="#C4A672" stroke-width="1.6"/>
+  <circle cx="148" cy="52" r="3" fill="#B9AACB"/><circle cx="44" cy="92" r="2.5" fill="#B9AACB"/>
+  </g>
+</svg>

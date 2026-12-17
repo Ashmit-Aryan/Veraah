@@ -1,0 +1,33 @@
+---
+/**
+ * Payment method marks in the footer (UPI, Visa, Mastercard, RuPay) as styled
+ * text marks — no third-party logo assets are fetched or embedded.
+ */
+import { cn } from '@/lib/format';
+
+interface Props {
+  tone?: 'dark' | 'light';
+  class?: string;
+}
+
+const { tone = 'dark', class: className } = Astro.props;
+const marks = ['UPI', 'Visa', 'Mastercard', 'RuPay'];
+---
+
+<ul
+  aria-label="Accepted payment methods"
+  class={cn('flex flex-wrap items-center gap-sm', className)}
+>
+  {marks.map((mark) => (
+    <li
+      class={cn(
+        'inline-flex h-8 min-w-[3.25rem] items-center justify-center rounded-xs border px-sm font-body text-xs font-medium uppercase tracking-[0.08em]',
+        tone === 'dark'
+          ? 'border-champagne-gold/45 text-blush-mauve'
+          : 'border-blush-mauve text-charcoal-muted',
+      )}
+    >
+      {mark}
+    </li>
+  ))}
+</ul>

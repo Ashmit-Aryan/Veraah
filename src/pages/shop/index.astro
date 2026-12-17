@@ -1,0 +1,31 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import PageStub from '@/components/shell/PageStub.astro';
+---
+
+<StorefrontLayout
+  title="Shop all nail sets"
+  description="Shop Veraah reusable press-on nail sets. Milestone (d) adds the full catalogue explorer."
+>
+  <PageStub
+    eyebrow="Shop"
+    title="Every set, hand-finished in small batches."
+    lead="The catalogue explorer with shape, length, colour and finish filters, sorting and load-more arrives in milestone (d). For now, explore the shell."
+    milestone="d"
+    primaryHref="/collections/"
+    primaryLabel="View collections"
+    secondaryHref="/sizing-guide/"
+    secondaryLabel="Find your size"
+  >
+    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">
+        What this route will hold
+      </h2>
+      <p class="mt-sm font-body text-body text-charcoal-muted">
+        A filterable grid of reusable sets with a sticky desktop filter rail and a mobile filter
+        sheet. The shell around it — announcement bar, navigation, bag drawer, toast host and footer
+        — is already the real thing.
+      </p>
+    </div>
+  </PageStub>
+</StorefrontLayout>

@@ -1,0 +1,105 @@
+---
+/**
+ * Text-like input with label above, optional hint and error text linked via
+ * aria-describedby and aria-invalid. 48px tall, Ivory surface, 2px radius.
+ */
+import { cn } from '@/lib/format';
+
+type InputType =
+  'text' | 'email' | 'password' | 'tel' | 'search' | 'number' | 'url' | 'date' | 'time';
+
+interface Props {
+  id: string;
+  label: string;
+  name?: string;
+  type?: InputType;
+  value?: string | number;
+  placeholder?: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
+  disabled?: boolean;
+  readonly?: boolean;
+  autocomplete?: string;
+  inputmode?: 'text' | 'email' | 'tel' | 'numeric' | 'decimal' | 'search' | 'url';
+  pattern?: string;
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+  minlength?: number;
+  maxlength?: number;
+  class?: string;
+  labelClass?: string;
+}
+
+const {
+  id,
+  label,
+  name,
+  type = 'text',
+  value,
+  placeholder,
+  hint,
+  error,
+  required = false,
+  disabled = false,
+  readonly = false,
+  autocomplete,
+  inputmode,
+  pattern,
+  min,
+  max,
+  step,
+  minlength,
+  maxlength,
+  class: className,
+  labelClass,
+} = Astro.props;
+
+const describedBy = [hint && !error ? `${id}-hint` : null, error ? `${id}-error` : null]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<div class={cn(className)}>
+  <label for={id} class={cn('field-label', labelClass)}>
+    {label}
+    {required && (
+      <span class="text-error" aria-hidden="true">
+        {' '}
+        *
+      </span>
+    )}
+  </label>
+  <input
+    id={id}
+    name={name ?? id}
+    type={type}
+    value={value}
+    placeholder={placeholder}
+    required={required}
+    disabled={disabled}
+    readonly={readonly}
+    autocomplete={autocomplete}
+    inputmode={inputmode}
+    pattern={pattern}
+    min={min}
+    max={max}
+    step={step}
+    minlength={minlength}
+    maxlength={maxlength}
+    class="field-input"
+    aria-invalid={error ? 'true' : undefined}
+    aria-describedby={describedBy || undefined}
+  />
+  {hint && !error && (
+    <p id={`${id}-hint`} class="field-hint">
+      {hint}
+    </p>
+  )}
+  {error && (
+    <p id={`${id}-error`} class="field-error">
+      {error}
+    </p>
+  )}
+</div>

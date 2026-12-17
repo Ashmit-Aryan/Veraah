@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160" fill="none" role="img" aria-label="A ribbon-tied wishlist heart">
+  <ellipse cx="100" cy="138" rx="58" ry="7" fill="#D8C2CA" fill-opacity=".55"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 128 C86 114 48 92 48 64 C48 44 74 36 100 58 C126 36 152 44 152 64 C152 92 114 114 100 128 Z" fill="#FCF8F1" stroke="#6E1B2B"/>
+  <path d="M100 58 C95 52 84 54 84 64 C84 72 94 78 100 84 C106 78 116 72 116 64 C116 54 105 52 100 58 Z" fill="#B9AACB" fill-opacity=".55" stroke="#6E1B2B" stroke-width="1.4" transform="translate(-12 -6) scale(1.12)"/>
+  <path d="M58 40 C54 32 58 24 66 26" stroke="#C4A672" stroke-width="1.6"/>
+  <path d="M146 38 V48 M141 43 H151" stroke="#C4A672" stroke-width="1.6"/>
+  <circle cx="44" cy="82" r="2.6" fill="#B9AACB"/><circle cx="160" cy="78" r="2.2" fill="#B9AACB"/>
+  </g>
+</svg>

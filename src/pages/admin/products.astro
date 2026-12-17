@@ -1,0 +1,28 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import Button from '@/components/ui/Button.astro';
+---
+
+<AdminLayout title="Admin · Products placeholder" active="products">
+  <header class="max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Catalogue</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Products</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Milestone (b) route stub. Product management arrives with the admin milestone.
+    </p>
+  </header>
+  <div class="mt-xl rounded-md border border-blush-mauve bg-ivory p-lg">
+    <span class="badge badge-soft">Admin deferred</span>
+    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
+      The admin product table, editors and bulk actions are not part of this milestone.
+    </p>
+    <div class="mt-lg flex flex-wrap gap-sm">
+      <Button href="/admin/" variant="secondary">
+        Back to dashboard shell
+      </Button>
+      <Button href="/" variant="primary">
+        View storefront
+      </Button>
+    </div>
+  </div>
+</AdminLayout>

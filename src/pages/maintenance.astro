@@ -1,0 +1,40 @@
+---
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+import NewsletterForm from '@/components/islands/NewsletterForm';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+---
+
+<FocusedLayout
+  title="We'll be back soon"
+  description="Veraah is briefly closed for scheduled maintenance. Leave your email and we will let you know when the atelier reopens."
+  backHref={null}
+  linkHome={false}
+  mainClass="bg-deep-oxblood"
+>
+  <section
+    class="container-page flex flex-col items-center py-2xl text-center lg:py-3xl"
+    data-surface="dark"
+  >
+    <img
+      src="/illustrations/wax-seal-rose.svg"
+      alt=""
+      width="120"
+      height="120"
+      aria-hidden="true"
+      class="h-24 w-24"
+    />
+    <Eyebrow tone="gold" class="mt-lg">
+      Scheduled maintenance
+    </Eyebrow>
+    <h1 class="mt-sm font-display text-display-mobile text-parchment sm:text-display">
+      We'll be back soon.
+    </h1>
+    <p class="mt-lg max-w-prose font-body text-body-lg text-blush-mauve">
+      The atelier is briefly closed while we tend to the storefront. Leave your email and we will
+      let you know the moment we reopen.
+    </p>
+    <div class="mt-xl w-full max-w-[26rem] text-left">
+      <NewsletterForm client:visible variant="footer" />
+    </div>
+  </section>
+</FocusedLayout>

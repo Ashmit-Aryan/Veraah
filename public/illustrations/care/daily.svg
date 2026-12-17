@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" fill="none" role="img" aria-label="Keep dry and moisturise cuticles">
+  <rect x="0.75" y="0.75" width="158.5" height="126.5" rx="4" fill="#FCF8F1" stroke="#D8C2CA" stroke-width="1.5"/>
+  <circle cx="80" cy="62" r="38" fill="#F6EEE2"/>
+  <circle cx="80" cy="62" r="46" stroke="#C4A672" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round"/>
+  <g stroke="#6E1B2B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 34 C90 50 98 60 98 72 A18 18 0 0 1 62 72 C62 60 70 50 80 34 Z" fill="#B9AACB" fill-opacity=".35" stroke="#6E1B2B"/>
+    <path d="M72 72 C72 78 76 82 82 83" stroke="#C4A672" stroke-width="1.6"/>
+    <path d="M112 48 C116 54 117 57 117 60 A5.5 5.5 0 0 1 106 60 C106 57 107 54 112 48 Z" fill="#B9AACB" fill-opacity=".6" stroke="#6E1B2B" stroke-width="1.4"/>
+    <path d="M44 58 C48 64 49 67 49 70 A5.5 5.5 0 0 1 38 70 C38 67 39 64 44 58 Z" fill="#B9AACB" fill-opacity=".6" stroke="#6E1B2B" stroke-width="1.4"/>
+    <path d="M120 79.6 V84.4 M117.6 82 H122.4" stroke="#6E1B2B" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+</svg>

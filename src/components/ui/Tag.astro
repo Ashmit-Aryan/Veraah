@@ -1,0 +1,29 @@
+---
+/**
+ * Product tag — New (Lavender Mist / Oxblood), Sale (Rose Wax / Ivory) or
+ * Bestseller (Blush Mauve / Oxblood).
+ */
+import { cn } from '@/lib/format';
+
+type Variant = 'new' | 'sale' | 'bestseller';
+
+interface Props {
+  variant: Variant;
+  label?: string;
+  class?: string;
+}
+
+const { variant, label, class: className } = Astro.props;
+const defaults: Record<Variant, string> = {
+  new: 'New',
+  sale: 'Sale',
+  bestseller: 'Bestseller',
+};
+const toneClass: Record<Variant, string> = {
+  new: 'badge-new',
+  sale: 'badge-sale',
+  bestseller: 'badge-soft',
+};
+---
+
+<span class={cn('badge', toneClass[variant], className)}>{label ?? defaults[variant]}</span>

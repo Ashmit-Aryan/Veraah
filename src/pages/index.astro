@@ -1,0 +1,78 @@
+---
+/**
+ * Temporary Home placeholder — milestone (a) content wrapped in the milestone
+ * (b) storefront shell. The real 12-section Home page is milestone (c).
+ */
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+---
+
+<StorefrontLayout
+  title="Veraah — Salon artistry, kept in a jewel box"
+  description="Milestone (b) storefront shell placeholder. The full 12-section Home page arrives in milestone (c)."
+>
+  <section class="container-page py-2xl lg:py-3xl">
+    <div class="grid items-center gap-xl lg:grid-cols-[1.1fr_0.9fr] lg:gap-2xl">
+      <div>
+        <Eyebrow>Milestone b · Layout shell + shared</Eyebrow>
+        <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
+          Salon artistry, sealed for keeps.
+        </h1>
+        <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+          The storefront shell is live: announcement bar, sticky navigation, mobile drawer, bag
+          drawer, toasts and the full Oxblood footer. This page remains a placeholder — the real
+          12-section Home arrives in milestone (c).
+        </p>
+        <div class="mt-xl flex flex-wrap gap-md">
+          <Button href="/shop/" variant="primary">
+            Explore the shop shell
+          </Button>
+          <Button href="/styleguide/" variant="secondary">
+            Open the styleguide
+          </Button>
+        </div>
+      </div>
+
+      <figure class="relative mx-auto w-full max-w-[26rem] rounded-md border border-champagne-gold/50 bg-ivory p-lg">
+        <img
+          src="/illustrations/wax-seal-rose.svg"
+          alt="Veraah rose wax seal in burgundy with a gold ring"
+          width="280"
+          height="280"
+          class="mx-auto w-44 sm:w-56 lg:w-64"
+        />
+        <figcaption class="mt-sm text-center font-body text-small text-charcoal-muted">
+          Rose wax seal — local placeholder art
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="bg-deep-oxblood text-parchment" data-surface="dark">
+    <div class="hairline-horizontal-gold" aria-hidden="true" />
+    <div class="container-page grid gap-lg py-2xl sm:grid-cols-3 lg:py-3xl">
+      <div>
+        <Eyebrow tone="gold">This milestone</Eyebrow>
+        <h2 class="mt-sm font-display text-h3-mobile text-parchment sm:text-h3">
+          Shell &amp; primitives
+        </h2>
+        <p class="mt-sm font-body text-small text-blush-mauve">
+          Announcement bar, navbar, mobile menu, cart drawer, toast host, footer and the shared UI
+          vocabulary.
+        </p>
+      </div>
+      <div>
+        <Eyebrow tone="gold">Up next</Eyebrow>
+        <h2 class="mt-sm font-display text-h3-mobile text-parchment sm:text-h3">Home</h2>
+        <p class="mt-sm font-body text-small text-blush-mauve">
+          Hero, collections, bestsellers, brand story, application strip, sizing teaser,
+          testimonials, Instagram grid and newsletter (milestone c).
+        </p>
+      </div>
+      <div class="flex items-end">
+        <p class="font-display text-title italic text-blush-mauve">Veraah Atelier</p>
+      </div>
+    </div>
+  </section>
+</StorefrontLayout>

@@ -1,0 +1,23 @@
+---
+/**
+ * Wide-tracked uppercase label above headings (Jost 12px, 0.3em tracking).
+ */
+import { cn } from '@/lib/format';
+
+interface Props {
+  tone?: 'burgundy' | 'gold' | 'muted';
+  as?: 'p' | 'span' | 'div';
+  class?: string;
+}
+
+const { tone = 'burgundy', as: Tag = 'p', class: className } = Astro.props;
+const toneClass = {
+  burgundy: 'text-burgundy',
+  gold: 'text-champagne-gold',
+  muted: 'text-charcoal-muted',
+}[tone];
+---
+
+<Tag class={cn('font-body text-eyebrow uppercase tracking-eyebrow', toneClass, className)}>
+  <slot />
+</Tag>

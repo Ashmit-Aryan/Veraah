@@ -1,0 +1,29 @@
+---
+/**
+ * Recurring rose wax-seal mark (local SVG). Decorative by default.
+ */
+import { cn } from '@/lib/format';
+
+interface Props {
+  class?: string;
+  alt?: string;
+  decorative?: boolean;
+}
+
+const {
+  class: className,
+  alt = 'Veraah rose wax seal with a gold ring',
+  decorative = true,
+} = Astro.props;
+---
+
+<img
+  src="/illustrations/wax-seal-rose.svg"
+  alt={decorative ? '' : alt}
+  width="120"
+  height="120"
+  loading="lazy"
+  decoding="async"
+  aria-hidden={decorative ? 'true' : undefined}
+  class={cn(!className && 'h-20 w-20', 'select-none', className)}
+/>
