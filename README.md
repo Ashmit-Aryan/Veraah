@@ -37,6 +37,12 @@ Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser)
 - Orders are priced from the catalog, not from the saved bag: a changed price asks the shopper to review the new total, and sold-out lines are refused. The confirmation page shows an order for one hour, and dates use India time.
 - Not built yet: gift-card and bundle lines (only variant lines can be added today), order history and tracking (milestone f/h), real "Sign in" on checkout.
 
+Milestone (f) part 2 adds the contact form and the FAQ:
+
+- **`/contact/`**: `ContactForm` checks name, email, an optional order number (`VRH-2048` form) and a message, with an error beside each field, focus on the first mistake, and a "Note received" card. It is a mock: nothing is sent or stored (`submitContactForm`). Side panel: support email, Instagram and quick links.
+- **`/faq/`**: `FaqExplorer` with search, five category chips (Sizing, Application, Shipping, Returns, Care) and native accordions. Category and search live in the URL (`/faq/?category=returns`), so a filtered view can be shared. Questions are in `src/lib/faq.ts`; fees, times and windows are written from the store config and a test checks them. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift.)
+- **Draft copy to confirm:** all 20 answers, and the contact page wording.
+
 Milestone (d) adds the catalogue pages:
 
 - **`/shop/`** (+ `?category=tools`) uses the `CatalogExplorer` island: shape, length, colour, finish and price filters, sort, load more, a sticky desktop filter rail and a mobile bottom sheet. Filters, sort and category live in the URL query so reload and shared links restore them. Filtering is pure (`src/lib/catalog-filter.ts`) and tested.

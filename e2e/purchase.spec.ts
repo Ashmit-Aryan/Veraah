@@ -285,3 +285,76 @@ test('"Reset demo orders" in the footer forgets orders really placed on this dev
   await placeOrder();
   await expect(page.getByText('Order #VRH-2049')).toBeVisible();
 });
+
+test.describe('FAQ and contact', () => {
+  test('the FAQ opens on a category from the link, searches, and clears', async ({ page }) => {
+    await open(page, '/faq/?category=returns');
+    await expect(page.getByRole('button', { name: 'Returns', pressed: true })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('4 questions');
+    await expect(page.getByText('Can I return a set?')).toBeVisible();
+    await expect(page.getByText('How do I find my size?')).toHaveCount(0);
+    expect(await noSidewaysScroll(page)).toBe(true);
+
+    await page.getByRole('button', { name: 'Care' }).click();
+    await expect(page).toHaveURL(/category=care/);
+    await expect(page.getByText('How should I store my set?')).toBeVisible();
+
+    await page.getByRole('button', { name: 'All' }).click();
+    await page.getByLabel('Search the FAQ').fill('refund');
+    await expect(page).toHaveURL(/q=refund/);
+    await expect(page.getByText('When will I get my refund?')).toBeVisible();
+
+    await page.getByLabel('Search the FAQ').fill('zzzz');
+    await expect(page.getByRole('heading', { name: 'No questions match that' })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('status')).toContainText('20 questions');
+    await expect(page).not.toHaveURL(/q=|category=/);
+  });
+
+  test('a FAQ answer opens and reads, and the search survives a reload', async ({ page }) => {
+    await open(page, '/faq/?q=glue');
+    await expect(page.getByLabel('Search the FAQ')).toHaveValue('glue');
+    await page.getByText('Should I use adhesive tabs or glue?').click();
+    await expect(page.getByText('Brush-on glue lasts 7 to 14 days')).toBeVisible();
+  });
+
+  test('the contact form explains each mistake, then confirms the note', async ({ page }) => {
+    await open(page, '/contact/');
+    await page.getByRole('button', { name: 'Send note' }).click();
+    await expect(page.getByText('Enter your full name')).toBeVisible();
+    await expect(page.getByText('Enter a valid email address')).toBeVisible();
+    await expect(page.getByLabel('Full name')).toBeFocused();
+    expect(await noSidewaysScroll(page)).toBe(true);
+    // The links in this sentence are separated from the words around them by spaces.
+    await expect(page.getByText('Prefer email?').locator('..')).toContainText(
+      'Write to care@veraah.in or message us on Instagram at @veraahh.',
+    );
+
+    await page.getByLabel('Full name').fill('Ananya Mehta');
+    await page.getByLabel('Email').fill('ananya@example.com');
+    await page.getByLabel(/Order number/).fill('12');
+    await page.getByLabel('Message').fill('Where is my order please?');
+    await page.getByRole('button', { name: 'Send note' }).click();
+    await expect(page.getByText('Order numbers look like VRH-2048')).toBeVisible();
+
+    await page.getByLabel(/Order number/).fill('VRH-2048');
+    await page.getByRole('button', { name: 'Send note' }).click();
+    await expect(page.getByRole('status')).toContainText('Note received');
+    await expect(page.getByRole('status')).toContainText('ananya@example.com');
+  });
+
+  test('every internal link on the FAQ and contact pages resolves', async ({ page }) => {
+    for (const url of ['/faq/', '/contact/']) {
+      await open(page, url);
+      const hrefs = await page
+        .locator('a[href^="/"]:not([href^="//"])')
+        .evaluateAll((links) => [
+          ...new Set(links.map((a) => (a as HTMLAnchorElement).getAttribute('href')!)),
+        ]);
+      for (const href of hrefs) {
+        const response = await page.request.get(href.split('#')[0] || '/');
+        expect(response.status(), `${url} links to ${href}`).toBeLessThan(400);
+      }
+    }
+  });
+});
