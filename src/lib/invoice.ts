@@ -1,0 +1,68 @@
+/**
+ * A downloadable invoice for an order, as a small standalone HTML file. Names and addresses are
+ * typed by shoppers, so every value is escaped before it goes into the markup.
+ */
+import { formatDate, formatINR } from '@/lib/format';
+import type { Order } from '@/lib/schemas';
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function invoiceFileName(order: Order): string {
+  return `Veraah-invoice-${order.invoiceNumber ?? order.id}.html`;
+}
+
+export function buildInvoiceHtml(order: Order): string {
+  const e = escapeHtml;
+  const a = order.shippingAddress;
+  const rows = order.items
+    .map(
+      (item) =>
+        `<tr><td>${e(item.name)}${item.optionsLabel ? `<br><small>${e(item.optionsLabel)}</small>` : ''}</td><td class="n">${item.qty}</td><td class="n">${e(formatINR(item.unitPrice))}</td><td class="n">${e(formatINR(item.unitPrice * item.qty))}</td></tr>`,
+    )
+    .join('');
+  const line = (label: string, amount: number) =>
+    amount > 0
+      ? `<tr><td colspan="3">${e(label)}</td><td class="n">${e(formatINR(amount))}</td></tr>`
+      : '';
+
+  return `<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<title>Invoice ${e(order.invoiceNumber ?? order.id)}</title>
+<style>
+body{font-family:Georgia,serif;max-width:42rem;margin:2rem auto;padding:0 1rem}
+h1{font-weight:500}table{width:100%;border-collapse:collapse;margin-top:1rem}
+td,th{padding:.4rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);text-align:left}.n{text-align:right}
+small{color:GrayText}
+</style>
+</head>
+<body>
+<h1>Veraah Atelier</h1>
+<p><strong>Invoice ${e(order.invoiceNumber ?? order.id)}</strong><br>
+Order ${e(order.id)} · ${e(formatDate(order.createdAt))}<br>
+Paid with ${e(order.paymentLabel)}</p>
+<p><strong>Delivered to</strong><br>
+${e(a.firstName)} ${e(a.lastName)}<br>${e(a.street)}<br>${e(a.city)}, ${e(a.state)} ${e(a.pin)}</p>
+<table>
+<thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead>
+<tbody>${rows}</tbody>
+<tfoot>
+${line('Subtotal', order.subtotal)}
+${order.discount > 0 ? `<tr><td colspan="3">Discount${order.promoCode ? ` (${e(order.promoCode)})` : ''}</td><td class="n">−${e(formatINR(order.discount))}</td></tr>` : ''}
+${line('Shipping', order.shipping)}
+${line('Cash on Delivery fee', order.codFee)}
+<tr><th colspan="3">Total (GST included)</th><th class="n">${e(formatINR(order.total))}</th></tr>
+</tfoot>
+</table>
+</body>
+</html>
+`;
+}

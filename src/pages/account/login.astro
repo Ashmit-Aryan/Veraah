@@ -1,30 +1,15 @@
 ---
+import AuthForms from '@/components/islands/AuthForms';
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
-import Eyebrow from '@/components/ui/Eyebrow.astro';
-import Button from '@/components/ui/Button.astro';
 ---
 
 <FocusedLayout
   title="Sign in"
-  description="Sign in or create your Veraah account. The account forms arrive in milestone (f)."
+  description="Sign in or create your Veraah account to see your orders."
   backHref="/"
   backLabel="Back to store"
 >
-  <section class="container-page py-2xl lg:py-3xl">
-    <div class="mx-auto max-w-[28rem] rounded-md border border-blush-mauve bg-ivory p-lg text-center">
-      <Eyebrow>Account</Eyebrow>
-      <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Welcome back.</h1>
-      <p class="mt-sm font-body text-body text-charcoal-muted">
-        Sign in, create an account and reset your password forms arrive in milestone (f).
-      </p>
-      <div class="mt-lg flex flex-wrap justify-center gap-sm">
-        <Button href="/account/" variant="primary">
-          Account stub
-        </Button>
-        <Button href="/" variant="secondary">
-          Back to store
-        </Button>
-      </div>
-    </div>
+  <section class="container-page py-xl lg:py-2xl">
+    <AuthForms client:load />
   </section>
 </FocusedLayout>

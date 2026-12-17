@@ -37,6 +37,12 @@ Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser)
 - Orders are priced from the catalog, not from the saved bag: a changed price asks the shopper to review the new total, and sold-out lines are refused. The confirmation page shows an order for one hour, and dates use India time.
 - Not built yet: gift-card and bundle lines (only variant lines can be added today), order history and tracking (milestone f/h), real "Sign in" on checkout.
 
+Milestone (f) part 3 adds the account pages (mock sign-in, nothing leaves the browser):
+
+- `/account/login/` signs in, creates an account or resets a password (`?mode=signin|signup|reset`). Any valid email with a password of 8+ characters works and no password is stored. After signing in you go to `?redirect=` when it is a plain path on this site (`src/lib/redirect.ts` rejects `//host`, `https://…`, `javascript:` and the sign-in page itself), otherwise `/account/`.
+- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed with the signed-in email, with delivery address, payment, progress, a downloadable invoice (an HTML file built in the browser, with every typed value escaped), Reorder (current prices and stock) and a return link.
+- Saved sizes, address book and the return form (`/account/saved/`, `/account/returns/`) arrive with milestone (h); until then "Request a return" goes to the contact form.
+
 Milestone (d) adds the catalogue pages:
 
 - **`/shop/`** (+ `?category=tools`) uses the `CatalogExplorer` island: shape, length, colour, finish and price filters, sort, load more, a sticky desktop filter rail and a mobile bottom sheet. Filters, sort and category live in the URL query so reload and shared links restore them. Filtering is pure (`src/lib/catalog-filter.ts`) and tested.
