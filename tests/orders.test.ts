@@ -118,6 +118,36 @@ describe('createOrder', () => {
     expect(ok.subtotal).toBe(1299);
   });
 
+  it('does not let two orders placed at the same time both take the last units', async () => {
+    // Velvet Oxblood has 12 of this variant: two orders of 10 started together cannot both fit.
+    const ten = input({ items: [{ ...item, qty: 10 }] });
+    const results = await Promise.allSettled([createOrder(ten, fast), createOrder(ten, fast)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason).toBeInstanceOf(OrderItemError);
+    expect(rejected.reason.message).toMatch(/Only 2 left/);
+    expect(await getOrders()).toHaveLength(1);
+  });
+
+  it('counts units already sold, then sells out', async () => {
+    await createOrder(input({ items: [{ ...item, qty: 10 }] }), fast);
+    await expect(createOrder(input({ items: [{ ...item, qty: 3 }] }), fast)).rejects.toThrow(
+      /Only 2 left/,
+    );
+    await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast); // exactly what is left
+    await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+  });
+
+  it('adds up the same variant when it appears on two lines of one order', async () => {
+    const twoLines = input({
+      items: [
+        { ...item, qty: 7 },
+        { ...item, key: `${item.key}:again`, qty: 7 },
+      ],
+    });
+    await expect(createOrder(twoLines, fast)).rejects.toThrow(/Only 12 left/);
+  });
+
   it('refuses sold-out, unknown and not-yet-orderable items', async () => {
     const soldOut = { ...item, variantId: 'set-velvet-oxblood:coffin:long:XS' };
     await expect(createOrder(input({ items: [soldOut] }), fast)).rejects.toThrow(/sold out/);

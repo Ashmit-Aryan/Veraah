@@ -59,7 +59,8 @@ export class PriceChangedError extends OrderItemError {
 
 /**
  * The bag is stored in the browser, so its prices can be stale or edited. Prices
- * and stock are always taken from the catalog (the future server's job).
+ * and stock are always taken from the catalog (the future server's job). Stock is
+ * only read here; `reserveStock` enforces it when the order is saved.
  */
 async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
   return Promise.all(
@@ -74,11 +75,6 @@ async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
       const product = item.productSlug ? await getProduct(item.productSlug) : null;
       const variant = product?.variants.find((v) => v.id === item.variantId);
       if (!variant) throw new OrderItemError(`${label} is no longer available.`);
-      if (variant.stock < item.qty) {
-        throw new OrderItemError(
-          variant.stock === 0 ? `${label} is sold out.` : `Only ${variant.stock} left of ${label}.`,
-        );
-      }
       return {
         ...item,
         unitPrice: variant.price,
@@ -87,6 +83,33 @@ async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
       };
     }),
   );
+}
+
+/**
+ * Refuse lines that exceed what is left: catalog stock minus units already sold in saved
+ * orders. This runs in the same synchronous step that reads and writes the order list (no
+ * `await` between them), so two orders placed at the same moment cannot both take the last unit.
+ */
+function reserveStock(items: CartItem[], savedOrders: Order[]): void {
+  const sold = new Map<string, number>();
+  for (const order of savedOrders) {
+    for (const { variantId, qty } of order.items) {
+      if (variantId) sold.set(variantId, (sold.get(variantId) ?? 0) + qty);
+    }
+  }
+  const wanted = new Map<string, number>(); // the same variant may appear on two lines
+  for (const item of items) {
+    if (!item.variantId || item.stock === undefined) continue;
+    const total = (wanted.get(item.variantId) ?? 0) + item.qty;
+    wanted.set(item.variantId, total);
+    const left = item.stock - (sold.get(item.variantId) ?? 0);
+    if (total > left) {
+      const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
+      throw new OrderItemError(
+        left <= 0 ? `${label} is sold out.` : `Only ${left} left of ${label}.`,
+      );
+    }
+  }
 }
 
 export interface CreateOrderOptions {
@@ -125,9 +148,6 @@ export async function createOrder(
     throw new PaymentFailedError();
   }
 
-  // Checked as late as possible, right before saving, so the gap between check and save is tiny.
-  // shortcut: stock is checked, not reserved. Nothing lowers stock in this mock, and two
-  // overlapping orders for the last unit would both pass. A real backend must reserve atomically.
   const items = await priceFromCatalog(input.items);
   const changes = items.flatMap((item, i) => {
     const before = input.items[i];
@@ -155,7 +175,11 @@ export async function createOrder(
     paymentMethod: input.paymentMethod,
   });
 
+  // From here to `writeJson` nothing awaits, so the stock check and the save are one step.
+  // shortcut: stock left = catalog stock minus units in this browser's saved orders. Another
+  // browser or device can't see them; a real backend must reserve against shared stock.
   const db = readDb();
+  reserveStock(items, db.orders);
   const lastNumber = db.orders.reduce((max, o) => Math.max(max, Number(o.id.slice(4))), 0);
   const number = Math.max(FIRST_ORDER_NUMBER, lastNumber + 1);
   const created = now.toISOString();
