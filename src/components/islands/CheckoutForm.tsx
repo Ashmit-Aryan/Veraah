@@ -7,12 +7,19 @@
 import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
-import { PaymentFailedError, calculateTotals, createOrder, validateDiscount } from '@/lib/api';
+import {
+  OrderItemError,
+  PaymentFailedError,
+  PriceChangedError,
+  calculateTotals,
+  createOrder,
+  validateDiscount,
+} from '@/lib/api';
 import { policies } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 import { INDIAN_STATES } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
-import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
+import { cartStore, clearCart, removePromo, replaceItems, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
 import { useHydrated } from './useHydrated';
 
@@ -170,8 +177,9 @@ export default function CheckoutForm() {
       clearCart();
       window.location.assign('/order-confirmation/');
     } catch (error) {
+      if (error instanceof PriceChangedError) replaceItems(error.items);
       setFailure(
-        error instanceof PaymentFailedError
+        error instanceof PaymentFailedError || error instanceof OrderItemError
           ? error.message
           : 'Something went wrong placing your order. Please try again.',
       );

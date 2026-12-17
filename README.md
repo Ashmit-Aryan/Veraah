@@ -34,6 +34,7 @@ Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser)
 - **`/checkout/`** (focused layout): contact, address, standard/express shipping, UPI / card / wallet / COD, inline validation, processing state, failed payment with Retry (card ending **0002** is declined), collapsible mobile summary and sticky Place order bar. Card number, expiry and CVC live only in component state and are never stored; only the last four digits reach the order.
 - **`/order-confirmation/`**: reads the last order from storage; a direct visit shows an empty fallback.
 - **Rules in one place:** `src/lib/pricing.ts` (pure, tested) covers promo codes (`VERAAH10`, `VELVET250`, paused `BRIDAL20`; data in `src/data/discounts.ts`), shipping (₹79 under ₹1,499, free above, express ₹149, gift cards ship free), the ₹50 COD fee and totals. `createOrder` (`src/lib/api/orders.ts`) recomputes totals from the items, numbers orders from VRH-2049 and saves them to `veraah:mock-db:v1`.
+- Orders are priced from the catalog, not from the saved bag: a changed price asks the shopper to review the new total, and sold-out lines are refused. The confirmation page shows an order for one hour, and dates use India time.
 - Not built yet: gift-card and bundle lines (only variant lines can be added today), order history and tracking (milestone f/h), real "Sign in" on checkout.
 
 Milestone (d) adds the catalogue pages:

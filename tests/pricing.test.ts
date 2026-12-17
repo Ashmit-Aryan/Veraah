@@ -100,6 +100,14 @@ describe('delivery', () => {
     );
   });
 
+  it('counts business days on the India calendar', () => {
+    // Ordered 01:00 Mon 14 Dec in India → dispatch Wed 16 Dec → +3..5 business days = Mon 21 .. Wed 23 Dec.
+    // Counted on the UTC calendar (Sun 13 Dec evening) it would wrongly be 18 .. 22 Dec.
+    expect(deliveryWindowLabel(new Date('2026-12-13T19:30:00Z'), 'standard')).toBe(
+      '21 Dec 2026 – 23 Dec 2026',
+    );
+  });
+
   it('builds a delivery window after the 48 h dispatch', () => {
     // Order Mon 14 Dec → dispatch Wed 16 Dec → +3..5 business days = Mon 21 .. Wed 23 Dec
     expect(deliveryWindowLabel(new Date('2026-12-14T09:00:00Z'), 'standard')).toBe(

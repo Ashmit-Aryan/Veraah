@@ -113,6 +113,11 @@ export function removeItem(key: string): void {
   });
 }
 
+/** Swap in re-priced lines (same keys) after the catalog changed. */
+export function replaceItems(items: CartItem[]): void {
+  cartStore.set({ ...cartStore.get(), items, updatedAt: new Date().toISOString() });
+}
+
 /** Remember a promo code the user applied; the discount itself is always recomputed from the items. */
 export function setPromo(code: string, label: string): void {
   cartStore.set({ ...cartStore.get(), promoCode: code, discountLabel: label });

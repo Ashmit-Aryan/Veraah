@@ -1,14 +1,22 @@
 /** OrderConfirmation — reads the order stored by checkout; direct visits get an empty fallback. */
+import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Product } from '@/lib/schemas';
-import { lastOrderStore } from '@/stores/orders';
+import { isRecentOrder, lastOrderStore } from '@/stores/orders';
 import ProductCard from './ProductCard';
 import { useHydrated } from './useHydrated';
 
 export default function OrderConfirmation({ suggestions }: { suggestions: Product[] }) {
   const hydrated = useHydrated();
-  const order = useStore(lastOrderStore);
+  const stored = useStore(lastOrderStore);
+  const [now] = useState(Date.now);
+  const order = isRecentOrder(stored, now) ? stored : null;
+
+  // Forget an order that is too old to show, so its name and address don't linger in the browser.
+  useEffect(() => {
+    if (hydrated && stored && !order) lastOrderStore.set(null);
+  }, [hydrated, stored, order]);
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
 
