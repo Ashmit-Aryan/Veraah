@@ -36,7 +36,10 @@ describe('toIsoDate', () => {
     expect(toIsoDate(new Date('2027-03-04T00:00:00Z'))).toBe('2027-03-04');
     expect(toIsoDate('2026-12-15T20:00:00Z')).toBe('2026-12-16'); // already the 16th in India
     expect(toIsoDate('2026-12-15T23:00')).toBe('2026-12-15'); // no zone: India time on any machine
+    expect(toIsoDate('2026-12-15 23:00')).toBe('2026-12-15'); // a space instead of T
+    expect(toIsoDate('2026-12-15T23:00:00.500')).toBe('2026-12-15');
     expect(toIsoDate('2026-12-15T23:00:00Z')).toBe('2026-12-16');
+    expect(toIsoDate('2026-12-15T23:00:00+05:30')).toBe('2026-12-15'); // an offset keeps its meaning
     expect(toIsoDate('invalid')).toBe('');
   });
 });
