@@ -13,7 +13,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-  timeZone: 'UTC',
+  timeZone: 'Asia/Kolkata', // the shop's time zone, so a night order shows the right day
 });
 
 /** Format whole rupees in Indian digit grouping: 1299 → "₹1,299". */
@@ -22,18 +22,36 @@ export function formatINR(amount: number): string {
   return inrFormatter.format(Math.round(amount));
 }
 
-/** Format an ISO date (`2026-12-15`) or Date as "15 Dec 2026" (UTC to avoid off-by-one). */
+/** Format an ISO date (`2026-12-15`) or Date as "15 Dec 2026", in the shop's India time zone. */
 export function formatDate(value: string | Date): string {
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '';
   return dateFormatter.format(date);
 }
 
-/** Build an ISO date (YYYY-MM-DD) from a Date or ISO string; useful for datetime-local defaults. */
+// "en-CA" prints dates as YYYY-MM-DD.
+const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+
+// A time with no zone ("2026-12-15T23:00", as a datetime-local input gives, or "2026-12-15 23:00")
+// would be read in the machine's own zone; read it as India time instead so every machine agrees.
+const NO_TIME_ZONE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Build an ISO date (YYYY-MM-DD) in India time, matching `formatDate`. A string with a time but
+ * no zone is read as India time; strings with Z or an offset keep their meaning.
+ */
 export function toIsoDate(value: string | Date = new Date()): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date =
+    typeof value === 'string'
+      ? new Date(NO_TIME_ZONE.test(value) ? `${value.replace(' ', 'T')}+05:30` : value)
+      : value;
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+  return isoDateFormatter.format(date);
 }
 
 /** Rough reading time from Markdown/plain text, at 200 words per minute (minimum 1). */

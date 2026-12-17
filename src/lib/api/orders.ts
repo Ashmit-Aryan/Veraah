@@ -8,8 +8,15 @@
  */
 import { z } from 'zod';
 import { calculateTotals, deliveryWindowLabel } from '@/lib/pricing';
-import { checkoutInputSchema, orderSchema, type CheckoutInput, type Order } from '@/lib/schemas';
+import {
+  checkoutInputSchema,
+  orderSchema,
+  type CartItem,
+  type CheckoutInput,
+  type Order,
+} from '@/lib/schemas';
 import { STORAGE_KEYS, readJson, writeJson } from '@/lib/storage';
+import { getProduct } from './catalog';
 
 const mockDbSchema = z.object({ orders: z.array(orderSchema) });
 const emptyDb: z.infer<typeof mockDbSchema> = { orders: [] };
@@ -22,6 +29,86 @@ export class PaymentFailedError extends Error {
   constructor() {
     super('Your card was declined. Please try another card or payment method.');
     this.name = 'PaymentFailedError';
+  }
+}
+
+/** An item can't be ordered (gone, sold out, or not orderable yet). */
+export class OrderItemError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OrderItemError';
+  }
+}
+
+export interface PriceChange {
+  label: string;
+  from: number;
+  to: number;
+}
+
+/** Catalog prices differ from the bag; `items` is the re-priced bag and `changes` is never empty. */
+export class PriceChangedError extends OrderItemError {
+  constructor(
+    public readonly items: CartItem[],
+    public readonly changes: PriceChange[],
+  ) {
+    super('Some prices in your bag have changed. We’ve updated them, so please review your total.');
+    this.name = 'PriceChangedError';
+  }
+}
+
+/**
+ * The bag is stored in the browser, so its prices can be stale or edited. Prices
+ * and stock are always taken from the catalog (the future server's job). Stock is
+ * only read here; `reserveStock` enforces it when the order is saved.
+ */
+async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
+      if (item.kind === 'gift-card') {
+        if (!item.giftCard) throw new OrderItemError(`${item.name} is missing its details.`);
+        return { ...item, unitPrice: item.giftCard.amount };
+      }
+      if (item.kind === 'bundle') throw new OrderItemError(`${item.name} can’t be ordered yet.`);
+
+      const product = item.productSlug ? await getProduct(item.productSlug) : null;
+      const variant = product?.variants.find((v) => v.id === item.variantId);
+      if (!variant) throw new OrderItemError(`${label} is no longer available.`);
+      return {
+        ...item,
+        unitPrice: variant.price,
+        compareAtPrice: variant.compareAtPrice,
+        stock: variant.stock,
+      };
+    }),
+  );
+}
+
+/**
+ * Refuse lines that exceed what is left: catalog stock minus units already sold in saved
+ * orders. This runs in the same synchronous step that reads and writes the order list (no
+ * `await` between them), so two orders placed at the same moment cannot both take the last unit.
+ */
+function reserveStock(items: CartItem[], savedOrders: Order[]): void {
+  const sold = new Map<string, number>();
+  for (const order of savedOrders) {
+    for (const { variantId, qty } of order.items) {
+      if (variantId) sold.set(variantId, (sold.get(variantId) ?? 0) + qty);
+    }
+  }
+  const wanted = new Map<string, number>(); // the same variant may appear on two lines
+  for (const item of items) {
+    if (!item.variantId || item.stock === undefined) continue;
+    const total = (wanted.get(item.variantId) ?? 0) + item.qty;
+    wanted.set(item.variantId, total);
+    const left = item.stock - (sold.get(item.variantId) ?? 0);
+    if (total > left) {
+      const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
+      throw new OrderItemError(
+        left <= 0 ? `${label} is sold out.` : `Only ${left} left of ${label}.`,
+      );
+    }
   }
 }
 
@@ -61,14 +148,35 @@ export async function createOrder(
     throw new PaymentFailedError();
   }
 
+  const items = await priceFromCatalog(input.items);
+  const changes = items.flatMap((item, i) => {
+    const before = input.items[i];
+    return before && item.unitPrice !== before.unitPrice
+      ? [
+          {
+            label: [item.name, item.optionsLabel].filter(Boolean).join(' · '),
+            from: before.unitPrice,
+            to: item.unitPrice,
+          },
+        ]
+      : [];
+  });
+  // Only a change to what the shopper pays needs their review. A changed crossed-out "was" price
+  // doesn't alter the total, so the order goes ahead with the catalog's current value.
+  if (changes.length > 0) throw new PriceChangedError(items, changes);
+
   const totals = calculateTotals({
-    items: input.items,
+    items,
     promoCode: input.promoCode,
     shippingMethod: input.shippingMethod,
     paymentMethod: input.paymentMethod,
   });
 
+  // From here to `writeJson` nothing awaits, so the stock check and the save are one step.
+  // shortcut: stock left = catalog stock minus units in this browser's saved orders. Another
+  // browser or device can't see them; a real backend must reserve against shared stock.
   const db = readDb();
+  reserveStock(items, db.orders);
   const lastNumber = db.orders.reduce((max, o) => Math.max(max, Number(o.id.slice(4))), 0);
   const number = Math.max(FIRST_ORDER_NUMBER, lastNumber + 1);
   const created = now.toISOString();
@@ -87,7 +195,7 @@ export async function createOrder(
     },
     shippingAddress: input.shippingAddress,
     shippingMethod: input.shippingMethod,
-    items: input.items,
+    items,
     subtotal: totals.subtotal,
     discount: totals.discount,
     shipping: totals.shipping,

@@ -156,6 +156,59 @@ test('clearing the search box leaves no empty ?q= in the URL', async ({ page }) 
   await expect(page).toHaveURL(/\/search\/$/);
 });
 
+test('a stale bag price is corrected at checkout instead of being charged silently', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await page.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem('veraah:cart:v1')!);
+    cart.items[0].unitPrice = 1; // as if the price had changed since it was added
+    localStorage.setItem('veraah:cart:v1', JSON.stringify(cart));
+  });
+  await open(page, '/checkout/');
+  await fillAddress(page);
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'prices in your bag have changed' }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/checkout\/$/);
+  await expect(page.getByRole('alert')).toContainText(
+    'Velvet Oxblood · Almond · Medium · Size XS: ₹1 → ₹1,299',
+  );
+  // The shopper is told prices changed, not the generic failure text.
+  await expect(page.getByRole('alert')).not.toContainText('Something went wrong');
+  await expect(
+    page.getByRole('button', { name: 'Accept new prices and place order' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /place order — ₹1,378/i })).toBeVisible(); // real price
+});
+
+test('the confirmation page forgets an order after an hour', async ({ page }) => {
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  await fillAddress(page);
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/order-confirmation\/$/);
+
+  await page.evaluate(() => {
+    const order = JSON.parse(localStorage.getItem('veraah:last-order:v1')!);
+    order.createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    localStorage.setItem('veraah:last-order:v1', JSON.stringify(order));
+  });
+  await open(page, '/order-confirmation/');
+  await expect(page.getByRole('heading', { name: 'No recent order' })).toBeVisible();
+  await expect(page.getByText('Ananya')).toHaveCount(0);
+  const stored = await page.evaluate(() => localStorage.getItem('veraah:last-order:v1'));
+  expect(JSON.parse(stored ?? 'null')).toBeNull(); // removed, or stored as null
+});
+
 test('the PIN result stays when a non-digit is typed, and a pasted +91 number keeps its digits', async ({
   page,
 }) => {
@@ -174,4 +227,25 @@ test('the PIN result stays when a non-digit is typed, and a pasted +91 number ke
   await open(page, '/checkout/');
   await page.getByLabel('Mobile number').fill('+91 98765 43210');
   await expect(page.getByLabel('Mobile number')).toHaveValue('9876543210');
+});
+
+test('a sold-out line offers "Review your bag" instead of a Retry that cannot work', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await page.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem('veraah:cart:v1')!);
+    cart.items[0].variantId = 'set-velvet-oxblood:coffin:long:XS'; // a variant that is sold out
+    localStorage.setItem('veraah:cart:v1', JSON.stringify(cart));
+  });
+  await open(page, '/checkout/');
+  await fillAddress(page);
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+
+  await expect(page.getByRole('alert').filter({ hasText: 'sold out' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Review your bag' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry payment' })).toHaveCount(0);
 });

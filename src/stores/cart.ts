@@ -117,6 +117,15 @@ export function removeItem(key: string): void {
   });
 }
 
+/** Swap in re-priced lines (same keys) after the catalog changed, trimming quantities to the new stock. */
+export function replaceItems(items: CartItem[]): void {
+  const trimmed = items.map((item) => ({
+    ...item,
+    qty: clampQty(item.qty, Math.max(1, maxQty(item))),
+  }));
+  cartStore.set({ ...cartStore.get(), items: trimmed, updatedAt: new Date().toISOString() });
+}
+
 /** Remember a promo code the user applied; the discount itself is always recomputed from the items. */
 export function setPromo(code: string, label: string): void {
   cartStore.set({ ...cartStore.get(), promoCode: code, discountLabel: label });

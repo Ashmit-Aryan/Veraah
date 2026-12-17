@@ -18,9 +18,10 @@ describe('formatINR', () => {
 });
 
 describe('formatDate', () => {
-  it('formats ISO dates in UTC so late-evening times do not shift a day', () => {
+  it('formats dates in India time, so a night order shows the right day', () => {
     expect(formatDate('2026-12-15')).toBe('15 Dec 2026');
-    expect(formatDate('2026-01-01T23:59:59Z')).toBe('1 Jan 2026');
+    expect(formatDate('2026-12-13T19:30:00Z')).toBe('14 Dec 2026'); // 01:00 on the 14th in India
+    expect(formatDate('2026-01-01T23:59:59Z')).toBe('2 Jan 2026');
   });
 
   it('accepts Date objects and returns an empty string for invalid input', () => {
@@ -33,6 +34,12 @@ describe('toIsoDate', () => {
   it('returns YYYY-MM-DD', () => {
     expect(toIsoDate('2026-12-16T10:20:30Z')).toBe('2026-12-16');
     expect(toIsoDate(new Date('2027-03-04T00:00:00Z'))).toBe('2027-03-04');
+    expect(toIsoDate('2026-12-15T20:00:00Z')).toBe('2026-12-16'); // already the 16th in India
+    expect(toIsoDate('2026-12-15T23:00')).toBe('2026-12-15'); // no zone: India time on any machine
+    expect(toIsoDate('2026-12-15 23:00')).toBe('2026-12-15'); // a space instead of T
+    expect(toIsoDate('2026-12-15T23:00:00.500')).toBe('2026-12-15');
+    expect(toIsoDate('2026-12-15T23:00:00Z')).toBe('2026-12-16');
+    expect(toIsoDate('2026-12-15T23:00:00+05:30')).toBe('2026-12-15'); // an offset keeps its meaning
     expect(toIsoDate('invalid')).toBe('');
   });
 });

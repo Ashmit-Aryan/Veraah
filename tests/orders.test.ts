@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DECLINED_CARD_LAST4,
+  OrderItemError,
   PaymentFailedError,
+  PriceChangedError,
   createOrder,
   getOrder,
   getOrders,
 } from '../src/lib/api/orders';
-import type { CartItem, CheckoutInput } from '../src/lib/schemas';
+import { isRecentOrder } from '../src/stores/orders';
+import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
 import { STORAGE_KEYS, removeKey } from '../src/lib/storage';
 
 const item: CartItem = {
@@ -65,7 +68,7 @@ describe('createOrder', () => {
   it('applies the promo code, COD fee and express shipping from the items', async () => {
     const order = await createOrder(
       input({
-        items: [{ ...item, unitPrice: 1000, qty: 2 }],
+        items: [{ ...item, qty: 2 }],
         promoCode: 'VERAAH10',
         paymentMethod: 'cod',
         paymentDetail: undefined,
@@ -73,12 +76,12 @@ describe('createOrder', () => {
       }),
       fast,
     );
-    // 2000 − 200 + 149 express + 50 COD
+    // 2598 − 260 + 149 express + 50 COD
     expect(order).toMatchObject({
-      discount: 200,
+      discount: 260,
       shipping: 149,
       codFee: 50,
-      total: 1999,
+      total: 2537,
       promoCode: 'VERAAH10',
     });
     expect(order.paymentStatus).toBe('pending');
@@ -101,5 +104,105 @@ describe('createOrder', () => {
     await expect(
       createOrder(input({ paymentMethod: 'card', paymentDetail: undefined }), fast),
     ).rejects.toThrow(/last four/);
+  });
+
+  it('prices from the catalog: a stale or edited bag price is refused with the real price', async () => {
+    const error = await createOrder(input({ items: [{ ...item, unitPrice: 1 }] }), fast).catch(
+      (e) => e,
+    );
+    expect(error).toBeInstanceOf(PriceChangedError);
+    expect(error.items[0].unitPrice).toBe(1299);
+    expect(error.changes).toEqual([{ label: 'Velvet Oxblood', from: 1, to: 1299 }]);
+    expect(await getOrders()).toEqual([]);
+    const ok = await createOrder(input({ items: error.items }), fast);
+    expect(ok.subtotal).toBe(1299);
+  });
+
+  it('does not ask for a review when only the crossed-out price changed', async () => {
+    // Same price paid, different "was" price: nothing for the shopper to accept.
+    const stale = { ...item, compareAtPrice: 1999 };
+    const order = await createOrder(input({ items: [stale] }), fast);
+    expect(order.total).toBe(1378);
+    expect(order.items[0].compareAtPrice).toBeUndefined(); // the catalog's value is saved
+  });
+
+  it('does not let two orders placed at the same time both take the last units', async () => {
+    // Velvet Oxblood has 12 of this variant: two orders of 10 started together cannot both fit.
+    const ten = input({ items: [{ ...item, qty: 10 }] });
+    const results = await Promise.allSettled([createOrder(ten, fast), createOrder(ten, fast)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason).toBeInstanceOf(OrderItemError);
+    expect(rejected.reason.message).toMatch(/Only 2 left/);
+    expect(await getOrders()).toHaveLength(1);
+  });
+
+  it('counts units already sold, then sells out', async () => {
+    await createOrder(input({ items: [{ ...item, qty: 10 }] }), fast);
+    await expect(createOrder(input({ items: [{ ...item, qty: 3 }] }), fast)).rejects.toThrow(
+      /Only 2 left/,
+    );
+    await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast); // exactly what is left
+    await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+  });
+
+  it('adds up the same variant when it appears on two lines of one order', async () => {
+    const twoLines = input({
+      items: [
+        { ...item, qty: 7 },
+        { ...item, key: `${item.key}:again`, qty: 7 },
+      ],
+    });
+    await expect(createOrder(twoLines, fast)).rejects.toThrow(/Only 12 left/);
+  });
+
+  it('refuses sold-out, unknown and not-yet-orderable items', async () => {
+    const soldOut = { ...item, variantId: 'set-velvet-oxblood:coffin:long:XS' };
+    await expect(createOrder(input({ items: [soldOut] }), fast)).rejects.toThrow(/sold out/);
+    const gone = { ...item, variantId: 'set-velvet-oxblood:nope' };
+    await expect(createOrder(input({ items: [gone] }), fast)).rejects.toBeInstanceOf(
+      OrderItemError,
+    );
+    const bundle = { ...item, kind: 'bundle' as const, key: 'bundle:x' };
+    await expect(createOrder(input({ items: [bundle] }), fast)).rejects.toThrow(
+      /can’t be ordered yet/,
+    );
+  });
+
+  it('charges a gift card its own amount, and refuses one priced differently', async () => {
+    const giftCard = {
+      key: 'giftcard:1',
+      kind: 'gift-card' as const,
+      name: 'Gift card',
+      image: '/x.svg',
+      unitPrice: 1000,
+      qty: 1,
+      giftCard: {
+        amount: 1000,
+        recipientName: 'Riya',
+        recipientEmail: 'riya@example.com',
+        deliveryDate: '2026-12-25',
+      },
+    };
+    const order = await createOrder(input({ items: [giftCard] }), fast);
+    expect(order).toMatchObject({ subtotal: 1000, shipping: 0, total: 1000 }); // gift cards ship free
+
+    const cheap = { ...giftCard, unitPrice: 1 };
+    const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);
+    expect(error).toBeInstanceOf(PriceChangedError);
+    expect(error.items[0].unitPrice).toBe(1000);
+  });
+});
+
+describe('isRecentOrder', () => {
+  it('shows an order for an hour only', () => {
+    const order = { createdAt: '2026-12-14T09:00:00.000Z' } as Order;
+    const at = (minutes: number) => Date.parse(order.createdAt) + minutes * 60_000;
+    expect(isRecentOrder(order, at(59))).toBe(true);
+    expect(isRecentOrder(order, at(60) - 1)).toBe(true);
+    expect(isRecentOrder(order, at(60))).toBe(false); // the same boundary as msUntilOrderExpires
+    expect(isRecentOrder(order, at(61))).toBe(false);
+    expect(isRecentOrder(null, at(1))).toBe(false);
+    expect(isRecentOrder(order, at(-5))).toBe(false); // created "in the future": the clock moved
   });
 });

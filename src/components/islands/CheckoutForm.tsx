@@ -7,12 +7,20 @@
 import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
-import { PaymentFailedError, calculateTotals, createOrder, validateDiscount } from '@/lib/api';
+import {
+  OrderItemError,
+  PaymentFailedError,
+  PriceChangedError,
+  type PriceChange,
+  calculateTotals,
+  createOrder,
+  validateDiscount,
+} from '@/lib/api';
 import { policies } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
-import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
+import { cartStore, clearCart, removePromo, replaceItems, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
 import { useHydrated } from './useHydrated';
 
@@ -69,6 +77,8 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
   const [failure, setFailure] = useState('');
+  const [priceChanges, setPriceChanges] = useState<PriceChange[] | null>(null); // set when the bag was re-priced
+  const [failureNeedsBag, setFailureNeedsBag] = useState(false); // retrying can't help: the bag must change
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
 
@@ -163,6 +173,8 @@ export default function CheckoutForm() {
 
     setErrors({});
     setFailure('');
+    setFailureNeedsBag(false);
+    setPriceChanges(null);
     setProcessing(true);
     try {
       const order = await createOrder(parsed.data);
@@ -170,8 +182,12 @@ export default function CheckoutForm() {
       clearCart();
       window.location.assign('/order-confirmation/');
     } catch (error) {
+      if (error instanceof PriceChangedError) {
+        replaceItems(error.items);
+        setPriceChanges(error.changes);
+      } else if (error instanceof OrderItemError) setFailureNeedsBag(true);
       setFailure(
-        error instanceof PaymentFailedError
+        error instanceof PaymentFailedError || error instanceof OrderItemError
           ? error.message
           : 'Something went wrong placing your order. Please try again.',
       );
@@ -214,9 +230,24 @@ export default function CheckoutForm() {
               />
               {failure}
             </p>
-            <button type="submit" className="btn btn-secondary" disabled={processing}>
-              Retry payment
-            </button>
+            {priceChanges && priceChanges.length > 0 && (
+              <ul className="w-full font-body text-small text-charcoal">
+                {priceChanges.map((change) => (
+                  <li key={change.label}>
+                    {change.label}: {formatINR(change.from)} → {formatINR(change.to)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failureNeedsBag ? (
+              <a href="/cart/" className="btn btn-secondary">
+                Review your bag
+              </a>
+            ) : (
+              <button type="submit" className="btn btn-secondary" disabled={processing}>
+                {priceChanges ? 'Accept new prices and place order' : 'Retry payment'}
+              </button>
+            )}
           </div>
         )}
         {errors.form && (

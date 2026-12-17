@@ -8,6 +8,7 @@ import {
   clearCart,
   freeShippingRemaining,
   removeItem,
+  replaceItems,
   setQty,
   type CartItemInput,
 } from '../src/stores/cart';
@@ -79,6 +80,12 @@ describe('cart store skeleton', () => {
     expect(cartStore.get().items[0]).toMatchObject({ stock: 3, qty: 3 }); // trimmed to the new stock
     expect(addItem({ ...setItem, stock: 0 })).toBe(false); // sold out
     expect(cartStore.get().items[0].stock).toBe(0);
+  });
+
+  it('trims quantities to the new stock when lines are re-priced', () => {
+    addItem({ ...setItem, stock: 12, qty: 5 });
+    replaceItems([{ ...cartStore.get().items[0], stock: 2, unitPrice: 1599 }]);
+    expect(cartStore.get().items[0]).toMatchObject({ qty: 2, stock: 2, unitPrice: 1599 });
   });
 
   it('updates quantities and removes lines', () => {

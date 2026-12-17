@@ -119,16 +119,19 @@ export function calculateTotals({
 
 /* Delivery ------------------------------------------------------------- */
 
-/** Add whole business days (Mon–Fri) in UTC. */
+const IST_OFFSET_MS = 5.5 * 3_600_000;
+
+/** Add whole business days (Mon–Fri, India time); holidays are ignored. */
 export function addBusinessDays(from: Date, days: number): Date {
-  const result = new Date(from);
+  // Shift so the UTC getters read India's calendar, then shift back.
+  const result = new Date(from.getTime() + IST_OFFSET_MS);
   let remaining = days;
   while (remaining > 0) {
     result.setUTCDate(result.getUTCDate() + 1);
     const day = result.getUTCDay();
     if (day !== 0 && day !== 6) remaining -= 1;
   }
-  return result;
+  return new Date(result.getTime() - IST_OFFSET_MS);
 }
 
 /** "22 Dec 2026 – 24 Dec 2026": dispatch within the policy window, then courier days. */

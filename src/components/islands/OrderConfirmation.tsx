@@ -1,14 +1,43 @@
 /** OrderConfirmation — reads the order stored by checkout; direct visits get an empty fallback. */
+import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Product } from '@/lib/schemas';
-import { lastOrderStore } from '@/stores/orders';
+import { isRecentOrder, lastOrderStore, msUntilOrderExpires } from '@/stores/orders';
 import ProductCard from './ProductCard';
 import { useHydrated } from './useHydrated';
 
 export default function OrderConfirmation({ suggestions }: { suggestions: Product[] }) {
   const hydrated = useHydrated();
-  const order = useStore(lastOrderStore);
+  const stored = useStore(lastOrderStore);
+  const [now, setNow] = useState(Date.now);
+  const order = isRecentOrder(stored, now) ? stored : null;
+
+  // Timers are slowed or paused in background tabs, so also re-read the clock when the page
+  // comes back into view. Without this the old `now` keeps an expired order on screen.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') setNow(Date.now());
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, []);
+
+  // An order past its hour is forgotten, so its name and address don't linger in the browser.
+  useEffect(() => {
+    if (!hydrated || !stored) return;
+    if (!order) {
+      lastOrderStore.set(null);
+      return;
+    }
+    // Wake up exactly when it expires; the next render then sees it as stale and clears it.
+    const timer = setTimeout(() => setNow(Date.now()), msUntilOrderExpires(order, Date.now()));
+    return () => clearTimeout(timer);
+  }, [hydrated, stored, order]);
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
 
