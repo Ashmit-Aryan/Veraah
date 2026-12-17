@@ -1,0 +1,152 @@
+# Veraah
+
+Veraah is a premium, reusable press-on nail brand. This repository holds the static storefront built with **Astro 7 + React islands + Tailwind CSS v4**, with typed mock data only. There is no backend, payment gateway, email service or real auth in this phase.
+
+> **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h; milestone i admin is deferred).  
+> **Read-only reference:** `./veraah` contains the original 41 Stitch HTML exports and 5 brand PNGs. It is never modified, formatted, linted or scanned by Tailwind. No Stitch HTML is copied as-is.
+
+## Current state — milestone (b): Layout shell + shared components
+
+Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
+
+Milestone (b) is implemented on top:
+
+- **Indexing flag (follow-up 1):** `PUBLIC_ALLOW_INDEXING` defaults to `false`. While it is `false`, **every page** emits `<meta name="robots" content="noindex, nofollow">`, `robots.txt` responds with `User-agent: *` / `Disallow: /` and the sitemap is left empty. Set `PUBLIC_ALLOW_INDEXING=true` to behave as the milestone (a) setup: public pages are indexable, private/utility routes (`PRIVATE_PATHS` in `src/lib/config.ts`) stay `noindex`, are excluded from the sitemap, and `robots.txt` lists the private disallows plus the sitemap URL. See [Indexing flag](#indexing-flag-public_allow_indexing).
+- **Layouts:** `BaseLayout` (document shell, SEO/canonical/OG, skip link, scroll reveal, robots computation, global `ToastHost`), `StorefrontLayout` (AnnouncementBar + Navbar + `<main id="main">` + Footer + CartDrawer), `FocusedLayout` (MinimalHeader + minimal footer for checkout/confirmation/auth/maintenance), `AdminLayout` (Oxblood desktop sidebar, mobile top bar + bottom nav, noindex).
+- **Shell components:** `AnnouncementBar.astro` (Oxblood, `text-announce`), `Navbar.astro` (sticky Parchment + Gold hairline, exact five links **Shop · Collections · Sizing guide · Journal · About** with active underline), `MinimalHeader.astro`, `Footer.astro` (full Oxblood footer with four link columns, newsletter mini-form, gold Instagram glyph, `@veraahh`, payment marks and legal row; minimal variant for focused flows), `PageStub.astro` and `ProductCard.astro`.
+- **Islands (`src/components/islands/`):** `HeaderActions.tsx` (`client:load`; search/account/wishlist links + bag button with live count badge), `MobileMenu.tsx` (`client:load`; focus-trapped full-height Oxblood dialog, Escape, scroll lock, focus return), `CartDrawer.tsx` (`client:load`; 420px right slide-in / full-width mobile, free-shipping progress, line items with 44px steppers, empty state, subtotal + Checkout/View bag), `ToastHost.tsx` (`client:load`; polite live region, 3.5s auto-dismiss, hydrates persisted stores), `NewsletterForm.tsx` (`client:visible`; validated email, loading/success/error), `Modal.tsx`, `ProductCard.tsx` + `AddToBagButton.tsx` + `WishlistButton.tsx` parity controls, and `StyleguideDemos.tsx`.
+- **Dialog contract (`useDialog.ts`):** focus moved into the panel, Tab trapped, Escape closes, body scroll locked (ref-counted), focus returned to the trigger; shared by MobileMenu, CartDrawer and Modal.
+- **UI primitives (`src/components/ui/`, Astro, zero JS):** `Button`, `IconButton`, `Badge`, `Tag`, `Price`, `RatingStars`, `Eyebrow`, `SectionHeading`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Chip`, `Container`, `Hairline`, `Divider`, `Logo`, `WaxSeal`, `Skeleton`, `EmptyState`, `Breadcrumbs`, `Pagination`, `StepNumber`, `TrustLine`, `AccordionItem`, `Prose`, `InstagramIcon` (custom brand glyph) and `PaymentMarks`.
+- **Stores (`src/stores/`):** `persist.ts` (`persistedAtom` + `hydrateStores`; late-loaded store modules hydrate themselves instead of overwriting persisted data), `cart.ts` (line items, count, subtotal, free-shipping remaining, add/setQty/remove/clear), `wishlist.ts` (persisted slugs, toggle, count), `ui.ts` (drawers, mobile menu, toast).
+- **Mock API boundary (`src/lib/api/`):** `subscribeNewsletter` and `sampleProducts` (from `src/data/sample-products.ts` + `src/lib/product-card.ts`) for the milestone (b) card specimens; `src/lib/config.ts` is the typed gateway for `store-config`, navigation, footer columns, private paths and the indexing flag.
+- **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (2 specimen sets), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout). Home `/` stays a deliberate placeholder inside StorefrontLayout until milestone (c).
+- **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
+- **Tests:** 39 Vitest tests across 6 files (format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI store skeletons and persisted-store hydration ordering, product card helpers).
+
+Not started yet (per plan): Home (c), Shop/Collection/PDP catalogue (d), Search/Cart/Checkout/Confirmation flows (e), remaining Phase 1 pages (f), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+
+## Requirements
+
+- Node.js **≥ 22.23.4** (see `.nvmrc`; developed on v26.15.0)
+- npm ≥ 9.6.5 (developed on 11.21.3)
+
+## Run it
+
+```bash
+npm install          # installs pinned dependencies from package-lock.json
+cp .env.example .env # optional — indexing defaults to off; set PUBLIC_SITE_URL if needed
+npm run dev          # Astro dev server (http://localhost:4321)
+npm run build        # static production build into dist/
+npm run preview      # serve the production build locally
+```
+
+Open `http://localhost:4321/styleguide/` for the design-system specimen page.
+
+### Scripts
+
+| Script                 | What it does                                                     |
+| ---------------------- | ---------------------------------------------------------------- |
+| `npm run dev`          | Start the Astro dev server                                       |
+| `npm run build`        | Static production build → `dist/`                                |
+| `npm run preview`      | Preview the built `dist/`                                        |
+| `npm run check`        | `astro check` (TypeScript + Astro diagnostics)                   |
+| `npm run lint`         | ESLint over the repository (includes custom guardrails)          |
+| `npm run format`       | Prettier write across the repository                             |
+| `npm run format:check` | Prettier check only                                              |
+| `npm test`             | Vitest unit tests (single run)                                   |
+| `npm run verify`       | `check` → `lint` → `format:check` → `test` → `build` in sequence |
+
+## Environment
+
+| Variable                | Default             | Used for                                                                                         |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `PUBLIC_SITE_URL`       | `https://veraah.in` | `site` in `astro.config.mjs` (canonical URLs, Open Graph URLs, sitemap).                         |
+| `PUBLIC_ALLOW_INDEXING` | `false`             | Master search-engine switch. `false` → noindex everywhere + `Disallow: /`; `true` → public site. |
+
+`astro.config.mjs` reads `.env` when present. If you change the production domain, also update the `start_url`/scope assumptions in `public/site.webmanifest` as needed; `robots.txt` reads `PUBLIC_SITE_URL` automatically at build time.
+
+### Indexing flag (`PUBLIC_ALLOW_INDEXING`)
+
+- **Default (`false` or unset):** every page (including Home, Shop, About, styleguide) emits `<meta name="robots" content="noindex, nofollow">`, the generated `/robots.txt` is exactly `User-agent: *` + `Disallow: /`, and the sitemap filter drops every URL (so no `sitemap-index.xml` is emitted).
+- **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/config.ts`, kept in sync with `astro.config.mjs`) stay `noindex`, are excluded from the sitemap, and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
+- **Where it applies:** `astro.config.mjs` (sitemap filter), `src/lib/config.ts` (`allowIndexing`), `src/layouts/BaseLayout.astro` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
+
+## Tech notes and pinning decisions
+
+- **TypeScript is pinned to 6.0.3, not 7.x.** `@astrojs/check@0.9.12` declares a peer range of `^5.0.0 || ^6.0.0` and `typescript-eslint@8.76.0` declares `>=4.8.4 <6.1.0`; neither accepts TypeScript 7. 6.0.3 is the latest stable 6.x and works with `astro check`, ESLint and Prettier together.
+- **`eslint-plugin-jsx-a11y-x@0.2.1`** is used in place of `eslint-plugin-jsx-a11y`, whose latest release (6.10.2) only supports ESLint ≤ 9; `jsx-a11y-x` supports ESLint 9 and 10.
+- **One Zod install:** `zod@4.6.7` is a single direct dependency and is deduped across Astro and the sitemap integration. `astro/zod` re-exports the same Zod 4 API from Astro's deduped copy; application code should import from `zod` directly.
+- **Tailwind v4 source scoping:** `global.css` uses `@import 'tailwindcss' source(none)` with explicit `@source` entries for `src/pages`, `src/layouts`, `src/components`, `src/lib` and `src/stores`, so `./veraah` is never scanned.
+- **Fontsource entry points:** `@fontsource/cormorant-garamond/latin-500.css`, `latin-500-italic.css`, `latin-600.css`, `@fontsource/jost/latin-400.css`, `latin-500.css`.
+- **Icons:** Lucide (`lucide-react@1.93.0`, the current release at setup; newer than the plan's 1.92.0) is imported only through `src/lib/icons.ts`. No Instagram glyph is exported by Lucide — brand glyphs are custom SVG in components.
+- **Colour literals:** raw colours exist only in `src/styles/global.css` (and static assets such as `public/illustrations/*.svg`, `public/favicon.svg`, `public/site.webmanifest`). The styleguide shows token names and utilities, never raw hex values.
+
+## Palette & tokens reference
+
+Hex values below mirror `src/styles/global.css` for quick reference; edit tokens there, not here.
+
+| Token                    | Value     | Role                                                 |
+| ------------------------ | --------- | ---------------------------------------------------- |
+| `--color-deep-oxblood`   | `#3F070C` | Hero, brand story, footer surfaces                   |
+| `--color-burgundy`       | `#6E1B2B` | Logo, headings, primary actions, prices, focus rings |
+| `--color-rose-wax`       | `#8E2F36` | Sale badges, hover, wax-seal fills                   |
+| `--color-parchment`      | `#F6EEE2` | Page background, inverse text                        |
+| `--color-ivory`          | `#FCF8F1` | Cards, inputs, light surfaces                        |
+| `--color-blush-mauve`    | `#D8C2CA` | Borders, muted text on dark, soft accents            |
+| `--color-lavender-mist`  | `#B9AACB` | New badges, focus halos, accents                     |
+| `--color-champagne-gold` | `#C4A672` | Hairlines, ornaments, labels/links on dark only      |
+| `--color-charcoal`       | `#2B2627` | Body text                                            |
+| `--color-charcoal-muted` | `#5E5758` | Hints and muted metadata                             |
+| `--color-success`        | `#4F6B4A` | In-stock and success states                          |
+| `--color-error`          | `#A3262F` | Invalid fields and failure states                    |
+
+Semantic aliases (`bg`, `surface`, `surface-soft`, `surface-dark`, `text`, `text-muted`, `text-on-dark`, `text-muted-on-dark`, `primary`, `primary-hover`, `on-primary`, `accent-soft`, `hairline`, `border`, `sale`) are also defined in `@theme` and demonstrated on `/styleguide/`.
+
+Fonts: **Cormorant Garamond** for display/headings/wordmark, **Jost** for body and labels. Type scale includes mobile base values and `sm:` desktop values for display, h1, h2 and h3.
+
+## Central configuration — `src/data/store-config.ts`
+
+Edit these in one place:
+
+- **Brand placeholders:** `Veraah Atelier`, `@veraahh`, `care@veraah.in`, currency `INR`, locale `en-IN`.
+- **Site:** default title/description, OG image `/og-default.jpg`, URL from `PUBLIC_SITE_URL` (fallback `https://veraah.in`).
+- **Shipping policy:** free-shipping threshold **₹1,499**, standard fee **₹79**, express fee **₹149**, COD fee **₹50**, dispatch window **48 hours**, standard ETA **3–5 business days**, express ETA **1–2 business days**.
+- **Returns policy:** return/exchange window **7 days**, damaged-in-transit report window **48 hours**, refund timeline, pickup window.
+- **Taxes:** GST **18%**, prices GST-inclusive; no tax line at checkout.
+- **Order references:** prefixes `VRH`, `RET`, `CUS`, `INV`, max line quantity 10.
+
+These are working policy placeholders for the mock storefront and need business/legal sign-off before launch.
+
+## Placeholder assets
+
+Reusable brand assets copied unchanged from the export (read-only source) into `src/assets/brand/`:
+
+| File                     | Source                                       | Notes                              |
+| ------------------------ | -------------------------------------------- | ---------------------------------- |
+| `ve-monogram.png`        | `veraah_2cab66.png`                          | VE monogram reference              |
+| `editorial-wax-seal.png` | `v_e_r_a_a_h_32170d.png`                     | Editorial wax seal + wordmark card |
+| `floral-frame.png`       | `gemini_generated_image_nbvm…420c8d.png`     | Floral frame ornament              |
+| `swan-painting.png`      | `gemini_generated_image_w6te…68be3b.png`     | Swan painting art                  |
+| `instruction-card.png`   | `veraah_application_instructions…aeaefd.png` | Application instructions card      |
+
+Derived/generated assets (all local, no remote Stitch image URLs):
+
+- `public/favicon.svg`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` — VE monogram app icon based on the export monogram.
+- `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
+- `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `apply/step-01…06`, `remove/step-01…06`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.
+
+The two milestone (b) specimen sets in `src/data/sample-products.ts` re-use these local placeholder illustrations. The swap checklist for real product photography arrives with the catalogue milestone (d).
+
+## Static hosting
+
+The build is static (`dist/`), ready for Cloudflare Pages or any static host:
+
+- Cloudflare Pages: build command `npm run build`, output directory `dist`. `public/_redirects` provides `/guide` → `/guide/apply-and-remove/` (301); `public/_headers` sets security headers and long-lived caching for `/_astro/*`.
+- Vercel: same build command/output directory; translate `_redirects`/`_headers` into `vercel.json` if deploying there.
+
+Sitemap: `/sitemap-index.xml` is generated by `@astrojs/sitemap` only when `PUBLIC_ALLOW_INDEXING=true`; private, transactional and utility routes are filtered out in `astro.config.mjs`. `/robots.txt` is generated at build time by `src/pages/robots.txt.ts` from `src/lib/robots.ts` (no longer a static file in `public/`).
+
+## Mock-only boundary
+
+Everything transactional is front-end mock data in this phase: no real payments (UPI/Card/Wallet/COD are UI-only), no emails, no auth backend, no server secrets. Cart, wishlist, account, orders and admin edits will live in browser storage once those milestones land. Checkout will carry the label **“Demo checkout — no real payment is taken.”**
+# Veraah
