@@ -4,13 +4,13 @@
  * Card details live only in component state: they are never stored, and only
  * the last four digits reach `createOrder`.
  */
-import { useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
 import { PaymentFailedError, calculateTotals, createOrder, validateDiscount } from '@/lib/api';
 import { policies } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import { INDIAN_STATES } from '@/lib/india';
+import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
@@ -71,6 +71,16 @@ export default function CheckoutForm() {
   const [failure, setFailure] = useState('');
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
+
+  // Coming back from the confirmation page via the browser's Back button can restore
+  // this page frozen mid-order; unfreeze the Place order button.
+  useEffect(() => {
+    const unfreeze = (event: PageTransitionEvent) => {
+      if (event.persisted) setProcessing(false);
+    };
+    window.addEventListener('pageshow', unfreeze);
+    return () => window.removeEventListener('pageshow', unfreeze);
+  }, []);
 
   const totals = useMemo(
     () =>
@@ -170,12 +180,16 @@ export default function CheckoutForm() {
   }
 
   async function applyPromo() {
-    const result = await validateDiscount(code, cart.items);
-    if (result.ok) {
-      setPromo(result.code, result.label);
-      setCode('');
-      setPromoError('');
-    } else setPromoError(result.error);
+    try {
+      const result = await validateDiscount(code, cart.items);
+      if (result.ok) {
+        setPromo(result.code, result.label);
+        setCode('');
+        setPromoError('');
+      } else setPromoError(result.error);
+    } catch {
+      setPromoError('We couldn’t check that code. Please try again.');
+    }
   }
 
   const placeLabel = processing ? 'Processing…' : `Place order — ${formatINR(totals.total)}`;
@@ -232,9 +246,8 @@ export default function CheckoutForm() {
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel-national"
-                maxLength={10}
                 value={values.phone}
-                onChange={(e) => set('phone')(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => set('phone')(toNationalMobile(e.target.value))}
               />
             )}
           </Field>
@@ -308,9 +321,8 @@ export default function CheckoutForm() {
                   {...p}
                   inputMode="numeric"
                   autoComplete="postal-code"
-                  maxLength={6}
                   value={values.pin}
-                  onChange={(e) => set('pin')(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => set('pin')(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               )}
             </Field>
@@ -526,19 +538,26 @@ function Summary({
         ))}
       </ul>
 
-      {cart.promoCode && !totals.promoError ? (
-        <p className="mt-md flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small">
-          <span>
-            {cart.promoCode} · {cart.discountLabel}
-          </span>
-          <button
-            type="button"
-            className="min-h-[44px] underline underline-offset-4"
-            onClick={removePromo}
-          >
-            Remove
-          </button>
-        </p>
+      {cart.promoCode ? (
+        <div className="mt-md">
+          <p className="flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small">
+            <span>
+              {cart.promoCode} · {cart.discountLabel}
+            </span>
+            <button
+              type="button"
+              className="min-h-[44px] underline underline-offset-4"
+              onClick={removePromo}
+            >
+              Remove
+            </button>
+          </p>
+          {totals.promoError && (
+            <p role="alert" className="field-error">
+              {totals.promoError}
+            </p>
+          )}
+        </div>
       ) : (
         <div className="mt-md">
           <label htmlFor={id} className="field-label">
@@ -554,15 +573,16 @@ function Summary({
                 setCode(e.target.value);
                 setPromoError('');
               }}
-              aria-describedby={`${id}-error`}
+              aria-invalid={promoError ? 'true' : undefined}
+              aria-describedby={promoError ? `${id}-error` : undefined}
             />
             <button type="button" className="btn btn-secondary shrink-0" onClick={applyPromo}>
               Apply
             </button>
           </div>
-          {(promoError || totals.promoError) && (
+          {promoError && (
             <p id={`${id}-error`} role="alert" className="field-error">
-              {promoError || totals.promoError}
+              {promoError}
             </p>
           )}
         </div>

@@ -3,7 +3,7 @@
  * summary. Every figure comes from `calculateTotals` so it matches the drawer,
  * checkout and confirmation exactly.
  */
-import { useId, useMemo, useState, type SyntheticEvent } from 'react';
+import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { Check, CircleAlert } from '@/lib/icons';
 import { calculateTotals, estimateDelivery, validateDiscount } from '@/lib/api';
@@ -29,6 +29,7 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
   const [promoError, setPromoError] = useState('');
   const [applying, setApplying] = useState(false);
   const [pin, setPin] = useState('');
+  const pinRef = useRef(''); // latest PIN, so a slow check for an old PIN is ignored
   const [estimate, setEstimate] = useState<DeliveryEstimate | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -64,22 +65,37 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
   async function applyPromo(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setApplying(true);
-    const result = await validateDiscount(code, cart.items);
-    setApplying(false);
-    if (result.ok) {
-      setPromo(result.code, result.label);
-      setCode('');
-      setPromoError('');
-    } else {
-      setPromoError(result.error);
+    try {
+      const result = await validateDiscount(code, cart.items);
+      if (result.ok) {
+        setPromo(result.code, result.label);
+        setCode('');
+        setPromoError('');
+      } else {
+        setPromoError(result.error);
+      }
+    } catch {
+      setPromoError('We couldn’t check that code. Please try again.');
+    } finally {
+      setApplying(false);
     }
   }
 
   async function checkPin(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    const requested = pin.trim();
     setChecking(true);
-    setEstimate(await estimateDelivery(pin.trim()));
-    setChecking(false);
+    try {
+      const result = await estimateDelivery(requested);
+      if (pinRef.current === requested) setEstimate(result);
+    } catch {
+      if (pinRef.current === requested) {
+        setEstimate({ ok: false, error: 'We couldn’t check that PIN. Please try again.' });
+      }
+    } finally {
+      // A newer PIN has its own check; don't touch the button on its behalf.
+      if (pinRef.current === requested) setChecking(false);
+    }
   }
 
   const appliedError = cart.promoCode ? totals.promoError : null;
@@ -183,25 +199,27 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
           </h2>
 
           {cart.promoCode && !appliedError ? (
-            <p className="mt-md flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small text-charcoal">
-              <span className="flex items-center gap-xs">
-                <Check
-                  size={16}
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                  focusable="false"
-                  className="text-success"
-                />
-                {cart.promoCode} · {cart.discountLabel}
-              </span>
-              <button
-                type="button"
-                className="min-h-[44px] underline underline-offset-4 hover:text-burgundy"
-                onClick={removePromo}
-              >
-                Remove
-              </button>
-            </p>
+            <div className="mt-md">
+              <p className="mt-md flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small text-charcoal">
+                <span className="flex items-center gap-xs">
+                  <Check
+                    size={16}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                    focusable="false"
+                    className="text-success"
+                  />
+                  {cart.promoCode} · {cart.discountLabel}
+                </span>
+                <button
+                  type="button"
+                  className="min-h-[44px] underline underline-offset-4 hover:text-burgundy"
+                  onClick={removePromo}
+                >
+                  Remove
+                </button>
+              </p>
+            </div>
           ) : (
             <form onSubmit={applyPromo} noValidate className="mt-md">
               <label htmlFor={promoId} className="field-label">
@@ -215,7 +233,7 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                   value={code}
                   disabled={applying}
                   aria-invalid={promoError || appliedError ? 'true' : undefined}
-                  aria-describedby={`${promoId}-error`}
+                  aria-describedby={promoError || appliedError ? `${promoId}-error` : undefined}
                   onChange={(event) => {
                     setCode(event.target.value);
                     setPromoError('');
@@ -241,6 +259,15 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                   {promoError || appliedError}
                 </p>
               )}
+              {cart.promoCode && (
+                <button
+                  type="button"
+                  className="mt-xs min-h-[44px] font-body text-small underline underline-offset-4 hover:text-burgundy"
+                  onClick={removePromo}
+                >
+                  Remove {cart.promoCode}
+                </button>
+              )}
             </form>
           )}
 
@@ -254,13 +281,16 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                 className="field-input min-w-0"
                 inputMode="numeric"
                 autoComplete="postal-code"
-                maxLength={6}
                 placeholder="400050"
                 value={pin}
                 aria-describedby={`${pinId}-result`}
                 onChange={(event) => {
-                  setPin(event.target.value.replace(/\D/g, ''));
+                  const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
+                  setPin(digits);
+                  if (digits === pinRef.current) return; // only a non-digit was typed: keep the result
+                  pinRef.current = digits;
                   setEstimate(null);
+                  setChecking(false); // an old check no longer matters
                 }}
               />
               <button type="submit" className="btn btn-secondary shrink-0" disabled={checking}>

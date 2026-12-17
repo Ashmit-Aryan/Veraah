@@ -1,3 +1,11 @@
+/** A typed or pasted mobile number as 10 national digits: a leading "+91" country code is dropped, not truncated into a wrong number. */
+export function toNationalMobile(value: string): string {
+  return value
+    .replace(/^\s*\+\s*91/, '')
+    .replace(/\D/g, '')
+    .slice(0, 10);
+}
+
 /** States and union territories for the checkout address form. */
 export const INDIAN_STATES = [
   'Andaman and Nicobar Islands',

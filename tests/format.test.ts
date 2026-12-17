@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toNationalMobile } from '../src/lib/india';
 import { cn, formatDate, formatINR, pluralize, readingTime, toIsoDate } from '../src/lib/format';
 
 describe('formatINR', () => {
@@ -64,5 +65,15 @@ describe('pluralize', () => {
     expect(pluralize(6, 'set')).toBe('6 sets');
     expect(pluralize(0, 'tool')).toBe('0 tools');
     expect(pluralize(2, 'entry', 'entries')).toBe('2 entries');
+  });
+});
+
+describe('toNationalMobile', () => {
+  it('drops a +91 country code instead of cutting the number short', () => {
+    expect(toNationalMobile('+91 98765 43210')).toBe('9876543210');
+    expect(toNationalMobile('+919876543210')).toBe('9876543210');
+    expect(toNationalMobile('98765-43210')).toBe('9876543210');
+    expect(toNationalMobile('9123456789')).toBe('9123456789'); // a real number that starts with 91
+    expect(toNationalMobile('98765432101234')).toBe('9876543210');
   });
 });

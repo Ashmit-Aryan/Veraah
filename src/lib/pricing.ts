@@ -111,7 +111,7 @@ export function calculateTotals({
     shipping,
     codFee,
     total: subtotal - discount + shipping + codFee,
-    // Progress uses the merchandise subtotal before any discount.
+    // Progress counts shippable merchandise before any discount (gift cards don't ship, so they don't count).
     freeShippingRemaining: Math.max(0, shippingPolicy.freeShippingThreshold - shippable),
     itemCount: items.reduce((count, item) => count + item.qty, 0),
   };

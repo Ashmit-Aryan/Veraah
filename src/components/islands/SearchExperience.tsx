@@ -67,7 +67,8 @@ export default function SearchExperience({ products, collections }: Props) {
   const run = (value: string) => {
     setDraft(null);
     const next = new URLSearchParams(window.location.search);
-    next.set('q', value);
+    if (value) next.set('q', value);
+    else next.delete('q');
     setQuery(next);
   };
 

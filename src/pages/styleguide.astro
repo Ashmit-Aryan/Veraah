@@ -267,7 +267,8 @@ const icons = [
   { name: 'Mail', Component: Mail },
 ];
 
-const [specimen] = await getProducts({ tags: ['sale'] });
+// Prefer a sale set for the card specimen; any set works when none is on sale.
+const [specimen = (await getProducts())[0]!] = await getProducts({ tags: ['sale'] });
 ---
 
 <BaseLayout

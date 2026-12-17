@@ -88,7 +88,11 @@ test('a declined card shows Retry, never stores the card, and a new card succeed
     .click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'declined' })).toBeVisible();
-  expect(await page.evaluate(() => JSON.stringify(localStorage).includes('4000'))).toBe(false);
+  // The card number must not be kept anywhere the browser can read it back.
+  const stored = await page.evaluate(() =>
+    JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]),
+  );
+  expect(stored).not.toContain('4000');
 
   await page.getByLabel('Card number').fill('4242 4242 4242 4242');
   await page.getByRole('button', { name: 'Retry payment' }).click();
@@ -123,4 +127,51 @@ test('empty cart, checkout and confirmation pages are friendly', async ({ page }
   await expect(page.getByRole('heading', { name: 'Your bag is empty' })).toBeVisible();
   await open(page, '/order-confirmation/');
   await expect(page.getByRole('heading', { name: 'No recent order' })).toBeVisible();
+});
+
+test('a promo that stops applying can be removed, and a pasted PIN keeps its digits', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await open(page, '/cart/');
+  await page.getByRole('button', { name: 'Increase quantity for Velvet Oxblood' }).click(); // ₹2,598
+  await page.getByLabel('Promo code').fill('velvet250');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('−₹250')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Decrease quantity for Velvet Oxblood' }).click(); // ₹1,299, below the ₹1,999 minimum
+  await expect(page.getByRole('alert').filter({ hasText: 'minimum order' })).toBeVisible();
+  await expect(page.getByLabel('Promo code')).toBeVisible(); // a different code can be typed straight away
+  await page.getByRole('button', { name: 'Remove VELVET250' }).click();
+  await expect(page.getByLabel('Promo code')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.getByLabel('Estimate delivery by PIN code').fill('400 050');
+  await expect(page.getByLabel('Estimate delivery by PIN code')).toHaveValue('400050');
+});
+
+test('clearing the search box leaves no empty ?q= in the URL', async ({ page }) => {
+  await open(page, '/search/?q=pearl');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page).toHaveURL(/\/search\/$/);
+});
+
+test('the PIN result stays when a non-digit is typed, and a pasted +91 number keeps its digits', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await open(page, '/cart/');
+  const pin = page.getByLabel('Estimate delivery by PIN code');
+  await pin.fill('400050');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByText(/Delivers in/)).toBeVisible();
+  await pin.press('x'); // not a digit: the PIN is unchanged
+  await expect(page.getByText(/Delivers in/)).toBeVisible();
+  await pin.press('Backspace'); // a different PIN: the old result goes
+  await expect(page.getByText(/Delivers in/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
+
+  await open(page, '/checkout/');
+  await page.getByLabel('Mobile number').fill('+91 98765 43210');
+  await expect(page.getByLabel('Mobile number')).toHaveValue('9876543210');
 });

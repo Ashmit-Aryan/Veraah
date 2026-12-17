@@ -50,3 +50,29 @@ describe('getProducts', () => {
     expect(await getProducts({ tags: ['sale', 'new'] })).toHaveLength(0);
   });
 });
+
+describe('product data', () => {
+  it('does not share arrays or detail objects between products', () => {
+    const seen = new Set<object>();
+    for (const product of products) {
+      for (const shared of [
+        product.details,
+        product.shapes,
+        product.lengths,
+        product.sizeSets,
+        product.tags,
+        product.collectionSlugs,
+      ]) {
+        expect(seen.has(shared)).toBe(false);
+        seen.add(shared);
+      }
+    }
+  });
+
+  it('gives made-to-order and 24-pack products their own details', () => {
+    const bySlug = (slug: string) => products.find((p) => p.slug === slug)!;
+    expect(bySlug('atelier-keepsake').details.shipping).toMatch(/made to order/i);
+    expect(bySlug('velvet-oxblood').details.shipping).toMatch(/48 hours/);
+    expect(bySlug('adhesive-tabs-24').details.inTheBox).toMatch(/24/);
+  });
+});
