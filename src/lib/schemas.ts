@@ -186,8 +186,6 @@ export const discountSchema = z.object({
   value: z.number().int().positive(),
   minOrder: z.number().int().nonnegative(),
   appliesTo: z.enum(['all', 'bundles']).default('all'),
-  usageLimit: z.number().int().positive(),
-  used: z.number().int().nonnegative().default(0),
   status: z.enum(['active', 'paused']).default('active'),
   startsAt: isoDate.optional(),
   endsAt: isoDate.optional(),

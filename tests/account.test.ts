@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ORDER_STATUS_LABELS, nameFromEmail, ordersForEmail } from '../src/lib/account';
 import { requestPasswordReset, signIn, signUp } from '../src/lib/api/auth';
-import { buildInvoiceHtml, escapeHtml, invoiceFileName } from '../src/lib/invoice';
+import { buildReceiptHtml, escapeHtml, receiptFileName } from '../src/lib/receipt';
 import { loginUrlFor, safeRedirect } from '../src/lib/redirect';
 import { ORDER_STATUSES, type Order } from '../src/lib/schemas';
 import { authStore, endSession, startSession } from '../src/stores/auth';
@@ -83,12 +83,11 @@ describe('safeRedirect', () => {
   });
 });
 
-describe('invoice', () => {
+describe('receipt', () => {
   it('lists the order, items, discount and total', () => {
-    const html = buildInvoiceHtml(order());
+    const html = buildReceiptHtml(order());
     for (const text of [
-      'INV-2049',
-      'VRH-2049',
+      'Receipt for order VRH-2049',
       'Velvet Oxblood',
       'Almond · Medium',
       '₹1,299',
@@ -99,10 +98,8 @@ describe('invoice', () => {
     ]) {
       expect(html, text).toContain(text);
     }
-    expect(invoiceFileName(order())).toBe('Veraah-invoice-INV-2049.html');
-    expect(invoiceFileName(order({ invoiceNumber: undefined }))).toBe(
-      'Veraah-invoice-VRH-2049.html',
-    );
+    expect(receiptFileName(order())).toBe('Veraah-receipt-VRH-2049.html');
+    expect(html).not.toMatch(/invoice/i); // it is not a tax invoice
   });
 
   it('escapes names and addresses typed by shoppers', () => {
@@ -114,7 +111,7 @@ describe('invoice', () => {
       },
       items: [{ ...order().items[0], name: '<b>Set</b> & more' }],
     });
-    const html = buildInvoiceHtml(evil);
+    const html = buildReceiptHtml(evil);
     expect(html).not.toContain('<script>alert(1)');
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<b>Set</b>');

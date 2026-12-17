@@ -1,5 +1,6 @@
 /**
- * A downloadable invoice for an order, as a small standalone HTML file. Names and addresses are
+ * A downloadable receipt for an order, as a small standalone HTML file. It is a receipt, not a GST
+ * tax invoice (no seller GSTIN or tax breakup); add those before calling it an invoice. Names and addresses are
  * typed by shoppers, so every value is escaped before it goes into the markup.
  */
 import { formatDate, formatINR } from '@/lib/format';
@@ -14,11 +15,11 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function invoiceFileName(order: Order): string {
-  return `Veraah-invoice-${order.invoiceNumber ?? order.id}.html`;
+export function receiptFileName(order: Order): string {
+  return `Veraah-receipt-${order.id}.html`;
 }
 
-export function buildInvoiceHtml(order: Order): string {
+export function buildReceiptHtml(order: Order): string {
   const e = escapeHtml;
   const a = order.shippingAddress;
   const rows = order.items
@@ -36,7 +37,7 @@ export function buildInvoiceHtml(order: Order): string {
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<title>Invoice ${e(order.invoiceNumber ?? order.id)}</title>
+<title>Receipt for order ${e(order.id)}</title>
 <style>
 body{font-family:Georgia,serif;max-width:42rem;margin:2rem auto;padding:0 1rem}
 h1{font-weight:500}table{width:100%;border-collapse:collapse;margin-top:1rem}
@@ -46,8 +47,8 @@ small{color:GrayText}
 </head>
 <body>
 <h1>Veraah Atelier</h1>
-<p><strong>Invoice ${e(order.invoiceNumber ?? order.id)}</strong><br>
-Order ${e(order.id)} · ${e(formatDate(order.createdAt))}<br>
+<p><strong>Receipt for order ${e(order.id)}</strong><br>
+${e(formatDate(order.createdAt))}<br>
 Paid with ${e(order.paymentLabel)}</p>
 <p><strong>Delivered to</strong><br>
 ${e(a.firstName)} ${e(a.lastName)}<br>${e(a.street)}<br>${e(a.city)}, ${e(a.state)} ${e(a.pin)}</p>
@@ -59,7 +60,7 @@ ${line('Subtotal', order.subtotal)}
 ${order.discount > 0 ? `<tr><td colspan="3">Discount${order.promoCode ? ` (${e(order.promoCode)})` : ''}</td><td class="n">−${e(formatINR(order.discount))}</td></tr>` : ''}
 ${line('Shipping', order.shipping)}
 ${line('Cash on Delivery fee', order.codFee)}
-<tr><th colspan="3">Total (GST included)</th><th class="n">${e(formatINR(order.total))}</th></tr>
+<tr><th colspan="3">Total (prices include GST)</th><th class="n">${e(formatINR(order.total))}</th></tr>
 </tfoot>
 </table>
 </body>

@@ -17,6 +17,7 @@ import {
   validateDiscount,
 } from '@/lib/api';
 import { policies } from '@/lib/config';
+import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
@@ -51,22 +52,6 @@ const initial = {
   cardExpiry: '',
   cardCvc: '',
 };
-
-function validateCard(
-  card: { cardNumber: string; cardExpiry: string; cardCvc: string },
-  now = new Date(),
-): Errors {
-  const errors: Errors = {};
-  if (!/^\d{12,19}$/.test(card.cardNumber.replace(/\s/g, '')))
-    errors.cardNumber = 'Enter a valid card number';
-  const match = /^(\d{2})\s*\/\s*(\d{2})$/.exec(card.cardExpiry);
-  const month = Number(match?.[1]);
-  const expiresAt = match ? new Date(2000 + Number(match[2]), month, 1) : null; // first day after expiry month
-  if (!match || month < 1 || month > 12 || !expiresAt || expiresAt <= now)
-    errors.cardExpiry = 'Enter a valid expiry (MM/YY)';
-  if (!/^\d{3,4}$/.test(card.cardCvc)) errors.cardCvc = 'Enter the 3 or 4 digit CVC';
-  return errors;
-}
 
 export default function CheckoutForm() {
   const hydrated = useHydrated();

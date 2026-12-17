@@ -1,60 +1,36 @@
 /**
  * AccountOrders — order history and detail for the signed-in shopper (mock sign-in). `?order=`
- * picks the order shown. Detail has a downloadable invoice, Reorder (current prices and stock) and
+ * picks the order shown. Detail has a downloadable receipt, Reorder (current prices and stock) and
  * a way to ask for a return.
  */
 import { useMemo } from 'react';
-import { getProduct } from '@/lib/api';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { formatDate, formatINR } from '@/lib/format';
-import { buildInvoiceHtml, invoiceFileName } from '@/lib/invoice';
-import { getVariantAddData } from '@/lib/product-card';
+import { buildReceiptHtml, receiptFileName } from '@/lib/receipt';
 import type { Order } from '@/lib/schemas';
-import { addItem } from '@/stores/cart';
+import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 import { useAccountOrders, useAccountUser } from './useAccount';
 import { Check } from '@/lib/icons';
 
-function downloadInvoice(order: Order) {
-  const blob = new Blob([buildInvoiceHtml(order)], { type: 'text/html' });
+function downloadReceipt(order: Order) {
+  const blob = new Blob([buildReceiptHtml(order)], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = invoiceFileName(order);
+  anchor.download = receiptFileName(order);
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Put the same sets back in the bag at today's price and stock, then open the drawer. */
 async function reorder(order: Order) {
-  let added = 0;
-  let missing = 0;
-  for (const item of order.items) {
-    const product = item.productSlug ? await getProduct(item.productSlug) : null;
-    const variant = product?.variants.find((v) => v.id === item.variantId);
-    if (!product || !variant || variant.stock <= 0) {
-      missing += 1;
-      continue;
-    }
-    const data = getVariantAddData(product, variant);
-    const ok = addItem({
-      key: `${data.productSlug}:${data.variantId}`,
-      kind: 'variant',
-      ...data,
-      qty: item.qty,
-    });
-    if (ok) added += 1;
-    else missing += 1;
-  }
-  if (added > 0) openCartDrawer();
-  const text =
-    added > 0
-      ? `${added} ${added === 1 ? 'set' : 'sets'} added to your bag${missing ? `; ${missing} no longer available` : ''}`
-      : 'Those sets are no longer available';
-  showToast(text, added > 0 ? 'success' : 'error');
+  const result = await reorderItems(order.items);
+  if (result.added + result.inBag > 0) openCartDrawer();
+  const { text, tone } = reorderMessage(result);
+  showToast(text, tone);
 }
 
 const chip =
@@ -246,10 +222,10 @@ export default function AccountOrders() {
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
             <button
               type="button"
-              onClick={() => downloadInvoice(order)}
+              onClick={() => downloadReceipt(order)}
               className="btn btn-secondary min-h-[48px]"
             >
-              Download invoice
+              Download receipt
             </button>
             <button
               type="button"

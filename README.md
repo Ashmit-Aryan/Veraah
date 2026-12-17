@@ -40,7 +40,7 @@ Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser)
 Milestone (f) part 3 adds the account pages (mock sign-in, nothing leaves the browser):
 
 - `/account/login/` signs in, creates an account or resets a password (`?mode=signin|signup|reset`). Any valid email with a password of 8+ characters works and no password is stored. After signing in you go to `?redirect=` when it is a plain path on this site (`src/lib/redirect.ts` rejects `//host`, `https://…`, `javascript:` and the sign-in page itself), otherwise `/account/`.
-- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed with the signed-in email, with delivery address, payment, progress, a downloadable invoice (an HTML file built in the browser, with every typed value escaped), Reorder (current prices and stock) and a return link.
+- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed with the signed-in email, with delivery address, payment, progress, a downloadable receipt (an HTML file built in the browser, with every typed value escaped; it is not a GST tax invoice, which needs the business's GSTIN), Reorder (current prices and stock) and a return link.
 - Saved sizes, address book and the return form (`/account/saved/`, `/account/returns/`) arrive with milestone (h); until then "Request a return" goes to the contact form.
 
 Milestone (d) adds the catalogue pages:

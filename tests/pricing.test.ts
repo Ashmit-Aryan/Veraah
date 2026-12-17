@@ -143,8 +143,6 @@ describe('promo start and end dates use India time', () => {
       value: 100,
       minOrder: 0,
       appliesTo: 'all',
-      usageLimit: 10,
-      used: 0,
       status: 'active',
       startsAt: '2026-12-20',
       endsAt: '2026-12-31',
