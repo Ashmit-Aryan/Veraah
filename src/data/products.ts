@@ -211,9 +211,9 @@ const seeds: ProductSeed[] = [
     reviewCount: 18,
     details: {
       ...SET_DETAILS,
-      // Draft copy: confirm the made-to-order lead time with the business.
+      // shortcut: the exact made-to-order lead time isn't known yet; add it here once confirmed.
       shipping:
-        'Made to order: we confirm your dispatch date by email once we have your sizing. Complimentary standard shipping above ₹1,499.',
+        'Made to order, so dispatch takes longer than our standard 48 hours. Complimentary standard shipping above ₹1,499.',
     },
   },
   {

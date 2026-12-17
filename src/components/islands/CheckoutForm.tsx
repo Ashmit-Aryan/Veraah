@@ -10,7 +10,7 @@ import { ChevronDown, CircleAlert } from '@/lib/icons';
 import { PaymentFailedError, calculateTotals, createOrder, validateDiscount } from '@/lib/api';
 import { policies } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import { INDIAN_STATES } from '@/lib/india';
+import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
@@ -247,7 +247,7 @@ export default function CheckoutForm() {
                 inputMode="numeric"
                 autoComplete="tel-national"
                 value={values.phone}
-                onChange={(e) => set('phone')(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => set('phone')(toNationalMobile(e.target.value))}
               />
             )}
           </Field>

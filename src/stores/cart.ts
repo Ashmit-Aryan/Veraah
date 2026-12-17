@@ -60,7 +60,8 @@ function clampQty(qty: number, max: number): number {
 
 /**
  * Add a snapshotted line item; merges with an existing identical key.
- * Returns false when nothing changed (sold out, or the line is already at its limit).
+ * Returns true when units were added, false when none were (sold out, or the line is already
+ * at its limit). A false return can still refresh the line's stock and trim its quantity to it.
  */
 export function addItem(input: CartItemInput): boolean {
   const current = cartStore.get();
@@ -68,11 +69,14 @@ export function addItem(input: CartItemInput): boolean {
   const stock = input.stock ?? existing?.stock;
   const max = maxQty({ stock });
   if (max < 1 || (existing && existing.qty >= max)) {
-    // Nothing is added, but keep the line's stock current so its + button disables.
-    if (existing && stock !== existing.stock) {
+    // Nothing is added, but keep the line's stock current and never hold more than is in stock.
+    if (existing && (stock !== existing.stock || existing.qty > Math.max(1, max))) {
+      const qty = Math.min(existing.qty, Math.max(1, max));
       cartStore.set({
         ...current,
-        items: current.items.map((item) => (item.key === input.key ? { ...item, stock } : item)),
+        items: current.items.map((item) =>
+          item.key === input.key ? { ...item, stock, qty } : item,
+        ),
       });
     }
     return false;

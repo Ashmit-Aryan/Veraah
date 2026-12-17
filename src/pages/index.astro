@@ -26,6 +26,8 @@ const [collections, bestsellers, tools, testimonials, tiles] = await Promise.all
   getInstagramTiles(),
 ]);
 const sizingKit = tools.find((tool) => tool.slug === 'sizing-kit');
+// One missing product should not take the whole Home page down, but it must not go unnoticed: warn in the build log.
+if (!sizingKit) console.warn('[home] sizing-kit product not found: the sizing teaser is hidden.');
 ---
 
 <StorefrontLayout
