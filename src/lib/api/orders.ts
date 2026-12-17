@@ -15,7 +15,7 @@ import {
   type CheckoutInput,
   type Order,
 } from '@/lib/schemas';
-import { STORAGE_KEYS, readJson, writeJson } from '@/lib/storage';
+import { STORAGE_KEYS, readJson, readRaw, writeJson } from '@/lib/storage';
 import { getProduct } from './catalog';
 
 const mockDbSchema = z.object({ orders: z.array(orderSchema) });
@@ -118,7 +118,16 @@ export interface CreateOrderOptions {
   now?: Date;
 }
 
-const readDb = () => readJson(STORAGE_KEYS.mockDb, mockDbSchema, emptyDb);
+/**
+ * Saved orders. Text that doesn't match the schema (say, after a schema change) reads as empty, and
+ * the next order would overwrite it, so a copy is kept first. Restoring it is a manual step.
+ */
+function readDb(): z.infer<typeof mockDbSchema> {
+  const raw = readRaw(STORAGE_KEYS.mockDb);
+  const db = readJson(STORAGE_KEYS.mockDb, mockDbSchema, emptyDb);
+  if (raw !== null && db === emptyDb) writeJson(STORAGE_KEYS.mockDbUnreadable, raw);
+  return db;
+}
 
 function paymentLabel(input: CheckoutInput): string {
   const detail = input.paymentDetail?.trim();

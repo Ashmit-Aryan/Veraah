@@ -26,15 +26,19 @@ export function isStorageAvailable(): boolean {
   return browserStorage() !== null;
 }
 
-/** Read and validate a JSON value. Returns `fallback` when missing, corrupt or invalid. */
-export function readJson<T>(key: string, schema: ZodType<T>, fallback: T): T {
-  let raw: string | null;
+/** The stored text for a key, or null when missing. */
+export function readRaw(key: string): string | null {
   try {
     const storage = browserStorage();
-    raw = storage ? storage.getItem(key) : (memory.get(key) ?? null);
+    return storage ? storage.getItem(key) : (memory.get(key) ?? null);
   } catch {
-    raw = memory.get(key) ?? null;
+    return memory.get(key) ?? null;
   }
+}
+
+/** Read and validate a JSON value. Returns `fallback` when missing, corrupt or invalid. */
+export function readJson<T>(key: string, schema: ZodType<T>, fallback: T): T {
+  const raw = readRaw(key);
   if (raw === null) return fallback;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -113,7 +117,19 @@ export const STORAGE_KEYS = {
   auth: 'veraah:auth:v1',
   account: 'veraah:account:v1',
   mockDb: 'veraah:mock-db:v1',
+  mockDbUnreadable: 'veraah:mock-db:v1:unreadable', // copy of orders a newer schema couldn't read
   adminGate: 'veraah:admin-gate',
 } as const;
+
+/**
+ * Forget every order placed on this device. Checkout subtracts sold units from stock, and the
+ * mock keeps all orders forever, so a tester who buys one set often enough sees it sell out.
+ * shortcut: demo-only; remove with the mock order service when a backend exists.
+ */
+export function resetDemoOrders(): void {
+  removeKey(STORAGE_KEYS.mockDb);
+  removeKey(STORAGE_KEYS.mockDbUnreadable); // the copy of unreadable orders holds orders too
+  removeKey(STORAGE_KEYS.lastOrder);
+}
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

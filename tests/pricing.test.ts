@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { discounts } from '../src/data/discounts';
 import {
   addBusinessDays,
   calculateTotals,
@@ -126,5 +127,50 @@ describe('delivery', () => {
       codAvailable: true,
     });
     expect(estimateDeliveryForPin('900001')).toMatchObject({ ok: true, serviceable: false });
+  });
+});
+
+describe('promo start and end dates use India time', () => {
+  afterEach(() => {
+    const index = discounts.findIndex((d) => d.code === 'DATED');
+    if (index >= 0) discounts.splice(index, 1);
+  });
+
+  const withDatedCode = () =>
+    discounts.push({
+      code: 'DATED',
+      type: 'fixed',
+      value: 100,
+      minOrder: 0,
+      appliesTo: 'all',
+      usageLimit: 10,
+      used: 0,
+      status: 'active',
+      startsAt: '2026-12-20',
+      endsAt: '2026-12-31',
+      description: 'test',
+    });
+
+  it('starts at midnight in India, not at 05:30', () => {
+    withDatedCode();
+    const items = [line(1000)];
+    // 19:00 UTC on the 19th is 00:30 on the 20th in India.
+    expect(evaluateDiscount('DATED', items, new Date('2026-12-19T19:00:00Z'))).toMatchObject({
+      ok: true,
+    });
+    expect(evaluateDiscount('DATED', items, new Date('2026-12-19T17:00:00Z'))).toMatchObject({
+      ok: false, // 22:30 on the 19th in India
+    });
+  });
+
+  it('ends at midnight in India, not at 05:30 the next morning', () => {
+    withDatedCode();
+    const items = [line(1000)];
+    expect(evaluateDiscount('DATED', items, new Date('2026-12-31T17:00:00Z'))).toMatchObject({
+      ok: true, // 22:30 on the 31st in India
+    });
+    expect(evaluateDiscount('DATED', items, new Date('2026-12-31T19:00:00Z'))).toMatchObject({
+      ok: false, // 00:30 on 1 Jan in India
+    });
   });
 });

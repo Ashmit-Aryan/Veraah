@@ -249,3 +249,39 @@ test('a sold-out line offers "Review your bag" instead of a Retry that cannot wo
   await expect(page.getByRole('link', { name: 'Review your bag' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry payment' })).toHaveCount(0);
 });
+
+test('"Reset demo orders" in the footer forgets orders really placed on this device', async ({
+  page,
+}) => {
+  const placeOrder = async () => {
+    await addVelvetOxblood(page);
+    await open(page, '/checkout/');
+    await fillAddress(page);
+    await page
+      .getByRole('button', { name: /place order/i })
+      .last()
+      .click();
+    await expect(page).toHaveURL(/\/order-confirmation\/$/);
+  };
+  const savedOrderCount = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('veraah:mock-db:v1') ?? '{"orders":[]}').orders.length,
+    );
+
+  await placeOrder();
+  await expect(page.getByText('Order #VRH-2049')).toBeVisible();
+  expect(await savedOrderCount()).toBe(1);
+
+  await open(page, '/');
+  await Promise.all([
+    page.waitForEvent('load'), // the button reloads the page
+    page.getByRole('button', { name: 'Reset demo orders' }).click(),
+  ]);
+  expect(await savedOrderCount()).toBe(0);
+  await open(page, '/order-confirmation/');
+  await expect(page.getByRole('heading', { name: 'No recent order' })).toBeVisible();
+
+  // Numbering starts over, so the first order was really forgotten.
+  await placeOrder();
+  await expect(page.getByText('Order #VRH-2049')).toBeVisible();
+});

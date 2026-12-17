@@ -10,7 +10,15 @@ import {
 } from '../src/lib/api/orders';
 import { isRecentOrder } from '../src/stores/orders';
 import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
-import { STORAGE_KEYS, removeKey } from '../src/lib/storage';
+import {
+  STORAGE_KEYS,
+  readJson,
+  readRaw,
+  removeKey,
+  resetDemoOrders,
+  writeJson,
+} from '../src/lib/storage';
+import { z } from 'zod';
 
 const item: CartItem = {
   key: 'velvet-oxblood:set-velvet-oxblood:almond:medium:S',
@@ -144,6 +152,41 @@ describe('createOrder', () => {
     );
     await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast); // exactly what is left
     await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+  });
+
+  it('keeps a copy of stored orders it cannot read instead of overwriting them', async () => {
+    const unreadable = { orders: [{ id: 'VRH-2060', note: 'saved by an older version' }] };
+    writeJson(STORAGE_KEYS.mockDb, unreadable);
+
+    const order = await createOrder(input(), fast); // history can't be read, so this starts fresh
+    expect(order.id).toBe('VRH-2049');
+
+    const backup = readJson(STORAGE_KEYS.mockDbUnreadable, z.string(), '');
+    expect(JSON.parse(backup)).toEqual(unreadable);
+  });
+
+  it('forgets the copy of unreadable orders too when the demo orders are reset', async () => {
+    writeJson(STORAGE_KEYS.mockDb, { orders: [{ id: 'VRH-2060' }] });
+    await createOrder(input(), fast); // keeps a copy of the unreadable orders
+    expect(readRaw(STORAGE_KEYS.mockDbUnreadable)).not.toBeNull();
+
+    resetDemoOrders();
+
+    expect(readRaw(STORAGE_KEYS.mockDbUnreadable)).toBeNull();
+    expect(readRaw(STORAGE_KEYS.mockDb)).toBeNull();
+    expect(readRaw(STORAGE_KEYS.lastOrder)).toBeNull();
+  });
+
+  it('sells again after the demo orders are reset', async () => {
+    await createOrder(input({ items: [{ ...item, qty: 10 }] }), fast);
+    await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast);
+    await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+
+    resetDemoOrders();
+
+    expect(await getOrders()).toEqual([]);
+    const order = await createOrder(input(), fast);
+    expect(order.id).toBe('VRH-2049'); // numbering starts over too
   });
 
   it('adds up the same variant when it appears on two lines of one order', async () => {

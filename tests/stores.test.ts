@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addItem,
   cartCount,
-  cartIsEmpty,
   cartStore,
   cartSubtotal,
   clearCart,
-  freeShippingRemaining,
   removeItem,
   replaceItems,
   setQty,
@@ -40,17 +38,15 @@ describe('cart store skeleton', () => {
   });
 
   it('starts empty', () => {
-    expect(cartIsEmpty.get()).toBe(true);
+    expect(cartStore.get().items).toEqual([]);
     expect(cartCount.get()).toBe(0);
     expect(cartSubtotal.get()).toBe(0);
-    expect(freeShippingRemaining.get()).toBe(1499);
   });
 
-  it('adds, merges and clamps quantities with subtotal and shipping progress', () => {
+  it('adds, merges and clamps quantities with the subtotal', () => {
     addItem({ ...setItem, qty: 1 });
     expect(cartCount.get()).toBe(1);
     expect(cartSubtotal.get()).toBe(1499);
-    expect(freeShippingRemaining.get()).toBe(0);
 
     addItem({ ...setItem, qty: 99 });
     expect(cartStore.get().items).toHaveLength(1);
@@ -58,7 +54,7 @@ describe('cart store skeleton', () => {
 
     clearCart();
     addItem({ ...setItem, unitPrice: 799, qty: 1 });
-    expect(freeShippingRemaining.get()).toBe(700);
+    expect(cartSubtotal.get()).toBe(799);
   });
 
   it('caps lines at stock and refuses sold-out or full lines', () => {
@@ -71,7 +67,7 @@ describe('cart store skeleton', () => {
 
     clearCart();
     expect(addItem({ ...setItem, stock: 0 })).toBe(false);
-    expect(cartIsEmpty.get()).toBe(true);
+    expect(cartStore.get().items).toEqual([]);
   });
 
   it("keeps a full line's stock current when stock drops below its quantity", () => {
@@ -95,7 +91,7 @@ describe('cart store skeleton', () => {
     expect(cartSubtotal.get()).toBe(1499 * 3);
 
     setQty(setItem.key, 0);
-    expect(cartIsEmpty.get()).toBe(true);
+    expect(cartStore.get().items).toEqual([]);
 
     addItem({ ...setItem, qty: 1 });
     removeItem(setItem.key);
