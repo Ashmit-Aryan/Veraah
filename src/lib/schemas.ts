@@ -244,6 +244,8 @@ export const cartItemSchema = z
     unitPrice: z.number().int().positive(),
     compareAtPrice: z.number().int().positive().optional(),
     qty: z.number().int().min(1).max(10),
+    /** Stock when added; caps the line quantity. Absent for bundles and gift cards. */
+    stock: z.number().int().min(0).optional(),
     bundleItems: z.array(z.string()).optional(),
     giftCard: giftCardDetailsSchema.optional(),
   })

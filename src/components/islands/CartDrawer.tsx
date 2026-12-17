@@ -14,6 +14,7 @@ import {
   cartStore,
   cartSubtotal,
   freeShippingRemaining,
+  maxQty,
   removeItem,
   setQty,
 } from '@/stores/cart';
@@ -196,7 +197,7 @@ export default function CartDrawer() {
                           type="button"
                           className="inline-flex h-11 w-11 items-center justify-center text-burgundy transition-colors duration-200 ease-brand hover:text-rose-wax disabled:cursor-not-allowed disabled:opacity-40"
                           aria-label={`Increase quantity for ${item.name}`}
-                          disabled={item.qty >= 10}
+                          disabled={item.qty >= maxQty(item)}
                           onClick={() => setQty(item.key, item.qty + 1)}
                         >
                           <Plus size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />

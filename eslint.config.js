@@ -224,7 +224,7 @@ export default [
   // Tests can use Node globals and Vitest imports freely.
   {
     name: 'veraah/tests',
-    files: ['tests/**/*.{js,ts}'],
+    files: ['tests/**/*.{js,ts,tsx}'],
     languageOptions: {
       globals: {
         ...globals.node,
