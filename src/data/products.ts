@@ -67,7 +67,13 @@ function build({ code, stock, soldOut, details, ...rest }: ProductSeed): Product
         alt: rest.category === 'sets' ? `${rest.name} press-on nail set` : rest.name,
       },
     ],
-    details: details ?? (rest.category === 'sets' ? SET_DETAILS : TOOL_DETAILS),
+    // Copy the shared defaults so editing one product never changes another.
+    details: { ...(details ?? (rest.category === 'sets' ? SET_DETAILS : TOOL_DETAILS)) },
+    shapes: [...rest.shapes],
+    lengths: [...rest.lengths],
+    sizeSets: [...rest.sizeSets],
+    tags: [...rest.tags],
+    collectionSlugs: [...rest.collectionSlugs],
   };
   return { ...product, variants: variantsFor(product, code, stock, soldOut) };
 }
@@ -203,6 +209,12 @@ const seeds: ProductSeed[] = [
     tags: ['new'],
     rating: 5,
     reviewCount: 18,
+    details: {
+      ...SET_DETAILS,
+      // Draft copy: confirm the made-to-order lead time with the business.
+      shipping:
+        'Made to order: we confirm your dispatch date by email once we have your sizing. Complimentary standard shipping above ₹1,499.',
+    },
   },
   {
     ...TOOL_DEFAULTS,
@@ -224,6 +236,10 @@ const seeds: ProductSeed[] = [
     shortDescription: 'Gentle jelly tabs for 1–3 days of wear.',
     description: 'Twenty-four double-sided jelly tabs for short, damage-free wear.',
     price: 149,
+    details: {
+      ...TOOL_DETAILS,
+      inTheBox: '24 double-sided jelly adhesive tabs, packed in a Veraah parchment sleeve.',
+    },
   },
   {
     ...TOOL_DEFAULTS,

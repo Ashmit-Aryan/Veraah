@@ -73,6 +73,14 @@ describe('cart store skeleton', () => {
     expect(cartIsEmpty.get()).toBe(true);
   });
 
+  it("keeps a full line's stock current when stock drops below its quantity", () => {
+    addItem({ ...setItem, stock: 12, qty: 5 });
+    expect(addItem({ ...setItem, stock: 3 })).toBe(false); // already holds 5, limit is now 3
+    expect(cartStore.get().items[0]).toMatchObject({ stock: 3, qty: 5 });
+    expect(addItem({ ...setItem, stock: 0 })).toBe(false); // sold out
+    expect(cartStore.get().items[0].stock).toBe(0);
+  });
+
   it('updates quantities and removes lines', () => {
     addItem({ ...setItem, qty: 1 });
     setQty(setItem.key, 3);

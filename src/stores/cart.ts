@@ -67,7 +67,16 @@ export function addItem(input: CartItemInput): boolean {
   const existing = current.items.find((item) => item.key === input.key);
   const stock = input.stock ?? existing?.stock;
   const max = maxQty({ stock });
-  if (max < 1 || (existing && existing.qty >= max)) return false;
+  if (max < 1 || (existing && existing.qty >= max)) {
+    // Nothing is added, but keep the line's stock current so its + button disables.
+    if (existing && stock !== existing.stock) {
+      cartStore.set({
+        ...current,
+        items: current.items.map((item) => (item.key === input.key ? { ...item, stock } : item)),
+      });
+    }
+    return false;
+  }
   const qty = clampQty(input.qty ?? 1, max);
   const items = existing
     ? current.items.map((item) =>

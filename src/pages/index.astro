@@ -26,7 +26,6 @@ const [collections, bestsellers, tools, testimonials, tiles] = await Promise.all
   getInstagramTiles(),
 ]);
 const sizingKit = tools.find((tool) => tool.slug === 'sizing-kit');
-if (!sizingKit) throw new Error('Home needs the sizing-kit product for the sizing teaser.');
 ---
 
 <StorefrontLayout
@@ -36,28 +35,30 @@ if (!sizingKit) throw new Error('Home needs the sizing-kit product for the sizin
   <Hero />
   <CollectionsRow collections={collections} />
 
-  <section class="section-y bg-parchment" aria-labelledby="bestsellers-title">
-    <div class="container-page reveal">
-      <div class="flex flex-wrap items-end justify-between gap-md">
-        <SectionHeading id="bestsellers-title" eyebrow="Most loved" title="Bestselling sets" />
-        <a href="/shop/" class="btn btn-text">
-          View all sets
-          <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-        </a>
+  {bestsellers.length > 0 && (
+    <section class="section-y bg-parchment" aria-labelledby="bestsellers-title">
+      <div class="container-page reveal">
+        <div class="flex flex-wrap items-end justify-between gap-md">
+          <SectionHeading id="bestsellers-title" eyebrow="Most loved" title="Bestselling sets" />
+          <a href="/shop/" class="btn btn-text">
+            View all sets
+            <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+          </a>
+        </div>
+        <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
+          {bestsellers.map((product) => (
+            <li>
+              <ProductCard product={product} />
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
-        {bestsellers.map((product) => (
-          <li>
-            <ProductCard product={product} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  </section>
+    </section>
+  )}
 
   <BrandStoryBand />
   <ApplyStrip />
-  <SizingTeaser kitPrice={sizingKit.price} />
+  {sizingKit && <SizingTeaser kitPrice={sizingKit.price} />}
   <Testimonials testimonials={testimonials} />
   <InstagramGrid tiles={tiles} />
   <NewsletterBand />
