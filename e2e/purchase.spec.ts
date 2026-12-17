@@ -249,3 +249,20 @@ test('a sold-out line offers "Review your bag" instead of a Retry that cannot wo
   await expect(page.getByRole('link', { name: 'Review your bag' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry payment' })).toHaveCount(0);
 });
+
+test('"Reset demo orders" in the footer forgets the orders placed on this device', async ({
+  page,
+}) => {
+  await open(page, '/');
+  await page.evaluate(() => {
+    localStorage.setItem('veraah:mock-db:v1', JSON.stringify({ orders: [] }));
+    localStorage.setItem('veraah:last-order:v1', 'null');
+  });
+  await page.getByRole('button', { name: 'Reset demo orders' }).click();
+  await page.waitForLoadState('load');
+  const stored = await page.evaluate(() => [
+    localStorage.getItem('veraah:mock-db:v1'),
+    localStorage.getItem('veraah:last-order:v1'),
+  ]);
+  expect(stored).toEqual([null, null]);
+});

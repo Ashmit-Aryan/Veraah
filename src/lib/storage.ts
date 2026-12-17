@@ -116,4 +116,14 @@ export const STORAGE_KEYS = {
   adminGate: 'veraah:admin-gate',
 } as const;
 
+/**
+ * Forget every order placed on this device. Checkout subtracts sold units from stock, and the
+ * mock keeps all orders forever, so a tester who buys one set often enough sees it sell out.
+ * shortcut: demo-only; remove with the mock order service when a backend exists.
+ */
+export function resetDemoOrders(): void {
+  removeKey(STORAGE_KEYS.mockDb);
+  removeKey(STORAGE_KEYS.lastOrder);
+}
+
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

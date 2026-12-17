@@ -10,7 +10,7 @@ import {
 } from '../src/lib/api/orders';
 import { isRecentOrder } from '../src/stores/orders';
 import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
-import { STORAGE_KEYS, removeKey } from '../src/lib/storage';
+import { STORAGE_KEYS, removeKey, resetDemoOrders } from '../src/lib/storage';
 
 const item: CartItem = {
   key: 'velvet-oxblood:set-velvet-oxblood:almond:medium:S',
@@ -144,6 +144,18 @@ describe('createOrder', () => {
     );
     await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast); // exactly what is left
     await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+  });
+
+  it('sells again after the demo orders are reset', async () => {
+    await createOrder(input({ items: [{ ...item, qty: 10 }] }), fast);
+    await createOrder(input({ items: [{ ...item, qty: 2 }] }), fast);
+    await expect(createOrder(input(), fast)).rejects.toThrow(/sold out/);
+
+    resetDemoOrders();
+
+    expect(await getOrders()).toEqual([]);
+    const order = await createOrder(input(), fast);
+    expect(order.id).toBe('VRH-2049'); // numbering starts over too
   });
 
   it('adds up the same variant when it appears on two lines of one order', async () => {

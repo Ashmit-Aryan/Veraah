@@ -111,6 +111,15 @@ const legalLinks = [
                 </a>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                data-reset-demo-orders
+                class="inline-flex min-h-[44px] items-center font-body text-small text-blush-mauve underline decoration-champagne-gold/40 underline-offset-4 transition-colors duration-200 ease-brand hover:text-champagne-gold"
+              >
+                Reset demo orders
+              </button>
+            </li>
           </ul>
         </div>
         <PaymentMarks tone="dark" />
@@ -118,3 +127,12 @@ const legalLinks = [
     </div>
   </footer>
 )}
+
+<script>
+  import { resetDemoOrders } from '@/lib/storage';
+
+  document.querySelector('[data-reset-demo-orders]')?.addEventListener('click', () => {
+    resetDemoOrders();
+    window.location.reload();
+  });
+</script>
