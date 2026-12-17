@@ -10,17 +10,32 @@ import { useHydrated } from './useHydrated';
 export default function OrderConfirmation({ suggestions }: { suggestions: Product[] }) {
   const hydrated = useHydrated();
   const stored = useStore(lastOrderStore);
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
   const order = isRecentOrder(stored, now) ? stored : null;
 
-  // Forget the order when it is too old to show, even while this page stays open, so its
-  // name and address don't linger in the browser.
+  // Timers are slowed or paused in background tabs, so also re-read the clock when the page
+  // comes back into view. Without this the old `now` keeps an expired order on screen.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') setNow(Date.now());
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, []);
+
+  // An order past its hour is forgotten, so its name and address don't linger in the browser.
   useEffect(() => {
     if (!hydrated || !stored) return;
-    const timer = setTimeout(
-      () => lastOrderStore.set(null),
-      order ? msUntilOrderExpires(order, Date.now()) : 0,
-    );
+    if (!order) {
+      lastOrderStore.set(null);
+      return;
+    }
+    // Wake up exactly when it expires; the next render then sees it as stale and clears it.
+    const timer = setTimeout(() => setNow(Date.now()), msUntilOrderExpires(order, Date.now()));
     return () => clearTimeout(timer);
   }, [hydrated, stored, order]);
 
