@@ -311,6 +311,10 @@ test.describe('content pages', () => {
       page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
     ).toHaveCount(2);
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    // The link in the opening sentence is separated from the words before it.
+    await expect(page.getByText('Not sure of your size yet?')).toContainText(
+      'Start with the sizing guide.',
+    );
     expect(await noSidewaysScroll(page)).toBe(true);
   });
 
