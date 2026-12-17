@@ -226,7 +226,7 @@ export default [
   // Tests can use Node globals and Vitest imports freely.
   {
     name: 'veraah/tests',
-    files: ['tests/**/*.{js,ts,tsx}'],
+    files: ['tests/**/*.{js,ts,tsx}', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: {
         ...globals.node,

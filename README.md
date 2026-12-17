@@ -5,6 +5,10 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 > **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h; milestone i admin is deferred).  
 > **Read-only reference:** `./veraah` contains the original 41 Stitch HTML exports and 5 brand PNGs. It is never modified, formatted, linted or scanned by Tailwind. No Stitch HTML is copied as-is.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
+
 ## Current state — milestone (e): Search, cart, checkout and confirmation
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
@@ -62,17 +66,18 @@ Open `http://localhost:4321/styleguide/` for the design-system specimen page.
 
 ### Scripts
 
-| Script                 | What it does                                                     |
-| ---------------------- | ---------------------------------------------------------------- |
-| `npm run dev`          | Start the Astro dev server                                       |
-| `npm run build`        | Static production build → `dist/`                                |
-| `npm run preview`      | Preview the built `dist/`                                        |
-| `npm run check`        | `astro check` (TypeScript + Astro diagnostics)                   |
-| `npm run lint`         | ESLint over the repository (includes custom guardrails)          |
-| `npm run format`       | Prettier write across the repository                             |
-| `npm run format:check` | Prettier check only                                              |
-| `npm test`             | Vitest unit tests (single run)                                   |
-| `npm run verify`       | `check` → `lint` → `format:check` → `test` → `build` in sequence |
+| Script                 | What it does                                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | Start the Astro dev server                                                                                                  |
+| `npm run build`        | Static production build → `dist/`                                                                                           |
+| `npm run preview`      | Preview the built `dist/`                                                                                                   |
+| `npm run check`        | `astro check` (TypeScript + Astro diagnostics)                                                                              |
+| `npm run lint`         | ESLint over the repository (includes custom guardrails)                                                                     |
+| `npm run format`       | Prettier write across the repository                                                                                        |
+| `npm run format:check` | Prettier check only                                                                                                         |
+| `npm test`             | Vitest unit tests (single run)                                                                                              |
+| `npm run test:e2e`     | Playwright browser tests against the built site (run `npm run build` first; `PW_CHANNEL=chrome` uses your installed Chrome) |
+| `npm run verify`       | `check` → `lint` → `format:check` → `test` → `build` in sequence                                                            |
 
 ## Environment
 

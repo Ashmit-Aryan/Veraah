@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Go to a page and wait until its client:load React islands are interactive. */
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  await page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
+}
+
+async function addVelvetOxblood(page: Page) {
+  await open(page, '/products/velvet-oxblood/');
+  await page
+    .getByRole('button', { name: /^add .*to bag$/i })
+    .first()
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');
+}
+
+async function fillAddress(page: Page) {
+  await page.getByLabel('Email').fill('ananya@example.com');
+  await page.getByLabel('Mobile number').fill('9876543210');
+  await page.getByLabel('First name').fill('Ananya');
+  await page.getByLabel('Last name').fill('Mehta');
+  await page.getByLabel('Street address').fill('14B Pali Hill Residences');
+  await page.getByLabel('City').fill('Mumbai');
+  await page.getByLabel('State').selectOption('Maharashtra');
+  await page.getByLabel('PIN code').fill('400050');
+}
+
+const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test('buy a set: product → bag → cart → promo → checkout (UPI) → confirmation', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+
+  await open(page, '/cart/');
+  await expect(page.getByRole('heading', { name: 'Your bag' })).toBeVisible();
+  await expect(page.getByText('₹1,378')).toBeVisible(); // ₹1,299 + ₹79 shipping
+
+  await page.getByLabel('Promo code').fill('nope');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('alert')).toContainText('isn’t a valid code');
+  await page.getByLabel('Promo code').fill('veraah10');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('−₹130')).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
+
+  await open(page, '/checkout/');
+  await expect(page.getByRole('button', { name: /place order — ₹1,248/i })).toBeVisible(); // promo survives navigation
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+  await expect(page.getByText('Enter a valid email address')).toBeVisible(); // validation, no order yet
+  expect(await noSidewaysScroll(page)).toBe(true);
+
+  await fillAddress(page);
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+
+  await expect(page).toHaveURL(/\/order-confirmation\/$/);
+  await expect(page.getByRole('heading', { name: 'Thank you, Ananya' })).toBeVisible();
+  await expect(page.getByText(/Order #VRH-\d{4}/)).toBeVisible();
+  await expect(page.getByText('₹1,248')).toBeVisible(); // 1,299 − 130 + 79
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Thank you, Ananya' })).toBeVisible();
+
+  await open(page, '/cart/'); // the bag was cleared by the order
+  await expect(page.getByText('Your jewel box is empty')).toBeVisible();
+});
+
+test('a declined card shows Retry, never stores the card, and a new card succeeds', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  await fillAddress(page);
+  await page.getByRole('radio', { name: /credit \/ debit/i }).check();
+  await page.getByLabel('Card number').fill('4000 0000 0000 0002');
+  await page.getByLabel('Expiry').fill('12/39');
+  await page.getByLabel('CVC').fill('123');
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+
+  await expect(page.getByRole('alert').filter({ hasText: 'declined' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage).includes('4000'))).toBe(false);
+
+  await page.getByLabel('Card number').fill('4242 4242 4242 4242');
+  await page.getByRole('button', { name: 'Retry payment' }).click();
+  await expect(page).toHaveURL(/\/order-confirmation\/$/);
+  await expect(page.getByText('Card ending 4242')).toBeVisible();
+});
+
+test('cash on delivery with express shipping adds ₹149 and ₹50', async ({ page }) => {
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  await page.getByRole('radio', { name: /express/i }).check();
+  await page.getByRole('radio', { name: /cash on delivery/i }).check();
+  await expect(page.getByRole('button', { name: /place order — ₹1,498/i })).toBeVisible(); // 1,299 + 149 + 50
+});
+
+test('search finds sets, sorts, and shows an empty state', async ({ page }) => {
+  await open(page, '/search/');
+  await page.getByLabel('Search the catalog').fill('oxblood');
+  await expect(page).toHaveURL(/q=oxblood/);
+  await expect(page.getByRole('status')).toContainText('4 results');
+  await page.getByLabel('Sort by').selectOption('price-asc');
+  await expect(page.locator('article h3').first()).toHaveText('Rose Wax French');
+  await page.getByLabel('Search the catalog').fill('zzzz');
+  await expect(page.getByText('No sets found')).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('empty cart, checkout and confirmation pages are friendly', async ({ page }) => {
+  await open(page, '/cart/');
+  await expect(page.getByText('Your jewel box is empty')).toBeVisible();
+  await open(page, '/checkout/');
+  await expect(page.getByRole('heading', { name: 'Your bag is empty' })).toBeVisible();
+  await open(page, '/order-confirmation/');
+  await expect(page.getByRole('heading', { name: 'No recent order' })).toBeVisible();
+});
