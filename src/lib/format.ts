@@ -13,7 +13,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-  timeZone: 'UTC',
+  timeZone: 'Asia/Kolkata', // the shop's time zone, so a night order shows the right day
 });
 
 /** Format whole rupees in Indian digit grouping: 1299 → "₹1,299". */

@@ -8,8 +8,15 @@
  */
 import { z } from 'zod';
 import { calculateTotals, deliveryWindowLabel } from '@/lib/pricing';
-import { checkoutInputSchema, orderSchema, type CheckoutInput, type Order } from '@/lib/schemas';
+import {
+  checkoutInputSchema,
+  orderSchema,
+  type CartItem,
+  type CheckoutInput,
+  type Order,
+} from '@/lib/schemas';
 import { STORAGE_KEYS, readJson, writeJson } from '@/lib/storage';
+import { getProduct } from './catalog';
 
 const mockDbSchema = z.object({ orders: z.array(orderSchema) });
 const emptyDb: z.infer<typeof mockDbSchema> = { orders: [] };
@@ -23,6 +30,54 @@ export class PaymentFailedError extends Error {
     super('Your card was declined. Please try another card or payment method.');
     this.name = 'PaymentFailedError';
   }
+}
+
+/** An item can't be ordered (gone, sold out, or not orderable yet). */
+export class OrderItemError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OrderItemError';
+  }
+}
+
+/** Catalog prices differ from the bag; `items` holds the bag re-priced for the shopper to review. */
+export class PriceChangedError extends OrderItemError {
+  constructor(public readonly items: CartItem[]) {
+    super('Some prices in your bag have changed. We’ve updated them, so please review your total.');
+    this.name = 'PriceChangedError';
+  }
+}
+
+/**
+ * The bag is stored in the browser, so its prices can be stale or edited. Prices
+ * and stock are always taken from the catalog (the future server's job).
+ */
+async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
+      if (item.kind === 'gift-card') {
+        if (!item.giftCard) throw new OrderItemError(`${item.name} is missing its details.`);
+        return { ...item, unitPrice: item.giftCard.amount };
+      }
+      if (item.kind === 'bundle') throw new OrderItemError(`${item.name} can’t be ordered yet.`);
+
+      const product = item.productSlug ? await getProduct(item.productSlug) : null;
+      const variant = product?.variants.find((v) => v.id === item.variantId);
+      if (!variant) throw new OrderItemError(`${label} is no longer available.`);
+      if (variant.stock < item.qty) {
+        throw new OrderItemError(
+          variant.stock === 0 ? `${label} is sold out.` : `Only ${variant.stock} left of ${label}.`,
+        );
+      }
+      return {
+        ...item,
+        unitPrice: variant.price,
+        compareAtPrice: variant.compareAtPrice,
+        stock: variant.stock,
+      };
+    }),
+  );
 }
 
 export interface CreateOrderOptions {
@@ -56,13 +111,18 @@ export async function createOrder(
     throw new Error('Card payments need the last four digits.');
   }
 
+  const items = await priceFromCatalog(input.items);
+  if (items.some((item, i) => item.unitPrice !== input.items[i]?.unitPrice)) {
+    throw new PriceChangedError(items);
+  }
+
   if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   if (input.paymentMethod === 'card' && input.paymentDetail === DECLINED_CARD_LAST4) {
     throw new PaymentFailedError();
   }
 
   const totals = calculateTotals({
-    items: input.items,
+    items,
     promoCode: input.promoCode,
     shippingMethod: input.shippingMethod,
     paymentMethod: input.paymentMethod,
@@ -87,7 +147,7 @@ export async function createOrder(
     },
     shippingAddress: input.shippingAddress,
     shippingMethod: input.shippingMethod,
-    items: input.items,
+    items,
     subtotal: totals.subtotal,
     discount: totals.discount,
     shipping: totals.shipping,
