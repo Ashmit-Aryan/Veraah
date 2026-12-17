@@ -10,7 +10,14 @@ import {
 } from '../src/lib/api/orders';
 import { isRecentOrder } from '../src/stores/orders';
 import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
-import { STORAGE_KEYS, readJson, removeKey, resetDemoOrders, writeJson } from '../src/lib/storage';
+import {
+  STORAGE_KEYS,
+  readJson,
+  readRaw,
+  removeKey,
+  resetDemoOrders,
+  writeJson,
+} from '../src/lib/storage';
 import { z } from 'zod';
 
 const item: CartItem = {
@@ -156,6 +163,18 @@ describe('createOrder', () => {
 
     const backup = readJson(STORAGE_KEYS.mockDbUnreadable, z.string(), '');
     expect(JSON.parse(backup)).toEqual(unreadable);
+  });
+
+  it('forgets the copy of unreadable orders too when the demo orders are reset', async () => {
+    writeJson(STORAGE_KEYS.mockDb, { orders: [{ id: 'VRH-2060' }] });
+    await createOrder(input(), fast); // keeps a copy of the unreadable orders
+    expect(readRaw(STORAGE_KEYS.mockDbUnreadable)).not.toBeNull();
+
+    resetDemoOrders();
+
+    expect(readRaw(STORAGE_KEYS.mockDbUnreadable)).toBeNull();
+    expect(readRaw(STORAGE_KEYS.mockDb)).toBeNull();
+    expect(readRaw(STORAGE_KEYS.lastOrder)).toBeNull();
   });
 
   it('sells again after the demo orders are reset', async () => {

@@ -128,6 +128,7 @@ export const STORAGE_KEYS = {
  */
 export function resetDemoOrders(): void {
   removeKey(STORAGE_KEYS.mockDb);
+  removeKey(STORAGE_KEYS.mockDbUnreadable); // the copy of unreadable orders holds orders too
   removeKey(STORAGE_KEYS.lastOrder);
 }
 
