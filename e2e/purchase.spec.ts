@@ -285,3 +285,87 @@ test('"Reset demo orders" in the footer forgets orders really placed on this dev
   await placeOrder();
   await expect(page.getByText('Order #VRH-2049')).toBeVisible();
 });
+
+test.describe('content pages', () => {
+  test('the sizing guide shows the chart and adds the sizing kit to the bag', async ({ page }) => {
+    await open(page, '/sizing-guide/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Find your fit');
+    await expect(page.getByRole('table')).toContainText('18 mm'); // size 0
+    await expect(page.getByRole('row')).toHaveCount(11); // header + sizes 0 to 9
+    expect(await noSidewaysScroll(page)).toBe(true);
+
+    const addKit = page.getByRole('button', { name: /^add sizing kit/i });
+    await addKit.scrollIntoViewIfNeeded(); // the button wakes up once it is on screen
+    await page.waitForFunction(
+      () => !document.querySelector('astro-island[client="visible"][ssr]'),
+    );
+    await addKit.click();
+    await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Sizing Kit');
+    await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('₹199');
+  });
+
+  test('the apply guide lists twelve steps', async ({ page }) => {
+    await open(page, '/guide/apply-and-remove/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Apply in minutes');
+    await expect(
+      page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
+    ).toHaveCount(2);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    // The video placeholder is plain text, not an image, so screen readers read its words.
+    await expect(page.getByRole('img', { name: /video placeholder/i })).toHaveCount(0);
+    await expect(page.getByText('Coming soon')).toBeVisible();
+    // The link in the opening sentence is separated from the words before it.
+    await expect(page.getByText('Not sure of your size yet?')).toContainText(
+      'Start with the sizing guide.',
+    );
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+
+  test('a policy page has a contents list that jumps to its sections', async ({ page }) => {
+    await open(page, '/policies/shipping-policy/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shipping policy');
+    await expect(page.getByText('₹79').first()).toBeVisible(); // from the store config
+    await expect(page.getByRole('link', { name: 'Contact us' }).last()).toHaveAttribute(
+      'href',
+      '/contact/',
+    );
+    await expect(page.getByRole('link', { name: 'All policies' })).toHaveAttribute(
+      'href',
+      '/policies/',
+    );
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Delivery times' })
+      .click();
+    await expect(page).toHaveURL(/#delivery-times$/);
+    await expect(page.getByRole('heading', { name: 'Delivery times' })).toBeInViewport();
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+
+  test('the policies index and About render, and every internal link on them resolves', async ({
+    page,
+  }) => {
+    for (const url of [
+      '/policies/',
+      '/about/',
+      '/sizing-guide/',
+      '/guide/apply-and-remove/',
+      '/policies/returns-policy/',
+      '/policies/privacy-policy/',
+      '/policies/terms-of-service/',
+    ]) {
+      await open(page, url);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await noSidewaysScroll(page), url).toBe(true);
+      const hrefs = await page
+        .locator('a[href^="/"]:not([href^="//"])')
+        .evaluateAll((links) => [
+          ...new Set(links.map((a) => (a as HTMLAnchorElement).getAttribute('href')!)),
+        ]);
+      for (const href of hrefs) {
+        const response = await page.request.get(href.split('#')[0] || '/');
+        expect(response.status(), `${url} links to ${href}`).toBeLessThan(400);
+      }
+    }
+  });
+});

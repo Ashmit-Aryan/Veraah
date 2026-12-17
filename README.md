@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (e): Search, cart, checkout and confirmation
+## Current state — milestone (f), part 1: content pages
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -21,11 +21,20 @@ Milestone (b) is implemented on top:
 - **Islands (`src/components/islands/`):** `HeaderActions.tsx` (`client:load`; search/account/wishlist links + bag button with live count badge), `MobileMenu.tsx` (`client:load`; focus-trapped full-height Oxblood dialog, Escape, scroll lock, focus return), `CartDrawer.tsx` (`client:load`; 420px right slide-in / full-width mobile, free-shipping progress, line items with 44px steppers, empty state, subtotal + Checkout/View bag), `ToastHost.tsx` (`client:load`; polite live region, 3.5s auto-dismiss, hydrates persisted stores), `NewsletterForm.tsx` (`client:visible`; validated email, loading/success/error), `Modal.tsx`, `ProductCard.tsx` + `AddToBagButton.tsx` + `WishlistButton.tsx` parity controls, and `StyleguideDemos.tsx`.
 - **Dialog contract (`useDialog.ts`):** focus moved into the panel, Tab trapped, Escape closes, body scroll locked (ref-counted), focus returned to the trigger; shared by MobileMenu, CartDrawer and Modal.
 - **UI primitives (`src/components/ui/`, Astro, zero JS):** `Button`, `IconButton`, `Badge`, `Tag`, `Price`, `RatingStars`, `Eyebrow`, `SectionHeading`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Chip`, `Container`, `Hairline`, `Divider`, `Logo`, `WaxSeal`, `Skeleton`, `EmptyState`, `Breadcrumbs`, `Pagination`, `StepNumber`, `TrustLine`, `AccordionItem`, `Prose`, `InstagramIcon` (custom brand glyph) and `PaymentMarks`.
-- **Stores (`src/stores/`):** `persist.ts` (`persistedAtom` + `hydrateStores`; late-loaded store modules hydrate themselves instead of overwriting persisted data), `cart.ts` (line items, count, subtotal, free-shipping remaining, add/setQty/remove/clear), `wishlist.ts` (persisted slugs, toggle, count), `ui.ts` (drawers, mobile menu, toast).
+- **Stores (`src/stores/`):** `persist.ts` (`persistedAtom` + `hydrateStores`; late-loaded store modules hydrate themselves instead of overwriting persisted data), `cart.ts` (line items, count, subtotal, add/setQty/remove/clear), `wishlist.ts` (persisted slugs, toggle, count), `ui.ts` (drawers, mobile menu, toast).
 - **Mock API boundary (`src/lib/api/`):** `subscribeNewsletter` and `sampleProducts` (from `src/data/sample-products.ts` + `src/lib/product-card.ts`) for the milestone (b) card specimens; `src/lib/config.ts` is the typed gateway for `store-config`, navigation, footer columns, private paths and the indexing flag.
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (f) part 1 replaces five stubs with real content pages (no forms yet; contact, FAQ and the account pages are parts 2 and 3):
+
+- **`/sizing-guide/`**: three illustrated measuring steps, the 0 to 9 size chart, a between-sizes tip and an "Add sizing kit" button that opens the bag. Data: `src/lib/sizing.ts`.
+- **`/guide/apply-and-remove/`**: six apply and six remove steps, a video placeholder, the instruction card and links to care and tools. Data: `src/lib/guide.ts`.
+- **`/about/`**: swan header, pull quotes, three values, a note from the atelier and a closing wax-seal band.
+- **`/policies/`** and **`/policies/[slug]/`**: four policies with a contents list that jumps to each section. They are written in `src/lib/policies.ts` from the store config, so fees, windows and delivery times always match checkout; a test checks this. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift. Moving to Markdown later is straightforward.)
+- `/404` and `/maintenance/` were already styled and are unchanged.
+- **Draft copy for the business to confirm:** every step, value and policy sentence, the size widths in millimetres, and the note from the atelier. The privacy and terms pages also need a lawyer's review.
 
 Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser):
 
@@ -46,7 +55,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): remaining Phase 1 pages (f), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): contact, FAQ and account pages (f parts 2 and 3), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 

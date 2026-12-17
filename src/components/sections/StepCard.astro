@@ -1,0 +1,29 @@
+---
+/** One illustrated step: number, title, text and a decorative line illustration. */
+import StepNumber from '@/components/ui/StepNumber.astro';
+
+interface Props {
+  number: number;
+  title: string;
+  text: string;
+  image: string;
+}
+
+const { number, title, text, image } = Astro.props;
+---
+
+<li class="flex flex-col gap-md rounded-md border border-blush-mauve bg-ivory p-lg">
+  <img
+    src={image}
+    alt=""
+    width="320"
+    height="240"
+    loading="lazy"
+    class="mx-auto aspect-[4/3] w-full max-w-[16rem] object-contain"
+  />
+  <div class="flex items-center gap-sm">
+    <StepNumber number={number} label="Step" />
+    <h3 class="font-display text-h3-mobile text-burgundy sm:text-h3">{title}</h3>
+  </div>
+  <p class="font-body text-body text-charcoal-muted">{text}</p>
+</li>
