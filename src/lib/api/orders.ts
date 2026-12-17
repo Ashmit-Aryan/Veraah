@@ -46,7 +46,7 @@ export interface PriceChange {
   to: number;
 }
 
-/** Catalog prices differ from the bag; `items` holds the bag re-priced for the shopper to review. */
+/** Catalog prices differ from the bag; `items` is the re-priced bag and `changes` is never empty. */
 export class PriceChangedError extends OrderItemError {
   constructor(
     public readonly items: CartItem[],
@@ -161,12 +161,9 @@ export async function createOrder(
         ]
       : [];
   });
-  if (
-    changes.length > 0 ||
-    items.some((item, i) => item.compareAtPrice !== input.items[i]?.compareAtPrice)
-  ) {
-    throw new PriceChangedError(items, changes);
-  }
+  // Only a change to what the shopper pays needs their review. A changed crossed-out "was" price
+  // doesn't alter the total, so the order goes ahead with the catalog's current value.
+  if (changes.length > 0) throw new PriceChangedError(items, changes);
 
   const totals = calculateTotals({
     items,

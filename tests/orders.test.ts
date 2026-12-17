@@ -118,6 +118,14 @@ describe('createOrder', () => {
     expect(ok.subtotal).toBe(1299);
   });
 
+  it('does not ask for a review when only the crossed-out price changed', async () => {
+    // Same price paid, different "was" price: nothing for the shopper to accept.
+    const stale = { ...item, compareAtPrice: 1999 };
+    const order = await createOrder(input({ items: [stale] }), fast);
+    expect(order.total).toBe(1378);
+    expect(order.items[0].compareAtPrice).toBeUndefined(); // the catalog's value is saved
+  });
+
   it('does not let two orders placed at the same time both take the last units', async () => {
     // Velvet Oxblood has 12 of this variant: two orders of 10 started together cannot both fit.
     const ten = input({ items: [{ ...item, qty: 10 }] });
