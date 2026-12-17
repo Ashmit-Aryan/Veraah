@@ -1,0 +1,20 @@
+---
+/** Home newsletter band. */
+import NewsletterForm from '@/components/islands/NewsletterForm';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+---
+
+<section class="section-y bg-ivory" aria-labelledby="newsletter-title">
+  <div class="container-page reveal mx-auto max-w-[40rem] text-center">
+    <SectionHeading
+      id="newsletter-title"
+      eyebrow="The love letter"
+      title="Join the Veraah list"
+      align="center"
+    >
+      {/* Draft: "10% off your first set" needs business confirmation. */}
+      Early access to limited drops, nail care notes, and 10% off your first set.
+    </SectionHeading>
+    <NewsletterForm client:visible class="mt-lg text-left" />
+  </div>
+</section>

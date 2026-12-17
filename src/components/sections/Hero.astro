@@ -1,0 +1,48 @@
+---
+/**
+ * Home split hero: image on top on mobile, Oxblood text panel left / image
+ * right from `lg`. The hero image is the LCP element, so it loads eagerly.
+ */
+import { Image } from 'astro:assets';
+import heroImage from '@/assets/brand/editorial-wax-seal.png';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+---
+
+<section
+  class="grid bg-deep-oxblood lg:grid-cols-2"
+  aria-labelledby="hero-title"
+  data-surface="dark"
+>
+  <div class="lg:order-2">
+    <Image
+      src={heroImage}
+      alt="Hand with glossy oxblood almond press-on nails and a pearl ring holding a wax-sealed Veraah letter"
+      widths={[480, 800, 1181]}
+      sizes="(min-width: 64rem) 50vw, 100vw"
+      loading="eager"
+      fetchpriority="high"
+      class="aspect-[4/5] h-full w-full object-cover sm:aspect-[16/11] lg:aspect-auto lg:max-h-[46rem]"
+    />
+  </div>
+  <div class="flex flex-col justify-center px-page-margin-mobile py-2xl sm:px-page-margin-desktop lg:order-1 lg:w-full lg:max-w-[calc(var(--container-page)/2)] lg:justify-self-end lg:pr-2xl lg:pl-page-margin-desktop lg:py-3xl">
+    <Eyebrow tone="gold">Autumn Velvet Drop</Eyebrow>
+    <h1
+      id="hero-title"
+      class="mt-sm max-w-[16ch] font-display text-display-mobile text-parchment sm:text-display"
+    >
+      Salon artistry, kept in a jewel box
+    </h1>
+    <p class="mt-lg max-w-prose font-body text-body-lg text-blush-mauve">
+      Hand-painted, reusable gel press-on nails crafted for effortless wear in ten minutes.
+    </p>
+    <div class="mt-xl flex flex-col gap-sm sm:flex-row sm:gap-md">
+      <Button href="/shop/" variant="on-dark" class="w-full sm:w-auto">
+        Shop the set
+      </Button>
+      <Button href="/sizing-guide/" variant="secondary-dark" class="w-full sm:w-auto">
+        Find your size
+      </Button>
+    </div>
+  </div>
+</section>

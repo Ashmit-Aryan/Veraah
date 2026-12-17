@@ -1,13 +1,13 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import { sampleProducts } from '@/lib/api';
+import { getProducts } from '@/lib/api';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Hairline from '@/components/ui/Hairline.astro';
 
-export const getStaticPaths = (() =>
-  sampleProducts.map((product) => ({
+export const getStaticPaths = (async () =>
+  (await getProducts()).map((product) => ({
     params: { slug: product.slug },
     props: { product },
   }))) satisfies GetStaticPaths;
@@ -17,13 +17,13 @@ const { product } = Astro.props;
 
 <StorefrontLayout
   title={product.name}
-  description={`${product.shortDescription} Product detail is completed in milestone (d); this is the milestone (b) specimen stub.`}
+  description={`${product.shortDescription} The full product page arrives in milestone (d).`}
   ogType="product"
 >
   <section class="container-page py-2xl lg:py-3xl">
     <div class="grid gap-xl lg:grid-cols-[1fr_1fr] lg:gap-2xl">
       <div>
-        <Eyebrow>{product.eyebrow ?? 'Specimen set'}</Eyebrow>
+        <Eyebrow>{product.eyebrow ?? 'Veraah Atelier'}</Eyebrow>
         <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
           {product.name}
         </h1>

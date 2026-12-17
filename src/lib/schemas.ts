@@ -115,8 +115,8 @@ export const productSchema = z.object({
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   name: z.string().min(1),
   category: z.enum(PRODUCT_CATEGORIES),
-  /** Many-to-many; the first entry is the primary collection (eyebrow/breadcrumb). */
-  collectionSlugs: z.array(collectionSlugSchema).min(1),
+  /** Many-to-many; the first entry is the primary collection (eyebrow/breadcrumb). Empty for tools. */
+  collectionSlugs: z.array(collectionSlugSchema),
   eyebrow: z.string().optional(),
   shortDescription: z.string().min(1),
   description: z.string().min(1),
@@ -145,6 +145,8 @@ export const collectionSchema = z.object({
   index: z.number().int().min(1), // "Collection 01"
   description: z.string().min(1),
   story: z.string().min(1),
+  /** Short tile line on Home, e.g. "Rich & glossy". */
+  mood: z.string().min(1),
   image: imageRefSchema,
   accent: z.string().optional(),
 });

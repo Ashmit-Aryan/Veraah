@@ -1,0 +1,29 @@
+---
+/** Oxblood brand-story band: wax-seal mark, gold hairlines, love-letter quote. */
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import WaxSeal from '@/components/ui/WaxSeal.astro';
+---
+
+<section
+  id="story"
+  class="bg-deep-oxblood text-parchment"
+  aria-labelledby="story-title"
+  data-surface="dark"
+>
+  <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+  <div class="container-page section-y reveal flex flex-col items-center text-center">
+    <WaxSeal class="h-20 w-20 sm:h-24 sm:w-24" />
+    <Eyebrow tone="gold" class="mt-lg">
+      <span id="story-title">A love letter to your hands</span>
+    </Eyebrow>
+    <blockquote class="mt-lg max-w-[38ch] font-display text-h2-mobile text-parchment italic sm:text-h2">
+      “Manicures shouldn’t cost your afternoon or your natural nails. Each Veraah set is sealed for
+      keeps — made to be worn, cherished, and reused.”
+    </blockquote>
+    <Button href="/about/" variant="secondary-dark" class="mt-xl">
+      Read our story
+    </Button>
+  </div>
+  <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+</section>
