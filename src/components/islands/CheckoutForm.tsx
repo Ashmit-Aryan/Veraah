@@ -76,6 +76,7 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
   const [failure, setFailure] = useState('');
+  const [failureNeedsBag, setFailureNeedsBag] = useState(false); // retrying can't help: the bag must change
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
 
@@ -170,6 +171,7 @@ export default function CheckoutForm() {
 
     setErrors({});
     setFailure('');
+    setFailureNeedsBag(false);
     setProcessing(true);
     try {
       const order = await createOrder(parsed.data);
@@ -178,6 +180,7 @@ export default function CheckoutForm() {
       window.location.assign('/order-confirmation/');
     } catch (error) {
       if (error instanceof PriceChangedError) replaceItems(error.items);
+      else if (error instanceof OrderItemError) setFailureNeedsBag(true);
       setFailure(
         error instanceof PaymentFailedError || error instanceof OrderItemError
           ? error.message
@@ -222,9 +225,15 @@ export default function CheckoutForm() {
               />
               {failure}
             </p>
-            <button type="submit" className="btn btn-secondary" disabled={processing}>
-              Retry payment
-            </button>
+            {failureNeedsBag ? (
+              <a href="/cart/" className="btn btn-secondary">
+                Review your bag
+              </a>
+            ) : (
+              <button type="submit" className="btn btn-secondary" disabled={processing}>
+                Retry payment
+              </button>
+            )}
           </div>
         )}
         {errors.form && (

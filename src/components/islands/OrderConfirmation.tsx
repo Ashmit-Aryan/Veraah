@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Product } from '@/lib/schemas';
-import { isRecentOrder, lastOrderStore } from '@/stores/orders';
+import { isRecentOrder, lastOrderStore, msUntilOrderExpires } from '@/stores/orders';
 import ProductCard from './ProductCard';
 import { useHydrated } from './useHydrated';
 
@@ -13,9 +13,15 @@ export default function OrderConfirmation({ suggestions }: { suggestions: Produc
   const [now] = useState(Date.now);
   const order = isRecentOrder(stored, now) ? stored : null;
 
-  // Forget an order that is too old to show, so its name and address don't linger in the browser.
+  // Forget the order when it is too old to show, even while this page stays open, so its
+  // name and address don't linger in the browser.
   useEffect(() => {
-    if (hydrated && stored && !order) lastOrderStore.set(null);
+    if (!hydrated || !stored) return;
+    const timer = setTimeout(
+      () => lastOrderStore.set(null),
+      order ? msUntilOrderExpires(order, Date.now()) : 0,
+    );
+    return () => clearTimeout(timer);
   }, [hydrated, stored, order]);
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;

@@ -34,6 +34,7 @@ describe('toIsoDate', () => {
   it('returns YYYY-MM-DD', () => {
     expect(toIsoDate('2026-12-16T10:20:30Z')).toBe('2026-12-16');
     expect(toIsoDate(new Date('2027-03-04T00:00:00Z'))).toBe('2027-03-04');
+    expect(toIsoDate('2026-12-15T20:00:00Z')).toBe('2026-12-16'); // already the 16th in India
     expect(toIsoDate('invalid')).toBe('');
   });
 });

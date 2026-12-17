@@ -22,18 +22,26 @@ export function formatINR(amount: number): string {
   return inrFormatter.format(Math.round(amount));
 }
 
-/** Format an ISO date (`2026-12-15`) or Date as "15 Dec 2026" (UTC to avoid off-by-one). */
+/** Format an ISO date (`2026-12-15`) or Date as "15 Dec 2026", in the shop's India time zone. */
 export function formatDate(value: string | Date): string {
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '';
   return dateFormatter.format(date);
 }
 
-/** Build an ISO date (YYYY-MM-DD) from a Date or ISO string; useful for datetime-local defaults. */
+// "en-CA" prints dates as YYYY-MM-DD.
+const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+
+/** Build an ISO date (YYYY-MM-DD) in India time, matching `formatDate`; useful for datetime-local defaults. */
 export function toIsoDate(value: string | Date = new Date()): string {
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+  return isoDateFormatter.format(date);
 }
 
 /** Rough reading time from Markdown/plain text, at 200 words per minute (minimum 1). */

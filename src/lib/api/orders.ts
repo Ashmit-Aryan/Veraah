@@ -112,7 +112,10 @@ export async function createOrder(
   }
 
   const items = await priceFromCatalog(input.items);
-  if (items.some((item, i) => item.unitPrice !== input.items[i]?.unitPrice)) {
+  const changed = (item: CartItem, i: number) =>
+    item.unitPrice !== input.items[i]?.unitPrice ||
+    item.compareAtPrice !== input.items[i]?.compareAtPrice;
+  if (items.some(changed)) {
     throw new PriceChangedError(items);
   }
 

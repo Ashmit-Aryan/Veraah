@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useStore } from '@nanostores/react';
 import { Check, CircleAlert, Info, X } from '@/lib/icons';
 import { dismissToast, toastStore } from '@/stores/ui';
+import { purgeStaleOrder } from '@/stores/orders';
 import { hydrateStores } from '@/stores/persist';
 
 export default function ToastHost() {
@@ -14,6 +15,7 @@ export default function ToastHost() {
 
   useEffect(() => {
     hydrateStores();
+    purgeStaleOrder(); // a finished order shouldn't linger on the device after its hour
   }, []);
 
   useEffect(() => {

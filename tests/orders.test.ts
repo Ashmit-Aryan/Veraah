@@ -130,13 +130,13 @@ describe('createOrder', () => {
     );
   });
 
-  it('charges a gift card its own amount, not the price in the bag', async () => {
+  it('charges a gift card its own amount, and refuses one priced differently', async () => {
     const giftCard = {
       key: 'giftcard:1',
       kind: 'gift-card' as const,
       name: 'Gift card',
       image: '/x.svg',
-      unitPrice: 1,
+      unitPrice: 1000,
       qty: 1,
       giftCard: {
         amount: 1000,
@@ -145,7 +145,11 @@ describe('createOrder', () => {
         deliveryDate: '2026-12-25',
       },
     };
-    const error = await createOrder(input({ items: [giftCard] }), fast).catch((e) => e);
+    const order = await createOrder(input({ items: [giftCard] }), fast);
+    expect(order).toMatchObject({ subtotal: 1000, shipping: 0, total: 1000 }); // gift cards ship free
+
+    const cheap = { ...giftCard, unitPrice: 1 };
+    const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);
     expect(error).toBeInstanceOf(PriceChangedError);
     expect(error.items[0].unitPrice).toBe(1000);
   });
@@ -158,5 +162,6 @@ describe('isRecentOrder', () => {
     expect(isRecentOrder(order, at(59))).toBe(true);
     expect(isRecentOrder(order, at(61))).toBe(false);
     expect(isRecentOrder(null, at(1))).toBe(false);
+    expect(isRecentOrder(order, at(-5))).toBe(false); // created "in the future": the clock moved
   });
 });
