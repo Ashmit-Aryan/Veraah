@@ -112,6 +112,7 @@ describe('createOrder', () => {
     );
     expect(error).toBeInstanceOf(PriceChangedError);
     expect(error.items[0].unitPrice).toBe(1299);
+    expect(error.changes).toEqual([{ label: 'Velvet Oxblood', from: 1, to: 1299 }]);
     expect(await getOrders()).toEqual([]);
     const ok = await createOrder(input({ items: error.items }), fast);
     expect(ok.subtotal).toBe(1299);
@@ -160,6 +161,8 @@ describe('isRecentOrder', () => {
     const order = { createdAt: '2026-12-14T09:00:00.000Z' } as Order;
     const at = (minutes: number) => Date.parse(order.createdAt) + minutes * 60_000;
     expect(isRecentOrder(order, at(59))).toBe(true);
+    expect(isRecentOrder(order, at(60) - 1)).toBe(true);
+    expect(isRecentOrder(order, at(60))).toBe(false); // the same boundary as msUntilOrderExpires
     expect(isRecentOrder(order, at(61))).toBe(false);
     expect(isRecentOrder(null, at(1))).toBe(false);
     expect(isRecentOrder(order, at(-5))).toBe(false); // created "in the future": the clock moved

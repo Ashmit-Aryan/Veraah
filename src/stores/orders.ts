@@ -14,7 +14,7 @@ function ageMs(order: Order, now: number): number {
 
 /** An order from the future (the clock moved) is not recent either. */
 export function isRecentOrder(order: Order | null, now: number): order is Order {
-  return order !== null && ageMs(order, now) >= 0 && ageMs(order, now) <= CONFIRMATION_WINDOW_MS;
+  return order !== null && ageMs(order, now) >= 0 && ageMs(order, now) < CONFIRMATION_WINDOW_MS;
 }
 
 /** Milliseconds until the stored order stops being shown (0 if it already has). */

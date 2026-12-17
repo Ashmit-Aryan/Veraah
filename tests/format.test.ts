@@ -35,6 +35,8 @@ describe('toIsoDate', () => {
     expect(toIsoDate('2026-12-16T10:20:30Z')).toBe('2026-12-16');
     expect(toIsoDate(new Date('2027-03-04T00:00:00Z'))).toBe('2027-03-04');
     expect(toIsoDate('2026-12-15T20:00:00Z')).toBe('2026-12-16'); // already the 16th in India
+    expect(toIsoDate('2026-12-15T23:00')).toBe('2026-12-15'); // no zone: India time on any machine
+    expect(toIsoDate('2026-12-15T23:00:00Z')).toBe('2026-12-16');
     expect(toIsoDate('invalid')).toBe('');
   });
 });

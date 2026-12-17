@@ -11,6 +11,7 @@ import {
   OrderItemError,
   PaymentFailedError,
   PriceChangedError,
+  type PriceChange,
   calculateTotals,
   createOrder,
   validateDiscount,
@@ -76,6 +77,7 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
   const [failure, setFailure] = useState('');
+  const [priceChanges, setPriceChanges] = useState<PriceChange[] | null>(null); // set when the bag was re-priced
   const [failureNeedsBag, setFailureNeedsBag] = useState(false); // retrying can't help: the bag must change
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
@@ -172,6 +174,7 @@ export default function CheckoutForm() {
     setErrors({});
     setFailure('');
     setFailureNeedsBag(false);
+    setPriceChanges(null);
     setProcessing(true);
     try {
       const order = await createOrder(parsed.data);
@@ -179,8 +182,10 @@ export default function CheckoutForm() {
       clearCart();
       window.location.assign('/order-confirmation/');
     } catch (error) {
-      if (error instanceof PriceChangedError) replaceItems(error.items);
-      else if (error instanceof OrderItemError) setFailureNeedsBag(true);
+      if (error instanceof PriceChangedError) {
+        replaceItems(error.items);
+        setPriceChanges(error.changes);
+      } else if (error instanceof OrderItemError) setFailureNeedsBag(true);
       setFailure(
         error instanceof PaymentFailedError || error instanceof OrderItemError
           ? error.message
@@ -225,13 +230,22 @@ export default function CheckoutForm() {
               />
               {failure}
             </p>
+            {priceChanges && priceChanges.length > 0 && (
+              <ul className="w-full font-body text-small text-charcoal">
+                {priceChanges.map((change) => (
+                  <li key={change.label}>
+                    {change.label}: {formatINR(change.from)} → {formatINR(change.to)}
+                  </li>
+                ))}
+              </ul>
+            )}
             {failureNeedsBag ? (
               <a href="/cart/" className="btn btn-secondary">
                 Review your bag
               </a>
             ) : (
               <button type="submit" className="btn btn-secondary" disabled={processing}>
-                Retry payment
+                {priceChanges ? 'Accept new prices and place order' : 'Retry payment'}
               </button>
             )}
           </div>

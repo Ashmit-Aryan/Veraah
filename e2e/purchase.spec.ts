@@ -176,6 +176,12 @@ test('a stale bag price is corrected at checkout instead of being charged silent
     page.getByRole('alert').filter({ hasText: 'prices in your bag have changed' }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/checkout\/$/);
+  await expect(page.getByRole('alert')).toContainText(
+    'Velvet Oxblood · Almond · Medium · Size XS: ₹1 → ₹1,299',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Accept new prices and place order' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: /place order — ₹1,378/i })).toBeVisible(); // real price
 });
 

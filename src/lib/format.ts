@@ -37,9 +37,19 @@ const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata',
 });
 
-/** Build an ISO date (YYYY-MM-DD) in India time, matching `formatDate`; useful for datetime-local defaults. */
+// A time with no zone ("2026-12-15T23:00", as a datetime-local input gives) would be read in the
+// machine's own zone; read it as India time instead so every machine agrees.
+const NO_TIME_ZONE = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Build an ISO date (YYYY-MM-DD) in India time, matching `formatDate`. A string with a time but
+ * no zone is read as India time; strings with Z or an offset keep their meaning.
+ */
 export function toIsoDate(value: string | Date = new Date()): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date =
+    typeof value === 'string'
+      ? new Date(NO_TIME_ZONE.test(value) ? `${value}+05:30` : value)
+      : value;
   if (Number.isNaN(date.getTime())) return '';
   return isoDateFormatter.format(date);
 }

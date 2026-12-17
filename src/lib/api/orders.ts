@@ -40,9 +40,18 @@ export class OrderItemError extends Error {
   }
 }
 
+export interface PriceChange {
+  label: string;
+  from: number;
+  to: number;
+}
+
 /** Catalog prices differ from the bag; `items` holds the bag re-priced for the shopper to review. */
 export class PriceChangedError extends OrderItemError {
-  constructor(public readonly items: CartItem[]) {
+  constructor(
+    public readonly items: CartItem[],
+    public readonly changes: PriceChange[],
+  ) {
     super('Some prices in your bag have changed. We’ve updated them, so please review your total.');
     this.name = 'PriceChangedError';
   }
@@ -111,17 +120,32 @@ export async function createOrder(
     throw new Error('Card payments need the last four digits.');
   }
 
-  const items = await priceFromCatalog(input.items);
-  const changed = (item: CartItem, i: number) =>
-    item.unitPrice !== input.items[i]?.unitPrice ||
-    item.compareAtPrice !== input.items[i]?.compareAtPrice;
-  if (items.some(changed)) {
-    throw new PriceChangedError(items);
-  }
-
   if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   if (input.paymentMethod === 'card' && input.paymentDetail === DECLINED_CARD_LAST4) {
     throw new PaymentFailedError();
+  }
+
+  // Checked as late as possible, right before saving, so the gap between check and save is tiny.
+  // shortcut: stock is checked, not reserved. Nothing lowers stock in this mock, and two
+  // overlapping orders for the last unit would both pass. A real backend must reserve atomically.
+  const items = await priceFromCatalog(input.items);
+  const changes = items.flatMap((item, i) => {
+    const before = input.items[i];
+    return before && item.unitPrice !== before.unitPrice
+      ? [
+          {
+            label: [item.name, item.optionsLabel].filter(Boolean).join(' · '),
+            from: before.unitPrice,
+            to: item.unitPrice,
+          },
+        ]
+      : [];
+  });
+  if (
+    changes.length > 0 ||
+    items.some((item, i) => item.compareAtPrice !== input.items[i]?.compareAtPrice)
+  ) {
+    throw new PriceChangedError(items, changes);
   }
 
   const totals = calculateTotals({
