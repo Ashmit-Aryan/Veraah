@@ -5,7 +5,11 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 > **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h; milestone i admin is deferred).  
 > **Read-only reference:** `./veraah` contains the original 41 Stitch HTML exports and 5 brand PNGs. It is never modified, formatted, linted or scanned by Tailwind. No Stitch HTML is copied as-is.
 
-## Current state — milestone (d): Shop, collections and product pages
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
+
+## Current state — milestone (e): Search, cart, checkout and confirmation
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -21,7 +25,16 @@ Milestone (b) is implemented on top:
 - **Mock API boundary (`src/lib/api/`):** `subscribeNewsletter` and `sampleProducts` (from `src/data/sample-products.ts` + `src/lib/product-card.ts`) for the milestone (b) card specimens; `src/lib/config.ts` is the typed gateway for `store-config`, navigation, footer columns, private paths and the indexing flag.
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
-- **Tests:** 55 Vitest tests across 10 files (format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+- **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (e) adds the purchase flow (all mock data, nothing leaves the browser):
+
+- **Search** (`/search/`): `?q=` and `?sort=` in the URL, 200 ms debounce, recent searches (max 5) and popular chips, empty state with collection suggestions. Matching is pure (`src/lib/search.ts`): every word must match by prefix, name matches rank first, "tips" finds "tip".
+- **Bag drawer and `/cart/`**: shared 44 px quantity stepper, free-shipping bar, promo code, PIN delivery estimate, summary, "You may also like", empty states.
+- **`/checkout/`** (focused layout): contact, address, standard/express shipping, UPI / card / wallet / COD, inline validation, processing state, failed payment with Retry (card ending **0002** is declined), collapsible mobile summary and sticky Place order bar. Card number, expiry and CVC live only in component state and are never stored; only the last four digits reach the order.
+- **`/order-confirmation/`**: reads the last order from storage; a direct visit shows an empty fallback.
+- **Rules in one place:** `src/lib/pricing.ts` (pure, tested) covers promo codes (`VERAAH10`, `VELVET250`, paused `BRIDAL20`; data in `src/data/discounts.ts`), shipping (₹79 under ₹1,499, free above, express ₹149, gift cards ship free), the ₹50 COD fee and totals. `createOrder` (`src/lib/api/orders.ts`) recomputes totals from the items, numbers orders from VRH-2049 and saves them to `veraah:mock-db:v1`.
+- Not built yet: gift-card and bundle lines (only variant lines can be added today), order history and tracking (milestone f/h), real "Sign in" on checkout.
 
 Milestone (d) adds the catalogue pages:
 
@@ -32,7 +45,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft (sizing-kit credit, 10% newsletter offer) still needs business confirmation.
 
-Not started yet (per plan): Search/Cart/Checkout/Confirmation flows (e), remaining Phase 1 pages (f), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): remaining Phase 1 pages (f), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 
@@ -53,17 +66,18 @@ Open `http://localhost:4321/styleguide/` for the design-system specimen page.
 
 ### Scripts
 
-| Script                 | What it does                                                     |
-| ---------------------- | ---------------------------------------------------------------- |
-| `npm run dev`          | Start the Astro dev server                                       |
-| `npm run build`        | Static production build → `dist/`                                |
-| `npm run preview`      | Preview the built `dist/`                                        |
-| `npm run check`        | `astro check` (TypeScript + Astro diagnostics)                   |
-| `npm run lint`         | ESLint over the repository (includes custom guardrails)          |
-| `npm run format`       | Prettier write across the repository                             |
-| `npm run format:check` | Prettier check only                                              |
-| `npm test`             | Vitest unit tests (single run)                                   |
-| `npm run verify`       | `check` → `lint` → `format:check` → `test` → `build` in sequence |
+| Script                 | What it does                                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | Start the Astro dev server                                                                                                  |
+| `npm run build`        | Static production build → `dist/`                                                                                           |
+| `npm run preview`      | Preview the built `dist/`                                                                                                   |
+| `npm run check`        | `astro check` (TypeScript + Astro diagnostics)                                                                              |
+| `npm run lint`         | ESLint over the repository (includes custom guardrails)                                                                     |
+| `npm run format`       | Prettier write across the repository                                                                                        |
+| `npm run format:check` | Prettier check only                                                                                                         |
+| `npm test`             | Vitest unit tests (single run)                                                                                              |
+| `npm run test:e2e`     | Playwright browser tests against the built site (run `npm run build` first; `PW_CHANNEL=chrome` uses your installed Chrome) |
+| `npm run verify`       | `check` → `lint` → `format:check` → `test` → `build` in sequence                                                            |
 
 ## Environment
 

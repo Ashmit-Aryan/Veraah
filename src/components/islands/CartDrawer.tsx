@@ -6,7 +6,7 @@
  */
 import { useRef } from 'react';
 import { useStore } from '@nanostores/react';
-import { Minus, Plus, ShoppingBag, X } from '@/lib/icons';
+import { ShoppingBag, X } from '@/lib/icons';
 import { freeShippingThreshold } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 import {
@@ -14,11 +14,10 @@ import {
   cartStore,
   cartSubtotal,
   freeShippingRemaining,
-  maxQty,
   removeItem,
-  setQty,
 } from '@/stores/cart';
 import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
+import QuantityStepper from './QuantityStepper';
 import { useDialog } from './useDialog';
 
 export default function CartDrawer() {
@@ -150,7 +149,7 @@ export default function CartDrawer() {
                   <a
                     href={item.productSlug ? `/products/${item.productSlug}/` : '/shop/'}
                     onClick={closeCartDrawer}
-                    className="block w-20 shrink-0 overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
+                    className="block w-20 shrink-0 self-start overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
                   >
                     <img
                       src={item.image || '/illustrations/empty/empty-bag.svg'}
@@ -177,32 +176,7 @@ export default function CartDrawer() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-sm">
-                      <div className="inline-flex items-center rounded-xs border border-blush-mauve bg-parchment">
-                        <button
-                          type="button"
-                          className="inline-flex h-11 w-11 items-center justify-center text-burgundy transition-colors duration-200 ease-brand hover:text-rose-wax disabled:cursor-not-allowed disabled:opacity-40"
-                          aria-label={`Decrease quantity for ${item.name}`}
-                          disabled={item.qty <= 1}
-                          onClick={() => setQty(item.key, item.qty - 1)}
-                        >
-                          <Minus size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                        </button>
-                        <span
-                          className="min-w-7 text-center font-body text-small tabular-nums"
-                          aria-label={`Quantity ${item.qty}`}
-                        >
-                          {item.qty}
-                        </span>
-                        <button
-                          type="button"
-                          className="inline-flex h-11 w-11 items-center justify-center text-burgundy transition-colors duration-200 ease-brand hover:text-rose-wax disabled:cursor-not-allowed disabled:opacity-40"
-                          aria-label={`Increase quantity for ${item.name}`}
-                          disabled={item.qty >= maxQty(item)}
-                          onClick={() => setQty(item.key, item.qty + 1)}
-                        >
-                          <Plus size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                        </button>
-                      </div>
+                      <QuantityStepper item={item} />
                       <button
                         type="button"
                         className="inline-flex min-h-[44px] items-center px-xs font-body text-small text-charcoal-muted underline underline-offset-4 transition-colors duration-200 ease-brand hover:text-burgundy"

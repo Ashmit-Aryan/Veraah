@@ -1,0 +1,163 @@
+/**
+ * Pure cart maths: promo codes, shipping, COD fee, totals and delivery
+ * estimates. No I/O, so it runs identically in the drawer, cart, checkout and
+ * order service, and is unit-tested. Prices are whole rupees and GST-inclusive.
+ */
+import { discounts } from '@/data/discounts';
+import { policies } from '@/lib/config';
+import { formatDate, formatINR } from '@/lib/format';
+import type { CartItem, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+
+export type DiscountResult =
+  { ok: true; code: string; label: string; discount: number } | { ok: false; error: string };
+
+export interface Totals {
+  subtotal: number;
+  discount: number;
+  discountCode: string | null;
+  discountLabel: string | null;
+  /** Set when the saved promo code no longer applies (e.g. cart dropped below the minimum). */
+  promoError: string | null;
+  shipping: number;
+  codFee: number;
+  total: number;
+  freeShippingRemaining: number;
+  itemCount: number;
+}
+
+const { shipping: shippingPolicy } = policies;
+
+const sum = (items: CartItem[], include: (item: CartItem) => boolean = () => true) =>
+  items.reduce((total, item) => (include(item) ? total + item.unitPrice * item.qty : total), 0);
+
+/** Gift cards are delivered by email, so they don't count towards shipping. */
+const isShippable = (item: CartItem) => item.kind !== 'gift-card';
+
+export function evaluateDiscount(
+  rawCode: string,
+  items: CartItem[],
+  now = new Date(),
+): DiscountResult {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) return { ok: false, error: 'Enter a promo code.' };
+
+  const discount = discounts.find((d) => d.code === code);
+  if (!discount) return { ok: false, error: `“${code}” isn’t a valid code.` };
+  if (discount.status !== 'active') return { ok: false, error: `${code} isn’t active right now.` };
+
+  const today = now.toISOString().slice(0, 10);
+  if (
+    (discount.startsAt && today < discount.startsAt) ||
+    (discount.endsAt && today > discount.endsAt)
+  ) {
+    return { ok: false, error: `${code} isn’t active right now.` };
+  }
+  if (discount.used >= discount.usageLimit) {
+    return { ok: false, error: `${code} has reached its usage limit.` };
+  }
+
+  const subtotal = sum(items);
+  if (subtotal < discount.minOrder) {
+    return {
+      ok: false,
+      error: `Add ${formatINR(discount.minOrder - subtotal)} more to use ${code} (minimum order ${formatINR(discount.minOrder)}).`,
+    };
+  }
+
+  const base = discount.appliesTo === 'bundles' ? sum(items, (i) => i.kind === 'bundle') : subtotal;
+  if (base === 0) return { ok: false, error: `${code} only applies to bundles.` };
+
+  const amount =
+    discount.type === 'percent'
+      ? Math.round((base * discount.value) / 100)
+      : Math.min(discount.value, base);
+  const label =
+    discount.type === 'percent' ? `${discount.value}% off` : `${formatINR(discount.value)} off`;
+  return { ok: true, code, label, discount: amount };
+}
+
+export interface TotalsInput {
+  items: CartItem[];
+  promoCode?: string | null;
+  shippingMethod?: ShippingMethod;
+  paymentMethod?: PaymentMethod;
+}
+
+export function calculateTotals({
+  items,
+  promoCode,
+  shippingMethod = 'standard',
+  paymentMethod,
+}: TotalsInput): Totals {
+  const subtotal = sum(items);
+  const shippable = sum(items, isShippable);
+  const promo = promoCode ? evaluateDiscount(promoCode, items) : null;
+  const discount = promo?.ok ? promo.discount : 0;
+
+  let shipping = 0;
+  if (shippable > 0) {
+    if (shippingMethod === 'express') shipping = shippingPolicy.expressFee;
+    else if (shippable < shippingPolicy.freeShippingThreshold)
+      shipping = shippingPolicy.standardFee;
+  }
+  const codFee = paymentMethod === 'cod' ? shippingPolicy.codFee : 0;
+
+  return {
+    subtotal,
+    discount,
+    discountCode: promo?.ok ? promo.code : null,
+    discountLabel: promo?.ok ? promo.label : null,
+    promoError: promo && !promo.ok ? promo.error : null,
+    shipping,
+    codFee,
+    total: subtotal - discount + shipping + codFee,
+    // Progress uses the merchandise subtotal before any discount.
+    freeShippingRemaining: Math.max(0, shippingPolicy.freeShippingThreshold - shippable),
+    itemCount: items.reduce((count, item) => count + item.qty, 0),
+  };
+}
+
+/* Delivery ------------------------------------------------------------- */
+
+/** Add whole business days (Mon–Fri) in UTC. */
+export function addBusinessDays(from: Date, days: number): Date {
+  const result = new Date(from);
+  let remaining = days;
+  while (remaining > 0) {
+    result.setUTCDate(result.getUTCDate() + 1);
+    const day = result.getUTCDay();
+    if (day !== 0 && day !== 6) remaining -= 1;
+  }
+  return result;
+}
+
+/** "22 Dec 2026 – 24 Dec 2026": dispatch within the policy window, then courier days. */
+export function deliveryWindowLabel(orderedAt: Date, method: ShippingMethod): string {
+  const eta = method === 'express' ? shippingPolicy.expressEtaDays : shippingPolicy.standardEtaDays;
+  const dispatch = new Date(orderedAt.getTime() + shippingPolicy.dispatchWindowHours * 3_600_000);
+  return `${formatDate(addBusinessDays(dispatch, eta.min))} – ${formatDate(addBusinessDays(dispatch, eta.max))}`;
+}
+
+export type DeliveryEstimate =
+  | { ok: true; serviceable: boolean; etaLabel: string; codAvailable: boolean }
+  | { ok: false; error: string };
+
+/** Mock serviceability: Indian PIN codes start 1–8; every serviceable PIN supports COD. */
+export function estimateDeliveryForPin(pin: string): DeliveryEstimate {
+  if (!/^\d{6}$/.test(pin)) return { ok: false, error: 'Enter a valid 6-digit PIN code.' };
+  if (!/^[1-8]/.test(pin)) {
+    return {
+      ok: true,
+      serviceable: false,
+      etaLabel: 'We don’t deliver to this PIN code yet.',
+      codAvailable: false,
+    };
+  }
+  const { min, max } = shippingPolicy.standardEtaDays;
+  return {
+    ok: true,
+    serviceable: true,
+    etaLabel: `Delivers in ${min}–${max} business days after dispatch (we dispatch within ${shippingPolicy.dispatchWindowHours} hours).`,
+    codAvailable: true,
+  };
+}

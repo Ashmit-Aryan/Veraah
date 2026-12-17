@@ -1,0 +1,161 @@
+/** OrderConfirmation — reads the order stored by checkout; direct visits get an empty fallback. */
+import { useStore } from '@nanostores/react';
+import { formatDate, formatINR } from '@/lib/format';
+import type { Product } from '@/lib/schemas';
+import { lastOrderStore } from '@/stores/orders';
+import ProductCard from './ProductCard';
+import { useHydrated } from './useHydrated';
+
+export default function OrderConfirmation({ suggestions }: { suggestions: Product[] }) {
+  const hydrated = useHydrated();
+  const order = useStore(lastOrderStore);
+
+  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+
+  if (!order) {
+    return (
+      <div className="mx-auto max-w-[32rem] py-xl text-center">
+        <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">No recent order</h1>
+        <p className="mt-sm font-body text-body text-charcoal-muted">
+          We couldn&rsquo;t find an order on this device. Place an order and it will appear here.
+        </p>
+        <a href="/shop/" className="btn btn-primary mt-lg">
+          Shop all sets
+        </a>
+      </div>
+    );
+  }
+
+  const { shippingAddress: a } = order;
+  return (
+    <div className="mx-auto max-w-[44rem]">
+      <div className="text-center">
+        <img
+          src="/illustrations/wax-seal-rose.svg"
+          alt=""
+          width="120"
+          height="120"
+          aria-hidden="true"
+          className="mx-auto h-24 w-24"
+        />
+        <p className="mt-lg font-body text-small tracking-button text-charcoal-muted uppercase">
+          Order #{order.id}
+        </p>
+        <h1 className="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
+          Thank you, {a.firstName}
+        </h1>
+        <p className="mx-auto mt-md max-w-prose font-body text-body-lg text-charcoal-muted">
+          Your Veraah order is confirmed. A confirmation letter has been sent to{' '}
+          {order.customer.email}.
+        </p>
+      </div>
+
+      <div className="mt-xl grid gap-lg sm:grid-cols-2">
+        <section
+          className="rounded-md border border-blush-mauve bg-ivory p-lg"
+          aria-labelledby="delivery-heading"
+        >
+          <h2 id="delivery-heading" className="font-display text-h3-mobile text-burgundy">
+            Delivery details
+          </h2>
+          <p className="mt-sm font-body text-body text-charcoal">
+            {a.firstName} {a.lastName}
+            <br />
+            {a.street}, {a.city}, {a.state} {a.pin}
+          </p>
+          <p className="mt-sm font-body text-small text-charcoal-muted">
+            Estimated arrival: {order.etaLabel}
+            <br />
+            Ordered {formatDate(order.createdAt)}
+          </p>
+        </section>
+
+        <section
+          className="rounded-md border border-blush-mauve bg-ivory p-lg"
+          aria-labelledby="payment-heading"
+        >
+          <h2 id="payment-heading" className="font-display text-h3-mobile text-burgundy">
+            Payment summary
+          </h2>
+          <dl className="mt-sm space-y-xs font-body text-small text-charcoal">
+            {order.items.map((item) => (
+              <div key={item.key} className="flex justify-between gap-md">
+                <dt>
+                  {item.name} × {item.qty}
+                </dt>
+                <dd className="tabular-nums">{formatINR(item.unitPrice * item.qty)}</dd>
+              </div>
+            ))}
+            {order.discount > 0 && (
+              <div className="flex justify-between gap-md">
+                <dt>Discount ({order.promoCode})</dt>
+                <dd className="tabular-nums">−{formatINR(order.discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-md">
+              <dt>Shipping</dt>
+              <dd>{order.shipping === 0 ? 'Complimentary' : formatINR(order.shipping)}</dd>
+            </div>
+            {order.codFee > 0 && (
+              <div className="flex justify-between gap-md">
+                <dt>Cash on delivery fee</dt>
+                <dd className="tabular-nums">{formatINR(order.codFee)}</dd>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-md border-t border-blush-mauve pt-sm">
+              <dt>
+                {order.paymentStatus === 'pending' ? 'Payable on delivery' : order.paymentLabel}
+              </dt>
+              <dd className="font-display text-h3 text-burgundy tabular-nums">
+                {formatINR(order.total)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <section className="mt-xl" aria-labelledby="next-heading">
+        <h2 id="next-heading" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+          What happens next
+        </h2>
+        <ol className="mt-md space-y-md font-body text-body text-charcoal">
+          <li>
+            <strong>Today.</strong> Our Mumbai atelier inspects and packs your sets with adhesive
+            tabs, glue and tools.
+          </li>
+          <li>
+            <strong>Within 48 hours.</strong> Your parcel is sealed with our wax mark and dispatched
+            with tracking.
+          </li>
+          <li>
+            <strong>Arrival.</strong> Apply in ten minutes and tag @veraahh to share your look.
+          </li>
+        </ol>
+      </section>
+
+      <div className="mt-xl flex flex-wrap justify-center gap-sm">
+        <a href="/shop/" className="btn btn-primary">
+          Continue shopping
+        </a>
+        <a href="/account/login/" className="btn btn-secondary">
+          Create an account
+        </a>
+      </div>
+
+      {suggestions.length > 0 && (
+        <section className="mt-2xl" aria-labelledby="more-heading">
+          <h2 id="more-heading" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+            You may also like
+          </h2>
+          <ul className="mt-lg grid grid-cols-1 gap-lg sm:grid-cols-2">
+            {suggestions.slice(0, 2).map((product) => (
+              <li key={product.id}>
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

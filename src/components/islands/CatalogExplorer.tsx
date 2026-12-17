@@ -5,7 +5,7 @@
  * then the query is applied on the client. All products arrive as props (the
  * catalogue is small and static), so filtering is instant and client-side.
  */
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Filter, X } from '@/lib/icons';
 import {
   PAGE_SIZE,
@@ -24,26 +24,13 @@ import { COLOR_FAMILIES, FINISHES, LENGTHS, SHAPES, type Product } from '@/lib/s
 import CatalogFilterPanel, { type FilterOptions } from './CatalogFilterPanel';
 import ProductCard from './ProductCard';
 import { useDialog } from './useDialog';
+import { setQuery, useUrlSearch } from './useUrlQuery';
 
 interface Props {
   products: Product[];
   /** Show the Sets / Tools switch (the Shop page); collection pages are sets only. */
   allowTools?: boolean;
 }
-
-// The query string is the source of truth for filters. The server snapshot is
-// empty so the first client render matches the prerendered HTML.
-const listeners = new Set<() => void>();
-function subscribeToUrl(callback: () => void) {
-  listeners.add(callback);
-  window.addEventListener('popstate', callback);
-  return () => {
-    listeners.delete(callback);
-    window.removeEventListener('popstate', callback);
-  };
-}
-const currentSearch = () => window.location.search;
-const serverSearch = () => '';
 
 export default function CatalogExplorer({ products, allowTools = false }: Props) {
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -53,16 +40,14 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
   const closeSheet = () => setSheetOpen(false);
   useDialog(sheetOpen, closeSheet, sheetRef, closeSheetRef);
 
-  const search = useSyncExternalStore(subscribeToUrl, currentSearch, serverSearch);
+  const search = useUrlSearch();
   const filters = useMemo(() => {
     const fromUrl = filtersFromParams(new URLSearchParams(search));
     return allowTools ? fromUrl : { ...fromUrl, category: 'sets' as const };
   }, [search, allowTools]);
 
   const update = (next: CatalogFilters) => {
-    const query = filtersToParams(next).toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
-    listeners.forEach((listener) => listener());
+    setQuery(filtersToParams(next));
     setVisible(PAGE_SIZE);
   };
 

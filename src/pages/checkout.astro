@@ -1,66 +1,16 @@
 ---
-/**
- * Checkout route stub — renders inside FocusedLayout so the minimal header
- * (Back to bag · wordmark · Secure checkout) and minimal footer are reviewable
- * in milestone (b). The full CheckoutForm arrives in milestone (e).
- */
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
-import Eyebrow from '@/components/ui/Eyebrow.astro';
-import Hairline from '@/components/ui/Hairline.astro';
-import Button from '@/components/ui/Button.astro';
+import CheckoutForm from '@/components/islands/CheckoutForm';
 ---
 
 <FocusedLayout
   title="Checkout"
-  description="Veraah checkout. Demo checkout — no real payment is taken. Full checkout flow arrives in milestone (e)."
+  description="Veraah checkout. Demo checkout: no real payment is taken."
   backHref="/cart/"
   backLabel="Back to bag"
   secureLabel="Secure checkout"
 >
-  <section class="container-page py-2xl lg:py-3xl">
-    <div class="max-w-[44rem]">
-      <Eyebrow>Checkout</Eyebrow>
-      <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
-        Almost yours.
-      </h1>
-      <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
-        This is the milestone (b) focused shell: a quiet header with a way back to your bag, the
-        wordmark and a secure note, with the minimal Oxblood footer below.
-      </p>
-    </div>
-
-    <Hairline class="mt-xl" />
-
-    <div class="mt-xl grid gap-lg lg:grid-cols-[1.2fr_0.8fr]">
-      <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
-        <span class="badge badge-soft">Milestone e · Route stub</span>
-        <h2 class="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-          Checkout arrives in milestone (e).
-        </h2>
-        <p class="mt-sm font-body text-body text-charcoal-muted">
-          Contact, shipping address, delivery method, UPI / Card / Wallet / COD payment and the
-          sticky order summary will land here. No payment details are collected in this milestone.
-        </p>
-        <p class="mt-md rounded-xs border border-champagne-gold bg-parchment px-base py-sm font-body text-small text-charcoal">
-          <strong class="font-medium text-burgundy">Demo checkout</strong> — no real payment is
-          taken.
-        </p>
-        <div class="mt-lg flex flex-wrap gap-sm">
-          <Button href="/cart/" variant="primary">
-            Back to bag
-          </Button>
-          <Button href="/shop/" variant="secondary">
-            Keep shopping
-          </Button>
-        </div>
-      </div>
-
-      <aside class="rounded-md border border-blush-mauve bg-ivory p-lg">
-        <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Order summary</h2>
-        <p class="mt-sm font-body text-small text-charcoal-muted">
-          Your bag contents and totals will appear here once the cart page is built.
-        </p>
-      </aside>
-    </div>
+  <section class="container-page py-xl lg:py-2xl">
+    <CheckoutForm client:load />
   </section>
 </FocusedLayout>

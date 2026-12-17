@@ -19,6 +19,7 @@ import { readJson, writeJson, subscribeKey } from '@/lib/storage';
 type Hydrator = () => void;
 const hydrators: Hydrator[] = [];
 let hydrated = false;
+const hydrationListeners = new Set<() => void>();
 
 export function persistedAtom<T>(key: string, schema: ZodType<T>, initial: T): WritableAtom<T> {
   const store = atom<T>(initial);
@@ -76,6 +77,13 @@ export function hydrateStores(): void {
   if (typeof window === 'undefined' || hydrated) return;
   hydrated = true;
   for (const hydrate of hydrators) hydrate();
+  hydrationListeners.forEach((listener) => listener());
+}
+
+/** Notify when persisted values finish loading (for `useHydrated`). */
+export function subscribeHydrated(listener: () => void): () => void {
+  hydrationListeners.add(listener);
+  return () => hydrationListeners.delete(listener);
 }
 
 /** True once persisted values have been loaded in this tab. */

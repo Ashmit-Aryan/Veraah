@@ -1,0 +1,337 @@
+/**
+ * CartPage — /cart/. Line items, promo code, PIN delivery estimate and the
+ * summary. Every figure comes from `calculateTotals` so it matches the drawer,
+ * checkout and confirmation exactly.
+ */
+import { useId, useMemo, useState, type SyntheticEvent } from 'react';
+import { useStore } from '@nanostores/react';
+import { Check, CircleAlert } from '@/lib/icons';
+import { calculateTotals, estimateDelivery, validateDiscount } from '@/lib/api';
+import type { DeliveryEstimate } from '@/lib/api';
+import { formatINR } from '@/lib/format';
+import { freeShippingThreshold } from '@/lib/config';
+import type { Product } from '@/lib/schemas';
+import { cartStore, removeItem, removePromo, setPromo } from '@/stores/cart';
+import ProductCard from './ProductCard';
+import QuantityStepper from './QuantityStepper';
+import { useHydrated } from './useHydrated';
+
+export default function CartPage({ suggestions }: { suggestions: Product[] }) {
+  const hydrated = useHydrated();
+  const cart = useStore(cartStore);
+  const totals = useMemo(
+    () => calculateTotals({ items: cart.items, promoCode: cart.promoCode }),
+    [cart.items, cart.promoCode],
+  );
+  const promoId = useId();
+  const pinId = useId();
+  const [code, setCode] = useState('');
+  const [promoError, setPromoError] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [pin, setPin] = useState('');
+  const [estimate, setEstimate] = useState<DeliveryEstimate | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+
+  if (cart.items.length === 0) {
+    return (
+      <div className="mx-auto flex max-w-[32rem] flex-col items-center py-xl text-center">
+        <img
+          src="/illustrations/empty/empty-bag.svg"
+          alt=""
+          width="200"
+          height="160"
+          aria-hidden="true"
+          className="h-32 w-auto"
+        />
+        <h2 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
+          Your jewel box is empty
+        </h2>
+        <p className="mt-sm font-body text-body text-charcoal-muted">
+          Discover hand-painted, reusable press-on sets crafted for your hands.
+        </p>
+        <a href="/shop/" className="btn btn-primary mt-lg">
+          Shop all sets
+        </a>
+        {suggestions.length > 0 && (
+          <Suggestions products={suggestions} heading="Start with a favourite" />
+        )}
+      </div>
+    );
+  }
+
+  async function applyPromo(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setApplying(true);
+    const result = await validateDiscount(code, cart.items);
+    setApplying(false);
+    if (result.ok) {
+      setPromo(result.code, result.label);
+      setCode('');
+      setPromoError('');
+    } else {
+      setPromoError(result.error);
+    }
+  }
+
+  async function checkPin(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setChecking(true);
+    setEstimate(await estimateDelivery(pin.trim()));
+    setChecking(false);
+  }
+
+  const appliedError = cart.promoCode ? totals.promoError : null;
+  const progress = Math.min(100, (totals.subtotal / freeShippingThreshold) * 100);
+
+  return (
+    <div>
+      <div className="grid gap-xl lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        <section aria-label="Items in your bag">
+          <div className="rounded-md border border-blush-mauve bg-parchment p-md">
+            <p className="font-body text-small text-charcoal">
+              {totals.freeShippingRemaining > 0 ? (
+                <>
+                  Add{' '}
+                  <span className="font-medium text-burgundy tabular-nums">
+                    {formatINR(totals.freeShippingRemaining)}
+                  </span>{' '}
+                  more for complimentary shipping across India.
+                </>
+              ) : (
+                <>
+                  You&rsquo;ve unlocked{' '}
+                  <span className="font-medium text-burgundy">complimentary shipping</span> across
+                  India.
+                </>
+              )}
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Free shipping progress"
+              aria-valuemin={0}
+              aria-valuemax={freeShippingThreshold}
+              aria-valuenow={Math.min(totals.subtotal, freeShippingThreshold)}
+              className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
+            >
+              <div
+                className="h-full rounded-full bg-burgundy transition-[width] duration-300 ease-brand"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+
+          <ul className="mt-md divide-y divide-blush-mauve">
+            {cart.items.map((item) => (
+              <li key={item.key} className="flex gap-md py-lg">
+                <a
+                  href={item.productSlug ? `/products/${item.productSlug}/` : '/shop/'}
+                  className="block w-24 shrink-0 self-start overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    width="160"
+                    height="200"
+                    className="aspect-[4/5] h-auto w-full object-cover"
+                  />
+                </a>
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-md">
+                  <div className="flex items-start justify-between gap-sm">
+                    <div className="min-w-0">
+                      <p className="font-body text-body font-medium text-charcoal">{item.name}</p>
+                      {item.optionsLabel && (
+                        <p className="mt-xs font-body text-small text-charcoal-muted">
+                          {item.optionsLabel}
+                        </p>
+                      )}
+                      <p className="mt-xs font-body text-small text-charcoal-muted tabular-nums">
+                        {formatINR(item.unitPrice)} each
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-body text-body font-medium text-burgundy tabular-nums">
+                      {formatINR(item.unitPrice * item.qty)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-sm">
+                    <QuantityStepper item={item} />
+                    <button
+                      type="button"
+                      className="inline-flex min-h-[44px] items-center px-xs font-body text-small text-charcoal-muted underline underline-offset-4 hover:text-burgundy"
+                      aria-label={`Remove ${item.name} from bag`}
+                      onClick={() => removeItem(item.key)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <a href="/shop/" className="btn btn-text mt-sm">
+            Continue shopping
+          </a>
+        </section>
+
+        <aside
+          aria-labelledby="summary-heading"
+          className="rounded-md border border-blush-mauve bg-ivory p-lg lg:sticky lg:top-[6rem]"
+        >
+          <h2 id="summary-heading" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+            Order summary
+          </h2>
+
+          {cart.promoCode && !appliedError ? (
+            <p className="mt-md flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small text-charcoal">
+              <span className="flex items-center gap-xs">
+                <Check
+                  size={16}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  focusable="false"
+                  className="text-success"
+                />
+                {cart.promoCode} · {cart.discountLabel}
+              </span>
+              <button
+                type="button"
+                className="min-h-[44px] underline underline-offset-4 hover:text-burgundy"
+                onClick={removePromo}
+              >
+                Remove
+              </button>
+            </p>
+          ) : (
+            <form onSubmit={applyPromo} noValidate className="mt-md">
+              <label htmlFor={promoId} className="field-label">
+                Promo code
+              </label>
+              <div className="flex gap-sm">
+                <input
+                  id={promoId}
+                  className="field-input min-w-0 uppercase"
+                  autoComplete="off"
+                  value={code}
+                  disabled={applying}
+                  aria-invalid={promoError || appliedError ? 'true' : undefined}
+                  aria-describedby={`${promoId}-error`}
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    setPromoError('');
+                  }}
+                />
+                <button type="submit" className="btn btn-secondary shrink-0" disabled={applying}>
+                  {applying ? 'Checking…' : 'Apply'}
+                </button>
+              </div>
+              {(promoError || appliedError) && (
+                <p
+                  id={`${promoId}-error`}
+                  role="alert"
+                  className="field-error flex items-start gap-xs"
+                >
+                  <CircleAlert
+                    size={16}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                    focusable="false"
+                    className="mt-0.5 shrink-0"
+                  />
+                  {promoError || appliedError}
+                </p>
+              )}
+            </form>
+          )}
+
+          <form onSubmit={checkPin} noValidate className="mt-md">
+            <label htmlFor={pinId} className="field-label">
+              Estimate delivery by PIN code
+            </label>
+            <div className="flex gap-sm">
+              <input
+                id={pinId}
+                className="field-input min-w-0"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                maxLength={6}
+                placeholder="400050"
+                value={pin}
+                aria-describedby={`${pinId}-result`}
+                onChange={(event) => {
+                  setPin(event.target.value.replace(/\D/g, ''));
+                  setEstimate(null);
+                }}
+              />
+              <button type="submit" className="btn btn-secondary shrink-0" disabled={checking}>
+                {checking ? 'Checking…' : 'Check'}
+              </button>
+            </div>
+            <p
+              id={`${pinId}-result`}
+              role="status"
+              className={`mt-xs font-body text-small ${estimate && (!estimate.ok || !estimate.serviceable) ? 'text-error' : 'text-charcoal-muted'}`}
+            >
+              {estimate ? (estimate.ok ? estimate.etaLabel : estimate.error) : ''}
+            </p>
+          </form>
+
+          <dl className="mt-md space-y-sm border-t border-blush-mauve pt-md font-body text-body text-charcoal">
+            <Row label="Subtotal" value={formatINR(totals.subtotal)} />
+            {totals.discount > 0 && (
+              <Row
+                label={`Discount (${totals.discountCode})`}
+                value={`−${formatINR(totals.discount)}`}
+              />
+            )}
+            <Row
+              label="Shipping"
+              value={totals.shipping === 0 ? 'Complimentary' : formatINR(totals.shipping)}
+            />
+            <div className="flex items-baseline justify-between border-t border-blush-mauve pt-sm">
+              <dt className="font-medium">Total</dt>
+              <dd className="font-display text-h3 text-burgundy tabular-nums">
+                {formatINR(totals.total)}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-xs font-body text-small text-charcoal-muted">
+            Prices include GST. Express shipping and COD are chosen at checkout.
+          </p>
+          <a href="/checkout/" className="btn btn-primary mt-md w-full">
+            Proceed to checkout
+          </a>
+        </aside>
+      </div>
+
+      <Suggestions products={suggestions} heading="You may also like" />
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-md">
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Suggestions({ products, heading }: { products: Product[]; heading: string }) {
+  if (products.length === 0) return null;
+  return (
+    <section className="mt-2xl w-full text-left" aria-labelledby="suggestions-heading">
+      <h2 id="suggestions-heading" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+        {heading}
+      </h2>
+      <ul className="mt-lg grid grid-cols-1 gap-lg sm:grid-cols-2 lg:grid-cols-3">
+        {products.map((product) => (
+          <li key={product.id}>
+            <ProductCard product={product} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

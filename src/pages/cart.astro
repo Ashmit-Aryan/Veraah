@@ -1,21 +1,15 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import CartPage from '@/components/islands/CartPage';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts } from '@/lib/api';
+
+const suggestions = (await getProducts()).filter((p) => p.category === 'sets').slice(0, 3);
 ---
 
-<StorefrontLayout
-  title="Your bag"
-  description="Review the sets in your Veraah bag. The full cart page arrives in milestone (e)."
-  noindex
->
-  <PageStub
-    eyebrow="Shopping bag"
-    title="Your jewel box."
-    lead="The full cart page — line items, promo codes, delivery estimate and suggestions — arrives in milestone (e). For now the bag drawer works end to end from any product card."
-    milestone="e"
-    primaryHref="/shop/"
-    primaryLabel="Keep browsing"
-    secondaryHref="/products/evening-oxblood/"
-    secondaryLabel="View a specimen set"
-  />
+<StorefrontLayout title="Your bag" description="Review the sets in your Veraah bag." noindex>
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <SectionHeading class="mb-xl" eyebrow="Shopping bag" title="Your bag" headingLevel="h1" />
+    <CartPage client:load suggestions={suggestions} />
+  </section>
 </StorefrontLayout>
