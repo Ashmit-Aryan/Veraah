@@ -1,39 +1,18 @@
 ---
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
-import Eyebrow from '@/components/ui/Eyebrow.astro';
-import Button from '@/components/ui/Button.astro';
+import OrderConfirmation from '@/components/islands/OrderConfirmation';
+import { getProducts } from '@/lib/api';
+
+const suggestions = (await getProducts()).filter((p) => p.category === 'sets').slice(0, 2);
 ---
 
 <FocusedLayout
   title="Order confirmed"
-  description="Thank you for your Veraah order. The full confirmation experience arrives in milestone (e)."
+  description="Thank you for your Veraah order."
   backHref={null}
   linkHome={false}
 >
-  <section class="container-page flex flex-col items-center py-2xl text-center lg:py-3xl">
-    <img
-      src="/illustrations/wax-seal-rose.svg"
-      alt=""
-      width="120"
-      height="120"
-      aria-hidden="true"
-      class="h-24 w-24"
-    />
-    <Eyebrow class="mt-lg">Order confirmation</Eyebrow>
-    <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
-      Thank you — your set is reserved.
-    </h1>
-    <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
-      The full confirmation — order number, delivery estimate, payment summary and next steps —
-      arrives in milestone (e).
-    </p>
-    <div class="mt-xl flex flex-wrap justify-center gap-sm">
-      <Button href="/" variant="primary">
-        Continue to home
-      </Button>
-      <Button href="/shop/" variant="secondary">
-        Shop all sets
-      </Button>
-    </div>
+  <section class="container-page py-xl lg:py-2xl">
+    <OrderConfirmation client:load suggestions={suggestions} />
   </section>
 </FocusedLayout>

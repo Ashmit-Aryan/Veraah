@@ -1,21 +1,24 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import SearchExperience from '@/components/islands/SearchExperience';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getCollections, getProducts } from '@/lib/api';
+
+const [products, collections] = await Promise.all([getProducts(), getCollections()]);
 ---
 
 <StorefrontLayout
   title="Search"
-  description="Search Veraah sets, collections and guides. The interactive search experience arrives in milestone (e)."
+  description="Search Veraah press-on sets by name, finish, shape or collection."
   noindex
 >
-  <PageStub
-    eyebrow="Search"
-    title="What are you looking for?"
-    lead="The full search experience — recent searches, instant results and empty state — arrives in milestone (e)."
-    milestone="e"
-    primaryHref="/shop/"
-    primaryLabel="Browse the shop"
-    secondaryHref="/collections/"
-    secondaryLabel="Explore collections"
-  />
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <SectionHeading
+      class="mb-lg"
+      eyebrow="Search"
+      title="What are you looking for?"
+      headingLevel="h1"
+    />
+    <SearchExperience client:load products={products} collections={collections} />
+  </section>
 </StorefrontLayout>

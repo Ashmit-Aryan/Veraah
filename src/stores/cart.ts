@@ -104,6 +104,15 @@ export function removeItem(key: string): void {
   });
 }
 
+/** Remember a promo code the user applied; the discount itself is always recomputed from the items. */
+export function setPromo(code: string, label: string): void {
+  cartStore.set({ ...cartStore.get(), promoCode: code, discountLabel: label });
+}
+
+export function removePromo(): void {
+  cartStore.set({ ...cartStore.get(), promoCode: null, discountLabel: null });
+}
+
 export function clearCart(): void {
   cartStore.set({ ...initialCart, updatedAt: new Date().toISOString() });
 }
