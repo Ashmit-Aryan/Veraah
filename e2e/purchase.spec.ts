@@ -179,6 +179,8 @@ test('a stale bag price is corrected at checkout instead of being charged silent
   await expect(page.getByRole('alert')).toContainText(
     'Velvet Oxblood · Almond · Medium · Size XS: ₹1 → ₹1,299',
   );
+  // The shopper is told prices changed, not the generic failure text.
+  await expect(page.getByRole('alert')).not.toContainText('Something went wrong');
   await expect(
     page.getByRole('button', { name: 'Accept new prices and place order' }),
   ).toBeVisible();
