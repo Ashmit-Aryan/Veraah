@@ -5,7 +5,7 @@
  */
 import { discounts } from '@/data/discounts';
 import { policies } from '@/lib/config';
-import { formatDate, formatINR } from '@/lib/format';
+import { formatDate, formatINR, toIsoDate } from '@/lib/format';
 import type { CartItem, PaymentMethod, ShippingMethod } from '@/lib/schemas';
 
 export type DiscountResult =
@@ -45,7 +45,7 @@ export function evaluateDiscount(
   if (!discount) return { ok: false, error: `“${code}” isn’t a valid code.` };
   if (discount.status !== 'active') return { ok: false, error: `${code} isn’t active right now.` };
 
-  const today = now.toISOString().slice(0, 10);
+  const today = toIsoDate(now); // India's calendar date, like every other date in the shop
   if (
     (discount.startsAt && today < discount.startsAt) ||
     (discount.endsAt && today > discount.endsAt)
