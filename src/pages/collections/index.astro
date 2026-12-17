@@ -1,50 +1,56 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getCollections, getProducts } from '@/lib/api';
+
+const collections = await getCollections();
+const sets = await getProducts({ category: 'sets' });
+const countFor = (slug: string) =>
+  sets.filter((p) => p.collectionSlugs.includes(slug as never)).length;
 ---
 
 <StorefrontLayout
   title="Collections"
-  description="Three Veraah collections: Evening Oxblood, Swan Lake Pearl and French Atelier. Milestone (d) adds collection pages."
+  description="Three Veraah collections: Evening Oxblood, Swan Lake Pearl and French Atelier."
 >
-  <PageStub
-    eyebrow="Collections"
-    title="Three moods, one atelier."
-    lead="Evening Oxblood, Swan Lake Pearl and French Atelier each receive a collection page in milestone (d). This hub is live as a shell stub."
-    milestone="d"
-    primaryHref="/shop/"
-    primaryLabel="Shop all sets"
-    secondaryHref="/about/"
-    secondaryLabel="About Veraah"
-  >
-    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
-      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">The three collections</h2>
-      <ul class="mt-sm flex flex-col gap-xs font-body text-body text-charcoal-muted">
+  <section class="container-page pt-xl pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Collections' }]} />
+    <SectionHeading
+      class="mt-lg"
+      eyebrow="Curated editions"
+      title="Shop by collection"
+      headingLevel="h1"
+    >
+      Three small-batch editions, each with its own mood.
+    </SectionHeading>
+    <ul class="mt-xl grid gap-xl sm:grid-cols-3">
+      {collections.map((collection) => (
         <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/collections/evening-oxblood/"
-          >
-            Evening Oxblood
+          <a href={`/collections/${collection.slug}/`} class="group block">
+            <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve">
+              <img
+                src={collection.image.src}
+                alt={collection.image.alt}
+                width="800"
+                height="1000"
+                loading="lazy"
+                decoding="async"
+                class="aspect-[4/5] h-auto w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              />
+            </div>
+            <p class="eyebrow mt-md text-burgundy">
+              Collection {String(collection.index).padStart(2, '0')} · {collection.mood}
+            </p>
+            <h2 class="mt-xs font-display text-h3-mobile text-burgundy group-hover:text-rose-wax sm:text-h3">
+              {collection.title}
+            </h2>
+            <p class="mt-xs font-body text-small text-charcoal-muted">
+              {collection.description} {countFor(collection.slug)} sets.
+            </p>
           </a>
         </li>
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/collections/swan-lake-pearl/"
-          >
-            Swan Lake Pearl
-          </a>
-        </li>
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/collections/french-atelier/"
-          >
-            French Atelier
-          </a>
-        </li>
-      </ul>
-    </div>
-  </PageStub>
+      ))}
+    </ul>
+  </section>
 </StorefrontLayout>

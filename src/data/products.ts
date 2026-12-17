@@ -12,6 +12,8 @@ type ProductSeed = Omit<Product, 'id' | 'currency' | 'images' | 'variants' | 'de
   /** SKU code, e.g. VO → VRH-VO-AMXS. */
   code: string;
   stock?: number;
+  /** Variants with no stock, as `shape:length:size`; they show "Notify me". */
+  soldOut?: string[];
   details?: Product['details'];
 };
 
@@ -32,7 +34,12 @@ const TOOL_DETAILS: Product['details'] = {
   howToRemove: 'Not applicable.',
 };
 
-function variantsFor(product: Omit<Product, 'variants'>, code: string, stock = 12): Variant[] {
+function variantsFor(
+  product: Omit<Product, 'variants'>,
+  code: string,
+  stock = 12,
+  soldOut: string[] = [],
+): Variant[] {
   return product.shapes.flatMap((shape: Shape) =>
     product.lengths.flatMap((length: Length) =>
       product.sizeSets.map((sizeSet) => ({
@@ -43,13 +50,13 @@ function variantsFor(product: Omit<Product, 'variants'>, code: string, stock = 1
         sizeSet,
         price: product.price,
         compareAtPrice: product.compareAtPrice,
-        stock,
+        stock: soldOut.includes(`${shape}:${length}:${sizeSet}`) ? 0 : stock,
       })),
     ),
   );
 }
 
-function build({ code, stock, details, ...rest }: ProductSeed): Product {
+function build({ code, stock, soldOut, details, ...rest }: ProductSeed): Product {
   const product = {
     ...rest,
     id: `${rest.category === 'sets' ? 'set' : 'tool'}-${rest.slug}`,
@@ -62,7 +69,7 @@ function build({ code, stock, details, ...rest }: ProductSeed): Product {
     ],
     details: details ?? (rest.category === 'sets' ? SET_DETAILS : TOOL_DETAILS),
   };
-  return { ...product, variants: variantsFor(product, code, stock) };
+  return { ...product, variants: variantsFor(product, code, stock, soldOut) };
 }
 
 const TOOL_DEFAULTS = {
@@ -98,6 +105,7 @@ const seeds: ProductSeed[] = [
     tags: ['new', 'bestseller'],
     rating: 4.9,
     reviewCount: 42,
+    soldOut: ['coffin:long:XS', 'almond:short:L'],
   },
   {
     slug: 'swan-lake-pearl',
@@ -117,6 +125,7 @@ const seeds: ProductSeed[] = [
     tags: ['bestseller'],
     rating: 4.9,
     reviewCount: 38,
+    soldOut: ['oval:short:M'],
   },
   {
     slug: 'rose-wax-french',

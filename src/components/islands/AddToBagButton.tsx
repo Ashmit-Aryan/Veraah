@@ -17,6 +17,10 @@ export interface AddToBagButtonProps {
   unitPrice: number;
   compareAtPrice?: number;
   stock: number;
+  /** Units to add (default 1). */
+  qty?: number;
+  /** Button text (default "Add to bag"). */
+  label?: string;
   className?: string;
 }
 
@@ -30,6 +34,8 @@ export default function AddToBagButton({
   unitPrice,
   compareAtPrice,
   stock,
+  qty = 1,
+  label = 'Add to bag',
   className = '',
 }: AddToBagButtonProps) {
   const soldOut = stock <= 0;
@@ -47,7 +53,7 @@ export default function AddToBagButton({
       sku,
       unitPrice,
       compareAtPrice,
-      qty: 1,
+      qty,
       stock,
     });
     openCartDrawer();
@@ -66,7 +72,7 @@ export default function AddToBagButton({
       onClick={handleAdd}
     >
       <ShoppingBag size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-      {soldOut ? 'Sold out' : 'Add to bag'}
+      {soldOut ? 'Sold out' : label}
     </button>
   );
 }

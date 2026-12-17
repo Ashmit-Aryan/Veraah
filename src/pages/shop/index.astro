@@ -1,31 +1,25 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import CatalogExplorer from '@/components/islands/CatalogExplorer';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts } from '@/lib/api';
+
+const products = await getProducts();
 ---
 
 <StorefrontLayout
-  title="Shop all nail sets"
-  description="Shop Veraah reusable press-on nail sets. Milestone (d) adds the full catalogue explorer."
+  title="Shop all press-on nail sets"
+  description="Shop Veraah's reusable, hand-painted press-on nail sets. Filter by shape, length, colour, finish and price."
 >
-  <PageStub
-    eyebrow="Shop"
-    title="Every set, hand-finished in small batches."
-    lead="The catalogue explorer with shape, length, colour and finish filters, sorting and load-more arrives in milestone (d). For now, explore the shell."
-    milestone="d"
-    primaryHref="/collections/"
-    primaryLabel="View collections"
-    secondaryHref="/sizing-guide/"
-    secondaryLabel="Find your size"
-  >
-    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
-      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">
-        What this route will hold
-      </h2>
-      <p class="mt-sm font-body text-body text-charcoal-muted">
-        A filterable grid of reusable sets with a sticky desktop filter rail and a mobile filter
-        sheet. The shell around it — announcement bar, navigation, bag drawer, toast host and footer
-        — is already the real thing.
-      </p>
-    </div>
-  </PageStub>
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Shop' }]} />
+    <SectionHeading
+      class="mt-lg mb-xl"
+      eyebrow="Atelier catalog"
+      title="All press-on sets"
+      headingLevel="h1"
+    />
+    <CatalogExplorer client:load products={products} allowTools />
+  </section>
 </StorefrontLayout>

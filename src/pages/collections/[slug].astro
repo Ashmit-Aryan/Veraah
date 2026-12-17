@@ -1,51 +1,65 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import { COLLECTION_SLUGS, type CollectionSlug } from '@/lib/schemas';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import CatalogExplorer from '@/components/islands/CatalogExplorer';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getCollections, getProducts } from '@/lib/api';
 
-const meta: Record<CollectionSlug, { title: string; lead: string }> = {
-  'evening-oxblood': {
-    title: 'Evening Oxblood',
-    lead: 'Deep oxblood tips finished with a fine champagne hairline — the collection that opens the atelier.',
-  },
-  'swan-lake-pearl': {
-    title: 'Swan Lake Pearl',
-    lead: 'Milky pearl glazes and soft lavender mist, inspired by still water at dawn.',
-  },
-  'french-atelier': {
-    title: 'French Atelier',
-    lead: 'A modern French tip, hand-painted with a steady line and sealed in gloss.',
-  },
-};
+export const getStaticPaths = (async () =>
+  (await getCollections()).map((collection) => ({
+    params: { slug: collection.slug },
+    props: { collection },
+  }))) satisfies GetStaticPaths;
 
-export const getStaticPaths = (() =>
-  COLLECTION_SLUGS.map((slug) => ({ params: { slug }, props: { slug } }))) satisfies GetStaticPaths;
-
-const { slug } = Astro.props;
-const collection = meta[slug];
+const { collection } = Astro.props;
+const products = await getProducts({ collection: collection.slug, category: 'sets' });
 ---
 
 <StorefrontLayout
-  title={`${collection.title} — Collection`}
-  description={`${collection.lead} Full collection page arrives in milestone (d).`}
+  title={`${collection.title} Collection`}
+  description={collection.description}
+  ogImage={collection.image.src}
 >
-  <PageStub
-    eyebrow="Collection"
-    title={collection.title}
-    lead={collection.lead}
-    milestone="d"
-    primaryHref="/collections/"
-    primaryLabel="All collections"
-    secondaryHref="/shop/"
-    secondaryLabel="Shop all sets"
-  >
-    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
-      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Coming in milestone (d)</h2>
-      <p class="mt-sm font-body text-body text-charcoal-muted">
-        An editorial banner, the collection story, presets applied to the catalogue grid and a
-        mid-grid editorial note.
-      </p>
+  <section class="bg-parchment">
+    <div class="container-page pt-xl pb-2xl">
+      <Breadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: 'Collections', href: '/collections/' },
+          { label: collection.title },
+        ]}
+      />
+      <SectionHeading
+        class="mt-lg"
+        eyebrow={`Collection ${String(collection.index).padStart(2, '0')}`}
+        title={collection.title}
+        headingLevel="h1"
+      >
+        {collection.description}
+      </SectionHeading>
     </div>
-  </PageStub>
+  </section>
+
+  <section class="container-page pb-2xl">
+    <CatalogExplorer client:load products={products} />
+  </section>
+
+  <section class="bg-deep-oxblood text-parchment" data-surface="dark">
+    <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+    <div class="container-page section-y max-w-[48rem] text-center">
+      <SectionHeading
+        eyebrow="Craftsmanship note"
+        title={`The story of ${collection.title}`}
+        tone="dark"
+        align="center"
+      >
+        {collection.story}
+      </SectionHeading>
+      <Button href="/sizing-guide/" variant="secondary-dark" class="mt-lg">
+        Find your size
+      </Button>
+    </div>
+  </section>
 </StorefrontLayout>

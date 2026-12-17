@@ -2,7 +2,12 @@
  * Mock form services. Everything resolves asynchronously so a real backend can
  * replace these functions without changing island call sites.
  */
-import { newsletterInputSchema, type NewsletterInput } from '@/lib/schemas';
+import {
+  newsletterInputSchema,
+  notifyMeInputSchema,
+  type NewsletterInput,
+  type NotifyMeInput,
+} from '@/lib/schemas';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -20,4 +25,10 @@ export async function subscribeNewsletter(input: NewsletterInput): Promise<Newsl
     ok: true,
     message: `You're on the list — a little letter from the atelier is on its way to ${parsed.email}.`,
   };
+}
+
+export async function notifyMe(input: NotifyMeInput): Promise<{ ok: true; message: string }> {
+  const parsed = notifyMeInputSchema.parse(input);
+  await wait(400);
+  return { ok: true, message: `We'll email ${parsed.email} as soon as this set is back in stock.` };
 }

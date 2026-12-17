@@ -71,18 +71,20 @@ export interface AddToBagData {
   stock: number;
 }
 
-export function getAddToBagData(product: Product): AddToBagData {
-  const variant = getDefaultVariant(product);
-  const image = product.images[0]?.src ?? '';
+export function getVariantAddData(product: Product, variant: Variant): AddToBagData {
   return {
     productSlug: product.slug,
     variantId: variant.id,
     sku: variant.sku,
     name: product.name,
-    image,
+    image: product.images[0]?.src ?? '',
     optionsLabel: formatVariantOptions(variant),
     unitPrice: variant.price,
     compareAtPrice: variant.compareAtPrice,
     stock: variant.stock,
   };
+}
+
+export function getAddToBagData(product: Product): AddToBagData {
+  return getVariantAddData(product, getDefaultVariant(product));
 }
