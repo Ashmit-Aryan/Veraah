@@ -1,20 +1,98 @@
 ---
+import { Image } from 'astro:assets';
+import instructionCard from '@/assets/brand/instruction-card.png';
+import StepCard from '@/components/sections/StepCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Hairline from '@/components/ui/Hairline.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
 ---
 
 <StorefrontLayout
   title="How to apply and remove"
-  description="Learn how to apply and remove Veraah reusable press-on sets. The illustrated step-by-step guide arrives in milestone (f)."
+  description="Apply Veraah reusable press-on nails in six steps, remove them gently in six more, and keep them for next time."
 >
-  <PageStub
-    eyebrow="Application guide"
-    title="Apply in minutes. Remove gently. Reuse for keeps."
-    lead="Six illustrated application steps, six removal steps, a printable instruction card and a video placeholder arrive in milestone (f)."
-    milestone="f"
-    primaryHref="/sizing-guide/"
-    primaryLabel="Find your size"
-    secondaryHref="/shop/"
-    secondaryLabel="Shop all sets"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Apply and remove' }]} />
+  </div>
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="guide-title">
+    <div class="max-w-[44rem]">
+      <Eyebrow>Application guide</Eyebrow>
+      <h1
+        id="guide-title"
+        class="mt-sm font-display text-display-mobile text-burgundy sm:text-display"
+      >
+        Apply in minutes. Remove gently. Reuse for keeps.
+      </h1>
+      <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+        Six steps to put a set on, six to take it off. Not sure of your size yet? Start with the
+        <a
+          href="/sizing-guide/"
+          class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+        >
+          sizing guide
+        </a>
+        .
+      </p>
+    </div>
+  </section>
+
+  <section class="container-page pb-xl" aria-labelledby="apply-title">
+    <SectionHeading id="apply-title" eyebrow="Part one" title="Apply" />
+    <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
+      {APPLY_STEPS.map((step, index) => (
+        <StepCard number={index + 1} {...step} />
+      ))}
+    </ol>
+  </section>
+
+  <Hairline class="container-page" />
+
+  <section class="container-page py-xl" aria-labelledby="remove-title">
+    <SectionHeading id="remove-title" eyebrow="Part two" title="Remove" />
+    <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
+      {REMOVE_STEPS.map((step, index) => (
+        <StepCard number={index + 1} {...step} />
+      ))}
+    </ol>
+  </section>
+
+  <section
+    class="container-page grid items-center gap-xl pb-2xl lg:grid-cols-2"
+    aria-label="Watch and print"
+  >
+    <div
+      class="flex aspect-video flex-col items-center justify-center gap-sm rounded-md border border-blush-mauve bg-ivory p-lg text-center"
+      role="img"
+      aria-label="Video placeholder: a step-by-step application video is coming soon"
+    >
+      <Eyebrow>Video</Eyebrow>
+      <p class="font-display text-h3-mobile text-burgundy sm:text-h3">Coming soon</p>
+      <p class="font-body text-small text-charcoal-muted">
+        A short film of the steps above is on its way.
+      </p>
+    </div>
+    <div class="flex flex-col items-start gap-md">
+      <Image
+        src={instructionCard}
+        alt="Veraah application instruction card with sizing and care steps"
+        widths={[320, 640]}
+        sizes="(min-width: 64rem) 30vw, 80vw"
+        class="h-auto w-full max-w-[20rem] rounded-xs border border-blush-mauve"
+      />
+      <p class="font-body text-body text-charcoal-muted">
+        Every set comes with this card. Keep it with your keepsake box.
+      </p>
+      <div class="flex flex-col gap-sm sm:flex-row">
+        <Button href="/faq/?category=care" variant="secondary">
+          Care guide
+        </Button>
+        <Button href="/shop/?category=tools">Shop adhesive and tools</Button>
+      </div>
+    </div>
+  </section>
 </StorefrontLayout>

@@ -1,11 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import { POLICY_STUBS } from '@/lib/policy-stubs';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Prose from '@/components/ui/Prose.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { formatDate } from '@/lib/format';
+import { LAST_UPDATED, POLICIES } from '@/lib/policies';
 
 export const getStaticPaths = (() =>
-  POLICY_STUBS.map((policy) => ({
+  POLICIES.map((policy) => ({
     params: { slug: policy.slug },
     props: { policy },
   }))) satisfies GetStaticPaths;
@@ -14,14 +17,62 @@ const { policy } = Astro.props;
 ---
 
 <StorefrontLayout title={policy.title} description={policy.lead}>
-  <PageStub
-    eyebrow="Policy"
-    title={policy.title}
-    lead={policy.lead}
-    milestone="f"
-    primaryHref="/policies/"
-    primaryLabel="All policies"
-    secondaryHref="/contact/"
-    secondaryLabel="Contact us"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: 'Policies', href: '/policies/' },
+        { label: policy.title },
+      ]}
+    />
+  </div>
+
+  <div class="container-page grid gap-xl py-xl lg:grid-cols-[16rem_1fr] lg:gap-2xl lg:py-2xl">
+    <header class="lg:col-span-2">
+      <Eyebrow>Policy</Eyebrow>
+      <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
+        {policy.title}
+      </h1>
+      <p class="mt-md max-w-prose font-body text-body-lg text-charcoal-muted">{policy.lead}</p>
+      <p class="mt-sm font-body text-small text-charcoal-muted">
+        Last updated {formatDate(LAST_UPDATED)}
+      </p>
+    </header>
+
+    <nav aria-label="On this page" class="lg:sticky lg:top-24 lg:self-start">
+      <p class="font-body text-small tracking-button text-charcoal-muted uppercase">On this page</p>
+      <ul class="mt-sm flex flex-col">
+        {policy.sections.map((section) => (
+          <li>
+            <a
+              href={`#${section.id}`}
+              class="inline-flex min-h-[44px] items-center font-body text-body text-charcoal-muted underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            >
+              {section.heading}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <Prose>
+      {policy.sections.map((section) => (
+        <section aria-labelledby={section.id}>
+          <h2 id={section.id} class="scroll-mt-24">
+            {section.heading}
+          </h2>
+          {section.paragraphs.map((text) => (
+            <p>{text}</p>
+          ))}
+          {section.list && (
+            <ul>
+              {section.list.map((text) => (
+                <li>{text}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </Prose>
+  </div>
 </StorefrontLayout>

@@ -1,58 +1,45 @@
 ---
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { formatDate } from '@/lib/format';
+import { LAST_UPDATED, POLICIES } from '@/lib/policies';
 ---
 
 <StorefrontLayout
   title="Policies"
-  description="Veraah shipping, returns, privacy and terms policies."
+  description="Veraah shipping, returns, privacy and terms policies, in plain language."
 >
-  <PageStub
-    eyebrow="Policies"
-    title="The fine print, kept clear."
-    lead="Shipping, returns, privacy and terms policy pages are live as stubs until milestone (f) renders the approved copy."
-    milestone="f"
-    primaryHref="/policies/shipping-policy/"
-    primaryLabel="Shipping policy"
-    secondaryHref="/contact/"
-    secondaryLabel="Contact us"
-  >
-    <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
-      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">All policies</h2>
-      <ul class="mt-sm flex flex-col gap-xs font-body text-body text-charcoal-muted">
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/policies/shipping-policy/"
-          >
-            Shipping policy
-          </a>
-        </li>
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/policies/returns-policy/"
-          >
-            Returns policy
-          </a>
-        </li>
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/policies/privacy-policy/"
-          >
-            Privacy policy
-          </a>
-        </li>
-        <li>
-          <a
-            class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-            href="/policies/terms-of-service/"
-          >
-            Terms of service
-          </a>
-        </li>
-      </ul>
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Policies' }]} />
+  </div>
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="policies-title">
+    <div class="max-w-[44rem]">
+      <Eyebrow>Policies</Eyebrow>
+      <h1
+        id="policies-title"
+        class="mt-sm font-display text-display-mobile text-burgundy sm:text-display"
+      >
+        The fine print, kept clear.
+      </h1>
+      <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+        Last updated {formatDate(LAST_UPDATED)}.
+      </p>
     </div>
-  </PageStub>
+
+    <ul class="mt-xl grid gap-lg sm:grid-cols-2">
+      {POLICIES.map((policy) => (
+        <li>
+          <a
+            href={`/policies/${policy.slug}/`}
+            class="flex h-full flex-col gap-sm rounded-md border border-blush-mauve bg-ivory p-lg transition-colors duration-200 ease-brand hover:border-burgundy"
+          >
+            <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">{policy.title}</h2>
+            <p class="font-body text-body text-charcoal-muted">{policy.lead}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
 </StorefrontLayout>
