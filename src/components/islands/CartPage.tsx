@@ -93,7 +93,8 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
         setEstimate({ ok: false, error: 'We couldn’t check that PIN. Please try again.' });
       }
     } finally {
-      setChecking(false);
+      // A newer PIN has its own check; don't touch the button on its behalf.
+      if (pinRef.current === requested) setChecking(false);
     }
   }
 
@@ -197,7 +198,7 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
             Order summary
           </h2>
 
-          {cart.promoCode ? (
+          {cart.promoCode && !appliedError ? (
             <div className="mt-md">
               <p className="mt-md flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small text-charcoal">
                 <span className="flex items-center gap-xs">
@@ -218,18 +219,6 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                   Remove
                 </button>
               </p>
-              {appliedError && (
-                <p role="alert" className="field-error flex items-start gap-xs">
-                  <CircleAlert
-                    size={16}
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                    focusable="false"
-                    className="mt-0.5 shrink-0"
-                  />
-                  {appliedError}
-                </p>
-              )}
             </div>
           ) : (
             <form onSubmit={applyPromo} noValidate className="mt-md">
@@ -243,8 +232,8 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                   autoComplete="off"
                   value={code}
                   disabled={applying}
-                  aria-invalid={promoError ? 'true' : undefined}
-                  aria-describedby={promoError ? `${promoId}-error` : undefined}
+                  aria-invalid={promoError || appliedError ? 'true' : undefined}
+                  aria-describedby={promoError || appliedError ? `${promoId}-error` : undefined}
                   onChange={(event) => {
                     setCode(event.target.value);
                     setPromoError('');
@@ -254,7 +243,7 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                   {applying ? 'Checking…' : 'Apply'}
                 </button>
               </div>
-              {promoError && (
+              {(promoError || appliedError) && (
                 <p
                   id={`${promoId}-error`}
                   role="alert"
@@ -267,8 +256,17 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                     focusable="false"
                     className="mt-0.5 shrink-0"
                   />
-                  {promoError}
+                  {promoError || appliedError}
                 </p>
+              )}
+              {cart.promoCode && (
+                <button
+                  type="button"
+                  className="mt-xs min-h-[44px] font-body text-small underline underline-offset-4 hover:text-burgundy"
+                  onClick={removePromo}
+                >
+                  Remove {cart.promoCode}
+                </button>
               )}
             </form>
           )}
@@ -288,9 +286,11 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
                 aria-describedby={`${pinId}-result`}
                 onChange={(event) => {
                   const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
-                  pinRef.current = digits;
                   setPin(digits);
+                  if (digits === pinRef.current) return; // only a non-digit was typed: keep the result
+                  pinRef.current = digits;
                   setEstimate(null);
+                  setChecking(false); // an old check no longer matters
                 }}
               />
               <button type="submit" className="btn btn-secondary shrink-0" disabled={checking}>
