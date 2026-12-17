@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { storeConfig } from '../src/data/store-config';
 import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
-import { POLICIES } from '../src/lib/policies';
+import { DAMAGED_REMEDY, POLICIES } from '../src/lib/policies';
 import { MEASURE_STEPS, SIZE_CHART } from '../src/lib/sizing';
 
 const textOf = (slug: string) => {
@@ -12,11 +12,11 @@ const textOf = (slug: string) => {
 };
 
 describe('size chart', () => {
-  it('has sizes 0 to 9 in order, getting narrower', () => {
+  it('has sizes 0 to 9 in order, each 1 mm narrower than the last', () => {
     expect(SIZE_CHART.map((row) => row.size)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const widths = SIZE_CHART.map((row) => row.widthMm);
-    expect(widths).toEqual([...widths].sort((a, b) => b - a));
-    expect(new Set(widths).size).toBe(10);
+    // Even 1 mm steps, so a measured width always has one closest size.
+    expect(widths).toEqual([18, 17, 16, 15, 14, 13, 12, 11, 10, 9]);
   });
 });
 
@@ -65,5 +65,10 @@ describe('policy pages', () => {
     expect(returnsText).toContain(`${returns.windowDays} days`);
     expect(returnsText).toContain(returns.refundTimeline);
     expect(returnsText).toContain(`${returns.pickupWindowHours} hours`);
+  });
+
+  it('makes the same promise for a damaged set on the shipping and returns pages', () => {
+    expect(textOf('shipping-policy')).toContain(DAMAGED_REMEDY);
+    expect(textOf('returns-policy')).toContain(DAMAGED_REMEDY);
   });
 });

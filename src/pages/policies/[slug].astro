@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Prose from '@/components/ui/Prose.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
@@ -74,5 +75,17 @@ const { policy } = Astro.props;
         </section>
       ))}
     </Prose>
+
+    <div class="flex flex-col gap-md rounded-md border border-blush-mauve bg-ivory p-lg lg:col-start-2">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">
+        Questions about this policy?
+      </h2>
+      <div class="flex flex-col gap-sm sm:flex-row">
+        <Button href="/contact/">Contact us</Button>
+        <Button href="/policies/" variant="secondary">
+          All policies
+        </Button>
+      </div>
+    </div>
   </div>
 </StorefrontLayout>

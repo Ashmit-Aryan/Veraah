@@ -18,7 +18,7 @@ export const SIZE_CHART: SizeRow[] = [
   { size: 6, widthMm: 12, finger: 'Ring or pinky (wide)' },
   { size: 7, widthMm: 11, finger: 'Pinky (wide)' },
   { size: 8, widthMm: 10, finger: 'Pinky' },
-  { size: 9, widthMm: 8, finger: 'Pinky (narrow)' },
+  { size: 9, widthMm: 9, finger: 'Pinky (narrow)' },
 ];
 
 export interface GuideStep {

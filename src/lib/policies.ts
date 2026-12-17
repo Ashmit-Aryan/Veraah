@@ -21,6 +21,8 @@ export interface Policy {
 }
 
 const { shipping, returns } = config;
+/** The one promise for a damaged or wrong set; the shipping and returns pages both use it. */
+export const DAMAGED_REMEDY = 'replace it or refund you';
 const days = (range: { min: number; max: number }) => `${range.min} to ${range.max} business days`;
 
 const shippingPolicy: Policy = {
@@ -64,7 +66,7 @@ const shippingPolicy: Policy = {
       id: 'damaged-parcels',
       heading: 'Damaged parcels',
       paragraphs: [
-        `If your parcel arrives damaged, tell us within ${returns.damagedReportWindowHours} hours of delivery, with a photo of the parcel and the set. We will replace it or refund you.`,
+        `If your parcel arrives damaged, tell us within ${returns.damagedReportWindowHours} hours of delivery, with a photo of the parcel and the set. We will ${DAMAGED_REMEDY}.`,
       ],
     },
   ],
@@ -101,7 +103,7 @@ const returnsPolicy: Policy = {
       id: 'damaged-or-wrong',
       heading: 'Damaged or wrong sets',
       paragraphs: [
-        `Report a damaged or wrong set within ${returns.damagedReportWindowHours} hours of delivery and we will replace it at no cost.`,
+        `Report a damaged or wrong set within ${returns.damagedReportWindowHours} hours of delivery, with a photo. We will ${DAMAGED_REMEDY}, at no cost to you.`,
       ],
     },
     {

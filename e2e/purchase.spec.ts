@@ -311,6 +311,9 @@ test.describe('content pages', () => {
       page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
     ).toHaveCount(2);
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    // The video placeholder is plain text, not an image, so screen readers read its words.
+    await expect(page.getByRole('img', { name: /video placeholder/i })).toHaveCount(0);
+    await expect(page.getByText('Coming soon')).toBeVisible();
     // The link in the opening sentence is separated from the words before it.
     await expect(page.getByText('Not sure of your size yet?')).toContainText(
       'Start with the sizing guide.',
@@ -322,6 +325,14 @@ test.describe('content pages', () => {
     await open(page, '/policies/shipping-policy/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shipping policy');
     await expect(page.getByText('₹79').first()).toBeVisible(); // from the store config
+    await expect(page.getByRole('link', { name: 'Contact us' }).last()).toHaveAttribute(
+      'href',
+      '/contact/',
+    );
+    await expect(page.getByRole('link', { name: 'All policies' })).toHaveAttribute(
+      'href',
+      '/policies/',
+    );
     await page
       .getByRole('navigation', { name: 'On this page' })
       .getByRole('link', { name: 'Delivery times' })

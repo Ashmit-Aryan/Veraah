@@ -12,8 +12,8 @@ import { formatINR } from '@/lib/format';
 import { getAddToBagData } from '@/lib/product-card';
 import { BETWEEN_SIZES_TIP, MEASURE_STEPS, SIZE_CHART } from '@/lib/sizing';
 
-const kit = (await getProduct('sizing-kit'))!;
-const kitAdd = getAddToBagData(kit);
+const kit = await getProduct('sizing-kit');
+const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the callout is left out
 ---
 
 <StorefrontLayout
@@ -87,23 +87,25 @@ const kitAdd = getAddToBagData(kit);
     </aside>
   </section>
 
-  <section class="container-page pb-2xl" aria-labelledby="kit-title">
-    <div class="flex flex-col items-start gap-lg rounded-md border border-champagne-gold/60 bg-ivory p-lg lg:flex-row lg:items-center lg:justify-between lg:p-xl">
-      <div class="max-w-[36rem]">
-        <Eyebrow>Sizing kit</Eyebrow>
-        <h2 id="kit-title" class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">
-          Prefer to try before you buy?
-        </h2>
-        <p class="mt-md font-body text-body-lg text-charcoal-muted">
-          {kit.description} It is {formatINR(kitAdd.unitPrice)}.
-        </p>
+  {kit && kitAdd && (
+    <section class="container-page pb-2xl" aria-labelledby="kit-title">
+      <div class="flex flex-col items-start gap-lg rounded-md border border-champagne-gold/60 bg-ivory p-lg lg:flex-row lg:items-center lg:justify-between lg:p-xl">
+        <div class="max-w-[36rem]">
+          <Eyebrow>Sizing kit</Eyebrow>
+          <h2 id="kit-title" class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">
+            Prefer to try before you buy?
+          </h2>
+          <p class="mt-md font-body text-body-lg text-charcoal-muted">
+            {kit.description} It is {formatINR(kitAdd.unitPrice)}.
+          </p>
+        </div>
+        <div class="flex w-full flex-col gap-sm sm:w-auto sm:flex-row">
+          <AddToBagButton client:visible {...kitAdd} label="Add sizing kit" className="sm:w-auto" />
+          <Button href="/faq/?category=sizing" variant="secondary" class="w-full sm:w-auto">
+            Sizing questions
+          </Button>
+        </div>
       </div>
-      <div class="flex w-full flex-col gap-sm sm:w-auto sm:flex-row">
-        <AddToBagButton client:visible {...kitAdd} label="Add sizing kit" className="sm:w-auto" />
-        <Button href="/faq/?category=sizing" variant="secondary" class="w-full sm:w-auto">
-          Sizing questions
-        </Button>
-      </div>
-    </div>
-  </section>
+    </section>
+  )}
 </StorefrontLayout>
