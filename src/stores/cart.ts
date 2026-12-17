@@ -8,7 +8,6 @@
 import { computed } from 'nanostores';
 import { z } from 'zod';
 import { cartItemSchema, type CartItem } from '@/lib/schemas';
-import { freeShippingThreshold } from '@/lib/config';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { persistedAtom } from './persist';
 
@@ -37,12 +36,6 @@ export const cartCount = computed(cartStore, (cart) =>
 export const cartSubtotal = computed(cartStore, (cart) =>
   cart.items.reduce((total, item) => total + item.unitPrice * item.qty, 0),
 );
-
-export const freeShippingRemaining = computed(cartSubtotal, (subtotal) =>
-  Math.max(0, freeShippingThreshold - subtotal),
-);
-
-export const cartIsEmpty = computed(cartStore, (cart) => cart.items.length === 0);
 
 export type CartItemInput = Omit<CartItem, 'qty'> & { qty?: number };
 

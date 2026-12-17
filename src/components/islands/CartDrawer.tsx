@@ -9,13 +9,8 @@ import { useStore } from '@nanostores/react';
 import { ShoppingBag, X } from '@/lib/icons';
 import { freeShippingThreshold } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import {
-  cartCount,
-  cartStore,
-  cartSubtotal,
-  freeShippingRemaining,
-  removeItem,
-} from '@/stores/cart';
+import { calculateTotals } from '@/lib/pricing';
+import { cartCount, cartStore, cartSubtotal, removeItem } from '@/stores/cart';
 import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
 import QuantityStepper from './QuantityStepper';
 import { useDialog } from './useDialog';
@@ -25,7 +20,8 @@ export default function CartDrawer() {
   const cart = useStore(cartStore);
   const count = useStore(cartCount);
   const subtotal = useStore(cartSubtotal);
-  const remaining = useStore(freeShippingRemaining);
+  // Same rule as the cart page and checkout (gift cards don't ship, so they don't count).
+  const { freeShippingRemaining: remaining } = calculateTotals({ items: cart.items });
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -33,7 +29,7 @@ export default function CartDrawer() {
 
   if (!open) return null;
 
-  const progress = Math.min(100, Math.max(0, (subtotal / freeShippingThreshold) * 100));
+  const progress = Math.min(100, Math.max(0, (1 - remaining / freeShippingThreshold) * 100));
   const itemCountLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
 
   return (
@@ -104,7 +100,7 @@ export default function CartDrawer() {
             aria-label="Free shipping progress"
             aria-valuemin={0}
             aria-valuemax={freeShippingThreshold}
-            aria-valuenow={Math.min(subtotal, freeShippingThreshold)}
+            aria-valuenow={freeShippingThreshold - remaining}
             className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
           >
             <div
