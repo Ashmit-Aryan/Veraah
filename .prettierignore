@@ -7,3 +7,6 @@ PLAN.md
 public/
 src/assets/
 coverage/
+.agents/
+.claude/
+skills-lock.json

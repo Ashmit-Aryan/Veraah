@@ -10,3 +10,8 @@ coverage/
 .idea/
 .vscode/
 veraah/
+
+# Agent tooling installed by skills/plugins
+.agents/
+.claude/
+skills-lock.json
