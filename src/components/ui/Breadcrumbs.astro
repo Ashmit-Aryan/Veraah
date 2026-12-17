@@ -25,17 +25,19 @@ const crumbs = items.map((item, index) => ({
 
 <nav aria-label="Breadcrumbs" class={cn('font-body text-small', className)}>
   <ol class="flex flex-wrap items-center gap-x-xs gap-y-0 text-charcoal-muted">
-    {crumbs.map((item) => (
+    {crumbs.map((item, index) => (
       <li class="inline-flex items-center gap-xs">
+        {index > 0 && (
+          <ChevronRight
+            size={14}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            focusable="false"
+            className="shrink-0 text-blush-mauve"
+          />
+        )}
         {!item.isLast && (
           <>
-            <ChevronRight
-              size={14}
-              strokeWidth={1.5}
-              aria-hidden="true"
-              focusable="false"
-              className="shrink-0 text-blush-mauve"
-            />
             {item.href ? (
               <a
                 href={item.href}

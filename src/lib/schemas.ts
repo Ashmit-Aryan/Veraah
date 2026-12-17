@@ -357,6 +357,14 @@ export const newsletterInputSchema = z.object({
 
 export type NewsletterInput = z.infer<typeof newsletterInputSchema>;
 
+export const notifyMeInputSchema = z.object({
+  productSlug: z.string().min(1),
+  variantId: z.string().min(1),
+  email: z.email('Enter a valid email address'),
+});
+
+export type NotifyMeInput = z.infer<typeof notifyMeInputSchema>;
+
 export const customOrderInputSchema = z.object({
   measurements: z
     .string()

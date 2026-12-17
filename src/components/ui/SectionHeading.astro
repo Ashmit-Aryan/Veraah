@@ -11,7 +11,7 @@ interface Props {
   id?: string;
   tone?: 'light' | 'dark';
   align?: 'left' | 'center';
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: 'h1' | 'h2' | 'h3';
   as?: 'h2' | 'h3';
   class?: string;
 }
@@ -26,8 +26,11 @@ const {
   class: className,
 } = Astro.props;
 const Heading = headingLevel;
-const headingSize =
-  headingLevel === 'h3' ? 'text-h3-mobile sm:text-h3' : 'text-h2-mobile sm:text-h2';
+const headingSize = {
+  h1: 'text-h1-mobile sm:text-h1',
+  h2: 'text-h2-mobile sm:text-h2',
+  h3: 'text-h3-mobile sm:text-h3',
+}[headingLevel];
 const hasSlot = Astro.slots.has('default');
 ---
 

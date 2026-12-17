@@ -1,52 +1,163 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import { getProducts } from '@/lib/api';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
+import ProductPurchasePanel from '@/components/islands/ProductPurchasePanel';
+import AccordionItem from '@/components/ui/AccordionItem.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
-import Hairline from '@/components/ui/Hairline.astro';
+import RatingStars from '@/components/ui/RatingStars.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import TrustLine from '@/components/ui/TrustLine.astro';
+import {
+  getCollection,
+  getCompleteTheLook,
+  getProduct,
+  getProducts,
+  getRelatedProducts,
+} from '@/lib/api';
+import { storeConfig } from '@/lib/config';
 
 export const getStaticPaths = (async () =>
   (await getProducts()).map((product) => ({
     params: { slug: product.slug },
-    props: { product },
+    props: { slug: product.slug },
   }))) satisfies GetStaticPaths;
 
-const { product } = Astro.props;
+const product = (await getProduct(Astro.props.slug))!;
+const [related, completeTheLook, collection] = await Promise.all([
+  getRelatedProducts(product.slug),
+  getCompleteTheLook(product.slug),
+  product.collectionSlugs[0] ? getCollection(product.collectionSlugs[0]) : null,
+]);
+
+const image = product.images[0];
+const inStock = product.variants.some((variant) => variant.stock > 0);
+const site = Astro.site ?? new URL(storeConfig.site.url);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.name,
+  description: product.description,
+  image: new URL(image.src, site).href,
+  sku: product.variants[0].sku,
+  brand: { '@type': 'Brand', name: 'Veraah' },
+  offers: {
+    '@type': 'Offer',
+    url: new URL(`/products/${product.slug}/`, site).href,
+    priceCurrency: product.currency,
+    price: product.price,
+    availability: `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`,
+  },
+  ...(product.reviewCount > 0 && {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: product.rating,
+      reviewCount: product.reviewCount,
+    },
+  }),
+};
+
+const crumbs = [
+  { label: 'Home', href: '/' },
+  { label: 'Shop', href: product.category === 'tools' ? '/shop/?category=tools' : '/shop/' },
+  ...(collection ? [{ label: collection.title, href: `/collections/${collection.slug}/` }] : []),
+  { label: product.name },
+];
+const accordions = [
+  { question: "What's in the box", body: product.details.inTheBox },
+  { question: 'How to apply', body: product.details.howToApply },
+  { question: 'How to remove', body: product.details.howToRemove },
+  { question: 'Shipping & returns', body: product.details.shipping },
+];
 ---
 
-<StorefrontLayout
-  title={product.name}
-  description={`${product.shortDescription} The full product page arrives in milestone (d).`}
-  ogType="product"
->
-  <section class="container-page py-2xl lg:py-3xl">
-    <div class="grid gap-xl lg:grid-cols-[1fr_1fr] lg:gap-2xl">
-      <div>
-        <Eyebrow>{product.eyebrow ?? 'Veraah Atelier'}</Eyebrow>
-        <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
-          {product.name}
-        </h1>
-        <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
-          {product.shortDescription} The full gallery, variant picker and accordions arrive in
-          milestone (d).
-        </p>
-        <Hairline class="mt-xl" />
-        <p class="mt-lg font-body text-small text-charcoal-muted">
-          This specimen uses the shared ProductCard so its Astro and React versions can be compared
-          side by side on{' '}
-          <a
-            href="/styleguide/#product-cards"
-            class="font-medium text-burgundy underline decoration-champagne-gold underline-offset-4 hover:text-rose-wax"
-          >
-            the styleguide
-          </a>
-          .
-        </p>
+<StorefrontLayout title={product.name} description={product.shortDescription} ogType="product">
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')}
+  />
+  <section class="container-page pt-xl pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={crumbs} />
+    <div class="mt-lg grid gap-xl lg:grid-cols-2 lg:gap-2xl">
+      <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve lg:sticky lg:top-[6rem] lg:self-start">
+        <img
+          src={image.src}
+          alt={image.alt}
+          width="800"
+          height="1000"
+          loading="eager"
+          fetchpriority="high"
+          class="aspect-[4/5] h-auto w-full object-cover"
+        />
       </div>
-      <div class="mx-auto w-full max-w-[22rem]">
-        <ProductCard product={product} priority />
+
+      <div>
+        <Eyebrow>
+          {product.eyebrow ?? (collection ? `${collection.title} Collection` : 'Veraah')}
+        </Eyebrow>
+        <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{product.name}</h1>
+        {product.reviewCount > 0 && (
+          <RatingStars
+            class="mt-sm"
+            rating={product.rating}
+            reviewCount={product.reviewCount}
+            showValue
+          />
+        )}
+        <p class="mt-md max-w-prose font-body text-body text-charcoal-muted">
+          {product.description}
+        </p>
+
+        <div class="mt-xl">
+          <ProductPurchasePanel client:load product={product} />
+        </div>
+
+        <TrustLine class="mt-xl" />
+
+        <div class="mt-xl border-t border-blush-mauve">
+          {accordions.map((item) => (
+            <AccordionItem question={item.question} name="product-details">
+              <p class="font-body text-body text-charcoal-muted">{item.body}</p>
+            </AccordionItem>
+          ))}
+        </div>
       </div>
     </div>
   </section>
+
+  {completeTheLook.length > 0 && (
+    <section class="section-y bg-parchment" aria-labelledby="look-title">
+      <div class="container-page">
+        <SectionHeading id="look-title" eyebrow="Complete the look" title="Prep, press, keep" />
+        <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-3 lg:gap-lg">
+          {completeTheLook.map((tool) => (
+            <li>
+              <ProductCard product={tool} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  {related.length > 0 && (
+    <section class="section-y" aria-labelledby="related-title">
+      <div class="container-page">
+        <SectionHeading
+          id="related-title"
+          eyebrow="You may also like"
+          title="More from the atelier"
+        />
+        <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
+          {related.map((item) => (
+            <li>
+              <ProductCard product={item} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
 </StorefrontLayout>
