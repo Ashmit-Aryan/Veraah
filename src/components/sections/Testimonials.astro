@@ -1,0 +1,33 @@
+---
+/** Home "Worn & loved": three testimonial cards. */
+import type { Testimonial } from '@/lib/api';
+import RatingStars from '@/components/ui/RatingStars.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+
+interface Props {
+  testimonials: Testimonial[];
+}
+
+const { testimonials } = Astro.props;
+---
+
+<section class="section-y bg-parchment" aria-labelledby="reviews-title">
+  <div class="container-page reveal">
+    <SectionHeading id="reviews-title" eyebrow="Kind words" title="Worn & loved" align="center" />
+    <ul class="mt-xl grid gap-lg lg:grid-cols-3">
+      {testimonials.map((testimonial) => (
+        <li>
+          <figure class="flex h-full flex-col rounded-md border border-blush-mauve bg-ivory p-lg">
+            <RatingStars rating={testimonial.rating} />
+            <blockquote class="mt-md flex-1 font-display text-title text-charcoal italic">
+              “{testimonial.quote}”
+            </blockquote>
+            <figcaption class="mt-lg font-body text-small font-medium text-burgundy">
+              {testimonial.name} · {testimonial.city}
+            </figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

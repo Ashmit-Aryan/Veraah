@@ -60,6 +60,19 @@ describe('cart store skeleton', () => {
     expect(freeShippingRemaining.get()).toBe(700);
   });
 
+  it('caps lines at stock and refuses sold-out or full lines', () => {
+    expect(addItem({ ...setItem, stock: 2, qty: 5 })).toBe(true);
+    expect(cartStore.get().items[0].qty).toBe(2);
+    expect(addItem({ ...setItem, stock: 2 })).toBe(false);
+    expect(addItem(setItem)).toBe(false); // re-add without stock keeps the saved cap
+    setQty(setItem.key, 9);
+    expect(cartStore.get().items[0].qty).toBe(2);
+
+    clearCart();
+    expect(addItem({ ...setItem, stock: 0 })).toBe(false);
+    expect(cartIsEmpty.get()).toBe(true);
+  });
+
   it('updates quantities and removes lines', () => {
     addItem({ ...setItem, qty: 1 });
     setQty(setItem.key, 3);

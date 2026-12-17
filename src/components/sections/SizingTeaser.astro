@@ -1,0 +1,45 @@
+---
+/** Home sizing teaser. The kit price comes from the catalogue, never from copy. */
+import { Image } from 'astro:assets';
+import kitImage from '@/assets/brand/instruction-card.png';
+import Button from '@/components/ui/Button.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { formatINR } from '@/lib/format';
+
+interface Props {
+  kitPrice: number;
+}
+
+const { kitPrice } = Astro.props;
+---
+
+<section id="sizing" class="section-y" aria-labelledby="sizing-title">
+  <div class="container-page reveal grid items-center gap-xl lg:grid-cols-2 lg:gap-2xl">
+    <div>
+      <SectionHeading
+        id="sizing-title"
+        eyebrow="Custom fit guarantee"
+        title="Not sure of your size?"
+      >
+        {/* Draft: "credited back" needs business confirmation (PLAN §3.3 C-52). */}
+        Every Veraah set includes 24 nails or custom-tailored sizing. Measure at home in two minutes
+        or order our {formatINR(kitPrice)} Sizing Kit — credited back on your first full set.
+      </SectionHeading>
+      <div class="mt-xl flex flex-col gap-sm sm:flex-row sm:gap-md">
+        <Button href="/sizing-guide/" class="w-full sm:w-auto">
+          Find your size
+        </Button>
+        <Button href="/products/sizing-kit/" variant="secondary" class="w-full sm:w-auto">
+          Get the sizing kit
+        </Button>
+      </div>
+    </div>
+    <Image
+      src={kitImage}
+      alt="Veraah application instruction card with sizing and care steps"
+      widths={[480, 929]}
+      sizes="(min-width: 64rem) 50vw, 100vw"
+      class="mx-auto h-auto w-full max-w-[28rem] rounded-xs border border-blush-mauve"
+    />
+  </div>
+</section>

@@ -36,7 +36,7 @@ export default function AddToBagButton({
 
   function handleAdd() {
     if (soldOut) return;
-    addItem({
+    const added = addItem({
       key: `${productSlug}:${variantId}`,
       kind: 'variant',
       productSlug,
@@ -48,9 +48,13 @@ export default function AddToBagButton({
       unitPrice,
       compareAtPrice,
       qty: 1,
+      stock,
     });
     openCartDrawer();
-    showToast(`${name} added to your bag`, 'success');
+    showToast(
+      added ? `${name} added to your bag` : `You've reached the limit for ${name}`,
+      added ? 'success' : 'default',
+    );
   }
 
   return (

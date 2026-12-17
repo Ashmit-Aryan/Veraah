@@ -7,35 +7,29 @@ import {
   getCardTag,
   getDefaultVariant,
 } from '../src/lib/product-card';
-import { productSchema } from '../src/lib/schemas';
-import { sampleProducts } from '../src/data/sample-products';
+import { products } from '../src/data/products';
+
+const bySlug = (slug: string) => products.find((product) => product.slug === slug)!;
 
 describe('product card helpers', () => {
-  it('sample fixtures validate against the Product schema', () => {
-    for (const product of sampleProducts) {
-      expect(productSchema.safeParse(product).success).toBe(true);
-    }
-  });
-
   it('derives card tag, meta and add-to-bag data consistently', () => {
-    const [oxblood, pearl] = sampleProducts;
-    expect(getCardTag(oxblood)).toBe('sale');
-    expect(getCardTag(pearl)).toBe('new');
+    const rose = bySlug('rose-wax-french');
+    expect(getCardTag(rose)).toBe('sale');
+    expect(getCardTag(bySlug('velvet-oxblood'))).toBe('new');
+    expect(getCardTag(bySlug('champagne-silk'))).toBe('bestseller');
     expect(CARD_TAG_LABELS.new).toBe('New');
-    expect(getCardMeta(oxblood)).toBe('Evening Oxblood · Collection 01');
+    expect(getCardMeta(rose)).toBe('Coffin · Medium');
+    expect(getCardMeta(bySlug('sizing-kit'))).toBe('Tools · Sizing');
 
-    const variant = getDefaultVariant(oxblood);
-    expect(variant.stock).toBeGreaterThan(0);
-    expect(formatVariantOptions(variant)).toBe('Almond · Medium · Size S');
-
-    const addData = getAddToBagData(oxblood);
-    expect(addData).toMatchObject({
-      productSlug: 'evening-oxblood',
+    const variant = getDefaultVariant(rose);
+    expect(formatVariantOptions(variant)).toBe('Coffin · Medium · Size XS');
+    expect(getAddToBagData(rose)).toMatchObject({
+      productSlug: 'rose-wax-french',
       variantId: variant.id,
-      sku: variant.sku,
-      unitPrice: 1499,
-      compareAtPrice: 1799,
-      stock: 14,
+      sku: 'VRH-RW-CMXS',
+      unitPrice: 1099,
+      compareAtPrice: 1399,
+      stock: 12,
     });
   });
 });

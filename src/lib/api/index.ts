@@ -1,8 +1,7 @@
 /**
- * Public mock API surface. Milestone (b) exposes the newsletter mock and the
- * specimen catalogue; full catalogue, cart/checkout, orders and review services
- * arrive with their milestones. Pages, layouts and islands import from
- * '@/lib/api' only.
+ * Public mock API surface. Pages, layouts and islands import from '@/lib/api'
+ * only; cart/checkout, orders and review services arrive with their milestones.
  */
 export * from './forms';
 export * from './catalog';
+export * from './content';

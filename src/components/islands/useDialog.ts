@@ -139,5 +139,5 @@ export function useDialog(
         previouslyFocused.focus({ preventScroll: true });
       }
     };
-  }, [open, onClose, panelRef, initialFocusRef]);
+  }, [open, panelRef, initialFocusRef]);
 }

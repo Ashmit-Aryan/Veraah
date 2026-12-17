@@ -46,36 +46,51 @@ export const cartIsEmpty = computed(cartStore, (cart) => cart.items.length === 0
 
 export type CartItemInput = Omit<CartItem, 'qty'> & { qty?: number };
 
-function clampQty(qty: number): number {
-  if (!Number.isFinite(qty)) return 1;
-  return Math.min(10, Math.max(1, Math.round(qty)));
+const MAX_QTY_PER_LINE = 10;
+
+/** Highest quantity allowed on a line: 10, or less when stock is lower. */
+export function maxQty(item: { stock?: number }): number {
+  return Math.min(MAX_QTY_PER_LINE, item.stock ?? MAX_QTY_PER_LINE);
 }
 
-/** Add a snapshotted line item; merges with an existing identical key. */
-export function addItem(input: CartItemInput): void {
-  const qty = clampQty(input.qty ?? 1);
+function clampQty(qty: number, max: number): number {
+  if (!Number.isFinite(qty)) return 1;
+  return Math.min(max, Math.max(1, Math.round(qty)));
+}
+
+/**
+ * Add a snapshotted line item; merges with an existing identical key.
+ * Returns false when nothing changed (sold out, or the line is already at its limit).
+ */
+export function addItem(input: CartItemInput): boolean {
   const current = cartStore.get();
   const existing = current.items.find((item) => item.key === input.key);
+  const stock = input.stock ?? existing?.stock;
+  const max = maxQty({ stock });
+  if (max < 1 || (existing && existing.qty >= max)) return false;
+  const qty = clampQty(input.qty ?? 1, max);
   const items = existing
     ? current.items.map((item) =>
-        item.key === input.key ? { ...item, qty: clampQty(item.qty + qty) } : item,
+        item.key === input.key ? { ...item, stock, qty: clampQty(item.qty + qty, max) } : item,
       )
     : [...current.items, { ...input, qty }];
 
   cartStore.set({ ...current, items, updatedAt: new Date().toISOString() });
+  return true;
 }
 
-/** Set a line's quantity (1–10); values <= 0 remove the line. */
+/** Set a line's quantity (1 to its limit); values <= 0 remove the line. */
 export function setQty(key: string, qty: number): void {
   const current = cartStore.get();
   if (qty <= 0) {
     removeItem(key);
     return;
   }
-  const nextQty = clampQty(qty);
   cartStore.set({
     ...current,
-    items: current.items.map((item) => (item.key === key ? { ...item, qty: nextQty } : item)),
+    items: current.items.map((item) =>
+      item.key === key ? { ...item, qty: clampQty(qty, Math.max(1, maxQty(item))) } : item,
+    ),
     updatedAt: new Date().toISOString(),
   });
 }

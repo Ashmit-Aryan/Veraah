@@ -1,0 +1,38 @@
+---
+/** Blush "How to apply & reuse" strip: three numbered steps + link to the full guide. */
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import StepNumber from '@/components/ui/StepNumber.astro';
+
+const steps = [
+  {
+    title: 'Buff & prep',
+    body: 'Lightly buff your nail surface, push back cuticles, and wipe clean with an alcohol pad.',
+  },
+  {
+    title: 'Press at 45°',
+    body: 'Apply sticky tabs or nail glue, align at a 45° angle from the cuticle, and hold for 30 seconds.',
+  },
+  {
+    title: 'Soak & store',
+    body: 'When ready, soak in warm soapy water with oil, lift gently, and return to your keepsake box.',
+  },
+];
+---
+
+<section id="apply" class="section-y bg-blush-mauve" aria-labelledby="apply-title">
+  <div class="container-page reveal">
+    <SectionHeading id="apply-title" eyebrow="Ten-minute ritual" title="How to apply & reuse" />
+    <ol class="mt-xl grid gap-xl sm:grid-cols-3">
+      {steps.map((step, index) => (
+        <li>
+          <StepNumber number={index + 1} label={`Step ${index + 1}`} />
+          <h3 class="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">{step.title}</h3>
+          <p class="mt-sm font-body text-body text-charcoal">{step.body}</p>
+        </li>
+      ))}
+    </ol>
+    <a href="/guide/apply-and-remove/" class="btn btn-text mt-xl">
+      See the full 12-step guide
+    </a>
+  </div>
+</section>

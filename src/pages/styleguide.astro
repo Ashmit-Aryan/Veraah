@@ -26,7 +26,7 @@ import {
   Truck,
   UserRound,
 } from '@/lib/icons';
-import { sampleProducts } from '@/lib/api';
+import { getProducts } from '@/lib/api';
 import AnnouncementBar from '@/components/shell/AnnouncementBar.astro';
 import Navbar from '@/components/shell/Navbar.astro';
 import MinimalHeader from '@/components/shell/MinimalHeader.astro';
@@ -266,6 +266,8 @@ const icons = [
   { name: 'MapPin', Component: MapPin },
   { name: 'Mail', Component: Mail },
 ];
+
+const [specimen] = await getProducts({ tags: ['sale'] });
 ---
 
 <BaseLayout
@@ -1577,13 +1579,13 @@ const icons = [
           <div>
             <Eyebrow>ProductCard.astro</Eyebrow>
             <div class="mt-md max-w-[22rem]">
-              <ProductCard product={sampleProducts[0]} />
+              <ProductCard product={specimen} />
             </div>
           </div>
           <div>
             <Eyebrow>ProductCard.tsx (React parity)</Eyebrow>
             <div class="mt-md max-w-[22rem]">
-              <ProductCardReact client:idle product={sampleProducts[0]} />
+              <ProductCardReact client:idle product={specimen} />
             </div>
           </div>
         </div>
