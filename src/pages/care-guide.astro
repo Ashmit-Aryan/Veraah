@@ -1,0 +1,39 @@
+---
+import StepCard from '@/components/sections/StepCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import { CARE_STEPS } from '@/lib/guide';
+---
+
+<StorefrontLayout
+  title="Care guide"
+  description="How to look after Veraah reusable press-on nails: wear, clean, store and reapply a set so it lasts for many wears."
+>
+  <section class="container-page pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Care guide' }]} />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Care guide"
+      title="Made to be worn again"
+      headingLevel="h1"
+    />
+    <p class="mb-xl max-w-prose font-body text-body-lg text-charcoal-muted">
+      A little care between wears keeps every set looking new. Four habits, from the day you put
+      them on to the next time you do.
+    </p>
+    <h2 class="sr-only">Care steps</h2>
+    <ol class="grid gap-lg sm:grid-cols-2 lg:grid-cols-4">
+      {CARE_STEPS.map((step, index) => (
+        <StepCard number={index + 1} {...step} />
+      ))}
+    </ol>
+    <div class="mt-xl flex flex-col gap-sm sm:flex-row">
+      <Button href="/shop/?category=tools">Shop adhesive and tools</Button>
+      <Button href="/guide/apply-and-remove/" variant="secondary">
+        How to apply and remove
+      </Button>
+    </div>
+  </section>
+</StorefrontLayout>

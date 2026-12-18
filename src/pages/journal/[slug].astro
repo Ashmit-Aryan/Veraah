@@ -1,0 +1,112 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import ProductCard from '@/components/ProductCard.astro';
+import JournalCard from '@/components/sections/JournalCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Prose from '@/components/ui/Prose.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProduct } from '@/lib/api';
+import { storeConfig } from '@/lib/config';
+import { formatDate, readingTime } from '@/lib/format';
+import { getPosts, relatedPosts, type Post } from '@/lib/journal';
+import { articleJsonLd, jsonLdHtml } from '@/lib/seo';
+
+export const getStaticPaths = (async () => {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post, posts } }));
+}) satisfies GetStaticPaths;
+
+const { post, posts } = Astro.props as { post: Post; posts: Post[] };
+const { Content } = await render(post);
+const products = (await Promise.all(post.data.relatedProducts.map(getProduct))).filter(
+  (product) => product !== null,
+);
+if (products.length !== post.data.relatedProducts.length) {
+  throw new Error(`${post.id}: a related product slug is not in the catalogue`);
+}
+const readNext = relatedPosts(posts, post);
+const site = Astro.site ?? new URL(storeConfig.site.url);
+---
+
+<StorefrontLayout title={post.data.title} description={post.data.description} ogType="article">
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={jsonLdHtml(
+      articleJsonLd(
+        { ...post.data, image: post.data.cover.src, path: `/journal/${post.id}/` },
+        site,
+      ),
+    )}
+  />
+  <article class="container-page pt-lg pb-2xl">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: 'Journal', href: '/journal/' },
+        { label: post.data.title },
+      ]}
+    />
+    <header class="mx-auto mt-lg max-w-prose">
+      <Eyebrow>{post.data.category}</Eyebrow>
+      <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{post.data.title}</h1>
+      <p class="mt-sm font-body text-small text-charcoal-muted">
+        <time datetime={post.data.publishedAt}>{formatDate(post.data.publishedAt)}</time>
+        {` · ${readingTime(post.body ?? '')} min read`}
+      </p>
+    </header>
+    <img
+      src={post.data.cover.src}
+      alt={post.data.cover.alt}
+      width="800"
+      height="450"
+      loading="eager"
+      fetchpriority="high"
+      class="mx-auto mt-xl aspect-video h-auto w-full max-w-[56rem] rounded-xs border border-blush-mauve object-cover"
+    />
+    <Prose class="mx-auto mt-xl">
+      <Content />
+    </Prose>
+    <p class="mx-auto mt-xl max-w-prose">
+      <a
+        href="/journal/"
+        class="inline-flex min-h-[44px] items-center font-body text-body text-burgundy underline decoration-champagne-gold underline-offset-4"
+      >
+        Back to the Journal
+      </a>
+    </p>
+  </article>
+
+  {products.length > 0 && (
+    <section class="section-y bg-parchment" aria-labelledby="shop-title">
+      <div class="container-page">
+        <SectionHeading id="shop-title" eyebrow="Shop the story" title="Sets in this letter" />
+        <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
+          {products.map((product) => (
+            <li>
+              <ProductCard product={product} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  {readNext.length > 0 && (
+    <section class="section-y" aria-labelledby="next-title">
+      <div class="container-page">
+        <SectionHeading id="next-title" eyebrow="Journal" title="Read next" />
+        <ul class="mt-xl grid gap-xl sm:grid-cols-2">
+          {readNext.map((next) => (
+            <li>
+              <JournalCard post={next} headingLevel="h3" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+</StorefrontLayout>

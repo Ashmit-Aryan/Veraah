@@ -1,20 +1,34 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import JournalCard from '@/components/sections/JournalCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getPosts } from '@/lib/journal';
+
+const [featured, ...rest] = await getPosts();
 ---
 
 <StorefrontLayout
   title="Journal"
-  description="Letters from the Veraah atelier — application rituals, care notes and brand stories. The Journal arrives in Phase 2 (milestone h)."
+  description="Letters from the Veraah atelier: how to wear and care for press-on nails, choosing a shape, and the stories behind each set."
 >
-  <PageStub
-    eyebrow="Journal"
-    title="Letters from the atelier."
-    lead="Essays on application rituals, nail care and the stories behind each collection arrive in Phase 2 (milestone h)."
-    milestone="h"
-    primaryHref="/about/"
-    primaryLabel="Our story"
-    secondaryHref="/shop/"
-    secondaryLabel="Shop all sets"
-  />
+  <section class="container-page pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Journal' }]} />
+    <SectionHeading
+      class="mt-lg mb-xl"
+      eyebrow="Journal"
+      title="Letters from the atelier"
+      headingLevel="h1"
+    />
+    {featured && <JournalCard post={featured} featured />}
+    {rest.length > 0 && (
+      <ul class="mt-2xl grid gap-xl border-t border-blush-mauve pt-2xl sm:grid-cols-2">
+        {rest.map((post) => (
+          <li>
+            <JournalCard post={post} />
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
 </StorefrontLayout>

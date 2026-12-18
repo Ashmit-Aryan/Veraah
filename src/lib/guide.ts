@@ -66,3 +66,27 @@ export const REMOVE_STEPS: GuideStep[] = [
     image: '/illustrations/remove/step-06-store.svg',
   },
 ];
+
+/** The care cycle for one set, from wearing it to wearing it again. Draft copy, as above. */
+export const CARE_STEPS: GuideStep[] = [
+  {
+    title: 'While you wear them',
+    text: 'Wear gloves for long washing-up, keep your hands moisturised and give your cuticles a drop of oil each evening.',
+    image: '/illustrations/care/daily.svg',
+  },
+  {
+    title: 'After you take them off',
+    text: 'Wash each nail gently with mild soap, peel the old tab or glue off the back, and let them dry fully.',
+    image: '/illustrations/care/clean.svg',
+  },
+  {
+    title: 'Between wears',
+    text: 'Keep the set flat and dry in its keepsake box, in finger order, away from heat and direct sunlight.',
+    image: '/illustrations/care/store.svg',
+  },
+  {
+    title: 'Next time',
+    text: 'Prep your nails as on day one and use fresh tabs or glue. Old adhesive never holds twice.',
+    image: '/illustrations/care/reapply.svg',
+  },
+];
