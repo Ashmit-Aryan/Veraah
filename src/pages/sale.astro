@@ -18,10 +18,19 @@ const products = await getProducts({ category: 'sets', tags: ['sale'] });
     <Breadcrumbs
       items={[{ label: 'Home', href: '/' }, { label: 'Shop', href: '/shop/' }, { label: 'Sale' }]}
     />
-    <SectionHeading class="mt-lg mb-sm" eyebrow="Sale" title="On sale now" headingLevel="h1" />
-    <p class="mb-lg max-w-prose text-body text-charcoal-muted">
-      Selected sets at a lower price while stock lasts. The original price is shown struck through.
-    </p>
+    <div class="mt-lg mb-lg rounded-xs bg-deep-oxblood px-lg py-xl sm:px-xl">
+      <SectionHeading
+        class="mb-sm"
+        tone="dark"
+        eyebrow="Sale"
+        title="On sale now"
+        headingLevel="h1"
+      />
+      <p class="max-w-prose font-body text-body text-parchment/85">
+        Selected sets at a lower price while stock lasts. The original price is shown struck
+        through.
+      </p>
+    </div>
     <CatalogTabs />
     <CatalogExplorer client:load products={products} />
   </section>

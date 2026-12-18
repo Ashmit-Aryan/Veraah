@@ -65,7 +65,7 @@ const parts = bundleVariants(bundle).map(({ product, variant }) => ({
         </p>
 
         <div class="mt-xl">
-          <AddBundleButton client:load line={bundleLine(bundle)} />
+          <AddBundleButton client:load line={bundleLine(bundle)} sticky />
         </div>
 
         <TrustLine class="mt-xl" />

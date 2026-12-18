@@ -22,10 +22,18 @@ const products = await getProducts({ category: 'sets', tags: ['new'] });
         { label: 'New arrivals' },
       ]}
     />
-    <SectionHeading class="mt-lg mb-sm" eyebrow="Just in" title="New arrivals" headingLevel="h1" />
-    <p class="mb-lg max-w-prose text-body text-charcoal-muted">
-      Fresh from the atelier: our latest hand-painted sets, made in small batches.
-    </p>
+    <div class="mt-lg mb-lg rounded-xs bg-deep-oxblood px-lg py-xl sm:px-xl">
+      <SectionHeading
+        class="mb-sm"
+        tone="dark"
+        eyebrow="Just in"
+        title="New arrivals"
+        headingLevel="h1"
+      />
+      <p class="max-w-prose font-body text-body text-parchment/85">
+        Fresh from the atelier: our latest hand-painted sets, made in small batches.
+      </p>
+    </div>
     <CatalogTabs />
     <CatalogExplorer client:load products={products} />
   </section>

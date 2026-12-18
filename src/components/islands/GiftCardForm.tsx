@@ -52,7 +52,11 @@ export default function GiftCardForm() {
       );
       return;
     }
-    addItem(giftCardLine(result.details, crypto.randomUUID()));
+    // getRandomValues works on plain http too (say, a phone on the local network); randomUUID doesn't.
+    const id = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join(
+      '',
+    );
+    addItem(giftCardLine(result.details, id));
     openCartDrawer();
     showToast(`Gift card for ${result.details.recipientName} added to your bag`, 'success');
     setForm(initial);

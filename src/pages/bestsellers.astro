@@ -22,15 +22,18 @@ const products = await getProducts({ category: 'sets', tags: ['bestseller'] });
         { label: 'Bestsellers' },
       ]}
     />
-    <SectionHeading
-      class="mt-lg mb-sm"
-      eyebrow="Most loved"
-      title="Bestsellers"
-      headingLevel="h1"
-    />
-    <p class="mb-lg max-w-prose text-body text-charcoal-muted">
-      The sets our customers reorder most, from everyday nudes to evening oxblood.
-    </p>
+    <div class="mt-lg mb-lg rounded-xs bg-deep-oxblood px-lg py-xl sm:px-xl">
+      <SectionHeading
+        class="mb-sm"
+        tone="dark"
+        eyebrow="Most loved"
+        title="Bestsellers"
+        headingLevel="h1"
+      />
+      <p class="max-w-prose font-body text-body text-parchment/85">
+        The sets our customers reorder most, from everyday nudes to evening oxblood.
+      </p>
+    </div>
     <CatalogTabs />
     <CatalogExplorer client:load products={products} />
   </section>

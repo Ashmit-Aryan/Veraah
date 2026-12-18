@@ -45,8 +45,20 @@ test('a bundle is one line in the bag and checks out at the bundle price', async
   await page.getByRole('link', { name: 'The Bridal Trio' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'The Bridal Trio' })).toBeVisible();
   await expect(page.getByText('You save ₹747')).toBeVisible();
+  if (test.info().project.name === 'mobile') {
+    // A phone gets the sticky bar only while the page's own button is scrolled away.
+    const addButtons = page.getByRole('button', { name: /^add bundle to bag/i });
+    await addButtons.first().scrollIntoViewIfNeeded();
+    await expect(addButtons).toHaveCount(1);
+    await page.getByRole('heading', { name: 'What’s inside' }).scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 1500);
+    await expect(addButtons).toHaveCount(2);
+  }
   await page.waitForFunction(() => !document.querySelector('astro-island[client="idle"][ssr]'));
-  await page.getByRole('button', { name: /^add bundle to bag\b.*the bridal trio$/i }).click();
+  await page
+    .getByRole('button', { name: /^add bundle to bag\b.*the bridal trio$/i })
+    .first()
+    .click();
   await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('The Bridal Trio');
 
   await open(page, '/checkout/');

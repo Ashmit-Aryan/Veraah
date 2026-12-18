@@ -34,7 +34,8 @@ Milestone (h) part 1 starts the Phase 2 storefront:
 - **`/bundles/` and `/bundles/[slug]/`:** The Bridal Trio, Evening Duo and Soft Atelier Duo (`src/data/bundles.ts`). Each set comes as a 24-nail full set at its featured fit. The crossed-out price and "You save" are worked out from the current set prices. A bundle is one bag line; checkout prices it from the catalogue and counts every set inside it against the same stock as single sets, so bundles can't oversell a set.
 - Tests: `tests/gift-card.test.ts`, bundle and stock cases in `tests/orders.test.ts`, and `e2e/gifts-bundles.spec.ts` (a custom gift card and a bundle bought end to end, the three catalogue views).
 - **Bundle savings differ from the plan:** at today's set prices The Bridal Trio saves ₹747 (plan: ₹450), Evening Duo ₹398 (plan: ₹250) and Soft Atelier Duo ₹398 (plan: ₹200). Bundle prices are as planned; confirm them or the savings.
-- Not built: the sticky add-to-bag bar on bundle pages (the button sits high on the page), and reordering bundles or gift cards from order history (they are skipped, as before).
+- New arrivals, Bestsellers and Sale open with an Oxblood banner; bundle pages get the same sticky add-to-bag bar on phones as product pages (`StickyAddToBag` now takes its button as children).
+- Not built: reordering bundles or gift cards from order history (they are skipped, as before).
 
 Milestone (g) part 3 is a performance pass. Lighthouse (mobile, Lighthouse 13, built site), before → after:
 
