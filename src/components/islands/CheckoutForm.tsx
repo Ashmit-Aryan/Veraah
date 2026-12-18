@@ -345,31 +345,34 @@ export default function CheckoutForm() {
           </div>
         </fieldset>
 
-        <fieldset className="space-y-sm">
-          <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-            Shipping method
-          </legend>
-          <Choice
-            name="shipping"
-            checked={shippingMethod === 'standard'}
-            onSelect={() => setShippingMethod('standard')}
-            label="Standard"
-            note={`${policies.shipping.standardEtaDays.min}–${policies.shipping.standardEtaDays.max} business days`}
-            price={
-              calculateTotals({ items: cart.items, shippingMethod: 'standard' }).shipping === 0
-                ? 'Complimentary'
-                : formatINR(policies.shipping.standardFee)
-            }
-          />
-          <Choice
-            name="shipping"
-            checked={shippingMethod === 'express'}
-            onSelect={() => setShippingMethod('express')}
-            label="Express"
-            note={`${policies.shipping.expressEtaDays.min}–${policies.shipping.expressEtaDays.max} business days`}
-            price={formatINR(policies.shipping.expressFee)}
-          />
-        </fieldset>
+        {/* Gift cards are emailed: a bag of only gift cards has nothing to ship. */}
+        {cart.items.some((item) => item.kind !== 'gift-card') && (
+          <fieldset className="space-y-sm">
+            <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
+              Shipping method
+            </legend>
+            <Choice
+              name="shipping"
+              checked={shippingMethod === 'standard'}
+              onSelect={() => setShippingMethod('standard')}
+              label="Standard"
+              note={`${policies.shipping.standardEtaDays.min}–${policies.shipping.standardEtaDays.max} business days`}
+              price={
+                calculateTotals({ items: cart.items, shippingMethod: 'standard' }).shipping === 0
+                  ? 'Complimentary'
+                  : formatINR(policies.shipping.standardFee)
+              }
+            />
+            <Choice
+              name="shipping"
+              checked={shippingMethod === 'express'}
+              onSelect={() => setShippingMethod('express')}
+              label="Express"
+              note={`${policies.shipping.expressEtaDays.min}–${policies.shipping.expressEtaDays.max} business days`}
+              price={formatINR(policies.shipping.expressFee)}
+            />
+          </fieldset>
+        )}
 
         <fieldset className="space-y-sm">
           <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">

@@ -4,7 +4,7 @@
  * (tools) are hidden, which gives tools their simplified panel. Price, SKU and
  * stock follow the selected variant.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Minus, Plus, Ruler } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
 import { getVariantAddData, titleCase } from '@/lib/product-card';
@@ -21,6 +21,7 @@ import { maxQty } from '@/stores/cart';
 import AddToBagButton from './AddToBagButton';
 import NotifyMeForm from './NotifyMeForm';
 import StickyAddToBag from './StickyAddToBag';
+import { useCtaVisible } from './useCtaVisible';
 import WishlistButton from './WishlistButton';
 
 interface Props {
@@ -34,8 +35,8 @@ export default function ProductPurchasePanel({ product }: Props) {
     selectionOf(getDefaultVariant(product)),
   );
   const [qty, setQty] = useState(1);
-  const [ctaVisible, setCtaVisible] = useState(true);
-  const ctaRef = useRef<HTMLDivElement>(null);
+  // Show the sticky bar only while the panel's own button is off screen.
+  const [ctaRef, ctaVisible] = useCtaVisible<HTMLDivElement>();
 
   const variant = findVariant(product, selection);
   const soldOut = !variant || variant.stock <= 0;
@@ -43,15 +44,6 @@ export default function ProductPurchasePanel({ product }: Props) {
   const quantity = Math.min(qty, limit);
   const price = variant?.price ?? product.price;
   const compareAt = variant ? variant.compareAtPrice : product.compareAtPrice;
-
-  // Show the sticky bar only while the panel's own button is off screen.
-  useEffect(() => {
-    const el = ctaRef.current;
-    if (!el || !('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entry]) => setCtaVisible(entry.isIntersecting));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   const groups: { key: OptionKey; legend: string; values: string[] }[] = [
     { key: 'shape', legend: 'Shape', values: product.shapes },
@@ -171,12 +163,14 @@ export default function ProductPurchasePanel({ product }: Props) {
       </p>
 
       {variant && !soldOut && (
-        <StickyAddToBag
-          {...getVariantAddData(product, variant)}
-          qty={quantity}
-          label="Add to bag"
-          hidden={ctaVisible}
-        />
+        <StickyAddToBag hidden={ctaVisible} name={product.name} price={price * quantity}>
+          <AddToBagButton
+            {...getVariantAddData(product, variant)}
+            qty={quantity}
+            label="Add to bag"
+            className="!w-auto px-lg"
+          />
+        </StickyAddToBag>
       )}
     </div>
   );

@@ -131,3 +131,10 @@ export function removePromo(): void {
 export function clearCart(): void {
   cartStore.set({ ...initialCart, updatedAt: new Date().toISOString() });
 }
+
+/** Where a bag line links to: its product, bundle or the gift-card page. */
+export function lineHref(item: CartItem): string {
+  if (item.kind === 'bundle') return `/bundles/${item.key.replace(/^bundle:/, '')}/`;
+  if (item.kind === 'gift-card') return '/gift-cards/';
+  return item.productSlug ? `/products/${item.productSlug}/` : '/shop/';
+}

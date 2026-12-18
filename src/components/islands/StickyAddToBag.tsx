@@ -1,16 +1,18 @@
 /**
- * Mobile sticky bar: mirrors the selected variant's price and Add to bag while
- * the panel's own button is scrolled out of view. Rendered by
- * ProductPurchasePanel so it always shows the current selection.
+ * Mobile sticky bar: the item's name, price and an add button (passed as children), shown
+ * while the page's own button is scrolled out of view. Used by the product and bundle pages.
  */
+import type { ReactNode } from 'react';
 import { formatINR } from '@/lib/format';
-import AddToBagButton, { type AddToBagButtonProps } from './AddToBagButton';
 
-interface Props extends AddToBagButtonProps {
+interface Props {
   hidden: boolean;
+  name: string;
+  price: number;
+  children: ReactNode;
 }
 
-export default function StickyAddToBag({ hidden, ...bag }: Props) {
+export default function StickyAddToBag({ hidden, name, price, children }: Props) {
   return (
     <div
       aria-hidden={hidden}
@@ -19,12 +21,12 @@ export default function StickyAddToBag({ hidden, ...bag }: Props) {
     >
       <div className="flex items-center gap-md">
         <div className="min-w-0">
-          <p className="truncate font-body text-small text-charcoal">{bag.name}</p>
+          <p className="truncate font-body text-small text-charcoal">{name}</p>
           <p className="font-body text-body font-medium text-burgundy tabular-nums">
-            {formatINR(bag.unitPrice * (bag.qty ?? 1))}
+            {formatINR(price)}
           </p>
         </div>
-        <AddToBagButton {...bag} className="ml-auto !w-auto shrink-0 px-lg" />
+        <div className="ml-auto shrink-0">{children}</div>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import type { DeliveryEstimate } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { freeShippingThreshold } from '@/lib/config';
 import type { Product } from '@/lib/schemas';
-import { cartStore, removeItem, removePromo, setPromo } from '@/stores/cart';
+import { cartStore, lineHref, removeItem, removePromo, setPromo } from '@/stores/cart';
 import ProductCard from './ProductCard';
 import QuantityStepper from './QuantityStepper';
 import { useHydrated } from './useHydrated';
@@ -142,7 +142,7 @@ export default function CartPage({ suggestions }: { suggestions: Product[] }) {
             {cart.items.map((item) => (
               <li key={item.key} className="flex gap-md py-lg">
                 <a
-                  href={item.productSlug ? `/products/${item.productSlug}/` : '/shop/'}
+                  href={lineHref(item)}
                   className="block w-24 shrink-0 self-start overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
                 >
                   <img

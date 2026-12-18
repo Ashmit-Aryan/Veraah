@@ -2,6 +2,7 @@
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CatalogExplorer from '@/components/islands/CatalogExplorer';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import CatalogTabs from '@/components/ui/CatalogTabs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getProducts } from '@/lib/api';
 
@@ -20,6 +21,7 @@ const products = await getProducts();
       title="All press-on sets"
       headingLevel="h1"
     />
+    <CatalogTabs />
     <CatalogExplorer client:load products={products} allowTools />
   </section>
 </StorefrontLayout>

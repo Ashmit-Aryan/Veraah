@@ -36,6 +36,11 @@ describe('shipping, COD and totals', () => {
     expect(calculateTotals({ ...base, paymentMethod: 'upi' }).total).toBe(1499);
   });
 
+  it('a bag of only gift cards has nothing left to unlock; an empty bag still does', () => {
+    expect(calculateTotals({ items: [line(2000, 1, 'gift-card')] }).freeShippingRemaining).toBe(0);
+    expect(calculateTotals({ items: [] }).freeShippingRemaining).toBe(1499);
+  });
+
   it('ships gift-card-only carts free and ignores gift cards for the threshold', () => {
     expect(
       calculateTotals({ items: [line(2000, 1, 'gift-card')], shippingMethod: 'express' }).shipping,
@@ -68,6 +73,13 @@ describe('promo codes', () => {
   it('VELVET250 is ₹250 off from ₹1,999 and never exceeds the subtotal', () => {
     expect(evaluateDiscount('VELVET250', [line(1998)])).toMatchObject({ ok: false });
     expect(evaluateDiscount('VELVET250', [line(1999)])).toMatchObject({ ok: true, discount: 250 });
+  });
+
+  it('never discounts gift cards, and they do not count towards a minimum order', () => {
+    const gift = line(10000, 1, 'gift-card');
+    expect(evaluateDiscount('VERAAH10', [gift])).toMatchObject({ ok: false });
+    expect(evaluateDiscount('VERAAH10', [line(500), gift])).toMatchObject({ ok: false });
+    expect(evaluateDiscount('VERAAH10', [line(1000), gift])).toMatchObject({ discount: 100 });
   });
 
   it('rejects paused, unknown and empty codes with a readable message', () => {

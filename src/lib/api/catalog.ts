@@ -4,8 +4,10 @@
  * (shape/length/colour/finish/price filters, sort, paging).
  */
 import { products } from '@/data/products';
+import { bundles } from '@/data/bundles';
+import { findVariant } from '@/lib/product-options';
 import { collections } from '@/data/collections';
-import type { Collection, CollectionSlug, Product } from '@/lib/schemas';
+import type { Bundle, CartItem, Collection, CollectionSlug, Product, Variant } from '@/lib/schemas';
 
 export interface ProductQuery {
   collection?: CollectionSlug;
@@ -55,4 +57,54 @@ export async function getCompleteTheLook(slug: string, limit = 3): Promise<Produ
   return current?.category === 'sets'
     ? products.filter((product) => product.category === 'tools').slice(0, limit)
     : [];
+}
+
+export async function getBundles(): Promise<Bundle[]> {
+  return bundles;
+}
+
+export async function getBundle(slug: string): Promise<Bundle | null> {
+  return bundles.find((bundle) => bundle.slug === slug) ?? null;
+}
+
+/** A variant by its id, with the product it belongs to. */
+export async function getVariant(
+  variantId: string,
+): Promise<{ product: Product; variant: Variant } | null> {
+  for (const product of products) {
+    const variant = product.variants.find((v) => v.id === variantId);
+    if (variant) return { product, variant };
+  }
+  return null;
+}
+
+/** The catalogue variant each bundle item points at (throws if the data is wrong). */
+export function bundleVariants(
+  bundle: Bundle,
+): { product: Product; variant: Variant; qty: number }[] {
+  return bundle.items.map((item) => {
+    const product = products.find((p) => p.slug === item.productSlug);
+    const variant = product && findVariant(product, item);
+    if (!product || !variant)
+      throw new Error(`${bundle.slug}: ${item.productSlug} has no such variant`);
+    return { product, variant, qty: item.qty };
+  });
+}
+
+/** A bundle's bag line, built from the catalogue. `bundleItems` holds one variant id per unit. */
+export function bundleLine(bundle: Bundle, qty = 1): CartItem {
+  const parts = bundleVariants(bundle);
+  return {
+    key: `bundle:${bundle.slug}`,
+    kind: 'bundle',
+    name: bundle.name,
+    image: bundle.image.src,
+    optionsLabel: `${parts.length} items`,
+    unitPrice: bundle.price,
+    compareAtPrice: bundle.compareAtPrice,
+    qty,
+    // How many whole bundles the stock of its scarcest part allows.
+    stock: Math.min(...parts.map((p) => Math.floor(p.variant.stock / p.qty))),
+    bundleItems: parts.flatMap((p) => Array<string>(p.qty).fill(p.variant.id)),
+  };
 }

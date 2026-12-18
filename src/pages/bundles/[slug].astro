@@ -1,0 +1,104 @@
+---
+import type { GetStaticPaths } from 'astro';
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import AddBundleButton from '@/components/islands/AddBundleButton';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Price from '@/components/ui/Price.astro';
+import TrustLine from '@/components/ui/TrustLine.astro';
+import { bundleLine, bundleVariants, getBundle, getBundles } from '@/lib/api';
+import { formatINR } from '@/lib/format';
+import { getVariantAddData } from '@/lib/product-card';
+
+export const getStaticPaths = (async () =>
+  (await getBundles()).map((bundle) => ({
+    params: { slug: bundle.slug },
+    props: { slug: bundle.slug },
+  }))) satisfies GetStaticPaths;
+
+const bundle = (await getBundle(Astro.props.slug))!;
+const parts = bundleVariants(bundle).map(({ product, variant }) => ({
+  product,
+  fit: getVariantAddData(product, variant).optionsLabel,
+}));
+---
+
+<StorefrontLayout
+  title={`${bundle.name} bundle`}
+  description={`${bundle.description} ${formatINR(bundle.price)}, ${formatINR(bundle.savings)} less than buying each alone.`}
+>
+  <section class="container-page pt-xl pb-2xl lg:pb-3xl">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: 'Bundles', href: '/bundles/' },
+        { label: bundle.name },
+      ]}
+    />
+    <div class="mt-lg grid gap-xl lg:grid-cols-2 lg:gap-2xl">
+      <div class="overflow-hidden rounded-xs border border-blush-mauve lg:sticky lg:top-[6rem] lg:self-start">
+        <img
+          src={bundle.image.src}
+          alt={bundle.image.alt}
+          width="800"
+          height="1000"
+          loading="eager"
+          fetchpriority="high"
+          class="aspect-[4/5] h-auto w-full object-cover"
+        />
+      </div>
+
+      <div>
+        <Eyebrow>Bundle</Eyebrow>
+        <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{bundle.name}</h1>
+        <Price
+          class="mt-md"
+          size="lg"
+          price={bundle.price}
+          compareAtPrice={bundle.compareAtPrice}
+        />
+        <p class="mt-xs font-body text-body font-medium text-charcoal">
+          You save {formatINR(bundle.savings)}
+        </p>
+        <p class="mt-md max-w-prose font-body text-body text-charcoal-muted">
+          {bundle.description}
+        </p>
+
+        <div class="mt-xl">
+          <AddBundleButton client:load line={bundleLine(bundle)} sticky />
+        </div>
+
+        <TrustLine class="mt-xl" />
+
+        <h2 class="mt-xl font-display text-h3 text-burgundy">What’s inside</h2>
+        <ul class="mt-md divide-y divide-blush-mauve border-y border-blush-mauve">
+          {parts.map(({ product, fit }) => (
+            <li class="flex items-center gap-md py-md">
+              <img
+                src={product.images[0]!.src}
+                alt=""
+                width="64"
+                height="80"
+                loading="lazy"
+                class="aspect-[4/5] w-16 shrink-0 rounded-xs border border-blush-mauve object-cover"
+              />
+              <div class="min-w-0">
+                <a
+                  href={`/products/${product.slug}/`}
+                  class="inline-flex min-h-[44px] items-center font-body text-body font-medium text-charcoal hover:text-burgundy"
+                >
+                  {product.name}
+                </a>
+                <p class="font-body text-small text-charcoal-muted">{fit}</p>
+              </div>
+              <span class="ml-auto font-body text-small text-charcoal-muted tabular-nums">
+                <span class="sr-only">Bought alone: </span>
+                {formatINR(product.price)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+</StorefrontLayout>

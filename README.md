@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (g): SEO, security, accessibility, motion and performance
+## Current state — milestone (h), parts 1 and 2: catalogue views, gift cards, bundles, journal, care guide and lookbook
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -26,6 +26,24 @@ Milestone (b) is implemented on top:
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (h) part 2 adds the editorial pages:
+
+- **Journal:** a Markdown content collection (`src/content.config.ts`, posts in `src/content/journal/`, three draft posts). `/journal/` shows the newest post large, then the rest. `/journal/[slug]/` has the post, its read time, the sets it mentions (`relatedProducts` in the frontmatter; a missing slug fails the build), two "Read next" posts (same category first) and Article structured data.
+- **Care guide** (`/care-guide/`): four illustrated care steps from `CARE_STEPS` in `src/lib/guide.ts`, linked from the application guide.
+- **Lookbook** (`/lookbook/`): six looks (`src/data/lookbook.ts`, served by `getLooks()`) in a masonry grid; each look links to the set it wears.
+- Trimmed from the plan, on purpose: the lookbook pop-up (each look links to its product page instead), the Journal category chips (a filter over three posts adds nothing) and a second newsletter form on articles (the footer already has one on every page). Post covers and looks reuse the placeholder product art until real photography arrives.
+- Tests: `e2e/journal-lookbook-care.spec.ts`, and the Article structured-data check in `e2e/seo.spec.ts`.
+
+Milestone (h) part 1 starts the Phase 2 storefront:
+
+- **`/new-arrivals/`, `/bestsellers/`, `/sale/`:** the shop grid with only that view's sets (filters and sort still work). Chips link the views and Shop together; the current one is marked.
+- **`/gift-cards/`:** `GiftCardForm` with ₹500, ₹1,000, ₹2,000, ₹3,500 or a custom whole amount up to ₹10,000, recipient, a note and a delivery date from today in India, with a live preview. Each card is its own bag line. Gift cards ship free, and promo codes neither discount them nor count them towards a minimum order (before this, VERAAH10 would have taken ₹1,000 off a ₹10,000 card). Rules in `src/lib/gift-card.ts`.
+- **`/bundles/` and `/bundles/[slug]/`:** The Bridal Trio, Evening Duo and Soft Atelier Duo (`src/data/bundles.ts`). Each set comes as a 24-nail full set at its featured fit. The crossed-out price and "You save" are worked out from the current set prices. A bundle is one bag line; checkout prices it from the catalogue and counts every set inside it against the same stock as single sets, so bundles can't oversell a set.
+- Tests: `tests/gift-card.test.ts`, bundle and stock cases in `tests/orders.test.ts`, and `e2e/gifts-bundles.spec.ts` (a custom gift card and a bundle bought end to end, the three catalogue views).
+- **Bundle savings differ from the plan:** at today's set prices The Bridal Trio saves ₹747 (plan: ₹450), Evening Duo ₹398 (plan: ₹250) and Soft Atelier Duo ₹398 (plan: ₹200). Bundle prices are as planned; confirm them or the savings.
+- New arrivals, Bestsellers and Sale open with an Oxblood banner; bundle pages get the same sticky add-to-bag bar on phones as product pages (`StickyAddToBag` now takes its button as children).
+- Not built: reordering bundles or gift cards from order history (they are skipped, as before).
 
 Milestone (g) part 3 is a performance pass. Lighthouse (mobile, Lighthouse 13, built site), before → after:
 
@@ -94,7 +112,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): the rest of the Phase 2 storefront (h parts 3 and 4: reviews, custom orders, order tracking, wishlist, saved details, returns).
 
 ## Requirements
 
