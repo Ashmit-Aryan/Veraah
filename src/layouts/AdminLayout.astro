@@ -36,7 +36,7 @@ const primaryNav = [
   { id: 'inventory', label: 'Inventory', href: '/admin/inventory/', Icon: Boxes },
 ] as const;
 
-/** Sidebar groups (PLAN C-57). `href: null` marks a screen from a later part of milestone (i). */
+/** Sidebar groups (PLAN C-57). */
 const groups = [
   { label: 'Overview', items: [primaryNav[0]] },
   { label: 'Catalogue', items: [primaryNav[2], primaryNav[3]] },
@@ -61,10 +61,13 @@ const groups = [
     label: 'Content',
     items: [
       { id: 'reviews', label: 'Reviews', href: '/admin/reviews/', Icon: Star },
-      { id: 'content', label: 'Content', href: null, Icon: FileText },
+      { id: 'content', label: 'Content', href: '/admin/content/', Icon: FileText },
     ],
   },
-  { label: 'Store', items: [{ id: 'settings', label: 'Settings', href: null, Icon: Settings }] },
+  {
+    label: 'Store',
+    items: [{ id: 'settings', label: 'Settings', href: '/admin/settings/', Icon: Settings }],
+  },
 ];
 /** Sections not in the phone's bottom bar; they open from "More". */
 const moreNav = groups
@@ -100,30 +103,19 @@ const moreActive = moreNav.some((item) => item.id === active);
             <ul class="flex flex-col gap-xs">
               {group.items.map((item) => (
                 <li>
-                  {item.href ? (
-                    <a
-                      href={item.href}
-                      aria-current={active === item.id ? 'page' : undefined}
-                      class:list={[
-                        'flex min-h-[44px] items-center gap-sm rounded-xs px-md font-body text-small font-medium transition-colors duration-200 ease-brand',
-                        active === item.id
-                          ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
-                          : 'border-l-2 border-transparent text-blush-mauve hover:bg-parchment/5 hover:text-parchment',
-                      ]}
-                    >
-                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                      {item.label}
-                    </a>
-                  ) : (
-                    <span
-                      class="flex min-h-[44px] items-center gap-sm rounded-xs border-l-2 border-transparent px-md font-body text-small text-blush-mauve/70"
-                      aria-disabled="true"
-                    >
-                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                      {item.label}
-                      <span class="badge badge-soft ml-auto text-xs">Soon</span>
-                    </span>
-                  )}
+                  <a
+                    href={item.href}
+                    aria-current={active === item.id ? 'page' : undefined}
+                    class:list={[
+                      'flex min-h-[44px] items-center gap-sm rounded-xs px-md font-body text-small font-medium transition-colors duration-200 ease-brand',
+                      active === item.id
+                        ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
+                        : 'border-l-2 border-transparent text-blush-mauve hover:bg-parchment/5 hover:text-parchment',
+                    ]}
+                  >
+                    <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -221,27 +213,19 @@ const moreActive = moreNav.some((item) => item.id === active);
             <ul class="absolute inset-x-0 bottom-full border-t border-champagne-gold/40 bg-deep-oxblood px-base py-sm">
               {moreNav.map((item) => (
                 <li>
-                  {item.href ? (
-                    <a
-                      href={item.href}
-                      aria-current={active === item.id ? 'page' : undefined}
-                      class:list={[
-                        'flex min-h-[44px] items-center gap-sm font-body text-small font-medium',
-                        active === item.id
-                          ? 'text-champagne-gold'
-                          : 'text-blush-mauve hover:text-parchment',
-                      ]}
-                    >
-                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                      {item.label}
-                    </a>
-                  ) : (
-                    <span class="flex min-h-[44px] items-center gap-sm font-body text-small text-blush-mauve/70">
-                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                      {item.label}
-                      <span class="badge badge-soft ml-auto text-xs">Soon</span>
-                    </span>
-                  )}
+                  <a
+                    href={item.href}
+                    aria-current={active === item.id ? 'page' : undefined}
+                    class:list={[
+                      'flex min-h-[44px] items-center gap-sm font-body text-small font-medium',
+                      active === item.id
+                        ? 'text-champagne-gold'
+                        : 'text-blush-mauve hover:text-parchment',
+                    ]}
+                  >
+                    <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>

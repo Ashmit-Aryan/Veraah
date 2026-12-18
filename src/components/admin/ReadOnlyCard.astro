@@ -1,0 +1,27 @@
+---
+/** A read-only settings card: label / value rows and the file where they are changed. */
+interface Props {
+  title: string;
+  file?: string;
+  rows: [string, string | number][];
+}
+const { title, file, rows } = Astro.props;
+---
+
+<section class="rounded-md border border-blush-mauve bg-ivory p-base sm:p-lg">
+  <h2 class="font-display text-h3-mobile text-burgundy">{title}</h2>
+  <dl class="mt-sm divide-y divide-blush-mauve/60 font-body text-small">
+    {rows.map(([label, value]) => (
+      <div class="flex flex-wrap justify-between gap-x-md gap-y-xs py-sm">
+        <dt class="text-charcoal-muted">{label}</dt>
+        <dd class="text-right text-charcoal">{value}</dd>
+      </div>
+    ))}
+  </dl>
+  {file && (
+    <p class="mt-sm font-body text-small text-charcoal-muted">
+      Change in <code class="break-all text-burgundy">{file}</code>
+    </p>
+  )}
+  <slot />
+</section>

@@ -1,0 +1,97 @@
+---
+/**
+ * Admin settings (milestone i, part 3): read-only. Every value lives in the code, so the page
+ * shows it and names the file to edit; a browser-only editor would change nothing anyone sees.
+ */
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
+import { storeConfig } from '@/lib/config';
+import { formatINR } from '@/lib/format';
+
+const { brand, site, policies, taxes, order, admin } = storeConfig;
+const { shipping, returns } = policies;
+const days = (r: { min: number; max: number }) => `${r.min}–${r.max} business days`;
+const CONFIG = 'src/data/store-config.ts';
+---
+
+<AdminLayout title="Admin · Settings" active="settings">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Store</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Settings</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      The store&rsquo;s settings as the shop uses them. They live in the code, so each card names
+      the file to change; a change goes live with the next build.
+    </p>
+  </header>
+
+  <div class="grid gap-lg lg:grid-cols-2">
+    <ReadOnlyCard
+      title="Store details"
+      file={CONFIG}
+      rows={[
+        ['Name', brand.name],
+        ['Support email', brand.supportEmail],
+        ['Instagram', brand.instagramHandle],
+        ['Site address', site.url],
+        ['Currency', brand.currency],
+      ]}
+    />
+    <ReadOnlyCard
+      title="Shipping"
+      file={CONFIG}
+      rows={[
+        ['Free standard shipping from', formatINR(shipping.freeShippingThreshold)],
+        ['Standard', `${formatINR(shipping.standardFee)} · ${days(shipping.standardEtaDays)}`],
+        ['Express', `${formatINR(shipping.expressFee)} · ${days(shipping.expressEtaDays)}`],
+        ['Dispatched within', `${shipping.dispatchWindowHours} hours`],
+        ['Ships from', shipping.shipsFrom],
+        ['Couriers', shipping.courier],
+        ['Zones', 'All of India (one rate)'],
+      ]}
+    />
+    <ReadOnlyCard
+      title="Payments and taxes"
+      file={`${CONFIG} (fees, GST) · src/components/islands/CheckoutForm.tsx (methods)`}
+      rows={[
+        ['Methods', 'UPI, card, wallet, cash on delivery'],
+        ['Cash on delivery fee', formatINR(shipping.codFee)],
+        [
+          'GST',
+          `${taxes.gstPercent}% · ${taxes.pricesIncludeGst ? 'included in prices' : 'added at checkout'}`,
+        ],
+        ['Payment provider keys', 'None: payments are a demo until a provider is connected'],
+      ]}
+    />
+    <ReadOnlyCard
+      title="Returns"
+      file={`${CONFIG} · wording in src/lib/policies.ts`}
+      rows={[
+        ['Return window', `${returns.windowDays} days from delivery, wax seal intact`],
+        ['Report transit damage within', `${returns.damagedReportWindowHours} hours`],
+        ['Pickup scheduled within', `${returns.pickupWindowHours} hours of approval`],
+        ['Refunds', returns.refundTimeline],
+      ]}
+    />
+    <ReadOnlyCard
+      title="Orders and stock"
+      file={CONFIG}
+      rows={[
+        ['Order numbers', `${order.numberPrefix}-2048`],
+        [
+          'Return and request references',
+          `${order.returnPrefix}-… · ${order.customRequestPrefix}-…`,
+        ],
+        ['Most of one item per order', order.maxQtyPerLine],
+        ['Promo codes per order', order.maxPromoPerOrder],
+        ['Low stock at', `${admin.lowStockThreshold} or fewer left`],
+      ]}
+    />
+    <ReadOnlyCard
+      title="Team and emails"
+      rows={[
+        ['Team accounts and roles', 'Not yet: the admin uses one demo passphrase'],
+        ['Order and shipping emails', 'Not yet: no emails are sent'],
+      ]}
+    />
+  </div>
+</AdminLayout>

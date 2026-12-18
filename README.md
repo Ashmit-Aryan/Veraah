@@ -130,7 +130,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Milestone (i), part 1: a **demo admin** at `/admin/`.
+Milestone (i) is complete: a **demo admin** at `/admin/`.
 
 - Dashboard: takings, orders and average order for the last 7 or 30 days, a daily chart, low stock, recent orders and best sellers.
 - Products: search, "New set" drafts, and an editor for name, description, price, collection, publishing, search-engine fields and per-variant prices.
@@ -139,7 +139,7 @@ Milestone (i), part 1: a **demo admin** at `/admin/`.
 - Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, unless the admin set a count.
 - Part 2: **Customers** (built from orders: spend, sizes ordered, team notes), **Discounts** (pause or resume, create a code with checks), **Custom orders** (read a request, send a quote), **Reviews** (publish, hide, reply; filter by status, rating and product), and a phone "More" menu.
 - Part 2 limits: custom requests and waiting reviews are demo records, because the shop's forms store nothing. Codes created or paused here don't change checkout.
-- Next: content and settings (part 3). Saved sizes and addresses wait for a backend.
+- Part 3: **Content** and **Settings** are read-only. They show the journal posts, FAQ counts, the announcement, and the store's shipping, payment, tax, return and order settings, each with the file to edit, because these live in the code and a browser-only editor would change nothing. Team accounts and emails wait for a backend, as do saved sizes and addresses.
 
 ## Requirements
 

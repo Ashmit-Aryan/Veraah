@@ -1,0 +1,77 @@
+---
+/**
+ * Admin content (milestone i, part 3): read-only. Journal posts, FAQ answers and the announcement
+ * live in the code; the page lists them and names the file to edit.
+ */
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
+import { freeShippingThreshold } from '@/lib/config';
+import { FAQ_CATEGORY_LABELS, FAQ_ENTRIES } from '@/lib/faq';
+import { formatDate, formatINR } from '@/lib/format';
+import { getPosts } from '@/lib/journal';
+import { FAQ_CATEGORIES } from '@/lib/schemas';
+
+const posts = await getPosts();
+const link =
+  'inline-flex min-h-[44px] items-center font-body text-small font-medium text-burgundy underline-offset-4 hover:underline';
+---
+
+<AdminLayout title="Admin · Content" active="content">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Content</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      What the shop publishes. It lives in the code, so each card names the file to change; a change
+      goes live with the next build.
+    </p>
+  </header>
+
+  <div class="grid gap-lg lg:grid-cols-2">
+    <section class="rounded-md border border-blush-mauve bg-ivory p-base sm:p-lg lg:col-span-2">
+      <h2 class="font-display text-h3-mobile text-burgundy">Journal posts ({posts.length})</h2>
+      <ul class="mt-sm divide-y divide-blush-mauve/60">
+        {posts.map((post) => (
+          <li class="flex flex-wrap items-center justify-between gap-sm py-sm font-body text-small">
+            <a class={link} href={`/journal/${post.id}/`}>
+              {post.data.title}
+            </a>
+            <span class="text-charcoal-muted">
+              {formatDate(post.data.publishedAt)} ·{' '}
+              <code class="break-all">src/content/journal/{post.id}.md</code>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="mt-sm font-body text-small text-charcoal-muted">
+        Add a post as a new Markdown file in{' '}
+        <code class="break-all text-burgundy">src/content/journal/</code>; the build checks its
+        title, description, category, date and cover.
+      </p>
+    </section>
+
+    <ReadOnlyCard
+      title={`FAQ answers (${FAQ_ENTRIES.length})`}
+      file="src/lib/faq.ts"
+      rows={FAQ_CATEGORIES.map((category) => [
+        FAQ_CATEGORY_LABELS[category],
+        `${FAQ_ENTRIES.filter((entry) => entry.category === category).length} answers`,
+      ])}
+    >
+      <a class={link} href="/faq/">
+        See the FAQ page
+      </a>
+    </ReadOnlyCard>
+
+    <ReadOnlyCard
+      title="Announcement bar"
+      file="src/components/shell/AnnouncementBar.astro"
+      rows={[
+        [
+          'Message',
+          `Complimentary shipping across India above ${formatINR(freeShippingThreshold)}`,
+        ],
+        ['Follows', 'The free-shipping threshold in Settings'],
+      ]}
+    />
+  </div>
+</AdminLayout>
