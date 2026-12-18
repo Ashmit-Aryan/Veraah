@@ -38,8 +38,9 @@ test('wishlist: saved sets at today’s prices; the heart removes them', async (
   const card = page.locator('main article', { hasText: 'Velvet Oxblood' });
   await expect(card).toContainText('₹1,299');
 
-  await card.getByRole('button', { name: 'Remove Velvet Oxblood from wishlist' }).click();
+  await card.getByRole('button', { name: 'Remove Velvet Oxblood from wishlist' }).press('Enter');
   await expect(page.getByText('Nothing saved yet')).toBeVisible();
+  await expect(page.locator('main [tabindex="-1"]')).toBeFocused(); // focus is not dropped
 });
 
 test('return request: plain errors, then a reference', async ({ page }) => {
