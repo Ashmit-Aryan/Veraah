@@ -1,21 +1,26 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import WishlistPage from '@/components/islands/WishlistPage';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts } from '@/lib/api';
+
+const products = await getProducts();
 ---
 
 <StorefrontLayout
   title="Wishlist"
-  description="Sets you have saved for later. The wishlist page arrives in Phase 2 (milestone h); the wishlist hearts and store are live now."
+  description="The Veraah sets you have saved for later, with today's prices. Add one to your bag or tap the heart to remove it."
   noindex
 >
-  <PageStub
-    eyebrow="Wishlist"
-    title="Saved for later."
-    lead="Tap the heart on any product card to save a set. The full wishlist page with Move to bag arrives in Phase 2 (milestone h)."
-    milestone="h"
-    primaryHref="/shop/"
-    primaryLabel="Browse the shop"
-    secondaryHref="/products/velvet-oxblood/"
-    secondaryLabel="Try a specimen card"
-  />
+  <section class="container-page pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Wishlist' }]} />
+    <SectionHeading
+      class="mt-lg mb-lg"
+      eyebrow="Wishlist"
+      title="Saved for later"
+      headingLevel="h1"
+    />
+    <WishlistPage client:load products={products} />
+  </section>
 </StorefrontLayout>

@@ -1,21 +1,26 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import OrderTracking from '@/components/islands/OrderTracking';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
 ---
 
 <StorefrontLayout
   title="Track your order"
-  description="Follow your Veraah order from dispatch to delivery. Order tracking arrives in Phase 2 (milestone h)."
+  description="Follow your Veraah order from the atelier to your door. Enter your order number and the email you used."
   noindex
 >
-  <PageStub
-    eyebrow="Order tracking"
-    title="Follow your parcel."
-    lead="Order number and email lookup with the dispatch timeline arrives in Phase 2 (milestone h)."
-    milestone="h"
-    primaryHref="/contact/"
-    primaryLabel="Need help?"
-    secondaryHref="/"
-    secondaryLabel="Back to home"
-  />
+  <section class="container-page max-w-[56rem] pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Track order' }]} />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Order tracking"
+      title="Follow your parcel"
+      headingLevel="h1"
+    />
+    <p class="mb-xl max-w-prose font-body text-body-lg text-charcoal-muted">
+      Your order number is in your confirmation email and starts with VRH.
+    </p>
+    <OrderTracking client:load />
+  </section>
 </StorefrontLayout>

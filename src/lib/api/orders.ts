@@ -12,10 +12,13 @@ import { calculateTotals, deliveryWindowLabel } from '@/lib/pricing';
 import {
   checkoutInputSchema,
   orderSchema,
+  trackOrderInputSchema,
   type CartItem,
   type CheckoutInput,
   type Order,
+  type TrackOrderInput,
 } from '@/lib/schemas';
+import { findOrder } from '@/lib/account';
 import { STORAGE_KEYS, readJson, readRaw, writeJson } from '@/lib/storage';
 import { bundleLine, getBundle, getProduct, getVariant } from './catalog';
 
@@ -262,4 +265,10 @@ export async function getOrders(): Promise<Order[]> {
 
 export async function getOrder(id: string): Promise<Order | null> {
   return readDb().orders.find((order) => order.id === id) ?? null;
+}
+
+/** Order tracking: an order placed in this browser, matched by number and email. */
+export async function trackOrder(input: TrackOrderInput): Promise<Order | null> {
+  const { orderNumber, email } = trackOrderInputSchema.parse(input);
+  return findOrder(readDb().orders, orderNumber, email);
 }

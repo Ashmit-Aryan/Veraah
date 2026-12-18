@@ -89,7 +89,7 @@ const returnsPolicy: Policy = {
       id: 'how-to-return',
       heading: 'How to return',
       paragraphs: [
-        `Tell us the order number and what you would like to do. Once we approve the request, we schedule a pickup within ${returns.pickupWindowHours} hours.`,
+        `Use the Start a return form, under Help at the foot of every page, to tell us the order number and what you would like to do. Once we approve the request, we schedule a pickup within ${returns.pickupWindowHours} hours.`,
       ],
     },
     {
@@ -131,6 +131,7 @@ const privacyPolicy: Policy = {
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
         'A gift card recipient’s name and email, used only to send them the card.',
+        'For a return: your order number, email, the set and your reason.',
       ],
     },
     {

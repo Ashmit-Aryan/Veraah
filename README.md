@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (h), parts 1 and 2: catalogue views, gift cards, bundles, journal, care guide and lookbook
+## Current state — milestone (h), parts 1, 2 and 4: catalogue views, gift cards, bundles, journal, care guide, lookbook, order tracking, wishlist and returns
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -26,6 +26,14 @@ Milestone (b) is implemented on top:
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (h) part 4 adds the after-purchase pages:
+
+- **Order tracking** (`/track-order/`): order number plus the email used, then the order's status, expected arrival, progress steps and items. The number alone is not enough (`findOrder` in `src/lib/account.ts`). The confirmation page links here with the number filled in; the email is never put in the URL. Orders live in the browser they were placed in (mock database), so the "not found" message says so and points to the contact page.
+- **Wishlist** (`/wishlist/`): the saved sets at today's catalogue prices and badges, using the same product card as the shop. The heart removes a set, and Add to bag works as everywhere else. Empty state links to the shop.
+- **Returns** (`/returns/`): order number, email, which set, reason, and exchange or refund. It confirms with a `#RET-…` reference and the pickup window from the store config. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page's "Request a return" opens it with the number filled in. Footer Help links: Start a return, Track order.
+- **Not built, on purpose:** saved sizes and addresses in the account. Without a backend they would only live in one browser, and they would keep personal data on the device. A separate "Move to bag" button is also left out: Add to bag on the wishlist card does the job, and the set stays saved.
+- Tests: `tests/account.test.ts` (lookup needs the right email; return form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
 
 Milestone (h) part 2 adds the editorial pages:
 
@@ -112,7 +120,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): the rest of the Phase 2 storefront (h parts 3 and 4: reviews, custom orders, order tracking, wishlist, saved details, returns).
+Not started yet (per plan): admin (milestone i). Milestone (h) part 3 (reviews, custom orders) is a separate pull request; saved sizes and addresses wait for a backend.
 
 ## Requirements
 
