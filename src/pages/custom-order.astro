@@ -1,0 +1,38 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import CustomOrderForm from '@/components/islands/CustomOrderForm';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+
+const steps = [
+  'Tell us your sizes, the set you imagine and your date.',
+  'We write back by email to talk it through and quote a price. Send photos then.',
+  'Once you are happy, we paint your set by hand and post it to you.',
+];
+---
+
+<StorefrontLayout
+  title="Custom order"
+  description="Ask the Veraah atelier for a made-to-order press-on nail set for a wedding, an event or just for you. Tell us your sizes and your idea."
+>
+  <section class="container-page pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Custom order' }]} />
+    <div class="mt-lg grid gap-xl lg:grid-cols-[0.8fr_1.2fr] lg:gap-2xl">
+      <div>
+        <SectionHeading eyebrow="Custom order" title="A set made only for you" headingLevel="h1" />
+        <p class="mt-md max-w-prose font-body text-body-lg text-charcoal-muted">
+          For a wedding, a festival or a look you cannot find in the shop.
+        </p>
+        <ol class="mt-lg flex flex-col gap-sm font-body text-body text-charcoal">
+          {steps.map((step, index) => (
+            <li class="flex gap-sm">
+              <span class="font-display text-title text-burgundy">{index + 1}.</span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <CustomOrderForm client:load />
+    </div>
+  </section>
+</StorefrontLayout>
