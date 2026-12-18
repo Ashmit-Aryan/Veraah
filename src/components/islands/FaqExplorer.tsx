@@ -16,7 +16,7 @@ import { FAQ_CATEGORIES } from '@/lib/schemas';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 
 const chip =
-  'inline-flex min-h-[44px] items-center rounded-full border px-md font-body text-small transition-colors duration-200 ease-brand';
+  'inline-flex min-h-[44px] min-w-[44px] justify-center items-center rounded-full border px-md font-body text-small transition-colors duration-200 ease-brand';
 
 export default function FaqExplorer({ entries }: { entries: FaqEntry[] }) {
   const search = useUrlSearch();

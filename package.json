@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Veraah \u2014 premium reusable press-on nails. Static Astro storefront with React islands and Tailwind CSS tokens.",
+  "description": "Veraah — premium reusable press-on nails. Static Astro storefront with React islands and Tailwind CSS tokens.",
   "engines": {
     "node": ">=22.23.4",
     "npm": ">=9.6.5"
@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@testing-library/react": "16.3.3",

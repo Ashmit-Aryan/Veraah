@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (g), part 1: SEO and security
+## Current state — milestone (g), parts 1 and 2: SEO, security, accessibility and motion
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -26,6 +26,12 @@ Milestone (b) is implemented on top:
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (g) part 2 is an accessibility and motion pass, checked by browser tests on every built page at phone and desktop sizes:
+
+- `e2e/a11y.spec.ts` runs axe (WCAG 2.2 AA plus best practice) on every page and allows no issues at all. Fixes: "Add to bag" buttons now announce their visible words first, then the product (WCAG 2.5.3 Label in Name), the announcement bar is a landmark, and the sizing guide and product grids have the headings screen readers navigate by.
+- `e2e/keyboard.spec.ts`: no console errors or hydration warnings on any page; every Tab stop shows a focus ring; every tap target on a phone is at least 44 px (FAQ "All" chip widened); the skip link comes first; the bag drawer and mobile menu keep focus inside, close on Escape and hand focus back.
+- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections fade in as they scroll into view and product images zoom gently on hover.
 
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
@@ -74,7 +80,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): accessibility and motion (g part 2), performance (g part 3), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): performance (g part 3, a separate pull request), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 
