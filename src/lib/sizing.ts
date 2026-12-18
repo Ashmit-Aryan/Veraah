@@ -45,5 +45,8 @@ export const MEASURE_STEPS: GuideStep[] = [
   },
 ];
 
-export const BETWEEN_SIZES_TIP =
-  'Between two sizes? Choose the larger one and gently file the sides to shape it. It is easier to file a nail narrower than to stretch it wider.';
+/** Said once here; the sizing guide's tip and the FAQ answer both use it. */
+export const BETWEEN_SIZES_ADVICE =
+  'Choose the larger one and gently file the sides to shape it. It is easier to file a nail narrower than to stretch it wider.';
+
+export const BETWEEN_SIZES_TIP = `Between two sizes? ${BETWEEN_SIZES_ADVICE}`;

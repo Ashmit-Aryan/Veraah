@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (f), part 1: content pages
+## Current state — milestone (f), parts 1 and 2: content pages, contact and FAQ
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -61,7 +61,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): contact, FAQ and account pages (f parts 2 and 3), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): account pages (f part 3), polish (g), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 

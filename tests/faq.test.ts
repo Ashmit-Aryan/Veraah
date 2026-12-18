@@ -1,3 +1,4 @@
+import { BETWEEN_SIZES_TIP } from '../src/lib/sizing';
 import { describe, expect, it } from 'vitest';
 import { storeConfig } from '../src/data/store-config';
 import { FAQ_CATEGORY_LABELS, FAQ_ENTRIES, filterFaq, parseFaqCategory } from '../src/lib/faq';
@@ -76,5 +77,12 @@ describe('parseFaqCategory', () => {
     expect(parseFaqCategory('care')).toBe('care');
     expect(parseFaqCategory('nonsense')).toBeNull();
     expect(parseFaqCategory(null)).toBeNull();
+  });
+});
+
+describe('FAQ and sizing guide', () => {
+  it('give the same between-sizes advice', () => {
+    const answer = FAQ_ENTRIES.find((e) => e.id === 'between-sizes')!.answer;
+    expect(BETWEEN_SIZES_TIP).toContain(answer);
   });
 });

@@ -6,6 +6,7 @@
 import { formatINR } from '@/lib/format';
 import { policies } from '@/lib/config';
 import { FAQ_CATEGORIES } from '@/lib/schemas';
+import { BETWEEN_SIZES_ADVICE } from '@/lib/sizing';
 
 export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
 
@@ -39,9 +40,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     id: 'between-sizes',
     category: 'sizing',
     question: 'What if I am between two sizes?',
-    // Same advice as the sizing guide's tip; unify the two once both pages are on main.
-    answer:
-      'Choose the larger one and gently file the sides to shape it. It is easier to file a nail narrower than to stretch it wider.',
+    answer: BETWEEN_SIZES_ADVICE,
   },
   {
     id: 'different-sizes',
