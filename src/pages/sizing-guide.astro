@@ -38,6 +38,7 @@ const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the 
       </p>
     </div>
 
+    <h2 class="sr-only">How to measure</h2>
     <ol class="mt-xl grid gap-lg lg:grid-cols-3">
       {MEASURE_STEPS.map((step, index) => (
         <StepCard number={index + 1} {...step} />

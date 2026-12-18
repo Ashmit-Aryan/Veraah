@@ -167,13 +167,16 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
             </button>
           </div>
         ) : (
-          <ul className="mt-lg grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-3 lg:gap-lg">
-            {shown.map((product) => (
-              <li key={product.slug}>
-                <ProductCard product={product} />
-              </li>
-            ))}
-          </ul>
+          <>
+            <h2 className="sr-only">Products</h2>
+            <ul className="mt-lg grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-3 lg:gap-lg">
+              {shown.map((product) => (
+                <li key={product.slug}>
+                  <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {matches.length > shown.length && (
