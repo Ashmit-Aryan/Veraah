@@ -118,7 +118,8 @@ export const STORAGE_KEYS = {
   account: 'veraah:account:v1',
   mockDb: 'veraah:mock-db:v1',
   mockDbUnreadable: 'veraah:mock-db:v1:unreadable', // copy of orders a newer schema couldn't read
-  adminGate: 'veraah:admin-gate',
+  admin: 'veraah:admin:v1', // demo admin edits (milestone i); they never reach the shop
+  adminGate: 'veraah:admin-gate', // sessionStorage: the demo passphrase was entered in this tab
 } as const;
 
 /**

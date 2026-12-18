@@ -28,3 +28,25 @@ export async function fillAddress(page: Page) {
 
 export const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+/** Visible controls smaller than 44 × 44 px (WCAG 2.5.8), as `TAG "label"`. */
+export const smallTargets = (page: Page) =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])',
+      ),
+    ]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
+        if (el.classList.contains('sr-only')) return false; // the skip link grows when focused
+        // Links inside running text are exempt (WCAG 2.5.8 "inline").
+        if (el.tagName === 'A' && el.closest('p, dd') && !el.className.includes('btn'))
+          return false;
+        return r.width < 44 || r.height < 44;
+      })
+      .map(
+        (el) => `${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim()}"`,
+      ),
+  );

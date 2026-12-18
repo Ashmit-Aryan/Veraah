@@ -1,28 +1,18 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import Button from '@/components/ui/Button.astro';
+import AdminInventory from '@/components/admin/AdminInventory';
+import { getProducts } from '@/lib/api';
+
+const catalogue = await getProducts();
 ---
 
-<AdminLayout title="Admin · Inventory placeholder" active="inventory">
-  <header class="max-w-[44rem]">
+<AdminLayout title="Admin · Inventory" active="inventory">
+  <header class="mb-lg max-w-[44rem]">
     <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Catalogue</p>
     <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Inventory</h1>
     <p class="mt-sm font-body text-body text-charcoal-muted">
-      Milestone (b) route stub. Inventory management arrives with the admin milestone.
+      Stock for every variant. Adjust counts and see what changed.
     </p>
   </header>
-  <div class="mt-xl rounded-md border border-blush-mauve bg-ivory p-lg">
-    <span class="badge badge-soft">Admin deferred</span>
-    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-      Stock counts per variant, low-stock alerts and adjustments are not part of this milestone.
-    </p>
-    <div class="mt-lg flex flex-wrap gap-sm">
-      <Button href="/admin/" variant="secondary">
-        Back to dashboard shell
-      </Button>
-      <Button href="/" variant="primary">
-        View storefront
-      </Button>
-    </div>
-  </div>
+  <AdminInventory client:load catalogue={catalogue} />
 </AdminLayout>

@@ -1,0 +1,379 @@
+/**
+ * Demo admin (milestone i): what the admin has changed, and the pure rules for showing the
+ * catalogue and orders with those changes applied.
+ * shortcut: edits are saved in this browser only and never reach the shop or shoppers; replace
+ * with the backend's admin API when one exists.
+ */
+import { z } from 'zod';
+import { toIsoDate } from '@/lib/format';
+import {
+  LENGTHS,
+  ORDER_STATUSES,
+  SHAPES,
+  collectionSlugSchema,
+  lengthSchema,
+  shapeSchema,
+  type Length,
+  type Order,
+  type OrderTimelineStep,
+  type Product,
+  type Shape,
+  type SizeSet,
+} from '@/lib/schemas';
+
+const slug = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens');
+
+/** The fields the product editor saves (also the rules its form checks). */
+export const productFormSchema = z.object({
+  name: z.string().trim().min(2, 'Enter a name'),
+  description: z.string().trim().min(10, 'Write at least a sentence'),
+  price: z
+    .number({ error: 'Enter a price' })
+    .int('Whole rupees only')
+    .positive('Enter a price above ₹0'),
+  collection: collectionSlugSchema.or(z.literal('')),
+  status: z.enum(['active', 'draft']),
+  slug,
+  metaTitle: z.string().trim().max(60, 'Keep it to 60 characters'),
+  metaDescription: z.string().trim().max(160, 'Keep it to 160 characters'),
+});
+export type ProductForm = z.infer<typeof productFormSchema>;
+
+const productEditSchema = productFormSchema.partial().extend({
+  variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
+});
+export type ProductEdit = z.infer<typeof productEditSchema>;
+
+/** A set made with "New set": not in the catalogue, so it is always a draft here. */
+const draftSchema = z.object({
+  slug,
+  shapes: z.array(shapeSchema).min(1),
+  lengths: z.array(lengthSchema).min(1),
+});
+export type Draft = z.infer<typeof draftSchema>;
+
+const orderEditSchema = z.object({
+  status: z.enum(ORDER_STATUSES).optional(),
+  courier: z.string().optional(),
+  awb: z.string().optional(),
+  notes: z.string().max(1000).optional(),
+});
+export type OrderEdit = z.infer<typeof orderEditSchema>;
+
+const stockLogSchema = z.object({
+  at: z.string(),
+  variantId: z.string(),
+  label: z.string(),
+  from: z.number().int(),
+  to: z.number().int(),
+});
+export type StockLogEntry = z.infer<typeof stockLogSchema>;
+
+export const adminStateSchema = z.object({
+  products: z.record(z.string(), productEditSchema).default({}),
+  drafts: z.array(draftSchema).default([]),
+  stock: z.record(z.string(), z.number().int().min(0)).default({}),
+  stockLog: z.array(stockLogSchema).default([]),
+  orders: z.record(z.string(), orderEditSchema).default({}),
+});
+export type AdminState = z.infer<typeof adminStateSchema>;
+export const emptyAdminState: AdminState = {
+  products: {},
+  drafts: [],
+  stock: {},
+  stockLog: [],
+  orders: {},
+};
+
+/**
+ * shortcut: the passphrase is printed on the gate and checked in the browser, so it keeps out
+ * nobody; real sign-in arrives with the backend's admin.
+ */
+export const DEMO_PASSPHRASE = 'veraah-demo';
+
+/* Catalogue ---------------------------------------------------------------------------------- */
+
+export interface AdminVariant {
+  id: string;
+  sku: string;
+  shape: Shape;
+  length: Length;
+  sizeSet: SizeSet;
+  price: number;
+  stock: number;
+}
+
+/** A product as the admin sees it: the catalogue record (or a draft) with the admin's edits. */
+export interface AdminProduct extends ProductForm {
+  key: string; // the catalogue slug, which edits are saved under (the slug field can change)
+  category: Product['category'];
+  image?: { src: string; alt: string };
+  isNew: boolean;
+  variants: AdminVariant[];
+}
+
+/** Stock left: the admin's count if set, else catalogue stock less units sold in this browser. */
+export const stockOf = (
+  variant: { id: string; stock: number },
+  state: AdminState,
+  sold: Map<string, number>,
+): number => state.stock[variant.id] ?? Math.max(0, variant.stock - (sold.get(variant.id) ?? 0));
+
+const DRAFT_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
+
+/** The catalogue plus drafts, with the admin's edits, prices and stock applied. */
+export function adminProducts(
+  catalogue: Product[],
+  state: AdminState,
+  sold: Map<string, number>,
+): AdminProduct[] {
+  const fromCatalogue = catalogue.map((product) => {
+    const edit = state.products[product.slug] ?? {};
+    return {
+      key: product.slug,
+      category: product.category,
+      image: product.images[0],
+      isNew: false,
+      name: edit.name ?? product.name,
+      description: edit.description ?? product.description,
+      price: edit.price ?? product.price,
+      collection: edit.collection ?? product.collectionSlugs[0] ?? '',
+      status: edit.status ?? 'active',
+      slug: edit.slug ?? product.slug,
+      metaTitle: edit.metaTitle ?? '',
+      metaDescription: edit.metaDescription ?? '',
+      variants: product.variants.map((variant) => ({
+        id: variant.id,
+        sku: variant.sku,
+        shape: variant.shape,
+        length: variant.length,
+        sizeSet: variant.sizeSet,
+        price: edit.variantPrices?.[variant.id] ?? edit.price ?? variant.price, // follows the base price unless set
+        stock: stockOf(variant, state, sold),
+      })),
+    };
+  });
+  const drafts = state.drafts.map((draft) => {
+    const edit = state.products[draft.slug] ?? {};
+    const price = edit.price ?? 1499;
+    const code = draft.slug.slice(0, 3).toUpperCase();
+    return {
+      key: draft.slug,
+      category: 'sets' as const,
+      isNew: true,
+      name: edit.name ?? 'Untitled set',
+      description: edit.description ?? '',
+      price,
+      collection: edit.collection ?? '',
+      status: 'draft' as const,
+      slug: edit.slug ?? draft.slug,
+      metaTitle: edit.metaTitle ?? '',
+      metaDescription: edit.metaDescription ?? '',
+      variants: draft.shapes.flatMap((shape) =>
+        draft.lengths.flatMap((length) =>
+          DRAFT_SIZES.map((sizeSet) => {
+            const id = `draft-${draft.slug}:${shape}:${length}:${sizeSet}`;
+            return {
+              id,
+              sku: `VRH-${code}-${shape[0]}${length[0]}${sizeSet}`.toUpperCase(),
+              shape,
+              length,
+              sizeSet,
+              price: edit.variantPrices?.[id] ?? price,
+              stock: stockOf({ id, stock: 0 }, state, sold),
+            };
+          }),
+        ),
+      ),
+    };
+  });
+  return [...drafts, ...fromCatalogue];
+}
+
+/** Add an empty draft set with a slug no other product uses. */
+export function addDraft(state: AdminState, taken: string[]): { state: AdminState; slug: string } {
+  let n = state.drafts.length + 1;
+  while (taken.includes(`new-set-${n}`)) n += 1;
+  const draftSlug = `new-set-${n}`;
+  return {
+    slug: draftSlug,
+    state: {
+      ...state,
+      drafts: [
+        ...state.drafts,
+        { slug: draftSlug, shapes: [...SHAPES.slice(0, 2)], lengths: [...LENGTHS.slice(0, 2)] },
+      ],
+    },
+  };
+}
+
+const LOG_LIMIT = 50;
+
+/** Set a variant's stock (never below 0) and note the change at the top of the history. */
+export function setStock(
+  state: AdminState,
+  variant: { id: string; stock: number },
+  label: string,
+  next: number,
+  at = new Date(),
+): AdminState {
+  const to = Math.max(0, Math.round(next));
+  if (!Number.isFinite(to) || to === variant.stock) return state;
+  return {
+    ...state,
+    stock: { ...state.stock, [variant.id]: to },
+    stockLog: [
+      { at: at.toISOString(), variantId: variant.id, label, from: variant.stock, to },
+      ...state.stockLog,
+    ].slice(0, LOG_LIMIT),
+  };
+}
+
+export interface StockRow {
+  product: AdminProduct;
+  variant: AdminVariant;
+}
+
+export const stockRows = (products: AdminProduct[]): StockRow[] =>
+  products.flatMap((product) => product.variants.map((variant) => ({ product, variant })));
+
+/** Variants at or below the threshold, emptiest first. Drafts are left out: they are not on sale. */
+export const lowStock = (products: AdminProduct[], threshold: number): StockRow[] =>
+  stockRows(products)
+    .filter((row) => !row.product.isNew && row.variant.stock <= threshold)
+    .sort((a, b) => a.variant.stock - b.variant.stock);
+
+/* Orders ------------------------------------------------------------------------------------- */
+
+const STEPS: { step: OrderTimelineStep['step']; label: string; reachedAt: Order['status'][] }[] = [
+  { step: 'placed', label: 'Order placed', reachedAt: [] },
+  { step: 'packed', label: 'Packed at the atelier', reachedAt: ['packed', 'shipped', 'delivered'] },
+  { step: 'shipped', label: 'Shipped', reachedAt: ['shipped', 'delivered'] },
+  { step: 'out_for_delivery', label: 'Out for delivery', reachedAt: ['delivered'] },
+  { step: 'delivered', label: 'Delivered', reachedAt: ['delivered'] },
+];
+
+/** Progress steps for a status. A cancelled or refunded order shows only that it was placed. */
+export const timelineFor = (status: Order['status']): OrderTimelineStep[] =>
+  STEPS.map(({ step, label, reachedAt }) => ({
+    step,
+    label,
+    done: step === 'placed' || reachedAt.includes(status),
+  }));
+
+export type AdminOrder = Order & { notes: string };
+
+/** The order with the admin's changes (status, payment, tracking, notes) applied. */
+export function orderView(order: Order, state: AdminState): AdminOrder {
+  const edit = state.orders[order.id] ?? {};
+  const status = edit.status ?? order.status;
+  const courier = edit.courier ?? order.tracking?.courier;
+  const awb = edit.awb ?? order.tracking?.awb;
+  return {
+    ...order,
+    status,
+    paymentStatus: status === 'refunded' ? 'refunded' : order.paymentStatus,
+    tracking: courier && awb ? { courier, awb } : undefined,
+    timeline: edit.status ? timelineFor(status) : order.timeline,
+    notes: edit.notes ?? '',
+  };
+}
+
+export type StatusFilter = Order['status'] | 'all';
+
+export function statusCounts(orders: Order[]): Record<StatusFilter, number> {
+  const counts = Object.fromEntries(['all', ...ORDER_STATUSES].map((s) => [s, 0])) as Record<
+    StatusFilter,
+    number
+  >;
+  for (const order of orders) {
+    counts.all += 1;
+    counts[order.status] += 1;
+  }
+  return counts;
+}
+
+/** Orders matching a status tab, a search (number, name, email or city) and an earliest date. */
+export function filterOrders(
+  orders: Order[],
+  {
+    status = 'all',
+    query = '',
+    from = '',
+  }: { status?: StatusFilter; query?: string; from?: string },
+): Order[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return orders.filter((order) => {
+    if (status !== 'all' && order.status !== status) return false;
+    if (from && toIsoDate(order.createdAt) < from) return false;
+    const haystack = [order.id, order.customer.name, order.customer.email, order.customer.city]
+      .join(' ')
+      .toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+/* Dashboard ---------------------------------------------------------------------------------- */
+
+/** Cancelled and refunded orders bring in nothing. */
+const earns = (order: Order) => order.status !== 'cancelled' && order.status !== 'refunded';
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Takings per day (India dates) for the last `days` days, oldest first, today last. */
+export function salesSeries(
+  orders: Order[],
+  now: Date,
+  days: number,
+): { date: string; total: number }[] {
+  const series = Array.from({ length: days }, (_, i) => ({
+    date: toIsoDate(new Date(now.getTime() - (days - 1 - i) * DAY)),
+    total: 0,
+  }));
+  const byDate = new Map(series.map((day) => [day.date, day]));
+  for (const order of orders.filter(earns)) {
+    const day = byDate.get(toIsoDate(order.createdAt));
+    if (day) day.total += order.total;
+  }
+  return series;
+}
+
+/** Takings, order count and average order for the last `days` days. */
+export function salesSummary(orders: Order[], now: Date, days: number) {
+  const series = salesSeries(orders, now, days);
+  const first = series[0]?.date ?? '';
+  const inRange = orders.filter((order) => earns(order) && toIsoDate(order.createdAt) >= first);
+  const revenue = series.reduce((sum, day) => sum + day.total, 0);
+  return {
+    series,
+    revenue,
+    orders: inRange.length,
+    average: inRange.length ? Math.round(revenue / inRange.length) : 0,
+  };
+}
+
+/** Best sellers by units, across orders that were not cancelled or refunded. */
+export function topProducts(orders: Order[], limit = 5): { name: string; units: number }[] {
+  const units = new Map<string, number>();
+  for (const order of orders.filter(earns)) {
+    for (const item of order.items) units.set(item.name, (units.get(item.name) ?? 0) + item.qty);
+  }
+  return [...units]
+    .map(([name, count]) => ({ name, units: count }))
+    .sort((a, b) => b.units - a.units || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+/** Demo orders are dated in days before now; give each a time today minus that many days. */
+export const datedDemoOrder = <T extends Order & { daysAgo: number }>(
+  order: T,
+  now: Date,
+): Order => {
+  const { daysAgo, ...rest } = order;
+  return {
+    ...rest,
+    createdAt: new Date(now.getTime() - daysAgo * DAY - 2 * 60 * 60 * 1000).toISOString(),
+  };
+};
