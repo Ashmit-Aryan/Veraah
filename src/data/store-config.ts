@@ -22,7 +22,7 @@ export const storeConfig = {
   site: {
     /** Set PUBLIC_SITE_URL in the environment or .env to override. */
     url: (import.meta.env?.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, ''),
-    defaultTitle: 'Veraah — Salon artistry, kept in a jewel box',
+    defaultTitle: 'Veraah — Reusable press-on nails, kept in a jewel box',
     defaultDescription:
       'Premium, reusable press-on nail sets, hand-finished in small batches and delivered across India. Salon artistry, sealed for keeps.',
     ogImage: '/og-default.jpg',

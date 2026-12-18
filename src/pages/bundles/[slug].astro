@@ -9,6 +9,8 @@ import TrustLine from '@/components/ui/TrustLine.astro';
 import { bundleLine, bundleVariants, getBundle, getBundles } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getVariantAddData } from '@/lib/product-card';
+import { storeConfig } from '@/lib/config';
+import { bundleJsonLd, jsonLdHtml } from '@/lib/seo';
 
 export const getStaticPaths = (async () =>
   (await getBundles()).map((bundle) => ({
@@ -21,12 +23,19 @@ const parts = bundleVariants(bundle).map(({ product, variant }) => ({
   product,
   fit: getVariantAddData(product, variant).optionsLabel,
 }));
+const site = Astro.site ?? new URL(storeConfig.site.url);
 ---
 
 <StorefrontLayout
   title={`${bundle.name} bundle`}
   description={`${bundle.description} ${formatINR(bundle.price)}, ${formatINR(bundle.savings)} less than buying each alone.`}
+  ogType="product"
 >
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={jsonLdHtml(bundleJsonLd(bundle, bundleLine(bundle).stock ?? 0, site))}
+  />
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs
       items={[

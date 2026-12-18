@@ -6,6 +6,7 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getCollections, getProducts } from '@/lib/api';
+import { formatINR } from '@/lib/format';
 
 export const getStaticPaths = (async () =>
   (await getCollections()).map((collection) => ({
@@ -18,9 +19,8 @@ const products = await getProducts({ collection: collection.slug, category: 'set
 ---
 
 <StorefrontLayout
-  title={`${collection.title} Collection`}
-  description={collection.description}
-  ogImage={collection.image.src}
+  title={`${collection.title} press-on nail collection`}
+  description={`${collection.description} ${products.length} reusable press-on nail set${products.length === 1 ? '' : 's'} from ${formatINR(Math.min(...products.map((p) => p.price)))}, delivered across India.`}
 >
   <section class="bg-parchment">
     <div class="container-page pt-xl pb-2xl">

@@ -3,7 +3,7 @@
  * them with `jsonLdHtml`, which makes the JSON safe inside a <script> tag.
  */
 import type { FaqEntry } from '@/lib/faq';
-import type { Product } from '@/lib/schemas';
+import type { Bundle, Product } from '@/lib/schemas';
 import { storeConfig } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 
@@ -139,5 +139,24 @@ export function articleJsonLd(article: ArticleInfo, site: URL): JsonLd {
     url: absolute(article.path, site),
     author: publisher,
     publisher,
+  };
+}
+
+/** A bundle sells as one product. `stock` is how many whole bundles its scarcest part allows. */
+export function bundleJsonLd(bundle: Bundle, stock: number, site: URL): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: bundle.name,
+    description: bundle.description,
+    image: [absolute(bundle.image.src, site)],
+    brand: { '@type': 'Brand', name: 'Veraah' },
+    offers: {
+      '@type': 'Offer',
+      url: absolute(`/bundles/${bundle.slug}/`, site),
+      priceCurrency: storeConfig.brand.currency,
+      price: bundle.price,
+      availability: `https://schema.org/${stock > 0 ? 'InStock' : 'OutOfStock'}`,
+    },
   };
 }
