@@ -5,6 +5,8 @@
  */
 import { ChevronRight } from '@/lib/icons';
 import { cn } from '@/lib/format';
+import { storeConfig } from '@/lib/config';
+import { breadcrumbJsonLd, jsonLdHtml } from '@/lib/seo';
 
 export interface Crumb {
   label: string;
@@ -17,6 +19,8 @@ interface Props {
 }
 
 const { items, class: className } = Astro.props;
+const site = Astro.site ?? new URL(storeConfig.site.url);
+const structured = jsonLdHtml(breadcrumbJsonLd(items, Astro.url, site));
 const crumbs = items.map((item, index) => ({
   ...item,
   isLast: index === items.length - 1,
@@ -62,3 +66,4 @@ const crumbs = items.map((item, index) => ({
     ))}
   </ol>
 </nav>
+<script type="application/ld+json" set:html={structured} />

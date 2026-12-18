@@ -24,6 +24,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Known vulnerabilities in dependencies: fail on high or critical.
+      - run: npm audit --audit-level=high
       # Type check, lint, Prettier, unit tests, production build.
       - run: npm run verify
       - run: npx playwright install --with-deps chromium

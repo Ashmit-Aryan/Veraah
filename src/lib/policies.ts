@@ -75,7 +75,7 @@ const shippingPolicy: Policy = {
 const returnsPolicy: Policy = {
   slug: 'returns-policy',
   title: 'Returns policy',
-  lead: 'How returns and exchanges work for unopened sets.',
+  lead: `How returns and exchanges work: unopened sets within ${returns.windowDays} days of delivery, and what happens if a set arrives damaged.`,
   sections: [
     {
       id: 'return-window',
@@ -119,7 +119,7 @@ const returnsPolicy: Policy = {
 const privacyPolicy: Policy = {
   slug: 'privacy-policy',
   title: 'Privacy policy',
-  lead: 'What Veraah collects and how it is used.',
+  lead: 'What Veraah collects when you shop with us, what stays on your device, who we share it with and how to ask us to delete it.',
   sections: [
     {
       id: 'what-we-collect',
@@ -136,7 +136,7 @@ const privacyPolicy: Policy = {
       id: 'on-your-device',
       heading: 'What stays on your device',
       paragraphs: [
-        'Your bag, wishlist, recent searches and most recent orders are saved in your browser so they are still there when you come back. Clearing your browser data removes them.',
+        'Your bag, wishlist, recent searches and most recent orders are saved in your browser so they are still there when you come back. While you are signed in, your name and email are kept there too, and signing out removes them. Clearing your browser data removes everything.',
       ],
     },
     {

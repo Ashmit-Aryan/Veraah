@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Zod would try `new Function` to speed up validation; the Content Security Policy forbids it.
+z.config({ jitless: true });
+
 /* ==========================================================================
    Shared option lists (single source of truth for selectors, filters & data)
    ========================================================================== */

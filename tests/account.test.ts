@@ -152,7 +152,7 @@ describe('account helpers', () => {
 
 describe('mock sign-in', () => {
   beforeEach(() => {
-    authStore.set({ user: null, names: {} });
+    authStore.set({ user: null });
   });
 
   it('validates input and never returns a password', async () => {
@@ -165,14 +165,10 @@ describe('mock sign-in', () => {
     expect((await requestPasswordReset('a@b.co')).message).toContain('a@b.co');
   });
 
-  it('greets a returning shopper by the name they gave at sign-up', () => {
-    startSession({ email: 'ananya@example.com', name: 'Ananya Mehta' }, true);
+  it('signing out keeps nothing about the shopper on the device', () => {
+    startSession({ email: 'ananya@example.com', name: 'Ananya Mehta' });
     expect(authStore.get().user?.name).toBe('Ananya Mehta');
     endSession();
-    expect(authStore.get().user).toBeNull();
-    startSession({ email: 'ananya@example.com', name: 'Ananya' }); // signing in later
-    expect(authStore.get().user?.name).toBe('Ananya Mehta');
-    startSession({ email: 'new@example.com', name: 'New' });
-    expect(authStore.get().user?.name).toBe('New');
+    expect(JSON.stringify(authStore.get())).not.toMatch(/ananya|Mehta/i);
   });
 });

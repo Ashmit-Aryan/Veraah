@@ -1,0 +1,113 @@
+/**
+ * Structured data (schema.org JSON-LD) for search engines. Pure builders, unit-tested; pages print
+ * them with `jsonLdHtml`, which makes the JSON safe inside a <script> tag.
+ */
+import type { FaqEntry } from '@/lib/faq';
+import type { Product } from '@/lib/schemas';
+import { storeConfig } from '@/lib/config';
+import { formatINR } from '@/lib/format';
+
+type JsonLd = Record<string, unknown>;
+
+/** JSON for a <script type="application/ld+json">: `<` is escaped so text can't close the tag. */
+export function jsonLdHtml(data: JsonLd): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+const absolute = (path: string, site: URL) => new URL(path, site).href;
+
+export function organizationJsonLd(site: URL): JsonLd {
+  const { brand } = storeConfig;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: brand.name,
+    url: absolute('/', site),
+    logo: absolute('/icon-512.png', site),
+    email: brand.supportEmail,
+    sameAs: [brand.instagramUrl],
+  };
+}
+
+/** The site, with the search box Google can show under the result. */
+export function websiteJsonLd(site: URL): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Veraah',
+    url: absolute('/', site),
+    inLanguage: 'en-IN',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${absolute('/search/', site)}?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+/** Breadcrumb trail; the last crumb has no link on the page, so it points at the page itself. */
+export function breadcrumbJsonLd(
+  crumbs: { label: string; href?: string }[],
+  pageUrl: URL,
+  site: URL,
+): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.label,
+      item: crumb.href ? absolute(crumb.href, site) : absolute(pageUrl.pathname, site),
+    })),
+  };
+}
+
+export function faqJsonLd(entries: FaqEntry[]): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entries.map((entry) => ({
+      '@type': 'Question',
+      name: entry.question,
+      acceptedAnswer: { '@type': 'Answer', text: entry.answer },
+    })),
+  };
+}
+
+/** A search-result snippet for a product: its own line plus what it is and what it costs. */
+export function productMetaDescription(product: Product): string {
+  const kind =
+    product.category === 'tools' ? 'Press-on nail essential' : 'Reusable press-on nail set';
+  return `${product.shortDescription} ${kind}, ${formatINR(product.price)}, delivered across India.`;
+}
+
+export function productJsonLd(product: Product, site: URL): JsonLd {
+  const inStock = product.variants.some((variant) => variant.stock > 0);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description,
+    image: product.images.map((image) => absolute(image.src, site)),
+    sku: product.variants[0]?.sku,
+    brand: { '@type': 'Brand', name: 'Veraah' },
+    offers: {
+      '@type': 'Offer',
+      url: absolute(`/products/${product.slug}/`, site),
+      priceCurrency: product.currency,
+      price: product.price,
+      availability: `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`,
+    },
+    ...(product.reviewCount > 0 && {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: product.rating,
+        reviewCount: product.reviewCount,
+      },
+    }),
+  };
+}
