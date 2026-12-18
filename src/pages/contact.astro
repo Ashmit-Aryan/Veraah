@@ -1,20 +1,79 @@
 ---
+import ContactForm from '@/components/islands/ContactForm';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { brand } from '@/lib/config';
+
+const quickLinks = [
+  { label: 'Read the FAQ', href: '/faq/' },
+  { label: 'Sizing guide', href: '/sizing-guide/' },
+  { label: 'Shipping policy', href: '/policies/shipping-policy/' },
+];
 ---
 
 <StorefrontLayout
   title="Contact"
-  description="Reach the Veraah atelier. The contact form and info panel arrive in milestone (f)."
+  description="Write to the Veraah atelier about an order, a fit or a set. We read every note."
 >
-  <PageStub
-    eyebrow="Contact"
-    title="Write to the atelier."
-    lead="The validated contact form and info panel arrive in milestone (f). Until then, the footer and mobile drawer link here as a shell stub."
-    milestone="f"
-    primaryHref="/faq/"
-    primaryLabel="Read the FAQ"
-    secondaryHref="/"
-    secondaryLabel="Back to home"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Contact' }]} />
+  </div>
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="contact-title">
+    <div class="max-w-[44rem]">
+      <Eyebrow>Contact</Eyebrow>
+      <h1
+        id="contact-title"
+        class="mt-sm font-display text-display-mobile text-burgundy sm:text-display"
+      >
+        Write to the atelier.
+      </h1>
+      <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+        Questions about an order, a fit or a set? Send us a note and we will write back.
+      </p>
+    </div>
+
+    <div class="mt-xl grid gap-xl lg:grid-cols-[1.2fr_0.8fr] lg:gap-2xl">
+      <ContactForm client:load />
+
+      <aside class="flex flex-col gap-lg">
+        <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+          <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Prefer email?</h2>
+          <p class="mt-sm font-body text-body text-charcoal-muted">
+            Write to{' '}
+            <a
+              href={`mailto:${brand.supportEmail}`}
+              class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            >
+              {brand.supportEmail}
+            </a>{' '}
+            or message us on Instagram at{' '}
+            <a
+              href={brand.instagramUrl}
+              class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            >
+              {brand.instagramHandle}
+            </a>
+            .
+          </p>
+        </div>
+        <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+          <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Quick answers</h2>
+          <ul class="mt-sm flex flex-col">
+            {quickLinks.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  class="inline-flex min-h-[44px] items-center font-body text-body text-charcoal-muted underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </section>
 </StorefrontLayout>
