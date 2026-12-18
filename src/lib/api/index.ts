@@ -1,6 +1,6 @@
 /**
  * Public mock API surface. Pages, layouts and islands import from '@/lib/api'
- * only; account, review and admin services arrive with their milestones.
+ * only; account and admin services arrive with their milestones.
  */
 export * from './forms';
 export * from './catalog';
@@ -8,3 +8,4 @@ export * from './content';
 export * from './cart';
 export * from './orders';
 export * from './auth';
+export * from './reviews';

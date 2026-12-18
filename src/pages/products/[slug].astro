@@ -7,6 +7,7 @@ import AccordionItem from '@/components/ui/AccordionItem.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import RatingStars from '@/components/ui/RatingStars.astro';
+import ReviewCard from '@/components/sections/ReviewCard.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import TrustLine from '@/components/ui/TrustLine.astro';
 import {
@@ -15,6 +16,8 @@ import {
   getProduct,
   getProducts,
   getRelatedProducts,
+  getReviews,
+  summarizeReviews,
 } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
@@ -26,11 +29,13 @@ export const getStaticPaths = (async () =>
   }))) satisfies GetStaticPaths;
 
 const product = (await getProduct(Astro.props.slug))!;
-const [related, completeTheLook, collection] = await Promise.all([
+const [related, completeTheLook, collection, reviews] = await Promise.all([
   getRelatedProducts(product.slug),
   getCompleteTheLook(product.slug),
   product.collectionSlugs[0] ? getCollection(product.collectionSlugs[0]) : null,
+  getReviews(product.slug),
 ]);
+const rating = summarizeReviews(reviews);
 
 const image = product.images[0];
 const site = Astro.site ?? new URL(storeConfig.site.url);
@@ -56,7 +61,7 @@ const accordions = [
   <script
     slot="head"
     type="application/ld+json"
-    set:html={jsonLdHtml(productJsonLd(product, site))}
+    set:html={jsonLdHtml(productJsonLd(product, site, rating))}
   />
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={crumbs} />
@@ -78,13 +83,10 @@ const accordions = [
           {product.eyebrow ?? (collection ? `${collection.title} Collection` : 'Veraah')}
         </Eyebrow>
         <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{product.name}</h1>
-        {product.reviewCount > 0 && (
-          <RatingStars
-            class="mt-sm"
-            rating={product.rating}
-            reviewCount={product.reviewCount}
-            showValue
-          />
+        {rating.count > 0 && (
+          <a href="#reviews" class="mt-sm inline-flex min-h-[44px] items-center">
+            <RatingStars rating={rating.average} reviewCount={rating.count} showValue />
+          </a>
         )}
         <p class="mt-md max-w-prose font-body text-body text-charcoal-muted">
           {product.description}
@@ -106,6 +108,28 @@ const accordions = [
       </div>
     </div>
   </section>
+
+  {product.category === 'sets' && (
+    <section id="reviews" class="section-y" aria-labelledby="product-reviews-title">
+      <div class="container-page">
+        <SectionHeading id="product-reviews-title" eyebrow="Reviews" title="Worn by you" />
+        {reviews.length > 0 ? (
+          <ul class="mt-xl grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
+            {reviews.map((review) => (
+              <li>
+                <ReviewCard review={review} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="mt-md font-body text-body text-charcoal-muted">No reviews of this set yet.</p>
+        )}
+        <a href="/reviews/#write" class="btn btn-secondary mt-xl min-h-[44px]">
+          Write a review
+        </a>
+      </div>
+    </section>
+  )}
 
   {completeTheLook.length > 0 && (
     <section class="section-y bg-parchment" aria-labelledby="look-title">

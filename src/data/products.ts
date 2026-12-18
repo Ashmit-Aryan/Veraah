@@ -87,8 +87,6 @@ const TOOL_DEFAULTS = {
   lengths: ['short'],
   sizeSets: ['Custom'],
   tags: ['tool'],
-  rating: 0,
-  reviewCount: 0,
 } satisfies Partial<ProductSeed>;
 
 const seeds: ProductSeed[] = [
@@ -109,8 +107,6 @@ const seeds: ProductSeed[] = [
     lengths: ['medium', 'short', 'long'],
     sizeSets: SET_SIZES,
     tags: ['new', 'bestseller'],
-    rating: 4.9,
-    reviewCount: 42,
     soldOut: ['coffin:long:XS', 'almond:short:L'],
   },
   {
@@ -129,8 +125,6 @@ const seeds: ProductSeed[] = [
     lengths: ['short', 'medium'],
     sizeSets: SET_SIZES,
     tags: ['bestseller'],
-    rating: 4.9,
-    reviewCount: 38,
     soldOut: ['oval:short:M'],
   },
   {
@@ -150,8 +144,6 @@ const seeds: ProductSeed[] = [
     lengths: ['medium', 'long'],
     sizeSets: SET_SIZES,
     tags: ['sale', 'bestseller'],
-    rating: 4.9,
-    reviewCount: 36,
   },
   {
     slug: 'champagne-silk',
@@ -169,8 +161,6 @@ const seeds: ProductSeed[] = [
     lengths: ['short', 'medium'],
     sizeSets: SET_SIZES,
     tags: ['bestseller'],
-    rating: 4.8,
-    reviewCount: 28,
   },
   {
     slug: 'lavender-mist',
@@ -188,8 +178,6 @@ const seeds: ProductSeed[] = [
     lengths: ['short', 'medium'],
     sizeSets: SET_SIZES,
     tags: ['new'],
-    rating: 4.8,
-    reviewCount: 22,
   },
   {
     slug: 'atelier-keepsake',
@@ -207,8 +195,6 @@ const seeds: ProductSeed[] = [
     lengths: ['medium', 'long'],
     sizeSets: ['24-Nail Full Set', 'Custom'],
     tags: ['new'],
-    rating: 5,
-    reviewCount: 18,
     details: {
       ...SET_DETAILS,
       // shortcut: the exact made-to-order lead time isn't known yet; add it here once confirmed.

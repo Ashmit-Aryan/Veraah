@@ -5,7 +5,9 @@
 import { storeConfig } from '@/lib/config';
 import {
   contactInputSchema,
+  customOrderInputSchema,
   returnRequestInputSchema,
+  type CustomOrderInput,
   type ReturnRequestInput,
   newsletterInputSchema,
   notifyMeInputSchema,
@@ -53,7 +55,7 @@ export async function submitContactForm(input: ContactInput): Promise<ContactRes
   };
 }
 
-/** "RET-1A2B3C": getRandomValues works on plain http too (a phone on the local network); randomUUID doesn't. */
+/** "CUS-1A2B3C", "RET-…": getRandomValues works on plain http too (a phone on the local network); randomUUID doesn't. */
 function makeReference(prefix: string): string {
   const [n] = crypto.getRandomValues(new Uint32Array(1));
   return `${prefix}-${n!.toString(36).toUpperCase()}`;
@@ -69,5 +71,18 @@ export async function submitReturnRequest(
     ok: true,
     reference: makeReference(storeConfig.order.returnPrefix),
     message: `We will check order ${parsed.orderNumber.replace(/^#/, '').toUpperCase()} and write to ${parsed.email}. Once we approve the request, we schedule a pickup within ${storeConfig.policies.returns.pickupWindowHours} hours.`,
+  };
+}
+
+/** Mock custom order request: nothing is sent or stored; the reference is for the confirmation. */
+export async function submitCustomOrder(
+  input: CustomOrderInput,
+): Promise<{ ok: true; reference: string; message: string }> {
+  const parsed = customOrderInputSchema.parse(input);
+  await wait(600);
+  return {
+    ok: true,
+    reference: makeReference(storeConfig.order.customRequestPrefix),
+    message: `We will write to ${parsed.email} about your set. Reply to that email with photos of your nails or the looks you love.`,
   };
 }

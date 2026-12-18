@@ -65,6 +65,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Sizing kit', href: '/sizing-guide/#sizing-kit' },
       { label: 'Bundles', href: '/bundles/' },
       { label: 'Gift cards', href: '/gift-cards/' },
+      { label: 'Custom order', href: '/custom-order/' },
     ],
   },
   {
@@ -84,6 +85,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'About', href: '/about/' },
       { label: 'Journal', href: '/journal/' },
       { label: 'Lookbook', href: '/lookbook/' },
+      { label: 'Reviews', href: '/reviews/' },
     ],
   },
   {

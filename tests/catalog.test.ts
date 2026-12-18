@@ -12,11 +12,9 @@ describe('catalogue data', () => {
     for (const collection of collections) expect(collectionSchema.parse(collection)).toBeTruthy();
   });
 
-  it('seeds 6 sets and 4 tools with 184 set reviews (PLAN §8.2)', () => {
+  it('seeds 6 sets and 4 tools (PLAN §8.2)', () => {
     expect(products.filter((p) => p.category === 'sets')).toHaveLength(6);
     expect(products.filter((p) => p.category === 'tools')).toHaveLength(4);
-    const reviews = products.reduce((total, p) => total + p.reviewCount, 0);
-    expect(reviews).toBe(184);
   });
 
   it('generates one variant per shape × length × size with unique ids and SKUs', () => {

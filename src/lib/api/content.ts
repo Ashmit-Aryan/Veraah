@@ -1,15 +1,10 @@
-/** Editorial content services: Home (testimonials, Instagram grid) and the lookbook. */
-import { testimonials, type Testimonial } from '@/data/testimonials';
+/** Editorial content services: the Home Instagram grid and the lookbook. */
 import { instagramTiles, type InstagramTile } from '@/data/instagram';
 import { looks, type Look } from '@/data/lookbook';
 import type { Product } from '@/lib/schemas';
 import { getProduct } from './catalog';
 
-export type { Testimonial, InstagramTile, Look };
-
-export async function getTestimonials(): Promise<Testimonial[]> {
-  return testimonials;
-}
+export type { InstagramTile, Look };
 
 export async function getInstagramTiles(): Promise<InstagramTile[]> {
   return instagramTiles;

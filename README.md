@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (h), parts 1, 2 and 4: catalogue views, gift cards, bundles, journal, care guide, lookbook, order tracking, wishlist and returns
+## Current state — milestone (h) complete: catalogue views, gift cards, bundles, journal, care guide, lookbook, reviews, custom orders, order tracking, wishlist and returns
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -34,6 +34,16 @@ Milestone (h) part 4 adds the after-purchase pages:
 - **Returns** (`/returns/`): order number, email, which set, reason, and exchange or refund. It confirms with a `#RET-…` reference and the pickup window from the store config. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page's "Request a return" opens it with the number filled in. Footer Help links: Start a return, Track order.
 - **Not built, on purpose:** saved sizes and addresses in the account. Without a backend they would only live in one browser, and they would keep personal data on the device. A separate "Move to bag" button is also left out: Add to bag on the wishlist card does the job, and the set stays saved.
 - Tests: `tests/account.test.ts` (lookup needs the right email; return form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
+
+Milestone (h) part 3 adds reviews and custom orders:
+
+- **Ratings come only from review records.** The invented `rating` and `reviewCount` fields are gone from the products. Stars on product pages, the `/reviews/` summary, Home's "Worn & loved" quotes and the product's search-engine rating (`aggregateRating`) are all computed from `getReviews()` in `src/lib/api/reviews.ts`. A product or page with no reviews claims no rating.
+- **Seeded reviews are demo content.** The six reviews in `src/data/reviews.ts` are marked `demo: true` and are dropped when `PUBLIC_ALLOW_INDEXING=true`. **Before launch:** if you open the shop to real customers with indexing still off, the demo reviews will show. Turn indexing on, or delete the seeds.
+- `/reviews/`: rating summary and distribution, every review, and a "Write a review" form. The form validates and thanks the customer. Nothing is stored or published, because moderation needs a backend (admin, milestone i).
+- `/custom-order/`: a one-page request form covering sizes, design, budget, an optional event date (today or later, in India's time zone), name, email and an optional WhatsApp number. It confirms with a `#CUS-…` reference. There are no photo uploads, since there is no server to receive them: the confirmation asks the customer to reply to our email with photos.
+- Footer links to both pages. The privacy policy lists what the two forms collect.
+- Trimmed from the plan, on purpose: review filters (by rating, photos or product) and photo uploads, and the four-step custom-order wizard.
+- Tests: `tests/reviews.test.ts` (the launch gate, the empty summary, `aggregateRating`, the custom-order parser) and `e2e/reviews-custom-order.spec.ts`.
 
 Milestone (h) part 2 adds the editorial pages:
 
@@ -120,7 +130,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): admin (milestone i). Milestone (h) part 3 (reviews, custom orders) is a separate pull request; saved sizes and addresses wait for a backend.
+Not started yet (per plan): admin (milestone i). Saved sizes and addresses wait for a backend.
 
 ## Requirements
 

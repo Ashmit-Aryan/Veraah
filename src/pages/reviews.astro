@@ -1,0 +1,82 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import ReviewForm from '@/components/islands/ReviewForm';
+import ReviewCard from '@/components/sections/ReviewCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import RatingStars from '@/components/ui/RatingStars.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts, getReviews, summarizeReviews } from '@/lib/api';
+
+const [reviews, products] = await Promise.all([getReviews(), getProducts()]);
+const summary = summarizeReviews(reviews);
+const bySlug = new Map(products.map((product) => [product.slug, product]));
+---
+
+<StorefrontLayout
+  title="Reviews"
+  description="What Veraah customers say about our reusable press-on nail sets: fit, wear and finish. Read their reviews, or write your own."
+>
+  <section class="container-page pt-lg pb-2xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Reviews' }]} />
+    <SectionHeading class="mt-lg mb-xl" eyebrow="Reviews" title="Worn & loved" headingLevel="h1" />
+    {summary.count > 0 ? (
+      <>
+        <div class="grid gap-lg rounded-md border border-blush-mauve bg-ivory p-lg sm:grid-cols-[auto_1fr] sm:items-center sm:gap-2xl">
+          <div>
+            <p class="font-display text-display-mobile text-burgundy sm:text-display">
+              {summary.average.toFixed(1)}
+            </p>
+            <RatingStars rating={summary.average} reviewCount={summary.count} />
+          </div>
+          <dl class="grid gap-xs">
+            {summary.distribution.map(({ stars, count }) => (
+              <div class="grid grid-cols-[4.5rem_1fr_2rem] items-center gap-sm font-body text-small text-charcoal-muted">
+                <dt>
+                  {stars} star{stars > 1 && 's'}
+                </dt>
+                <dd class="h-2 overflow-hidden rounded-full bg-blush-mauve/40" aria-hidden="true">
+                  <span
+                    class="block h-full bg-champagne-gold"
+                    style={`width: ${(count / summary.count) * 100}%`}
+                  />
+                </dd>
+                <dd class="text-right">{count}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <ul class="mt-xl grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
+          {reviews.map((review) => {
+            const product = bySlug.get(review.productSlug);
+            return (
+              <li>
+                <ReviewCard
+                  review={review}
+                  product={product && { name: product.name, slug: product.slug }}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    ) : (
+      <p class="max-w-prose font-body text-body-lg text-charcoal-muted">
+        No reviews yet. If you have worn a Veraah set, tell us how it went.
+      </p>
+    )}
+  </section>
+
+  <section id="write" class="section-y bg-parchment" aria-labelledby="write-title">
+    <div class="container-page max-w-[44rem]">
+      <SectionHeading id="write-title" eyebrow="Your turn" title="Write a review" />
+      <div class="mt-xl">
+        <ReviewForm
+          client:visible
+          products={products
+            .filter((product) => product.category === 'sets')
+            .map(({ slug, name }) => ({ slug, name }))}
+        />
+      </div>
+    </div>
+  </section>
+</StorefrontLayout>
