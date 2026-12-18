@@ -52,10 +52,10 @@
   --color-border: var(--color-blush-mauve);
   --color-sale: var(--color-rose-wax);
 
-  /* ---------- Font families (Cormorant Garamond + Jost, self-hosted via Fontsource) ---------- */
+  /* ---------- Font families (Cormorant Garamond + Jost; loaded by <Font> in BaseLayout) ---------- */
   --font-*: initial;
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-body: 'Jost', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font-cormorant);
+  --font-body: var(--font-jost);
 
   /* ---------- Type scale (desktop values via sm:; mobile values are the base) ---------- */
   --text-*: initial;

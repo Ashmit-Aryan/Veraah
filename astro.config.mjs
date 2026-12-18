@@ -1,6 +1,6 @@
 // @ts-check
 import { existsSync } from 'node:fs';
-import { defineConfig } from 'astro/config';
+import { defineConfig, fontProviders } from 'astro/config';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -47,6 +47,57 @@ export default defineConfig({
   build: {
     format: 'directory',
   },
+  // Self-hosted fonts from the installed Fontsource files (no network at build or run time).
+  // Astro also generates a fallback font sized to match each one, so text doesn't jump when the
+  // real font arrives: before this, product-page breadcrumbs wrapped to two lines in the fallback
+  // and the page moved up 44 px (CLS 0.2 on a phone).
+  fonts: [
+    {
+      provider: fontProviders.local(),
+      name: 'Cormorant Garamond',
+      cssVariable: '--font-cormorant',
+      fallbacks: ['Georgia', 'serif'],
+      options: {
+        variants: [
+          {
+            src: ['@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2'],
+            weight: 500,
+            style: 'normal',
+          },
+          {
+            src: ['@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2'],
+            weight: 500,
+            style: 'italic',
+          },
+          {
+            src: ['@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2'],
+            weight: 600,
+            style: 'normal',
+          },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Jost',
+      cssVariable: '--font-jost',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          {
+            src: ['@fontsource/jost/files/jost-latin-400-normal.woff2'],
+            weight: 400,
+            style: 'normal',
+          },
+          {
+            src: ['@fontsource/jost/files/jost-latin-500-normal.woff2'],
+            weight: 500,
+            style: 'normal',
+          },
+        ],
+      },
+    },
+  ],
   integrations: [
     react(),
     sitemap({

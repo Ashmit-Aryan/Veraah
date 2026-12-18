@@ -189,9 +189,9 @@ export default function SearchExperience({ products, collections }: Props) {
 
           {results.length > 0 ? (
             <ul className="mt-lg grid grid-cols-1 gap-lg sm:grid-cols-2 lg:grid-cols-3">
-              {results.map((product) => (
+              {results.map((product, index) => (
                 <li key={product.id}>
-                  <ProductCard product={product} />
+                  <ProductCard product={product} priority={index < 2} />
                 </li>
               ))}
             </ul>
