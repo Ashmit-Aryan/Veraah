@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (g), part 3: performance
+## Current state — milestone (g), parts 1 and 3: SEO, security and performance
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -40,6 +40,13 @@ Milestone (g) part 3 is a performance pass. Lighthouse (mobile, Lighthouse 13, b
 - **Images:** the first row of the shop and search grids loads first (`fetchpriority="high"`, not lazy); the rest stay lazy. Home and product pages already did this.
 - **Checked and left alone:** putting the CSS inside each page made pages 48 KB heavier with no reliable gain; the React runtime (about 40 KB Lighthouse calls "unused") is needed by every interactive part; Checkout's largest paint is text that appears once its form loads, and it is a private page.
 - With `PUBLIC_ALLOW_INDEXING=true` (launch), SEO is 100 on Home, Shop and product pages. Checkout scores 66 by design: it is `noindex`. Accessibility is 100 after part 2.
+
+Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
+
+- **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. Product pages get a fuller search snippet built from their own facts. `e2e/seo.spec.ts` checks every built page for a unique title, a description, a canonical link, a share image and JSON-LD that parses.
+- **Content Security Policy** on every page: scripts and styles only from this site or by exact hash, no `eval`, no plugins. The two inline layout scripts live in `src/lib/inline-scripts.mjs` so their hashes are computed, not copied. `e2e/security.spec.ts` opens every built page and fails on any blocked script. `public/_headers` adds HSTS and `frame-ancestors 'none'` for Cloudflare Pages.
+- **Scanning:** CodeQL on every pull request, `npm audit` (high and critical) in CI, Dependabot for npm and Actions with a 7-day cooldown, and `/.well-known/security.txt` for reporting problems.
+- **Privacy:** signing out now leaves nothing about the shopper in the browser.
 
 Milestone (f) part 1 replaces five stubs with real content pages (no forms yet; contact, FAQ and the account pages are parts 2 and 3):
 
@@ -81,7 +88,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): Phase 2 storefront (h). SEO and security (g part 1) and accessibility and motion (g part 2) are separate pull requests. Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): Phase 2 storefront (h). Accessibility and motion (g part 2) is a separate pull request. Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 

@@ -12,6 +12,7 @@ import { Font } from 'astro:assets';
 import '../styles/global.css';
 import { allowIndexing, isPrivatePath } from '@/lib/config';
 import ToastHost from '@/components/islands/ToastHost';
+import { JS_FLAG_SCRIPT, REVEAL_SCRIPT } from '@/lib/inline-scripts.mjs';
 
 interface Props {
   /** Page title. The brand suffix is added unless `title` already contains it. */
@@ -92,10 +93,7 @@ const robots = !allowIndexing
     <link rel="manifest" href="/site.webmanifest" />
 
     <!-- Flag JS early so scroll-reveal elements only hide when JS can reveal them -->
-    <script is:inline>
-      document.documentElement.classList.add('js');
-    </script>
-
+    <script is:inline set:html={JS_FLAG_SCRIPT} />
     <slot name="head" />
   </head>
   <body>
@@ -109,28 +107,7 @@ const robots = !allowIndexing
     )}
     <slot />
     <ToastHost client:load />
-    <script is:inline>
-      (() => {
-        const items = document.querySelectorAll('.reveal');
-        if (!items.length) return;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduced || !('IntersectionObserver' in window)) {
-          items.forEach((item) => item.classList.add('is-visible'));
-          return;
-        }
-        const observer = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (!entry.isIntersecting) return;
-              entry.target.classList.add('is-visible');
-              observer.unobserve(entry.target);
-            });
-          },
-          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
-        );
-        items.forEach((item) => observer.observe(item));
-      })();
-    </script>
+    <script is:inline set:html={REVEAL_SCRIPT} />
     <slot name="scripts" />
   </body>
 </html>
