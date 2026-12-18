@@ -111,3 +111,27 @@ export function productJsonLd(product: Product, site: URL): JsonLd {
     }),
   };
 }
+
+export interface ArticleInfo {
+  title: string;
+  description: string;
+  publishedAt: string;
+  image: string;
+  path: string;
+}
+
+/** A Journal post, published by the brand. */
+export function articleJsonLd(article: ArticleInfo, site: URL): JsonLd {
+  const publisher = { '@type': 'Organization', name: storeConfig.brand.name };
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.description,
+    datePublished: article.publishedAt,
+    image: absolute(article.image, site),
+    url: absolute(article.path, site),
+    author: publisher,
+    publisher,
+  };
+}

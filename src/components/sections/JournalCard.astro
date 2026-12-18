@@ -1,0 +1,49 @@
+---
+/** A Journal post teaser: cover, category, title, description and date. */
+import type { Post } from '@/lib/journal';
+import { formatDate } from '@/lib/format';
+
+interface Props {
+  post: Post;
+  featured?: boolean;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { post, featured = false, headingLevel = 'h2' } = Astro.props;
+const Heading = headingLevel;
+const href = `/journal/${post.id}/`;
+---
+
+<article
+  class={featured ? 'grid gap-lg lg:grid-cols-2 lg:items-center lg:gap-2xl' : 'flex flex-col'}
+>
+  <a
+    href={href}
+    tabindex="-1"
+    aria-hidden="true"
+    class="block overflow-hidden rounded-xs border border-blush-mauve"
+  >
+    <img
+      src={post.data.cover.src}
+      alt=""
+      width="800"
+      height="450"
+      loading={featured ? 'eager' : 'lazy'}
+      class="aspect-video h-auto w-full object-cover"
+    />
+  </a>
+  <div class={featured ? '' : 'mt-md'}>
+    <p class="font-body text-small text-charcoal-muted">
+      {post.data.category} ·{' '}
+      <time datetime={post.data.publishedAt}>{formatDate(post.data.publishedAt)}</time>
+    </p>
+    <Heading
+      class={`mt-xs font-display text-burgundy ${featured ? 'text-h2-mobile sm:text-h2' : 'text-h3-mobile sm:text-h3'}`}
+    >
+      <a href={href} class="inline-flex min-h-[44px] items-center hover:underline">
+        {post.data.title}
+      </a>
+    </Heading>
+    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">{post.data.description}</p>
+  </div>
+</article>
