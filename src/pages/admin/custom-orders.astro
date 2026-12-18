@@ -1,0 +1,18 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminCustomOrders from '@/components/admin/AdminCustomOrders';
+import { getAdminCustomRequests } from '@/lib/api';
+
+const requests = await getAdminCustomRequests();
+---
+
+<AdminLayout title="Admin · Custom orders" active="custom-orders">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Sales</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Custom orders</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Read requests for made-to-measure sets and send quotes.
+    </p>
+  </header>
+  <AdminCustomOrders client:load requests={requests} />
+</AdminLayout>

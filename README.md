@@ -137,7 +137,9 @@ Milestone (i), part 1: a **demo admin** at `/admin/`.
 - Inventory: every variant with − / + stock, a low-stock filter and a change log.
 - Orders: status tabs with counts, search, a date filter, status, tracking (with a demo label), refund after a confirmation, and internal notes.
 - Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, unless the admin set a count.
-- Next: customers, discounts, custom orders, reviews (part 2), content and settings (part 3). Saved sizes and addresses wait for a backend.
+- Part 2: **Customers** (built from orders: spend, sizes ordered, team notes), **Discounts** (pause or resume, create a code with checks), **Custom orders** (read a request, send a quote), **Reviews** (publish, hide, reply; filter by status, rating and product), and a phone "More" menu.
+- Part 2 limits: custom requests and waiting reviews are demo records, because the shop's forms store nothing. Codes created or paused here don't change checkout.
+- Next: content and settings (part 3). Saved sizes and addresses wait for a backend.
 
 ## Requirements
 

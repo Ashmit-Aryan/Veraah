@@ -1,0 +1,18 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminDiscounts from '@/components/admin/AdminDiscounts';
+import { getAdminDiscounts } from '@/lib/api';
+
+const discounts = await getAdminDiscounts();
+---
+
+<AdminLayout title="Admin · Discounts" active="discounts">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Sales</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Discounts</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Pause or resume codes, and create new ones.
+    </p>
+  </header>
+  <AdminDiscounts client:load discounts={discounts} />
+</AdminLayout>

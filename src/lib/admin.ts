@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { toIsoDate } from '@/lib/format';
 import {
   LENGTHS,
+  discountSchema,
+  type Discount,
+  type Review,
   ORDER_STATUSES,
   SHAPES,
   collectionSlugSchema,
@@ -78,6 +81,28 @@ export const adminStateSchema = z.object({
   stock: z.record(z.string(), z.number().int().min(0)).default({}),
   stockLog: z.array(stockLogSchema).default([]),
   orders: z.record(z.string(), orderEditSchema).default({}),
+  customerNotes: z.record(z.string(), z.string().max(1000)).default({}),
+  discountStatus: z.record(z.string(), z.enum(['active', 'paused'])).default({}),
+  newDiscounts: z.array(discountSchema).default([]),
+  customRequests: z
+    .record(
+      z.string(),
+      z.object({
+        status: z.enum(['new', 'quoted', 'accepted', 'declined']),
+        quote: z.number().int().positive().optional(),
+        message: z.string().max(1000).optional(),
+      }),
+    )
+    .default({}),
+  reviews: z
+    .record(
+      z.string(),
+      z.object({
+        status: z.enum(['published', 'pending', 'hidden']).optional(),
+        reply: z.string().max(600).optional(),
+      }),
+    )
+    .default({}),
 });
 export type AdminState = z.infer<typeof adminStateSchema>;
 export const emptyAdminState: AdminState = {
@@ -86,6 +111,11 @@ export const emptyAdminState: AdminState = {
   stock: {},
   stockLog: [],
   orders: {},
+  customerNotes: {},
+  discountStatus: {},
+  newDiscounts: [],
+  customRequests: {},
+  reviews: {},
 };
 
 /**
@@ -377,3 +407,130 @@ export const datedDemoOrder = <T extends Order & { daysAgo: number }>(
     createdAt: new Date(now.getTime() - daysAgo * DAY - 2 * 60 * 60 * 1000).toISOString(),
   };
 };
+
+/* Customers ---------------------------------------------------------------------------------- */
+
+export interface Customer {
+  email: string;
+  name: string;
+  phone: string;
+  city: string;
+  orders: Order[]; // newest first
+  spend: number; // orders that were not cancelled or refunded
+  sizes: string[]; // nail set options they ordered, e.g. "Almond · Medium · Size M"
+}
+
+const SIZE_LABEL = (size: string) =>
+  size === '24-Nail Full Set' || size === 'Custom' ? size : `Size ${size}`;
+const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** One customer per email, from their orders; biggest spenders first. */
+export function customersFrom(orders: Order[]): Customer[] {
+  const byEmail = new Map<string, Customer>();
+  for (const order of [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    const email = order.customer.email.toLowerCase();
+    const customer =
+      byEmail.get(email) ??
+      byEmail
+        .set(email, {
+          email,
+          name: order.customer.name,
+          phone: order.customer.phone,
+          city: order.customer.city,
+          orders: [],
+          spend: 0,
+          sizes: [],
+        })
+        .get(email)!;
+    customer.orders.push(order);
+    if (earns(order)) customer.spend += order.total;
+    for (const item of order.items) {
+      const [productId, shape, length, size] = (item.variantId ?? '').split(':');
+      if (!productId?.startsWith('set-') || !shape || !length || !size) continue; // tools have no sizes
+      const label = `${cap(shape)} · ${cap(length)} · ${SIZE_LABEL(size)}`;
+      if (!customer.sizes.includes(label)) customer.sizes.push(label);
+    }
+  }
+  return [...byEmail.values()].sort((a, b) => b.spend - a.spend || a.name.localeCompare(b.name));
+}
+
+/* Discounts ---------------------------------------------------------------------------------- */
+
+/** The rules the create form checks, on top of the shop's own discount rules. */
+export const discountFormSchema = discountSchema
+  .extend({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{4,20}$/, 'Use 4 to 20 letters or numbers, no spaces'),
+    value: z
+      .number({ error: 'Enter an amount' })
+      .int('Whole numbers only')
+      .positive('Enter an amount above 0'),
+    minOrder: z
+      .number({ error: 'Enter a minimum, or 0' })
+      .int('Whole rupees only')
+      .nonnegative('Enter 0 or more'),
+  })
+  .refine((d) => d.type !== 'percent' || d.value <= 90, {
+    path: ['value'],
+    message: 'Keep a percentage at 90 or below',
+  })
+  .refine((d) => !d.startsAt || !d.endsAt || d.endsAt >= d.startsAt, {
+    path: ['endsAt'],
+    message: 'End on or after the start date',
+  });
+
+/** The shop's codes and the admin's new ones, with the admin's pauses applied. */
+export const discountList = (base: Discount[], state: AdminState): Discount[] =>
+  [...state.newDiscounts, ...base].map((d) => ({
+    ...d,
+    status: state.discountStatus[d.code] ?? d.status,
+  }));
+
+/* Custom orders ------------------------------------------------------------------------------- */
+
+export type CustomStatus = AdminState['customRequests'][string]['status'];
+export const CUSTOM_STATUS_LABELS: Record<CustomStatus, string> = {
+  new: 'New',
+  quoted: 'Quote sent',
+  accepted: 'Accepted',
+  declined: 'Declined',
+};
+
+/** A quote: whole rupees within reason, and a note for the customer. */
+export const quoteSchema = z.object({
+  quote: z
+    .number({ error: 'Enter a price' })
+    .int('Whole rupees only')
+    .min(500, 'Quotes start at ₹500')
+    .max(50000, 'Check the price: over ₹50,000'),
+  message: z.string().trim().min(10, 'Add a short note for the customer').max(1000),
+});
+
+/* Reviews ------------------------------------------------------------------------------------ */
+
+export type AdminReview = Review & { reply: string };
+
+export const reviewView = (review: Review, state: AdminState): AdminReview => ({
+  ...review,
+  status: state.reviews[review.id]?.status ?? review.status,
+  reply: state.reviews[review.id]?.reply ?? '',
+});
+
+export function filterReviews(
+  list: AdminReview[],
+  {
+    status = 'all',
+    rating = 0,
+    product = '',
+  }: { status?: Review['status'] | 'all'; rating?: number; product?: string },
+): AdminReview[] {
+  return list.filter(
+    (r) =>
+      (status === 'all' || r.status === status) &&
+      (!rating || r.rating === rating) &&
+      (!product || r.productSlug === product),
+  );
+}

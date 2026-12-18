@@ -1,0 +1,19 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminReviews from '@/components/admin/AdminReviews';
+import { getAdminReviews, getProducts } from '@/lib/api';
+
+const reviews = await getAdminReviews();
+const products = (await getProducts()).map(({ slug, name }) => ({ slug, name }));
+---
+
+<AdminLayout title="Admin · Reviews" active="reviews">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Reviews</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Publish or hide reviews, and reply to customers.
+    </p>
+  </header>
+  <AdminReviews client:load reviews={reviews} products={products} />
+</AdminLayout>

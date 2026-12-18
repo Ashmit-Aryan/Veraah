@@ -141,6 +141,16 @@ test('opened editors, the order panel and the refund dialog pass axe and 44 px c
   await page.getByRole('button', { name: 'Issue refund' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   found.push(...(await problems(page, 'refund dialog')));
+  await open(page, '/admin/customers/?customer=rhea.shah@example.com');
+  await expect(page.getByRole('heading', { name: 'Rhea Shah' })).toBeVisible();
+  found.push(...(await problems(page, 'customer profile')));
+  await open(page, '/admin/custom-orders/?request=CUS-8K2PQ');
+  await expect(page.getByRole('heading', { name: 'Nisha Verma' })).toBeVisible();
+  found.push(...(await problems(page, 'request panel')));
+  if (test.info().project.name === 'mobile') {
+    await page.getByRole('navigation', { name: 'Admin mobile' }).getByText('More').click();
+    found.push(...(await problems(page, 'More menu')));
+  }
   expect(found).toEqual([]);
 });
 
@@ -176,4 +186,80 @@ test('an order placed in the shop appears first in the admin and takes its stock
   await open(page, '/admin/inventory/');
   await page.getByLabel('Search by product or SKU').fill('VRH-VO-AMXS');
   await expect(count).toHaveText(String(before - 1));
+});
+
+test('customers: a repeat buyer shows both orders, sizes, and keeps notes', async ({ page }) => {
+  await unlock(page);
+  await open(page, '/admin/customers/');
+  await page.getByLabel('Search customers').fill('bengaluru');
+  await page.getByRole('button', { name: /Rhea Shah/ }).click();
+  const profile = page.locator('#customer-profile');
+  await expect(profile.getByRole('link', { name: 'VRH-2047' })).toBeVisible();
+  await expect(profile.getByRole('link', { name: 'VRH-2040' })).toBeVisible();
+  await profile.getByLabel(/Notes/).fill('Prefers WhatsApp');
+  await profile.getByRole('button', { name: 'Save notes' }).click();
+  await page.reload();
+  await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
+});
+
+test('discounts: refuse a bad code, create a good one, pause a code', async ({ page }) => {
+  await unlock(page);
+  await open(page, '/admin/discounts/');
+  await page.getByLabel('Code', { exact: true }).fill('VERAAH10');
+  await page.getByLabel('Percent off').fill('95');
+  await page.getByRole('button', { name: 'Create code' }).click();
+  await expect(page.locator('#discount-value-error')).toHaveText(/90 or below/);
+  await page.getByLabel('Percent off').fill('15');
+  await page.getByRole('button', { name: 'Create code' }).click();
+  await expect(page.locator('#discount-code-error')).toHaveText(/already exists/);
+  await page.getByLabel('Code', { exact: true }).fill('diwali15');
+  await page.getByRole('button', { name: 'Create code' }).click();
+  await expect(page.getByText('DIWALI15 created')).toBeVisible();
+  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('15% off');
+  await page.getByRole('button', { name: 'Pause VERAAH10' }).click();
+  await expect(page.getByRole('row', { name: /VERAAH10/ })).toContainText('Paused');
+});
+
+test('custom orders: a quote is checked, sent, and sets the status', async ({ page }) => {
+  await unlock(page);
+  await open(page, '/admin/custom-orders/');
+  await page.getByRole('button', { name: /Nisha Verma/ }).click();
+  await page.getByRole('button', { name: 'Send quote' }).click();
+  await expect(page.locator('#quote-quote-error')).toHaveText('Enter a price');
+  await page.getByLabel('Price (₹)').fill('4200');
+  await page.getByLabel('Note for Nisha').fill('We can paint the paisley by hand in 10 days.');
+  await page.getByRole('button', { name: 'Send quote' }).click();
+  await expect(page.getByLabel('Status')).toHaveValue('quoted');
+  await expect(page.getByRole('button', { name: /Nisha Verma/ })).toContainText('Quote sent');
+});
+
+test('reviews: publish a waiting review and hide it again', async ({ page }) => {
+  await unlock(page);
+  await open(page, '/admin/reviews/');
+  await expect(page.getByRole('button', { name: 'Waiting (2)' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const kiara = page.getByRole('article').filter({ hasText: 'Kiara D.' });
+  await kiara.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByRole('button', { name: 'Waiting (1)' })).toBeVisible();
+  await page.getByRole('button', { name: /^Published/ }).click();
+  await page.getByLabel('Rating').selectOption('4');
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Kiara D.' })
+    .getByRole('button', { name: 'Hide' })
+    .click();
+  await page.getByRole('button', { name: /^Hidden/ }).click();
+  await expect(page.getByRole('article').filter({ hasText: 'Kiara D.' })).toBeVisible();
+});
+
+test('phone: More opens the other admin sections', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile', 'the bottom bar is phone-only');
+  await unlock(page);
+  await open(page, '/admin/');
+  const nav = page.getByRole('navigation', { name: 'Admin mobile' });
+  await nav.getByText('More').click();
+  await nav.getByRole('link', { name: 'Discounts' }).click();
+  await expect(page).toHaveURL(/\/admin\/discounts\/$/);
 });

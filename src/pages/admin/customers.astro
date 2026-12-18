@@ -1,0 +1,18 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminCustomers from '@/components/admin/AdminCustomers';
+import { getAdminDemoOrders } from '@/lib/api';
+
+const demoOrders = await getAdminDemoOrders();
+---
+
+<AdminLayout title="Admin · Customers" active="customers">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Customers</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Customers</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Everyone who has ordered, what they spent, the sizes they wear, and the team's notes.
+    </p>
+  </header>
+  <AdminCustomers client:load demoOrders={demoOrders} />
+</AdminLayout>

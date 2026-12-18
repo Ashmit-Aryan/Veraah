@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   LayoutDashboard,
+  Menu,
   Package,
   Settings,
   Sparkles,
@@ -43,20 +44,33 @@ const groups = [
     label: 'Sales',
     items: [
       primaryNav[1],
-      { id: 'discounts', label: 'Discounts', href: null, Icon: BadgePercent },
-      { id: 'custom-orders', label: 'Custom orders', href: null, Icon: Sparkles },
+      { id: 'discounts', label: 'Discounts', href: '/admin/discounts/', Icon: BadgePercent },
+      {
+        id: 'custom-orders',
+        label: 'Custom orders',
+        href: '/admin/custom-orders/',
+        Icon: Sparkles,
+      },
     ],
   },
-  { label: 'Customers', items: [{ id: 'customers', label: 'Customers', href: null, Icon: Users }] },
+  {
+    label: 'Customers',
+    items: [{ id: 'customers', label: 'Customers', href: '/admin/customers/', Icon: Users }],
+  },
   {
     label: 'Content',
     items: [
-      { id: 'reviews', label: 'Reviews', href: null, Icon: Star },
+      { id: 'reviews', label: 'Reviews', href: '/admin/reviews/', Icon: Star },
       { id: 'content', label: 'Content', href: null, Icon: FileText },
     ],
   },
   { label: 'Store', items: [{ id: 'settings', label: 'Settings', href: null, Icon: Settings }] },
 ];
+/** Sections not in the phone's bottom bar; they open from "More". */
+const moreNav = groups
+  .flatMap((group) => group.items)
+  .filter((item) => !primaryNav.some((p) => p.id === item.id));
+const moreActive = moreNav.some((item) => item.id === active);
 ---
 
 <BaseLayout title={title} description={description} noindex nofollow>
@@ -173,7 +187,7 @@ const groups = [
       class="fixed inset-x-0 bottom-0 z-40 border-t border-champagne-gold/40 bg-deep-oxblood text-parchment lg:hidden"
       data-surface="dark"
     >
-      <ul class="grid grid-cols-4">
+      <ul class="grid grid-cols-5">
         {primaryNav.map((item) => {
           const isActive = active === item.id;
           return (
@@ -192,6 +206,47 @@ const groups = [
             </li>
           );
         })}
+        <li>
+          <!-- No script: a details element opens the list of the other sections above the bar. -->
+          <details class="group">
+            <summary
+              class:list={[
+                'flex min-h-[56px] cursor-pointer list-none flex-col items-center justify-center gap-0.5 px-xs py-xs font-body text-xs font-medium [&::-webkit-details-marker]:hidden',
+                moreActive ? 'text-champagne-gold' : 'text-blush-mauve hover:text-parchment',
+              ]}
+            >
+              <Menu size={20} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+              More
+            </summary>
+            <ul class="absolute inset-x-0 bottom-full border-t border-champagne-gold/40 bg-deep-oxblood px-base py-sm">
+              {moreNav.map((item) => (
+                <li>
+                  {item.href ? (
+                    <a
+                      href={item.href}
+                      aria-current={active === item.id ? 'page' : undefined}
+                      class:list={[
+                        'flex min-h-[44px] items-center gap-sm font-body text-small font-medium',
+                        active === item.id
+                          ? 'text-champagne-gold'
+                          : 'text-blush-mauve hover:text-parchment',
+                      ]}
+                    >
+                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                      {item.label}
+                    </a>
+                  ) : (
+                    <span class="flex min-h-[44px] items-center gap-sm font-body text-small text-blush-mauve/70">
+                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                      {item.label}
+                      <span class="badge badge-soft ml-auto text-xs">Soon</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
       </ul>
     </nav>
   </div>
