@@ -3,7 +3,12 @@ import { ORDER_STATUS_LABELS, findOrder, nameFromEmail, ordersForEmail } from '.
 import { requestPasswordReset, signIn, signUp } from '../src/lib/api/auth';
 import { buildReceiptHtml, escapeHtml, receiptFileName } from '../src/lib/receipt';
 import { loginUrlFor, safeRedirect } from '../src/lib/redirect';
-import { ORDER_STATUSES, returnRequestInputSchema, type Order } from '../src/lib/schemas';
+import {
+  ORDER_STATUSES,
+  returnRequestInputSchema,
+  trackOrderInputSchema,
+  type Order,
+} from '../src/lib/schemas';
 import { authStore, endSession, startSession } from '../src/stores/auth';
 
 const order = (patch: Partial<Order> = {}): Order => ({
@@ -178,6 +183,12 @@ describe('order tracking and returns', () => {
     order(),
     order({ id: 'VRH-2050', customer: { ...order().customer, email: 'rhea@example.com' } }),
   ];
+
+  it('accepts an order number however a phone keyboard types it', () => {
+    const typed = trackOrderInputSchema.parse({ orderNumber: ' Vrh-2049 ', email: 'a@b.co' });
+    expect(findOrder(orders, typed.orderNumber, 'ANANYA@example.com')?.id).toBe('VRH-2049');
+    expect(returnRequestInputSchema.shape.orderNumber.safeParse('#vrh-2049').success).toBe(true);
+  });
 
   it('finds an order only with its own email, however the number is typed', () => {
     expect(findOrder(orders, ' #vrh-2049 ', 'ANANYA@example.com')?.id).toBe('VRH-2049');

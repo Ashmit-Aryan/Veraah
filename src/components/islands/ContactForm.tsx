@@ -4,9 +4,9 @@
  * card. Uses the same Zod schema as the mock API service.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { Check, CircleAlert } from '@/lib/icons';
 import { submitContactForm } from '@/lib/api';
 import { contactInputSchema } from '@/lib/schemas';
+import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
 type FieldName = 'name' | 'email' | 'orderNumber' | 'message';
 type Errors = Partial<Record<FieldName, string>>;
@@ -29,17 +29,9 @@ export default function ContactForm() {
     event.preventDefault();
     const parsed = contactInputSchema.safeParse(values);
     if (!parsed.success) {
-      const next: Errors = {};
-      for (const issue of parsed.error.issues) {
-        const field = issue.path[0] as FieldName;
-        if (!next[field]) next[field] = issue.message;
-      }
-      setErrors(next);
+      setErrors(firstIssues<FieldName>(parsed.error.issues));
       setFailure('');
-      // Wait for the error attributes to render, then focus the first invalid field.
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
 
@@ -59,20 +51,7 @@ export default function ContactForm() {
 
   if (sent) {
     return (
-      <div
-        role="status"
-        className="rounded-md border border-champagne-gold/60 bg-ivory p-lg text-center"
-      >
-        <Check
-          size={28}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="mx-auto text-success"
-        />
-        <h2 className="mt-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-          Note received
-        </h2>
+      <SentCard title="Note received">
         <p className="mt-sm font-body text-body text-charcoal-muted">{sent}</p>
         <button
           type="button"
@@ -81,7 +60,7 @@ export default function ContactForm() {
         >
           Send another note
         </button>
-      </div>
+      </SentCard>
     );
   }
 
@@ -94,19 +73,9 @@ export default function ContactForm() {
     disabled: sending,
     onChange: (event: { target: { value: string } }) => change(name, event.target.value),
   });
-  const error = (name: FieldName) =>
-    errors[name] && (
-      <p id={`contact-${name}-error`} className="field-error flex items-center gap-xs">
-        <CircleAlert
-          size={16}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="text-error"
-        />
-        {errors[name]}
-      </p>
-    );
+  const error = (name: FieldName) => (
+    <ErrorText id={`contact-${name}-error`} message={errors[name]} />
+  );
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-md">
@@ -151,18 +120,7 @@ export default function ContactForm() {
         {error('message')}
       </div>
 
-      {failure && (
-        <p role="alert" className="field-error flex items-center gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="text-error"
-          />
-          {failure}
-        </p>
-      )}
+      <ErrorText alert message={failure} />
 
       <button
         type="submit"

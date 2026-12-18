@@ -3,9 +3,9 @@
  * errors next to each field, focus on the first invalid one, a status card on success.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { Check, CircleAlert } from '@/lib/icons';
 import { submitReview } from '@/lib/api';
 import { reviewInputSchema } from '@/lib/schemas';
+import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
 type FieldName = 'productSlug' | 'rating' | 'author' | 'city' | 'body';
 type Errors = Partial<Record<FieldName, string>>;
@@ -44,16 +44,9 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
       rating: values.rating ? Number(values.rating) : undefined,
     });
     if (!parsed.success) {
-      const next: Errors = {};
-      for (const issue of parsed.error.issues) {
-        const field = issue.path[0] as FieldName;
-        if (!next[field]) next[field] = issue.message;
-      }
-      setErrors(next);
+      setErrors(firstIssues<FieldName>(parsed.error.issues));
       setFailure('');
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('#write [aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
     setErrors({});
@@ -71,20 +64,7 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
 
   if (sent) {
     return (
-      <div
-        role="status"
-        className="rounded-md border border-champagne-gold/60 bg-ivory p-lg text-center"
-      >
-        <Check
-          size={28}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="mx-auto text-success"
-        />
-        <h3 className="mt-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-          Review received
-        </h3>
+      <SentCard title="Review received" heading="h3">
         <p className="mt-sm font-body text-body text-charcoal-muted">{sent}</p>
         <button
           type="button"
@@ -93,7 +73,7 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
         >
           Write another review
         </button>
-      </div>
+      </SentCard>
     );
   }
 
@@ -106,19 +86,9 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
     disabled: sending,
     onChange: (event: { target: { value: string } }) => change(name, event.target.value),
   });
-  const error = (name: FieldName) =>
-    errors[name] && (
-      <p id={`review-${name}-error`} className="field-error flex items-center gap-xs">
-        <CircleAlert
-          size={16}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="text-error"
-        />
-        {errors[name]}
-      </p>
-    );
+  const error = (name: FieldName) => (
+    <ErrorText id={`review-${name}-error`} message={errors[name]} />
+  );
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-md">
@@ -179,18 +149,7 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
         {error('body')}
       </div>
 
-      {failure && (
-        <p role="alert" className="field-error flex items-center gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="text-error"
-          />
-          {failure}
-        </p>
-      )}
+      <ErrorText alert message={failure} />
 
       <p className="font-body text-small text-charcoal-muted">
         Your name and city appear with your review. We read every review before it is published.

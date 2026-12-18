@@ -79,6 +79,7 @@ const pincode = z.string().regex(/^\d{6}$/, 'Enter a valid 6-digit PIN code');
 const orderNumber = z
   .string()
   .trim()
+  .toUpperCase() // phone keyboards type "Vrh-2049"
   .regex(/^#?VRH-\d{4}$/, 'Order numbers look like VRH-2048');
 const money = z.number().int().nonnegative();
 

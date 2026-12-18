@@ -3,7 +3,6 @@
  * not uploaded here: the confirmation asks the customer to reply to our email with them.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { Check, CircleAlert } from '@/lib/icons';
 import { submitCustomOrder } from '@/lib/api';
 import {
   parseCustomOrder,
@@ -14,6 +13,7 @@ import {
 import { toIsoDate } from '@/lib/format';
 import { CUSTOM_ORDER_BUDGETS } from '@/lib/schemas';
 import { useHydrated } from './useHydrated';
+import { ErrorText, focusFirstInvalid, SentCard } from './formKit';
 
 const empty: Values = {
   measurements: '',
@@ -44,9 +44,7 @@ export default function CustomOrderForm() {
     if (!result.ok) {
       setErrors(result.errors);
       setFailure('');
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
     setErrors({});
@@ -64,25 +62,12 @@ export default function CustomOrderForm() {
 
   if (sent) {
     return (
-      <div
-        role="status"
-        className="rounded-md border border-champagne-gold/60 bg-ivory p-lg text-center"
-      >
-        <Check
-          size={28}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="mx-auto text-success"
-        />
-        <h2 className="mt-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-          Request received
-        </h2>
+      <SentCard title="Request received">
         <p className="mt-sm font-body text-body text-charcoal">
           Your reference is <strong className="font-medium">#{sent.reference}</strong>.
         </p>
         <p className="mt-sm font-body text-body text-charcoal-muted">{sent.message}</p>
-      </div>
+      </SentCard>
     );
   }
 
@@ -105,18 +90,7 @@ export default function CustomOrderForm() {
           {hints[name]}
         </p>
       )}
-      {errors[name] && (
-        <p id={`custom-${name}-error`} className="field-error flex items-center gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="text-error"
-          />
-          {errors[name]}
-        </p>
-      )}
+      <ErrorText id={`custom-${name}-error`} message={errors[name]} />
     </>
   );
   const optional = <span className="text-charcoal-muted">(optional)</span>;
@@ -199,18 +173,7 @@ export default function CustomOrderForm() {
         </div>
       </div>
 
-      {failure && (
-        <p role="alert" className="field-error flex items-center gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="text-error"
-          />
-          {failure}
-        </p>
-      )}
+      <ErrorText alert message={failure} />
 
       <button
         type="submit"

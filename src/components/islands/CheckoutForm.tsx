@@ -58,7 +58,7 @@ export default function CheckoutForm() {
   const cart = useStore(cartStore);
   const [values, setValues] = useState(initial);
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('standard');
-  const [payment, setPayment] = useState<PaymentMethod>('upi');
+  const [chosenPayment, setPayment] = useState<PaymentMethod>('upi');
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
   const [failure, setFailure] = useState('');
@@ -76,6 +76,11 @@ export default function CheckoutForm() {
     window.addEventListener('pageshow', unfreeze);
     return () => window.removeEventListener('pageshow', unfreeze);
   }, []);
+
+  // Gift cards are emailed: with nothing to deliver there is no cash on delivery.
+  const ships = cart.items.some((item) => item.kind !== 'gift-card');
+  const payment = !ships && chosenPayment === 'cod' ? 'upi' : chosenPayment;
+  const payments = ships ? PAYMENTS : PAYMENTS.filter((m) => m.id !== 'cod');
 
   const totals = useMemo(
     () =>
@@ -346,7 +351,7 @@ export default function CheckoutForm() {
         </fieldset>
 
         {/* Gift cards are emailed: a bag of only gift cards has nothing to ship. */}
-        {cart.items.some((item) => item.kind !== 'gift-card') && (
+        {ships && (
           <fieldset className="space-y-sm">
             <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
               Shipping method
@@ -382,7 +387,7 @@ export default function CheckoutForm() {
             Demo checkout: no real payment is taken. Use a card ending 0002 (4000 0000 0000 0002) to
             see a failed payment.
           </p>
-          {PAYMENTS.map((m) => (
+          {payments.map((m) => (
             <Choice
               key={m.id}
               name="payment"

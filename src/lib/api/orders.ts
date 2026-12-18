@@ -182,6 +182,9 @@ export async function createOrder(
   if (input.paymentMethod === 'card' && !/^\d{4}$/.test(input.paymentDetail ?? '')) {
     throw new Error('Card payments need the last four digits.');
   }
+  if (input.paymentMethod === 'cod' && input.items.every((item) => item.kind === 'gift-card')) {
+    throw new Error('Gift cards are emailed, so they cannot be paid cash on delivery.');
+  }
 
   if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
   if (input.paymentMethod === 'card' && input.paymentDetail === DECLINED_CARD_LAST4) {

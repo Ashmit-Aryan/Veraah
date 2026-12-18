@@ -5,9 +5,9 @@
 import { useState, type SyntheticEvent } from 'react';
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from '@/lib/account';
 import { submitReturnRequest } from '@/lib/api';
-import { Check, CircleAlert } from '@/lib/icons';
 import { returnRequestInputSchema } from '@/lib/schemas';
 import { useUrlSearch } from './useUrlQuery';
+import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
 type FieldName = 'orderNumber' | 'email' | 'item' | 'resolution' | 'reason' | 'notes';
 type Errors = Partial<Record<FieldName, string>>;
@@ -49,13 +49,9 @@ export default function ReturnRequestForm() {
       notes: values.notes || undefined,
     });
     if (!parsed.success) {
-      const next: Errors = {};
-      for (const issue of parsed.error.issues) next[issue.path[0] as FieldName] ??= issue.message;
-      setErrors(next);
+      setErrors(firstIssues<FieldName>(parsed.error.issues));
       setFailure('');
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
     setErrors({});
@@ -73,25 +69,12 @@ export default function ReturnRequestForm() {
 
   if (sent) {
     return (
-      <div
-        role="status"
-        className="rounded-md border border-champagne-gold/60 bg-ivory p-lg text-center"
-      >
-        <Check
-          size={28}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="mx-auto text-success"
-        />
-        <h2 className="mt-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-          Request received
-        </h2>
+      <SentCard title="Request received">
         <p className="mt-sm font-body text-body text-charcoal">
           Your reference is <strong className="font-medium">#{sent.reference}</strong>.
         </p>
         <p className="mt-sm font-body text-body text-charcoal-muted">{sent.message}</p>
-      </div>
+      </SentCard>
     );
   }
 
@@ -104,19 +87,9 @@ export default function ReturnRequestForm() {
     disabled: sending,
     onChange: (event: { target: { value: string } }) => change(name, event.target.value),
   });
-  const error = (name: FieldName) =>
-    errors[name] && (
-      <p id={`return-${name}-error`} className="field-error flex items-center gap-xs">
-        <CircleAlert
-          size={16}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="text-error"
-        />
-        {errors[name]}
-      </p>
-    );
+  const error = (name: FieldName) => (
+    <ErrorText id={`return-${name}-error`} message={errors[name]} />
+  );
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-md">
@@ -196,18 +169,7 @@ export default function ReturnRequestForm() {
         {error('notes')}
       </div>
 
-      {failure && (
-        <p role="alert" className="field-error flex items-center gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="text-error"
-          />
-          {failure}
-        </p>
-      )}
+      <ErrorText alert message={failure} />
 
       <button
         type="submit"
