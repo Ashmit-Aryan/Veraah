@@ -67,12 +67,13 @@ export default function AddToBagButton({
     <button
       type="button"
       className={`btn btn-primary min-h-[44px] w-full ${className}`.trim()}
-      aria-label={soldOut ? `${name} is sold out` : `Add ${name} to bag`}
       disabled={soldOut}
       onClick={handleAdd}
     >
       <ShoppingBag size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
       {soldOut ? 'Sold out' : label}
+      {/* The visible words come first so voice users can say them (WCAG 2.5.3, Label in Name). */}
+      <span className="sr-only">, {name}</span>
     </button>
   );
 }

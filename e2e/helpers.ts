@@ -9,7 +9,7 @@ export async function open(page: Page, url: string) {
 export async function addVelvetOxblood(page: Page) {
   await open(page, '/products/velvet-oxblood/');
   await page
-    .getByRole('button', { name: /^add .*to bag$/i })
+    .getByRole('button', { name: /^add to bag\b.*velvet oxblood$/i })
     .first()
     .click();
   await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');
