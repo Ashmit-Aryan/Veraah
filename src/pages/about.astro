@@ -1,20 +1,131 @@
 ---
+import { Image } from 'astro:assets';
+import founderImage from '@/assets/brand/editorial-wax-seal.png';
+import swanImage from '@/assets/brand/swan-painting.png';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import WaxSeal from '@/components/ui/WaxSeal.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { policies } from '@/lib/config';
+
+// Draft copy: every claim below is deliberately modest. The founder note and values need the
+// business's own words before launch.
+const values = [
+  {
+    title: 'Made to be reused',
+    text: 'A set should outlast one evening. Ours are made to be taken off gently and worn again.',
+  },
+  {
+    title: 'Kind to your own nails',
+    text: 'No harsh filing and no soaking in acetone. Tabs for short wear, glue for longer, and a gentle way off.',
+  },
+  {
+    title: 'Sealed with care',
+    text: `Every set is finished by hand at ${policies.shipping.shipsFrom} and closed with a wax seal, like a letter meant to be kept.`,
+  },
+];
 ---
 
 <StorefrontLayout
   title="About Veraah"
-  description="Veraah is a premium reusable press-on nail atelier — salon artistry, hand-finished in small batches and sealed for keeps. Full story arrives in milestone (f)."
+  description="Veraah is a reusable press-on nail atelier: salon artistry, finished by hand in small batches and sealed with a rose wax seal."
 >
-  <PageStub
-    eyebrow="Our story"
-    title="An atelier for hands that tell stories."
-    lead="The swan header, story pull quotes, values and founder note arrive in milestone (f). The shell is ready to frame them."
-    milestone="f"
-    primaryHref="/collections/"
-    primaryLabel="Explore collections"
-    secondaryHref="/journal/"
-    secondaryLabel="Read the journal"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About' }]} />
+  </div>
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="about-title">
+    <div class="max-w-[44rem]">
+      <Eyebrow>Our story</Eyebrow>
+      <h1
+        id="about-title"
+        class="mt-sm font-display text-display-mobile text-burgundy sm:text-display"
+      >
+        An atelier for hands that tell stories.
+      </h1>
+    </div>
+    <Image
+      src={swanImage}
+      alt="An oil painting of swans on still water in lavender, blush and cream"
+      widths={[640, 1200, 1600]}
+      sizes="(min-width: 75rem) 75rem, 100vw"
+      loading="eager"
+      class="mt-xl aspect-[16/9] w-full rounded-md border border-blush-mauve object-cover"
+    />
+  </section>
+
+  <section class="container-page pb-xl" aria-label="Our story">
+    <blockquote class="mx-auto max-w-[34ch] text-center font-display text-h2-mobile text-burgundy italic sm:text-h2">
+      “A manicure should not cost you your afternoon or your own nails.”
+    </blockquote>
+    <div class="mx-auto mt-xl max-w-prose space-y-md font-body text-body-lg text-charcoal-muted">
+      <p>
+        Veraah began with a simple wish: salon-quality nails you can put on at home, take off
+        without damage and wear again.
+      </p>
+      <p>
+        We design each set like a small painting, then finish it by hand in small batches. Soft
+        oxblood, pearl and blush shades are our favourites, but the idea is always the same: your
+        hands, looking like you meant it.
+      </p>
+    </div>
+  </section>
+
+  <section class="container-page py-xl" aria-labelledby="values-title">
+    <h2 id="values-title" class="sr-only">
+      What we believe
+    </h2>
+    <ul class="grid gap-lg sm:grid-cols-3">
+      {values.map((value) => (
+        <li class="rounded-md border border-blush-mauve bg-ivory p-lg">
+          <h3 class="font-display text-h3-mobile text-burgundy sm:text-h3">{value.title}</h3>
+          <p class="mt-sm font-body text-body text-charcoal-muted">{value.text}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="bg-deep-oxblood text-parchment" aria-labelledby="note-title" data-surface="dark">
+    <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+    <div class="container-page grid items-center gap-xl py-xl lg:grid-cols-2 lg:py-2xl">
+      <Image
+        src={founderImage}
+        alt="A hand with a pearl ring holding a Veraah card sealed with a rose wax seal"
+        widths={[480, 960]}
+        sizes="(min-width: 64rem) 40vw, 100vw"
+        class="aspect-[4/5] w-full max-w-[28rem] rounded-md object-cover"
+      />
+      <div>
+        <Eyebrow tone="gold">A note from the atelier</Eyebrow>
+        <h2 id="note-title" class="mt-sm font-display text-h2-mobile text-parchment sm:text-h2">
+          Made slowly, so you can wear it often.
+        </h2>
+        <p class="mt-md max-w-prose font-body text-body-lg text-blush-mauve">
+          Thank you for letting Veraah be part of your story. Every set is made with the hope that
+          you will wear it, love it, and keep it for next time.
+        </p>
+        <p class="mt-md font-display text-h3-mobile text-champagne-gold italic">
+          The Veraah atelier
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-deep-oxblood text-parchment" aria-labelledby="seal-title" data-surface="dark">
+    <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+    <div class="container-page flex flex-col items-center py-2xl text-center">
+      <WaxSeal class="h-20 w-20 sm:h-24 sm:w-24" />
+      <blockquote
+        id="seal-title"
+        class="mt-lg max-w-[34ch] font-display text-h2-mobile text-parchment italic sm:text-h2"
+      >
+        “Sealed for keeps, made to be worn again.”
+      </blockquote>
+      <Button href="/collections/" variant="secondary-dark" class="mt-xl">
+        Shop the collection
+      </Button>
+    </div>
+    <div class="hairline-horizontal-gold" aria-hidden="true"></div>
+  </section>
 </StorefrontLayout>

@@ -1,20 +1,111 @@
 ---
+import AddToBagButton from '@/components/islands/AddToBagButton';
+import StepCard from '@/components/sections/StepCard.astro';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+import Hairline from '@/components/ui/Hairline.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import { getProduct } from '@/lib/api';
+import { formatINR } from '@/lib/format';
+import { getAddToBagData } from '@/lib/product-card';
+import { BETWEEN_SIZES_TIP, MEASURE_STEPS, SIZE_CHART } from '@/lib/sizing';
+
+const kit = await getProduct('sizing-kit');
+const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the callout is left out
 ---
 
 <StorefrontLayout
   title="Sizing guide"
-  description="Find your Veraah press-on size. The illustrated sizing guide and ₹199 sizing kit arrive in milestone (f)."
+  description="Find your Veraah press-on size in three steps. Measure your nails, compare with the 0 to 9 size chart, or order the sizing kit."
 >
-  <PageStub
-    eyebrow="Sizing guide"
-    title="Find your fit, from thumb to pinky."
-    lead="Three illustrated measuring steps, the 0–9 size chart, the between-sizes tip and the sizing kit arrive in milestone (f)."
-    milestone="f"
-    primaryHref="/faq/"
-    primaryLabel="Sizing FAQ"
-    secondaryHref="/shop/"
-    secondaryLabel="Shop all sets"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Sizing guide' }]} />
+  </div>
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="sizing-title">
+    <div class="max-w-[44rem]">
+      <Eyebrow>Sizing guide</Eyebrow>
+      <h1
+        id="sizing-title"
+        class="mt-sm font-display text-display-mobile text-burgundy sm:text-display"
+      >
+        Find your fit, from thumb to pinky.
+      </h1>
+      <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+        Measure at home in about two minutes. All you need is a soft tape or a ruler.
+      </p>
+    </div>
+
+    <ol class="mt-xl grid gap-lg lg:grid-cols-3">
+      {MEASURE_STEPS.map((step, index) => (
+        <StepCard number={index + 1} {...step} />
+      ))}
+    </ol>
+  </section>
+
+  <Hairline class="container-page" />
+
+  <section class="container-page py-xl lg:py-2xl" aria-labelledby="chart-title">
+    <SectionHeading id="chart-title" eyebrow="Size chart" title="Sizes 0 to 9" />
+    <div class="mt-lg overflow-x-auto rounded-md border border-blush-mauve">
+      <table class="w-full min-w-[22rem] border-collapse text-left font-body text-body">
+        <caption class="sr-only">
+          Nail width in millimetres and the fingers each size usually fits
+        </caption>
+        <thead class="bg-ivory text-small tracking-button text-charcoal-muted uppercase">
+          <tr>
+            <th scope="col" class="px-md py-sm font-medium">
+              Size
+            </th>
+            <th scope="col" class="px-md py-sm font-medium">
+              Nail width
+            </th>
+            <th scope="col" class="px-md py-sm font-medium">
+              Usually fits
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {SIZE_CHART.map((row) => (
+            <tr class="border-t border-blush-mauve">
+              <th scope="row" class="px-md py-sm font-medium text-burgundy tabular-nums">
+                {row.size}
+              </th>
+              <td class="px-md py-sm tabular-nums">{row.widthMm} mm</td>
+              <td class="px-md py-sm text-charcoal-muted">{row.finger}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <aside class="mt-lg max-w-prose rounded-md border border-champagne-gold/60 bg-ivory p-lg">
+      <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Between sizes?</h2>
+      <p class="mt-sm font-body text-body text-charcoal-muted">{BETWEEN_SIZES_TIP}</p>
+    </aside>
+  </section>
+
+  {kit && kitAdd && (
+    <section class="container-page pb-2xl" aria-labelledby="kit-title">
+      <div class="flex flex-col items-start gap-lg rounded-md border border-champagne-gold/60 bg-ivory p-lg lg:flex-row lg:items-center lg:justify-between lg:p-xl">
+        <div class="max-w-[36rem]">
+          <Eyebrow>Sizing kit</Eyebrow>
+          <h2 id="kit-title" class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">
+            Prefer to try before you buy?
+          </h2>
+          <p class="mt-md font-body text-body-lg text-charcoal-muted">
+            {kit.description} It is {formatINR(kitAdd.unitPrice)}.
+          </p>
+        </div>
+        <div class="flex w-full flex-col gap-sm sm:w-auto sm:flex-row">
+          <AddToBagButton client:visible {...kitAdd} label="Add sizing kit" className="sm:w-auto" />
+          <Button href="/faq/?category=sizing" variant="secondary" class="w-full sm:w-auto">
+            Sizing questions
+          </Button>
+        </div>
+      </div>
+    </section>
+  )}
 </StorefrontLayout>
