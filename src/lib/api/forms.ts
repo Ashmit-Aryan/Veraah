@@ -3,8 +3,10 @@
  * replace these functions without changing island call sites.
  */
 import {
+  contactInputSchema,
   newsletterInputSchema,
   notifyMeInputSchema,
+  type ContactInput,
   type NewsletterInput,
   type NotifyMeInput,
 } from '@/lib/schemas';
@@ -31,4 +33,19 @@ export async function notifyMe(input: NotifyMeInput): Promise<{ ok: true; messag
   const parsed = notifyMeInputSchema.parse(input);
   await wait(400);
   return { ok: true, message: `We'll email ${parsed.email} as soon as this set is back in stock.` };
+}
+
+export interface ContactResult {
+  ok: true;
+  message: string;
+}
+
+/** Mock contact form: nothing is sent or stored. */
+export async function submitContactForm(input: ContactInput): Promise<ContactResult> {
+  const parsed = contactInputSchema.parse(input);
+  await wait(600);
+  return {
+    ok: true,
+    message: `Thank you, ${parsed.name.split(' ')[0]}. We will reply to ${parsed.email} soon.`,
+  };
 }
