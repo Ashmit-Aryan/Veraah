@@ -54,8 +54,6 @@ const validProduct = {
   sizeSets: ['24-Nail Full Set'],
   images: [{ src: '/illustrations/empty/empty-wishlist.svg', alt: 'Champagne Silk placeholder' }],
   tags: ['new'],
-  rating: 4.8,
-  reviewCount: 24,
   details: {
     inTheBox: '24 nails, adhesive tabs, cuticle stick, mini file.',
     howToApply: 'Buff, wipe, size, press and hold.',

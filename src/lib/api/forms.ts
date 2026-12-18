@@ -2,8 +2,11 @@
  * Mock form services. Everything resolves asynchronously so a real backend can
  * replace these functions without changing island call sites.
  */
+import { storeConfig } from '@/lib/config';
 import {
   contactInputSchema,
+  customOrderInputSchema,
+  type CustomOrderInput,
   newsletterInputSchema,
   notifyMeInputSchema,
   type ContactInput,
@@ -47,5 +50,21 @@ export async function submitContactForm(input: ContactInput): Promise<ContactRes
   return {
     ok: true,
     message: `Thank you, ${parsed.name.split(' ')[0]}. We will reply to ${parsed.email} soon.`,
+  };
+}
+
+/** Mock custom order request: nothing is sent or stored; the reference is for the confirmation. */
+export async function submitCustomOrder(
+  input: CustomOrderInput,
+): Promise<{ ok: true; reference: string; message: string }> {
+  const parsed = customOrderInputSchema.parse(input);
+  await wait(600);
+  // getRandomValues works on plain http too (say, a phone on the local network); randomUUID doesn't.
+  const [n] = crypto.getRandomValues(new Uint32Array(1));
+  const reference = `${storeConfig.order.customRequestPrefix}-${n!.toString(36).toUpperCase()}`;
+  return {
+    ok: true,
+    reference,
+    message: `We will write to ${parsed.email} about your set. Reply to that email with photos of your nails or the looks you love.`,
   };
 }

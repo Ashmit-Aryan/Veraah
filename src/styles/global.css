@@ -498,8 +498,10 @@
     border-color: color-mix(in srgb, var(--color-burgundy) 45%, var(--color-blush-mauve));
   }
 
+  /* :focus-within too: a date field's calendar button can hold focus without the field matching :focus. */
   .field-input:focus,
-  .field-input:focus-visible {
+  .field-input:focus-visible,
+  .field-input:focus-within {
     outline: none;
     border-color: var(--color-burgundy);
     box-shadow: 0 0 0 3px var(--color-lavender-mist);
@@ -510,7 +512,8 @@
   }
 
   .field-input[aria-invalid='true']:focus,
-  .field-input[aria-invalid='true']:focus-visible {
+  .field-input[aria-invalid='true']:focus-visible,
+  .field-input[aria-invalid='true']:focus-within {
     border-color: var(--color-error);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 22%, transparent);
   }

@@ -85,7 +85,12 @@ export function productMetaDescription(product: Product): string {
   return `${product.shortDescription} ${kind}, ${formatINR(product.price)}, delivered across India.`;
 }
 
-export function productJsonLd(product: Product, site: URL): JsonLd {
+/** `rating` comes from the product's visible reviews; without any, no rating is claimed. */
+export function productJsonLd(
+  product: Product,
+  site: URL,
+  rating?: { average: number; count: number },
+): JsonLd {
   const inStock = product.variants.some((variant) => variant.stock > 0);
   return {
     '@context': 'https://schema.org',
@@ -102,13 +107,14 @@ export function productJsonLd(product: Product, site: URL): JsonLd {
       price: product.price,
       availability: `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`,
     },
-    ...(product.reviewCount > 0 && {
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: product.rating,
-        reviewCount: product.reviewCount,
-      },
-    }),
+    ...(rating &&
+      rating.count > 0 && {
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: rating.average,
+          reviewCount: rating.count,
+        },
+      }),
   };
 }
 

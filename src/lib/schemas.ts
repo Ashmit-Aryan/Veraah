@@ -134,8 +134,6 @@ export const productSchema = z.object({
   sizeSets: z.array(sizeSetSchema).min(1),
   images: z.array(imageRefSchema).min(1),
   tags: z.array(z.enum(PRODUCT_TAGS)),
-  rating: z.number().min(0).max(5),
-  reviewCount: z.number().int().min(0),
   details: productDetailsSchema,
   variants: z.array(variantSchema).min(1),
 });
@@ -215,6 +213,8 @@ export const reviewSchema = z.object({
   photo: z.string().optional(),
   verified: z.boolean().default(false),
   status: z.enum(['published', 'pending', 'hidden']).default('published'),
+  /** Seeded preview content, never shown once the site launches (src/lib/api/reviews.ts). */
+  demo: z.boolean().default(false),
   createdAt: isoDate,
 });
 
@@ -370,15 +370,14 @@ export const customOrderInputSchema = z.object({
   measurements: z
     .string()
     .trim()
-    .min(5, 'Add your nail measurements or upload a reference')
+    .min(5, 'Add your nail widths in millimetres, or the sizes you usually wear')
     .max(400),
-  referencePhotoName: z.string().optional(),
   designNotes: z.string().trim().min(10, 'Describe the set you have in mind').max(1200),
-  budget: z.enum(CUSTOM_ORDER_BUDGETS),
+  budget: z.enum(CUSTOM_ORDER_BUDGETS, { error: 'Choose a budget' }),
   eventDate: isoDate.optional(),
   name: z.string().trim().min(2, 'Enter your name'),
   email: z.email('Enter a valid email address'),
-  whatsapp: z.string().trim().max(20).optional(),
+  whatsapp: indianMobile.optional(),
 });
 
 export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
@@ -430,7 +429,7 @@ export const reviewInputSchema = z.object({
   productSlug: z.string().min(1, 'Choose a set'),
   author: z.string().trim().min(2, 'Enter your name'),
   city: z.string().trim().min(2, 'Enter your city'),
-  rating: z.number().int().min(1).max(5),
+  rating: z.number({ error: 'Choose a rating' }).int().min(1, 'Choose a rating').max(5),
   title: z.string().trim().max(80).optional(),
   body: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1000),
   photoName: z.string().optional(),

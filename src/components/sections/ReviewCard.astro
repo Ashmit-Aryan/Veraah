@@ -1,0 +1,46 @@
+---
+/** One customer review: stars, text, who wrote it and the fit they wore. */
+import RatingStars from '@/components/ui/RatingStars.astro';
+import type { Review } from '@/lib/api';
+import { formatDate } from '@/lib/format';
+import { titleCase } from '@/lib/product-card';
+
+interface Props {
+  review: Review;
+  /** Shown on the all-reviews page, where the set is not obvious. */
+  product?: { name: string; slug: string };
+}
+
+const { review, product } = Astro.props;
+const fit = [
+  review.shape && titleCase(review.shape),
+  review.length && titleCase(review.length),
+  review.sizeSet,
+]
+  .filter(Boolean)
+  .join(' · ');
+---
+
+<article class="flex h-full flex-col gap-sm rounded-md border border-blush-mauve bg-ivory p-lg">
+  <RatingStars rating={review.rating} />
+  <p class="flex-1 font-body text-body text-charcoal">{review.body}</p>
+  <p class="font-body text-small text-charcoal-muted">
+    <span class="font-medium text-burgundy">{review.author}</span>
+    {` · ${review.city} · `}
+    <time datetime={review.createdAt}>{formatDate(review.createdAt)}</time>
+  </p>
+  {(product || fit) && (
+    <p class="font-body text-small text-charcoal-muted">
+      {product && (
+        <a
+          href={`/products/${product.slug}/`}
+          class="inline-flex min-h-[44px] items-center underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+        >
+          {product.name}
+        </a>
+      )}
+      {product && fit && ' · '}
+      {fit && `Wore ${fit}`}
+    </p>
+  )}
+</article>
