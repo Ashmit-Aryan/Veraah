@@ -89,6 +89,9 @@ test('search finds sets, sorts, and shows an empty state', async ({ page }) => {
   await expect(page.locator('article h3').first()).toHaveText('Rose Wax French');
   await page.getByLabel('Search the catalog').fill('zzzz');
   await expect(page.getByText('No sets found')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Bundles', exact: true }),
+  ).toHaveAttribute('href', '/bundles/'); // bundles are not searched
   expect(await noSidewaysScroll(page)).toBe(true);
 });
 

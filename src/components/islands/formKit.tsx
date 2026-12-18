@@ -1,0 +1,78 @@
+/**
+ * The parts every validated form shares: one message per field, focus on the first invalid field,
+ * the error line with its icon, and the "received" card. Used by the contact, review, custom order,
+ * return and tracking forms.
+ */
+import type { ReactNode } from 'react';
+import { Check, CircleAlert } from '@/lib/icons';
+
+/** The first message for each field, from Zod issues. */
+export function firstIssues<F extends string>(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): Partial<Record<F, string>> {
+  const errors: Partial<Record<F, string>> = {};
+  for (const issue of issues) errors[issue.path[0] as F] ??= issue.message;
+  return errors;
+}
+
+/** After the error attributes render, move focus to the first invalid field. */
+export function focusFirstInvalid(): void {
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+  );
+}
+
+/** A field's error (linked by `id`), or with `alert` a form-level failure that is announced. */
+export function ErrorText({
+  id,
+  message,
+  alert = false,
+}: {
+  id?: string;
+  message?: string;
+  alert?: boolean;
+}) {
+  if (!message) return null;
+  return (
+    <p id={id} role={alert ? 'alert' : undefined} className="field-error flex items-center gap-xs">
+      <CircleAlert
+        size={16}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        focusable="false"
+        className="text-error"
+      />
+      {message}
+    </p>
+  );
+}
+
+/** The card that replaces a form once it is sent. */
+export function SentCard({
+  title,
+  heading: Heading = 'h2',
+  children,
+}: {
+  title: string;
+  heading?: 'h2' | 'h3';
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      className="rounded-md border border-champagne-gold/60 bg-ivory p-lg text-center"
+    >
+      <Check
+        size={28}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        focusable="false"
+        className="mx-auto text-success"
+      />
+      <Heading className="mt-sm font-display text-h3-mobile text-burgundy sm:text-h3">
+        {title}
+      </Heading>
+      {children}
+    </div>
+  );
+}

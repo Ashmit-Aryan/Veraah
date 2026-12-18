@@ -236,6 +236,11 @@ describe('createOrder', () => {
     const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);
     expect(error).toBeInstanceOf(PriceChangedError);
     expect(error.items[0].unitPrice).toBe(1000);
+
+    // Nothing is delivered, so nobody can collect cash on delivery.
+    await expect(
+      createOrder(input({ items: [giftCard], paymentMethod: 'cod' }), fast),
+    ).rejects.toThrow(/cannot be paid cash on delivery/);
   });
 });
 

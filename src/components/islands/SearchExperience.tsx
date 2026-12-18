@@ -202,7 +202,7 @@ export default function SearchExperience({ products, collections }: Props) {
               </h2>
               <p className="mx-auto mt-sm max-w-prose font-body text-body text-charcoal-muted">
                 Try a finish like &ldquo;pearl&rdquo; or &ldquo;velvet&rdquo;, or browse a
-                collection.
+                collection or our bundles.
               </p>
               <ul className="mt-md flex flex-wrap justify-center gap-sm">
                 {suggestCollections(collections, term).map((c) => (
@@ -212,6 +212,12 @@ export default function SearchExperience({ products, collections }: Props) {
                     </a>
                   </li>
                 ))}
+                {/* Search covers sets and tools only; bundles live on their own page. */}
+                <li>
+                  <a href="/bundles/" className={chip}>
+                    Bundles
+                  </a>
+                </li>
               </ul>
               <a href="/shop/" className="btn btn-primary mt-lg">
                 Show all sets

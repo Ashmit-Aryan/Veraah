@@ -8,10 +8,10 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { trackOrder } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { CircleAlert } from '@/lib/icons';
 import { trackOrderInputSchema, type Order } from '@/lib/schemas';
 import OrderTimeline from './OrderTimeline';
 import { useUrlSearch } from './useUrlQuery';
+import { ErrorText, firstIssues, focusFirstInvalid } from './formKit';
 
 type FieldName = 'orderNumber' | 'email';
 type Errors = Partial<Record<FieldName, string>>;
@@ -38,13 +38,9 @@ export default function OrderTracking() {
     event.preventDefault();
     const parsed = trackOrderInputSchema.safeParse(values);
     if (!parsed.success) {
-      const next: Errors = {};
-      for (const issue of parsed.error.issues) next[issue.path[0] as FieldName] ??= issue.message;
-      setErrors(next);
+      setErrors(firstIssues<FieldName>(parsed.error.issues));
       setResult(undefined);
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
     setErrors({});
@@ -62,19 +58,9 @@ export default function OrderTracking() {
       setErrors((current) => ({ ...current, [name]: undefined }));
     },
   });
-  const error = (name: FieldName) =>
-    errors[name] && (
-      <p id={`track-${name}-error`} className="field-error flex items-center gap-xs">
-        <CircleAlert
-          size={16}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          focusable="false"
-          className="text-error"
-        />
-        {errors[name]}
-      </p>
-    );
+  const error = (name: FieldName) => (
+    <ErrorText id={`track-${name}-error`} message={errors[name]} />
+  );
 
   return (
     <div className="flex flex-col gap-xl">
