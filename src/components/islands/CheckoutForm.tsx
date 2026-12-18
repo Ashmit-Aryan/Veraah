@@ -420,6 +420,9 @@ export default function CheckoutForm() {
               )}
               {payment === m.id && m.id === 'card' && (
                 <div className="space-y-md">
+                  {/* shortcut: demo card form; only the last four digits leave it. A real launch must use
+                      the payment gateway's hosted fields or redirect, so card numbers never touch this
+                      site (PCI DSS SAQ A). See SECURITY.md. */}
                   <Field label="Card number" name="cardNumber" error={errors.cardNumber}>
                     {(p) => (
                       <input

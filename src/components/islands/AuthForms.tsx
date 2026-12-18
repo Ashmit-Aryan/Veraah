@@ -111,7 +111,7 @@ export default function AuthForms() {
           mode === 'signin'
             ? await signIn({ email, password: values.password })
             : await signUp({ name: values.name, email, password: values.password });
-        startSession(user, mode === 'signup');
+        startSession(user);
         return; // the effect above sends the shopper on; keep the button disabled
       }
     } catch {

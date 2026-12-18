@@ -4,6 +4,7 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { JS_FLAG_SCRIPT, REVEAL_SCRIPT, scriptHash } from './src/lib/inline-scripts.mjs';
 
 // PUBLIC_* values come from the environment or a local .env file.
 // Defaults: placeholder production domain and indexing disabled until launch.
@@ -56,6 +57,35 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+  },
+  // Content Security Policy as a <meta> tag on every page. Astro hashes the scripts and styles it
+  // bundles; the two layout scripts are hashed from src/lib/inline-scripts.mjs. Everything else may only come from this site. `style` attributes (star ratings,
+  // progress bars) are allowed because they cannot run code. frame-ancestors and HSTS can't be
+  // set from a <meta> tag; they are in public/_headers.
+  // No Markdown code blocks are used; Shiki's inline styles would clash with the CSP below.
+  markdown: { syntaxHighlight: false },
+  security: {
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        'upgrade-insecure-requests',
+      ],
+      scriptDirective: {
+        hashes: [scriptHash(JS_FLAG_SCRIPT), scriptHash(REVEAL_SCRIPT)],
+      },
+      styleDirective: {
+        resources: [
+          { resource: "'self'", kind: 'element' },
+          { resource: "'unsafe-inline'", kind: 'attribute' },
+        ],
+      },
+    },
   },
   prefetch: {
     prefetchAll: true,
