@@ -130,6 +130,7 @@ const privacyPolicy: Policy = {
         'The items you order, and the payment method you choose. We never keep full card numbers.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
+        'A gift card recipient’s name and email, used only to send them the card.',
       ],
     },
     {

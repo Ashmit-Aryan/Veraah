@@ -5,6 +5,7 @@
  */
 import { products } from '@/data/products';
 import { bundles } from '@/data/bundles';
+import { findVariant } from '@/lib/product-options';
 import { collections } from '@/data/collections';
 import type { Bundle, CartItem, Collection, CollectionSlug, Product, Variant } from '@/lib/schemas';
 
@@ -83,9 +84,7 @@ export function bundleVariants(
 ): { product: Product; variant: Variant; qty: number }[] {
   return bundle.items.map((item) => {
     const product = products.find((p) => p.slug === item.productSlug);
-    const variant = product?.variants.find(
-      (v) => v.shape === item.shape && v.length === item.length && v.sizeSet === item.sizeSet,
-    );
+    const variant = product && findVariant(product, item);
     if (!product || !variant)
       throw new Error(`${bundle.slug}: ${item.productSlug} has no such variant`);
     return { product, variant, qty: item.qty };

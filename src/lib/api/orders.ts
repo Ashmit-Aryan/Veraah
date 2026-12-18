@@ -7,6 +7,7 @@
  * tried. Only the last four digits ever reach this service.
  */
 import { z } from 'zod';
+import { formatDate } from '@/lib/format';
 import { calculateTotals, deliveryWindowLabel } from '@/lib/pricing';
 import {
   checkoutInputSchema,
@@ -163,6 +164,13 @@ function paymentLabel(input: CheckoutInput): string {
   }
 }
 
+/** When the order arrives: the shipping window, or for gift cards alone, the days they are emailed. */
+function etaLabel(items: CartItem[], now: Date, method: CheckoutInput['shippingMethod']): string {
+  if (items.some((item) => item.kind !== 'gift-card')) return deliveryWindowLabel(now, method);
+  const dates = [...new Set(items.map((item) => item.giftCard?.deliveryDate ?? ''))].sort();
+  return `by email on ${dates.map(formatDate).join(', ')}`;
+}
+
 export async function createOrder(
   rawInput: CheckoutInput,
   { delayMs = 1200, now = new Date() }: CreateOrderOptions = {},
@@ -232,7 +240,7 @@ export async function createOrder(
     codFee: totals.codFee,
     total: totals.total,
     promoCode: totals.discountCode ?? undefined,
-    etaLabel: deliveryWindowLabel(now, input.shippingMethod),
+    etaLabel: etaLabel(items, now, input.shippingMethod),
     timeline: [
       { step: 'placed', label: 'Order placed', timestamp: created, done: true },
       { step: 'packed', label: 'Packed at the atelier', done: false },

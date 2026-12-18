@@ -31,10 +31,12 @@ test('a custom gift card checks out on its own, with no shipping and no discount
   await expect(page.getByRole('alert')).toContainText('minimum order'); // gift cards aren't discounted
 
   await open(page, '/checkout/');
+  await expect(page.getByText('Shipping method')).toHaveCount(0); // nothing to ship
   await fillAddress(page);
   await placeOrder(page);
   await expect(page).toHaveURL(/\/order-confirmation\/$/);
   await expect(page.getByText('Veraah gift card')).toBeVisible();
+  await expect(page.getByText(/estimated arrival: by email on/i)).toBeVisible();
   await expect(page.getByText('₹2,500').first()).toBeVisible();
 });
 

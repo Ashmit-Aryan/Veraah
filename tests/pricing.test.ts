@@ -36,6 +36,11 @@ describe('shipping, COD and totals', () => {
     expect(calculateTotals({ ...base, paymentMethod: 'upi' }).total).toBe(1499);
   });
 
+  it('a bag of only gift cards has nothing left to unlock; an empty bag still does', () => {
+    expect(calculateTotals({ items: [line(2000, 1, 'gift-card')] }).freeShippingRemaining).toBe(0);
+    expect(calculateTotals({ items: [] }).freeShippingRemaining).toBe(1499);
+  });
+
   it('ships gift-card-only carts free and ignores gift cards for the threshold', () => {
     expect(
       calculateTotals({ items: [line(2000, 1, 'gift-card')], shippingMethod: 'express' }).shipping,

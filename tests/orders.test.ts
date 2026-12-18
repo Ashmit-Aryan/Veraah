@@ -230,6 +230,7 @@ describe('createOrder', () => {
     };
     const order = await createOrder(input({ items: [giftCard] }), fast);
     expect(order).toMatchObject({ subtotal: 1000, shipping: 0, total: 1000 }); // gift cards ship free
+    expect(order.etaLabel).toBe('by email on 25 Dec 2026'); // not a shipping window
 
     const cheap = { ...giftCard, unitPrice: 1 };
     const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);

@@ -109,8 +109,12 @@ export function calculateTotals({
     shipping,
     codFee,
     total: subtotal - discount + shipping + codFee,
-    // Progress counts shippable merchandise before any discount (gift cards don't ship, so they don't count).
-    freeShippingRemaining: Math.max(0, shippingPolicy.freeShippingThreshold - shippable),
+    // Progress counts shippable merchandise before any discount (gift cards don't ship, so they don't
+    // count); a bag of only gift cards already ships free.
+    freeShippingRemaining:
+      items.length > 0 && shippable === 0
+        ? 0
+        : Math.max(0, shippingPolicy.freeShippingThreshold - shippable),
     itemCount: items.reduce((count, item) => count + item.qty, 0),
   };
 }
