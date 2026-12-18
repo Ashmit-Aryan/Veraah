@@ -166,6 +166,9 @@ export default function OrderConfirmation({ suggestions }: { suggestions: Produc
         <a href="/shop/" className="btn btn-primary">
           Continue shopping
         </a>
+        <a href={`/track-order/?order=${order.id}`} className="btn btn-secondary">
+          Track order
+        </a>
         <a href="/account/login/" className="btn btn-secondary">
           Create an account
         </a>

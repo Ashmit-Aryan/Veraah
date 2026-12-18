@@ -107,7 +107,7 @@ test.describe('account', () => {
 
     await expect(detail.getByRole('link', { name: 'Request a return' })).toHaveAttribute(
       'href',
-      '/contact/',
+      '/returns/?order=VRH-2049',
     );
     await detail.getByRole('button', { name: 'Reorder' }).click();
     await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');

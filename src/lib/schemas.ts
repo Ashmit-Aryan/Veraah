@@ -382,12 +382,13 @@ export const customOrderInputSchema = z.object({
 
 export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
 
+/** Typed in, not picked from this device's orders, so a return works from any browser. */
 export const returnRequestInputSchema = z.object({
-  orderId: z.string().regex(/^VRH-\d{4}$/, 'Choose an order'),
-  itemKey: z.string().min(1, 'Choose an item'),
-  resolution: z.enum(RETURN_RESOLUTIONS),
-  reason: z.enum(RETURN_REASONS),
-  photoName: z.string().optional(),
+  orderNumber,
+  email: z.email('Enter the email used for the order'),
+  item: z.string().trim().min(2, 'Tell us which set').max(120),
+  resolution: z.enum(RETURN_RESOLUTIONS, { error: 'Choose an exchange or a refund' }),
+  reason: z.enum(RETURN_REASONS, { error: 'Choose a reason' }),
   notes: z.string().trim().max(500).optional(),
 });
 

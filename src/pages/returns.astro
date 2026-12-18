@@ -1,0 +1,38 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import ReturnRequestForm from '@/components/islands/ReturnRequestForm';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { storeConfig } from '@/lib/config';
+
+const { returns } = storeConfig.policies;
+---
+
+<StorefrontLayout
+  title="Return or exchange"
+  description="Ask to return or exchange an unopened Veraah set. Tell us your order number and what you would like, and we will arrange a pickup."
+  noindex
+>
+  <section class="container-page max-w-[44rem] pt-lg pb-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Return or exchange' }]} />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Returns"
+      title="Return or exchange a set"
+      headingLevel="h1"
+    />
+    <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
+      Within {returns.windowDays} days of delivery, for sets that are unopened
+      {returns.waxSealIntact ? ' with the wax seal intact' : ''}. For hygiene, we cannot take back
+      sets that have been opened or worn.{' '}
+      <a
+        href="/policies/returns-policy/"
+        class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+      >
+        Read the returns policy
+      </a>
+      .
+    </p>
+    <ReturnRequestForm client:load />
+  </section>
+</StorefrontLayout>

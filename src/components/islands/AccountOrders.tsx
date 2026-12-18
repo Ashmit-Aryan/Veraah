@@ -12,7 +12,7 @@ import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 import { useAccountOrders, useAccountUser } from './useAccount';
-import { Check } from '@/lib/icons';
+import OrderTimeline from './OrderTimeline';
 
 function downloadReceipt(order: Order) {
   const blob = new Blob([buildReceiptHtml(order)], { type: 'text/html' });
@@ -188,36 +188,7 @@ export default function AccountOrders() {
             </section>
           </div>
 
-          <ol
-            className="mt-lg flex flex-col gap-xs font-body text-body"
-            aria-label="Order progress"
-          >
-            {order.timeline.map((step) => (
-              <li
-                key={step.step}
-                className={`flex items-center gap-sm ${step.done ? 'text-charcoal' : 'text-charcoal-muted'}`}
-              >
-                {step.done ? (
-                  <Check
-                    size={16}
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                    focusable="false"
-                    className="text-success"
-                  />
-                ) : (
-                  <span
-                    className="inline-block h-4 w-4 rounded-full border border-blush-mauve"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>
-                  {step.label}
-                  <span className="sr-only">{step.done ? ' (done)' : ' (not yet)'}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <OrderTimeline steps={order.timeline} />
 
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
             <button
@@ -234,13 +205,10 @@ export default function AccountOrders() {
             >
               Reorder
             </button>
-            <a href="/contact/" className="btn btn-secondary min-h-[48px]">
+            <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
               Request a return
             </a>
           </div>
-          <p className="mt-sm font-body text-small text-charcoal-muted">
-            To return a set, contact us with order number {order.id}.
-          </p>
         </article>
       </div>
     </div>

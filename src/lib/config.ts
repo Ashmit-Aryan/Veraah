@@ -73,6 +73,8 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { label: 'Shipping', href: '/policies/shipping-policy/' },
       { label: 'Returns', href: '/policies/returns-policy/' },
+      { label: 'Start a return', href: '/returns/' },
+      { label: 'Track order', href: '/track-order/' },
       { label: 'FAQ', href: '/faq/' },
       { label: 'Contact', href: '/contact/' },
     ],
@@ -105,6 +107,7 @@ export const PRIVATE_PATHS = [
   '/wishlist',
   '/search',
   '/track-order',
+  '/returns',
   '/maintenance',
   '/styleguide',
   '/404',

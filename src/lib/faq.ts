@@ -112,7 +112,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     id: 'return-a-set',
     category: 'returns',
     question: 'Can I return a set?',
-    answer: `Yes, within ${returns.windowDays} days of delivery, if the set is unopened${returns.waxSealIntact ? ' and its wax seal is intact' : ''}. For hygiene, we cannot take back opened or worn sets.`,
+    answer: `Yes, within ${returns.windowDays} days of delivery, if the set is unopened${returns.waxSealIntact ? ' and its wax seal is intact' : ''}. For hygiene, we cannot take back opened or worn sets. To start one, use Start a return under Help at the foot of the page.`,
   },
   {
     id: 'refund-time',
@@ -130,7 +130,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     id: 'exchange-size',
     category: 'returns',
     question: 'Can I exchange a set for another size?',
-    answer: `Yes. Exchange an unopened set within ${returns.windowDays} days of delivery. Once we approve it, we schedule a pickup within ${returns.pickupWindowHours} hours.`,
+    answer: `Yes. Exchange an unopened set within ${returns.windowDays} days of delivery. Once we approve it, we schedule a pickup within ${returns.pickupWindowHours} hours. Use Start a return under Help at the foot of the page.`,
   },
   {
     id: 'reuse',

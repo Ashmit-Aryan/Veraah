@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ORDER_STATUS_LABELS, nameFromEmail, ordersForEmail } from '../src/lib/account';
+import { ORDER_STATUS_LABELS, findOrder, nameFromEmail, ordersForEmail } from '../src/lib/account';
 import { requestPasswordReset, signIn, signUp } from '../src/lib/api/auth';
 import { buildReceiptHtml, escapeHtml, receiptFileName } from '../src/lib/receipt';
 import { loginUrlFor, safeRedirect } from '../src/lib/redirect';
-import { ORDER_STATUSES, type Order } from '../src/lib/schemas';
+import { ORDER_STATUSES, returnRequestInputSchema, type Order } from '../src/lib/schemas';
 import { authStore, endSession, startSession } from '../src/stores/auth';
 
 const order = (patch: Partial<Order> = {}): Order => ({
@@ -170,5 +170,33 @@ describe('mock sign-in', () => {
     expect(authStore.get().user?.name).toBe('Ananya Mehta');
     endSession();
     expect(JSON.stringify(authStore.get())).not.toMatch(/ananya|Mehta/i);
+  });
+});
+
+describe('order tracking and returns', () => {
+  const orders = [
+    order(),
+    order({ id: 'VRH-2050', customer: { ...order().customer, email: 'rhea@example.com' } }),
+  ];
+
+  it('finds an order only with its own email, however the number is typed', () => {
+    expect(findOrder(orders, ' #vrh-2049 ', 'ANANYA@example.com')?.id).toBe('VRH-2049');
+    expect(findOrder(orders, 'VRH-2050', 'ananya@example.com')).toBeNull(); // someone else's order
+    expect(findOrder(orders, 'VRH-2051', 'ananya@example.com')).toBeNull();
+  });
+
+  it('asks for every part of a return request in plain words', () => {
+    const result = returnRequestInputSchema.safeParse({
+      orderNumber: 'VRH-2049',
+      email: 'ananya@example.com',
+      item: '',
+      resolution: '',
+      reason: '',
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      'Tell us which set',
+      'Choose an exchange or a refund',
+      'Choose a reason',
+    ]);
   });
 });
