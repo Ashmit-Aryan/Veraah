@@ -2,7 +2,7 @@
  * Demo orders for the admin (milestone i). Dates are days before "now", so the dashboard always
  * has recent activity. Numbers stop below VRH-2049, where orders placed in this browser start.
  */
-import type { Order, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+import type { CustomOrderInput, Order, PaymentMethod, Review, ShippingMethod } from '@/lib/schemas';
 
 export interface DemoOrderSeed {
   id: string;
@@ -155,13 +155,88 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     paymentLabel: 'UPI (GPay)',
     shippingMethod: 'standard',
     customer: {
-      firstName: 'Priya',
-      lastName: 'Nair',
-      email: 'priya.nair@example.com',
-      phone: '9847077889',
+      firstName: 'Rhea',
+      lastName: 'Shah',
+      email: 'rhea.shah@example.com', // a repeat customer (also VRH-2047)
+      phone: '9820011223',
     },
-    address: { street: '19 Marine Drive', city: 'Kochi', state: 'Kerala', pin: '682031' },
+    address: { street: '12 Lavelle Road', city: 'Bengaluru', state: 'Karnataka', pin: '560001' },
     items: [{ productSlug: 'velvet-oxblood', qty: 1 }],
     tracking: { courier: 'BlueDart', awb: '7702 1150 9921' },
+  },
+];
+
+/** Demo custom order requests. The shop's form stores nothing, so the admin shows these. */
+export interface DemoCustomRequest extends Omit<CustomOrderInput, 'eventDate'> {
+  id: string;
+  daysAgo: number;
+  eventInDays?: number;
+}
+
+export const demoCustomRequests: DemoCustomRequest[] = [
+  {
+    id: 'CUS-8K2PQ',
+    daysAgo: 1,
+    eventInDays: 40,
+    name: 'Nisha Verma',
+    email: 'nisha.verma@example.com',
+    whatsapp: '9811234567',
+    budget: '₹3,500+ (Bridal)',
+    measurements: 'Thumb 16, index 12, middle 13, ring 12, little 9 (mm), both hands the same',
+    designNotes:
+      'Bridal set in deep red and gold to match my lehenga, with a small hand-painted paisley on the ring fingers. Almond, medium.',
+  },
+  {
+    id: 'CUS-3TZ7M',
+    daysAgo: 3,
+    name: 'Aisha Qureshi',
+    email: 'aisha.q@example.com',
+    budget: '₹2,500–₹3,500',
+    measurements: 'I usually wear size S in your sets',
+    designNotes: 'Soft pearl chrome with a thin champagne line at the tip, short squoval for work.',
+  },
+  {
+    id: 'CUS-9WD4L',
+    daysAgo: 8,
+    eventInDays: 12,
+    name: 'Divya Menon',
+    email: 'divya.menon@example.com',
+    whatsapp: '9847012345',
+    budget: '₹1,800–₹2,500',
+    measurements: 'Size M, but my thumbs are wider: about 17 mm',
+    designNotes:
+      "Lavender milky base with tiny white florals on two nails for my sister's sangeet.",
+  },
+];
+
+/** Reviews waiting for moderation (preview content, never shown in the shop). */
+export const demoPendingReviews: Review[] = [
+  {
+    id: 'rev-pending-kiara',
+    productSlug: 'champagne-silk',
+    author: 'Kiara D.',
+    city: 'Pune',
+    rating: 4,
+    title: 'Lovely shine',
+    body: 'The finish is beautiful. Two nails popped off on day four, so I used the glue instead of the tabs.',
+    shape: 'coffin',
+    length: 'medium',
+    sizeSet: 'S',
+    verified: true,
+    status: 'pending',
+    demo: true,
+    createdAt: '2026-12-16',
+  },
+  {
+    id: 'rev-pending-zoya',
+    productSlug: 'velvet-oxblood',
+    author: 'Zoya R.',
+    city: 'Hyderabad',
+    rating: 2,
+    body: 'Colour is gorgeous but the size M was too wide for me. Wish I had ordered the sizing kit first.',
+    verified: false,
+    status: 'pending',
+    demo: true,
+    createdAt: '2026-12-17',
   },
 ];

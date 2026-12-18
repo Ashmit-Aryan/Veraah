@@ -1,5 +1,7 @@
-/** Demo admin data (milestone i): the demo orders, priced from the catalogue at build time. */
-import { demoOrderSeeds } from '@/data/admin';
+/** Demo admin data (milestone i): demo orders (priced from the catalogue), requests, reviews, codes. */
+import { demoCustomRequests, demoOrderSeeds, demoPendingReviews } from '@/data/admin';
+import { discounts } from '@/data/discounts';
+import { reviews } from '@/data/reviews';
 import { timelineFor } from '@/lib/admin';
 import { getAddToBagData } from '@/lib/product-card';
 import { calculateTotals } from '@/lib/pricing';
@@ -67,3 +69,13 @@ export async function getAdminDemoOrders(): Promise<AdminDemoOrder[]> {
     }),
   );
 }
+
+export type { DemoCustomRequest } from '@/data/admin';
+
+export const getAdminCustomRequests = async () => demoCustomRequests;
+
+/** Every review, whatever its status, plus the demo ones waiting for moderation; newest first. */
+export const getAdminReviews = async () =>
+  [...demoPendingReviews, ...reviews].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+export const getAdminDiscounts = async () => discounts;

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDraft,
+  customersFrom,
+  discountFormSchema,
+  discountList,
+  filterReviews,
+  quoteSchema,
+  reviewView,
   adminProducts,
   adminStateSchema,
   datedDemoOrder,
@@ -14,7 +20,13 @@ import {
   topProducts,
   type AdminState,
 } from '../src/lib/admin';
-import { getAdminDemoOrders, getProducts, unitsSold } from '../src/lib/api';
+import {
+  getAdminDemoOrders,
+  getAdminDiscounts,
+  getAdminReviews,
+  getProducts,
+  unitsSold,
+} from '../src/lib/api';
 import type { Order } from '../src/lib/schemas';
 
 const now = new Date('2026-12-18T12:00:00+05:30');
@@ -164,5 +176,94 @@ describe('dashboard figures', () => {
     const top = topProducts(orders);
     expect(top.map((t) => t.name)).not.toContain('Lavender Mist'); // only in a cancelled order
     expect(top[0]!.units).toBeGreaterThanOrEqual(top.at(-1)!.units);
+  });
+});
+
+describe('customers', () => {
+  it('groups orders by email (any case), counts spend without cancelled or refunded, and lists set sizes only', async () => {
+    const orders = await demo();
+    const shouty = {
+      ...orders.find((o) => o.id === 'VRH-2045')!,
+      id: 'VRH-2050',
+      customer: {
+        ...orders.find((o) => o.id === 'VRH-2045')!.customer,
+        email: 'KAVYA.IYER@example.com',
+      },
+      status: 'cancelled' as const,
+    };
+    const customers = customersFrom([...orders, shouty]);
+    const rhea = customers.find((c) => c.email === 'rhea.shah@example.com')!;
+    expect(rhea.orders.map((o) => o.id)).toEqual(['VRH-2047', 'VRH-2040']); // newest first
+    const kavya = customers.find((c) => c.email === 'kavya.iyer@example.com')!;
+    expect(kavya.orders).toHaveLength(2);
+    expect(kavya.spend).toBe(orders.find((o) => o.id === 'VRH-2045')!.total); // the cancelled one adds nothing
+    expect(kavya.sizes).toEqual(['Coffin · Medium · Size XS']); // the adhesive tabs (a tool) add no size
+    expect(customers.map((c) => c.spend)).toEqual(
+      customers.map((c) => c.spend).sort((a, b) => b - a),
+    );
+  });
+});
+
+describe('discounts', () => {
+  const valid = {
+    code: 'diwali15',
+    type: 'percent',
+    value: 15,
+    minOrder: 0,
+    appliesTo: 'all',
+    status: 'active',
+  };
+  it('accepts a good code (upper-cased) and refuses bad ones with a reason', () => {
+    expect(discountFormSchema.parse(valid).code).toBe('DIWALI15');
+    const issue = (extra: object) =>
+      discountFormSchema.safeParse({ ...valid, ...extra }).error?.issues[0]?.message;
+    expect(issue({ code: 'no spaces' })).toMatch(/4 to 20 letters/);
+    expect(issue({ value: 95 })).toMatch(/90 or below/);
+    expect(issue({ type: 'fixed', value: 95 })).toBeUndefined();
+    expect(issue({ startsAt: '2026-12-20', endsAt: '2026-12-19' })).toMatch(/on or after/);
+  });
+  it('lists new codes first and applies pauses to shop codes', async () => {
+    const base = await getAdminDiscounts();
+    const list = discountList(base, {
+      ...emptyAdminState,
+      newDiscounts: [discountFormSchema.parse(valid)],
+      discountStatus: { VERAAH10: 'paused' },
+    });
+    expect(list[0]!.code).toBe('DIWALI15');
+    expect(list.find((d) => d.code === 'VERAAH10')!.status).toBe('paused');
+    expect(base.find((d) => d.code === 'VERAAH10')!.status).toBe('active'); // the shop's list is untouched
+  });
+});
+
+describe('custom requests and reviews', () => {
+  it('checks a quote', () => {
+    expect(
+      quoteSchema.safeParse({ quote: 2800, message: 'Happy to make this for you.' }).success,
+    ).toBe(true);
+    expect(
+      quoteSchema.safeParse({ quote: 200, message: 'Happy to make this for you.' }).error?.issues[0]
+        ?.message,
+    ).toMatch(/₹500/);
+  });
+  it('moderates reviews and filters by status, rating and product together', async () => {
+    const state: AdminState = {
+      ...emptyAdminState,
+      reviews: { 'rev-pending-zoya': { status: 'hidden', reply: 'Sorry about the fit.' } },
+    };
+    const list = (await getAdminReviews()).map((r) => reviewView(r, state));
+    expect(list.filter((r) => r.status === 'pending').map((r) => r.id)).toEqual([
+      'rev-pending-kiara',
+    ]);
+    expect(list.find((r) => r.id === 'rev-pending-zoya')).toMatchObject({
+      status: 'hidden',
+      reply: 'Sorry about the fit.',
+    });
+    const hits = filterReviews(list, { status: 'published', rating: 5, product: 'velvet-oxblood' });
+    expect(hits.length).toBeGreaterThan(0);
+    expect(
+      hits.every(
+        (r) => r.status === 'published' && r.rating === 5 && r.productSlug === 'velvet-oxblood',
+      ),
+    ).toBe(true);
   });
 });
