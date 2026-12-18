@@ -9,7 +9,7 @@ Veraah is a premium, reusable press-on nail brand. This repository holds the sta
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
-## Current state — milestone (g), parts 1 and 2: SEO, security, accessibility and motion
+## Current state — milestone (g): SEO, security, accessibility, motion and performance
 
 Milestone (a) foundations are complete and committed (`1cf8ada`): Astro 7 + React + Tailwind v4, full token layer in `src/styles/global.css`, local Fontsource imports, strict TS/ESLint/Prettier/`astro check`/Vitest, Zod schemas, storage helpers and local placeholder brand assets.
 
@@ -26,6 +26,20 @@ Milestone (b) is implemented on top:
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
+
+Milestone (g) part 3 is a performance pass. Lighthouse (mobile, Lighthouse 13, built site), before → after:
+
+| Page     | Performance     | Largest paint       | Layout shift  |
+| -------- | --------------- | ------------------- | ------------- |
+| Home     | 100 → 100       | 1.8 s → 1.9 s       | 0 → 0         |
+| Shop     | 99 → 100        | 2.0 s → 1.1 s       | 0 → 0         |
+| Product  | 100 or 91 → 100 | up to 1.5 s → 1.0 s | 0 or 0.20 → 0 |
+| Checkout | 97 → 96         | 2.6 s → 2.7 s       | 0 → 0         |
+
+- **Fonts:** on a phone the product-page breadcrumbs wrapped to two lines in the fallback font, so the page jumped 44 px when the web font arrived (CLS 0.20 on some loads). Fonts now use Astro's Fonts API with size-matched fallbacks; `e2e/performance.spec.ts` blocks the fonts and checks nothing on the first screen moves.
+- **Images:** the first row of the shop and search grids loads first (`fetchpriority="high"`, not lazy); the rest stay lazy. Home and product pages already did this.
+- **Checked and left alone:** putting the CSS inside each page made pages 48 KB heavier with no reliable gain; the React runtime (about 40 KB Lighthouse calls "unused") is needed by every interactive part; Checkout's largest paint is text that appears once its form loads, and it is a private page.
+- With `PUBLIC_ALLOW_INDEXING=true` (launch), SEO is 100 on Home, Shop and product pages. Checkout scores 66 by design: it is `noindex`. Accessibility is 100 after part 2.
 
 Milestone (g) part 2 is an accessibility and motion pass, checked by browser tests on every built page at phone and desktop sizes:
 
@@ -80,7 +94,7 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): performance (g part 3, a separate pull request), Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
+Not started yet (per plan): Phase 2 storefront (h). Admin screens (i) are deferred; only the admin shell and placeholder route stubs exist.
 
 ## Requirements
 
@@ -135,7 +149,7 @@ Open `http://localhost:4321/styleguide/` for the design-system specimen page.
 - **`eslint-plugin-jsx-a11y-x@0.2.1`** is used in place of `eslint-plugin-jsx-a11y`, whose latest release (6.10.2) only supports ESLint ≤ 9; `jsx-a11y-x` supports ESLint 9 and 10.
 - **One Zod install:** `zod@4.6.7` is a single direct dependency and is deduped across Astro and the sitemap integration. `astro/zod` re-exports the same Zod 4 API from Astro's deduped copy; application code should import from `zod` directly.
 - **Tailwind v4 source scoping:** `global.css` uses `@import 'tailwindcss' source(none)` with explicit `@source` entries for `src/pages`, `src/layouts`, `src/components`, `src/lib` and `src/stores`, so `./veraah` is never scanned.
-- **Fontsource entry points:** `@fontsource/cormorant-garamond/latin-500.css`, `latin-500-italic.css`, `latin-600.css`, `@fontsource/jost/latin-400.css`, `latin-500.css`.
+- **Fonts:** the Fontsource packages only supply the `.woff2` files. Astro's Fonts API (`fonts` in `astro.config.mjs`, `<Font>` in `BaseLayout`) serves them, preloads Jost 400 and Cormorant 500, and generates fallback fonts sized to match, so text doesn't move when the real font arrives.
 - **Icons:** Lucide (`lucide-react@1.93.0`, the current release at setup; newer than the plan's 1.92.0) is imported only through `src/lib/icons.ts`. No Instagram glyph is exported by Lucide — brand glyphs are custom SVG in components.
 - **Colour literals:** raw colours exist only in `src/styles/global.css` (and static assets such as `public/illustrations/*.svg`, `public/favicon.svg`, `public/site.webmanifest`). The styleguide shows token names and utilities, never raw hex values.
 

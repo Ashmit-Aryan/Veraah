@@ -1,18 +1,14 @@
 ---
 /**
  * Veraah BaseLayout — the document shell every page renders through.
- * Owns local Fontsource imports (Cormorant Garamond + Jost), global tokens,
+ * Owns the self-hosted fonts (Cormorant Garamond + Jost via <Font>), global tokens,
  * default SEO metadata, the skip link, the shared scroll-reveal script and the
  * global ToastHost (client:load).
  *
  * Fontsource files are bundled locally; no Google Fonts or Material Symbols
  * requests are made at runtime.
  */
-import '@fontsource/cormorant-garamond/latin-500.css';
-import '@fontsource/cormorant-garamond/latin-500-italic.css';
-import '@fontsource/cormorant-garamond/latin-600.css';
-import '@fontsource/jost/latin-400.css';
-import '@fontsource/jost/latin-500.css';
+import { Font } from 'astro:assets';
 import '../styles/global.css';
 import { allowIndexing, isPrivatePath } from '@/lib/config';
 import ToastHost from '@/components/islands/ToastHost';
@@ -63,6 +59,9 @@ const robots = !allowIndexing
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
+    <!-- Body text and headings, preloaded; italic and semibold load when first used -->
+    <Font cssVariable="--font-jost" preload={[{ weight: '400' }]} />
+    <Font cssVariable="--font-cormorant" preload={[{ weight: '500', style: 'normal' }]} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
