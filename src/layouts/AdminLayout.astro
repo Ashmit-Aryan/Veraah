@@ -2,26 +2,31 @@
 /**
  * AdminLayout — Oxblood sidebar on desktop (≥1024px), Oxblood top bar +
  * bottom navigation on mobile, Parchment content canvas. Always noindex and
- * nofollow. Admin screens themselves are deferred; Phase 1 stubs use this shell
- * so navigation and the responsive sidebar/bottom nav are reviewable now.
+ * nofollow. Each screen is a React island behind the demo passphrase gate.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import {
   ArrowUpRight,
+  BadgePercent,
   Boxes,
   ClipboardList,
   ExternalLink,
+  FileText,
   LayoutDashboard,
   Package,
+  Settings,
+  Sparkles,
+  Star,
+  Users,
 } from '@/lib/icons';
 
 interface Props {
   title: string;
   description?: string;
-  active: 'dashboard' | 'products' | 'inventory' | 'orders' | 'later';
+  active: string;
 }
 
-const { title, description = 'Veraah admin (placeholder shell).', active } = Astro.props;
+const { title, description = 'Veraah demo admin.', active } = Astro.props;
 
 const primaryNav = [
   { id: 'dashboard', label: 'Dashboard', href: '/admin/', Icon: LayoutDashboard },
@@ -30,13 +35,27 @@ const primaryNav = [
   { id: 'inventory', label: 'Inventory', href: '/admin/inventory/', Icon: Boxes },
 ] as const;
 
-const deferredNav = [
-  { label: 'Customers' },
-  { label: 'Discounts' },
-  { label: 'Custom orders' },
-  { label: 'Reviews' },
-  { label: 'Content' },
-  { label: 'Settings' },
+/** Sidebar groups (PLAN C-57). `href: null` marks a screen from a later part of milestone (i). */
+const groups = [
+  { label: 'Overview', items: [primaryNav[0]] },
+  { label: 'Catalogue', items: [primaryNav[2], primaryNav[3]] },
+  {
+    label: 'Sales',
+    items: [
+      primaryNav[1],
+      { id: 'discounts', label: 'Discounts', href: null, Icon: BadgePercent },
+      { id: 'custom-orders', label: 'Custom orders', href: null, Icon: Sparkles },
+    ],
+  },
+  { label: 'Customers', items: [{ id: 'customers', label: 'Customers', href: null, Icon: Users }] },
+  {
+    label: 'Content',
+    items: [
+      { id: 'reviews', label: 'Reviews', href: null, Icon: Star },
+      { id: 'content', label: 'Content', href: null, Icon: FileText },
+    ],
+  },
+  { label: 'Store', items: [{ id: 'settings', label: 'Settings', href: null, Icon: Settings }] },
 ];
 ---
 
@@ -59,48 +78,43 @@ const deferredNav = [
       </div>
 
       <nav aria-label="Admin" class="flex-1 overflow-y-auto px-sm py-lg">
-        <p class="px-md pb-xs font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold/80">
-          Overview
-        </p>
-        <ul class="flex flex-col gap-xs">
-          {primaryNav.map((item) => {
-            const isActive = active === item.id;
-            return (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={isActive ? 'page' : undefined}
-                  class:list={[
-                    'flex min-h-[44px] items-center gap-sm rounded-xs px-md font-body text-small font-medium transition-colors duration-200 ease-brand',
-                    isActive
-                      ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
-                      : 'border-l-2 border-transparent text-blush-mauve hover:bg-parchment/5 hover:text-parchment',
-                  ]}
-                >
-                  <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                  {item.label}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-
-        <p class="mt-lg px-md pb-xs font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold/80">
-          Later milestones
-        </p>
-        <ul class="flex flex-col gap-xs" aria-label="Admin sections deferred to later milestones">
-          {deferredNav.map((item) => (
-            <li>
-              <span
-                class="flex min-h-[44px] cursor-not-allowed items-center justify-between gap-sm rounded-xs border-l-2 border-transparent px-md font-body text-small text-blush-mauve/60"
-                aria-disabled="true"
-              >
-                {item.label}
-                <span class="badge badge-soft text-xs">Soon</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {groups.map((group) => (
+          <>
+            <p class="mt-md px-md pb-xs font-body text-eyebrow uppercase tracking-eyebrow text-champagne-gold/80 first:mt-0">
+              {group.label}
+            </p>
+            <ul class="flex flex-col gap-xs">
+              {group.items.map((item) => (
+                <li>
+                  {item.href ? (
+                    <a
+                      href={item.href}
+                      aria-current={active === item.id ? 'page' : undefined}
+                      class:list={[
+                        'flex min-h-[44px] items-center gap-sm rounded-xs px-md font-body text-small font-medium transition-colors duration-200 ease-brand',
+                        active === item.id
+                          ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
+                          : 'border-l-2 border-transparent text-blush-mauve hover:bg-parchment/5 hover:text-parchment',
+                      ]}
+                    >
+                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                      {item.label}
+                    </a>
+                  ) : (
+                    <span
+                      class="flex min-h-[44px] items-center gap-sm rounded-xs border-l-2 border-transparent px-md font-body text-small text-blush-mauve/70"
+                      aria-disabled="true"
+                    >
+                      <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+                      {item.label}
+                      <span class="badge badge-soft ml-auto text-xs">Soon</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
       </nav>
 
       <div class="border-t border-champagne-gold/40 px-lg py-md">
@@ -144,6 +158,11 @@ const deferredNav = [
         tabindex="-1"
         class="flex-1 px-base py-lg pb-24 focus:outline-none lg:px-2xl lg:py-xl lg:pb-xl"
       >
+        <p class="mb-lg rounded-sm border border-champagne-gold/60 bg-ivory px-md py-sm font-body text-small text-charcoal-muted">
+          <strong class="font-medium text-burgundy">Demo admin.</strong> Changes are saved in this
+          browser only. Shoppers never see them, and orders placed on other devices never arrive
+          here.
+        </p>
         <slot />
       </main>
     </div>

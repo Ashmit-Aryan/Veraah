@@ -1,62 +1,19 @@
 ---
-/**
- * Admin dashboard placeholder — rendered inside AdminLayout so the Oxblood
- * desktop sidebar and mobile top bar + bottom navigation are reviewable in
- * milestone (b). Admin screens are deferred in this build.
- */
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import Button from '@/components/ui/Button.astro';
+import AdminDashboard from '@/components/admin/AdminDashboard';
+import { getAdminDemoOrders, getProducts } from '@/lib/api';
 
-const cards = [
-  {
-    label: 'Orders',
-    value: 'VRH-2048',
-    note: 'Latest mock order once the admin screens ship.',
-  },
-  { label: 'Products', value: '10', note: 'Catalogue scale from PLAN.md.' },
-  { label: 'Inventory', value: '—', note: 'Stock overview arrives with the admin milestone.' },
-  { label: 'Storefront', value: 'Live shell', note: 'Announcement, nav, footer and drawers.' },
-];
+const catalogue = await getProducts();
+const demoOrders = await getAdminDemoOrders();
 ---
 
-<AdminLayout title="Admin · Dashboard placeholder" active="dashboard">
-  <header class="max-w-[44rem]">
+<AdminLayout title="Admin · Dashboard" active="dashboard">
+  <header class="mb-lg max-w-[44rem]">
     <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Overview</p>
     <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Dashboard</h1>
     <p class="mt-sm font-body text-body text-charcoal-muted">
-      Milestone (b) placeholder. The Oxblood sidebar, mobile top bar and bottom navigation are the
-      real AdminLayout shell; the dashboard metrics and charts arrive with the admin milestone.
+      How the shop is doing: takings, stock running low and the latest orders.
     </p>
   </header>
-
-  <div class="mt-xl grid gap-md sm:grid-cols-2 xl:grid-cols-4">
-    {cards.map((card) => (
-      <div class="rounded-md border border-blush-mauve bg-ivory p-base">
-        <p class="font-body text-eyebrow uppercase tracking-eyebrow text-charcoal-muted">
-          {card.label}
-        </p>
-        <p class="mt-sm font-display text-h3 text-burgundy">{card.value}</p>
-        <p class="mt-xs font-body text-small text-charcoal-muted">{card.note}</p>
-      </div>
-    ))}
-  </div>
-
-  <div class="mt-xl rounded-md border border-blush-mauve bg-ivory p-lg">
-    <span class="badge badge-soft">Admin deferred</span>
-    <h2 class="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-      Admin screens are not enabled in this build.
-    </h2>
-    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-      Only the admin shell and route stubs exist in milestone (b). The mock passphrase gate,
-      metrics, low-stock lists and orders workflow arrive later.
-    </p>
-    <div class="mt-lg flex flex-wrap gap-sm">
-      <Button href="/" variant="secondary">
-        View storefront
-      </Button>
-      <Button href="/admin/orders/" variant="primary">
-        Orders stub
-      </Button>
-    </div>
-  </div>
+  <AdminDashboard client:load demoOrders={demoOrders} catalogue={catalogue} />
 </AdminLayout>

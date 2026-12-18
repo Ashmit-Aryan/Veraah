@@ -1,28 +1,18 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
-import Button from '@/components/ui/Button.astro';
+import AdminOrders from '@/components/admin/AdminOrders';
+import { getAdminDemoOrders } from '@/lib/api';
+
+const demoOrders = await getAdminDemoOrders();
 ---
 
-<AdminLayout title="Admin · Orders placeholder" active="orders">
-  <header class="max-w-[44rem]">
+<AdminLayout title="Admin · Orders" active="orders">
+  <header class="mb-lg max-w-[44rem]">
     <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Sales</p>
     <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Orders</h1>
     <p class="mt-sm font-body text-body text-charcoal-muted">
-      Milestone (b) route stub. The order status workflow arrives with the admin milestone.
+      Find orders, update their status and tracking, refund and keep notes.
     </p>
   </header>
-  <div class="mt-xl rounded-md border border-blush-mauve bg-ivory p-lg">
-    <span class="badge badge-soft">Admin deferred</span>
-    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-      Order list, status tabs, tracking and refunds are not part of this milestone.
-    </p>
-    <div class="mt-lg flex flex-wrap gap-sm">
-      <Button href="/admin/" variant="secondary">
-        Back to dashboard shell
-      </Button>
-      <Button href="/" variant="primary">
-        View storefront
-      </Button>
-    </div>
-  </div>
+  <AdminOrders client:load demoOrders={demoOrders} />
 </AdminLayout>

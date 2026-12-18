@@ -2,7 +2,7 @@
 
 Veraah is a premium, reusable press-on nail brand. This repository holds the static storefront built with **Astro 7 + React islands + Tailwind CSS v4**, with typed mock data only. There is no backend, payment gateway, email service or real auth in this phase.
 
-> **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h; milestone i admin is deferred).  
+> **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h, then the demo admin i).  
 > **Read-only reference:** `./veraah` contains the original 41 Stitch HTML exports and 5 brand PNGs. It is never modified, formatted, linted or scanned by Tailwind. No Stitch HTML is copied as-is.
 
 ## Continuous integration
@@ -23,7 +23,7 @@ Milestone (b) is implemented on top:
 - **UI primitives (`src/components/ui/`, Astro, zero JS):** `Button`, `IconButton`, `Badge`, `Tag`, `Price`, `RatingStars`, `Eyebrow`, `SectionHeading`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Chip`, `Container`, `Hairline`, `Divider`, `Logo`, `WaxSeal`, `Skeleton`, `EmptyState`, `Breadcrumbs`, `Pagination`, `StepNumber`, `TrustLine`, `AccordionItem`, `Prose`, `InstagramIcon` (custom brand glyph) and `PaymentMarks`.
 - **Stores (`src/stores/`):** `persist.ts` (`persistedAtom` + `hydrateStores`; late-loaded store modules hydrate themselves instead of overwriting persisted data), `cart.ts` (line items, count, subtotal, add/setQty/remove/clear), `wishlist.ts` (persisted slugs, toggle, count), `ui.ts` (drawers, mobile menu, toast).
 - **Mock API boundary (`src/lib/api/`):** `subscribeNewsletter` and `sampleProducts` (from `src/data/sample-products.ts` + `src/lib/product-card.ts`) for the milestone (b) card specimens; `src/lib/config.ts` is the typed gateway for `store-config`, navigation, footer columns, private paths and the indexing flag.
-- **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout).
+- **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout; working demo screens since milestone i).
 - **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
 
@@ -130,7 +130,14 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Not started yet (per plan): admin (milestone i). Saved sizes and addresses wait for a backend.
+Milestone (i), part 1: a **demo admin** at `/admin/`.
+
+- Dashboard: takings, orders and average order for the last 7 or 30 days, a daily chart, low stock, recent orders and best sellers.
+- Products: search, "New set" drafts, and an editor for name, description, price, collection, publishing, search-engine fields and per-variant prices.
+- Inventory: every variant with − / + stock, a low-stock filter and a change log.
+- Orders: status tabs with counts, search, a date filter, status, tracking (with a demo label), refund after a confirmation, and internal notes.
+- Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, unless the admin set a count.
+- Next: customers, discounts, custom orders, reviews (part 2), content and settings (part 3). Saved sizes and addresses wait for a backend.
 
 ## Requirements
 

@@ -60,6 +60,10 @@ export const storeConfig = {
     taxLabel: 'Inclusive of all taxes',
   },
 
+  admin: {
+    lowStockThreshold: 5, // variants at or below this count show as low stock
+  },
+
   order: {
     numberPrefix: 'VRH', // VRH-2048
     returnPrefix: 'RET', // RET-412

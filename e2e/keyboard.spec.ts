@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { open } from './helpers';
+import { open, smallTargets } from './helpers';
 
 /** Every built shopper page (run `npm run build` first); account pages redirect when signed out. */
 const PAGES = readdirSync('dist', { recursive: true, encoding: 'utf8' })
@@ -19,6 +19,8 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
   page,
 }) => {
   test.setTimeout(180_000);
+  // Admin screens sit behind the demo passphrase; check the screens, not only the gate.
+  await page.addInitScript(() => sessionStorage.setItem('veraah:admin-gate', 'open'));
   const problems: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);
@@ -28,27 +30,9 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
 
   for (const url of PAGES) {
     await open(page, url);
+    if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
     if (mobile) {
-      const small = await page.evaluate(() =>
-        [
-          ...document.querySelectorAll<HTMLElement>(
-            'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])',
-          ),
-        ]
-          .filter((el) => {
-            const r = el.getBoundingClientRect();
-            if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
-            if (el.classList.contains('sr-only')) return false; // the skip link grows when focused
-            // Links inside running text are exempt (WCAG 2.5.8 "inline").
-            if (el.tagName === 'A' && el.closest('p, dd') && !el.className.includes('btn'))
-              return false;
-            return r.width < 44 || r.height < 44;
-          })
-          .map(
-            (el) =>
-              `${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim()}"`,
-          ),
-      );
+      const small = await smallTargets(page);
       for (const s of small) problems.push(`${url} small target ${s}`);
     } else {
       await page.mouse.click(1, 1);

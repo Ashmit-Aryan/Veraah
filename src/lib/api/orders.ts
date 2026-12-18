@@ -96,8 +96,19 @@ async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
 }
 
 /** The catalogue variants one unit of a line takes from stock (a bundle takes each of its parts). */
-const unitsOf = (item: CartItem): string[] =>
+export const unitsOf = (item: CartItem): string[] =>
   item.kind === 'bundle' ? (item.bundleItems ?? []) : item.variantId ? [item.variantId] : [];
+
+/** Units of each variant taken by orders (bundle parts included). The admin shows stock with these taken off too. */
+export function unitsSold(orders: Order[]): Map<string, number> {
+  const sold = new Map<string, number>();
+  for (const order of orders) {
+    for (const item of order.items) {
+      for (const id of unitsOf(item)) sold.set(id, (sold.get(id) ?? 0) + item.qty);
+    }
+  }
+  return sold;
+}
 
 /** Catalogue stock for every variant the lines take, bundle parts included. */
 async function stockFor(items: CartItem[]): Promise<Map<string, number>> {
@@ -112,12 +123,7 @@ async function stockFor(items: CartItem[]): Promise<Map<string, number>> {
  * `await` between them), so two orders placed at the same moment cannot both take the last unit.
  */
 function reserveStock(items: CartItem[], savedOrders: Order[], stock: Map<string, number>): void {
-  const sold = new Map<string, number>();
-  for (const order of savedOrders) {
-    for (const item of order.items) {
-      for (const id of unitsOf(item)) sold.set(id, (sold.get(id) ?? 0) + item.qty);
-    }
-  }
+  const sold = unitsSold(savedOrders);
   const wanted = new Map<string, number>(); // a variant may be on two lines, or in a bundle too
   for (const item of items) {
     for (const id of unitsOf(item)) {
