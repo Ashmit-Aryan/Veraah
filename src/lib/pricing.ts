@@ -52,9 +52,6 @@ export function evaluateDiscount(
   ) {
     return { ok: false, error: `${code} isn’t active right now.` };
   }
-  if (discount.used >= discount.usageLimit) {
-    return { ok: false, error: `${code} has reached its usage limit.` };
-  }
 
   const subtotal = sum(items);
   if (subtotal < discount.minOrder) {

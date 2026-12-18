@@ -60,16 +60,15 @@ export default function SearchExperience({ products, collections }: Props) {
     [products, collections, term, sort],
   );
 
-  useEffect(() => {
-    if (term && results.length > 0) rememberSearch(term);
-  }, [term, results.length]);
-
   const run = (value: string) => {
     setDraft(null);
     const next = new URLSearchParams(window.location.search);
     if (value) next.set('q', value);
     else next.delete('q');
     setQuery(next);
+    // Only searches the shopper chose (Enter or a chip) are remembered, not words typed on the way.
+    if (value && searchProducts(products, collections, value, sort).length > 0)
+      rememberSearch(value);
   };
 
   const changeSort = (value: SearchSort) => {

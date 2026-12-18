@@ -1,22 +1,19 @@
 ---
+import AccountOverview from '@/components/islands/AccountOverview';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
 ---
 
 <StorefrontLayout
   title="Your account"
-  description="Manage your Veraah orders, saved sizes and addresses. The account dashboard arrives in milestone (f)."
+  description="Your Veraah account: orders and quick links."
   noindex
   nofollow
 >
-  <PageStub
-    eyebrow="Account"
-    title="Welcome to your account."
-    lead="Order history, saved sizes and addresses arrive in milestone (f)."
-    milestone="f"
-    primaryHref="/account/login/"
-    primaryLabel="Sign in"
-    secondaryHref="/account/orders/"
-    secondaryLabel="Order history"
-  />
+  <div class="container-page pt-lg">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Account' }]} />
+  </div>
+  <section class="container-page py-xl lg:py-2xl">
+    <AccountOverview client:load />
+  </section>
 </StorefrontLayout>
