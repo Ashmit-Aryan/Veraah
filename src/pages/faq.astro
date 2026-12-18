@@ -5,12 +5,14 @@ import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import { FAQ_ENTRIES } from '@/lib/faq';
+import { faqJsonLd, jsonLdHtml } from '@/lib/seo';
 ---
 
 <StorefrontLayout
   title="FAQ"
   description="Answers about sizing, application, shipping, returns and care for Veraah press-on nails."
 >
+  <script slot="head" type="application/ld+json" set:html={jsonLdHtml(faqJsonLd(FAQ_ENTRIES))} />
   <div class="container-page pt-lg">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'FAQ' }]} />
   </div>

@@ -1,7 +1,21 @@
-# Keeps the pinned GitHub Actions (commit hashes in ci.yml) current.
+# Keeps the pinned GitHub Actions (commit hashes) and npm packages current.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Wait a week before proposing a new release; hijacked packages are usually pulled by then.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week before proposing a new release; hijacked packages are usually pulled by then.
+    cooldown:
+      default-days: 7
+    # One pull request per week for minor and patch updates; majors arrive one at a time.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

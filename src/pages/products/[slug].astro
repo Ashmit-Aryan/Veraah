@@ -17,6 +17,7 @@ import {
   getRelatedProducts,
 } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
+import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
 
 export const getStaticPaths = (async () =>
   (await getProducts()).map((product) => ({
@@ -32,32 +33,7 @@ const [related, completeTheLook, collection] = await Promise.all([
 ]);
 
 const image = product.images[0];
-const inStock = product.variants.some((variant) => variant.stock > 0);
 const site = Astro.site ?? new URL(storeConfig.site.url);
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: product.name,
-  description: product.description,
-  image: new URL(image.src, site).href,
-  sku: product.variants[0].sku,
-  brand: { '@type': 'Brand', name: 'Veraah' },
-  offers: {
-    '@type': 'Offer',
-    url: new URL(`/products/${product.slug}/`, site).href,
-    priceCurrency: product.currency,
-    price: product.price,
-    availability: `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`,
-  },
-  ...(product.reviewCount > 0 && {
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: product.rating,
-      reviewCount: product.reviewCount,
-    },
-  }),
-};
-
 const crumbs = [
   { label: 'Home', href: '/' },
   { label: 'Shop', href: product.category === 'tools' ? '/shop/?category=tools' : '/shop/' },
@@ -72,11 +48,15 @@ const accordions = [
 ];
 ---
 
-<StorefrontLayout title={product.name} description={product.shortDescription} ogType="product">
+<StorefrontLayout
+  title={product.name}
+  description={productMetaDescription(product)}
+  ogType="product"
+>
   <script
     slot="head"
     type="application/ld+json"
-    set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')}
+    set:html={jsonLdHtml(productJsonLd(product, site))}
   />
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={crumbs} />

@@ -74,6 +74,8 @@ test.describe('account', () => {
     await expect(page).toHaveURL(/\/account\/$/);
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/$/);
+    // Nothing about the shopper stays on a shared device (no orders were placed in this test).
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('ananya');
     await open(page, '/account/');
     await expect(page).toHaveURL(/\/account\/login\//);
   });

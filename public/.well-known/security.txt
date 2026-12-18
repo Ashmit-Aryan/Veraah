@@ -1,0 +1,5 @@
+# How to report a security problem with veraah.in (RFC 9116). Renew "Expires" every year.
+Contact: mailto:care@veraah.in
+Expires: 2027-12-31T23:59:59+05:30
+Preferred-Languages: en, hi
+Policy: https://github.com/Ashmit-Aryan/Veraah/security/policy
