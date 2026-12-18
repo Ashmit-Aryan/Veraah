@@ -1,20 +1,71 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import AddBundleButton from '@/components/islands/AddBundleButton';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import Price from '@/components/ui/Price.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { bundleLine, getBundles } from '@/lib/api';
+import { formatINR } from '@/lib/format';
+
+const bundles = await getBundles();
 ---
 
 <StorefrontLayout
   title="Bundles and gift sets"
-  description="Curated Veraah bundles for brides, evenings and everyday gifting. Bundles arrive in Phase 2 (milestone h)."
+  description="Curated Veraah bundles of hand-painted press-on nail sets for brides, evenings and everyday gifting, priced lower than buying each set alone."
 >
-  <PageStub
-    eyebrow="Bundles"
-    title="Sets worth gifting."
-    lead="Curated bundles and gift set detail pages arrive in Phase 2 (milestone h)."
-    milestone="h"
-    primaryHref="/shop/"
-    primaryLabel="Shop all sets"
-    secondaryHref="/gift-cards/"
-    secondaryLabel="Gift cards"
-  />
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Bundles' }]} />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Gift sets"
+      title="Bundles, chosen to go together"
+      headingLevel="h1"
+    />
+    <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
+      Each set comes as a 24-nail full set with every size, so it fits whoever opens it.
+    </p>
+
+    <ul class="grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+      {bundles.map((bundle, index) => (
+        <li>
+          <article class="flex h-full flex-col">
+            <a
+              href={`/bundles/${bundle.slug}/`}
+              class="relative block overflow-hidden rounded-xs border border-blush-mauve"
+            >
+              <img
+                src={bundle.image.src}
+                alt={bundle.image.alt}
+                width="800"
+                height="1000"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                class="aspect-[4/5] h-auto w-full object-cover"
+              />
+              <span class="badge badge-sale absolute top-sm left-sm">
+                Save {formatINR(bundle.savings)}
+              </span>
+            </a>
+            <h2 class="mt-md font-display text-h3 text-burgundy">
+              <a
+                href={`/bundles/${bundle.slug}/`}
+                class="inline-flex min-h-[44px] items-center hover:underline"
+              >
+                {bundle.name}
+              </a>
+            </h2>
+            <ul class="mt-xs space-y-2xs font-body text-small text-charcoal-muted">
+              {bundle.contents.map((line) => (
+                <li>{line}</li>
+              ))}
+            </ul>
+            <Price class="mt-md" price={bundle.price} compareAtPrice={bundle.compareAtPrice} />
+            <div class="mt-auto pt-md">
+              <AddBundleButton client:idle line={bundleLine(bundle)} />
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
+  </section>
 </StorefrontLayout>

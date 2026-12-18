@@ -8,6 +8,7 @@ import {
   getOrder,
   getOrders,
 } from '../src/lib/api/orders';
+import { bundleLine, bundleVariants, getBundle, getBundles } from '../src/lib/api/catalog';
 import { isRecentOrder } from '../src/stores/orders';
 import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
 import {
@@ -199,7 +200,7 @@ describe('createOrder', () => {
     await expect(createOrder(twoLines, fast)).rejects.toThrow(/Only 12 left/);
   });
 
-  it('refuses sold-out, unknown and not-yet-orderable items', async () => {
+  it('refuses sold-out and unknown items', async () => {
     const soldOut = { ...item, variantId: 'set-velvet-oxblood:coffin:long:XS' };
     await expect(createOrder(input({ items: [soldOut] }), fast)).rejects.toThrow(/sold out/);
     const gone = { ...item, variantId: 'set-velvet-oxblood:nope' };
@@ -208,7 +209,7 @@ describe('createOrder', () => {
     );
     const bundle = { ...item, kind: 'bundle' as const, key: 'bundle:x' };
     await expect(createOrder(input({ items: [bundle] }), fast)).rejects.toThrow(
-      /can’t be ordered yet/,
+      /no longer available/,
     );
   });
 
@@ -234,6 +235,50 @@ describe('createOrder', () => {
     const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);
     expect(error).toBeInstanceOf(PriceChangedError);
     expect(error.items[0].unitPrice).toBe(1000);
+  });
+});
+
+describe('bundles', () => {
+  beforeEach(() => removeKey(STORAGE_KEYS.mockDb));
+
+  const bridal = async () => bundleLine((await getBundle('bridal-trio'))!);
+  // The Velvet Oxblood set inside The Bridal Trio: 12 in stock.
+  const bridalOxblood: CartItem = {
+    ...item,
+    key: 'velvet-oxblood:set-velvet-oxblood:almond:medium:24-Nail Full Set',
+    variantId: 'set-velvet-oxblood:almond:medium:24-Nail Full Set',
+  };
+
+  it('are priced from the catalogue, not the bag', async () => {
+    const order = await createOrder(input({ items: [await bridal()] }), fast);
+    expect(order.subtotal).toBe(3299);
+    const cheap = { ...(await bridal()), unitPrice: 1 };
+    const error = await createOrder(input({ items: [cheap] }), fast).catch((e) => e);
+    expect(error).toBeInstanceOf(PriceChangedError);
+    expect(error.items[0].unitPrice).toBe(3299);
+  });
+
+  it('take their sets from the same stock as single sets, both ways', async () => {
+    await createOrder(input({ items: [{ ...(await bridal()), qty: 10 }] }), fast);
+    await expect(
+      createOrder(input({ items: [{ ...bridalOxblood, qty: 3 }] }), fast),
+    ).rejects.toThrow(/Only 2 left/);
+
+    await createOrder(input({ items: [{ ...bridalOxblood, qty: 2 }] }), fast);
+    await expect(createOrder(input({ items: [await bridal()] }), fast)).rejects.toThrow(
+      /The Bridal Trio is sold out/,
+    );
+  });
+
+  it('every bundle points at real variants and saves money against its parts', async () => {
+    for (const bundle of await getBundles()) {
+      const parts = bundleVariants(bundle);
+      const worth = parts.reduce((sum, p) => sum + p.product.price * p.qty, 0);
+      expect(bundle.compareAtPrice).toBe(worth);
+      expect(bundle.savings).toBe(worth - bundle.price);
+      expect(bundle.savings).toBeGreaterThan(0);
+      expect(bundleLine(bundle).bundleItems).toHaveLength(parts.length);
+    }
   });
 });
 

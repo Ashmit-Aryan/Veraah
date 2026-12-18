@@ -16,7 +16,7 @@ import {
   type Order,
 } from '@/lib/schemas';
 import { STORAGE_KEYS, readJson, readRaw, writeJson } from '@/lib/storage';
-import { getProduct } from './catalog';
+import { bundleLine, getBundle, getProduct, getVariant } from './catalog';
 
 const mockDbSchema = z.object({ orders: z.array(orderSchema) });
 const emptyDb: z.infer<typeof mockDbSchema> = { orders: [] };
@@ -67,10 +67,16 @@ async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
     items.map(async (item) => {
       const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
       if (item.kind === 'gift-card') {
+        // shortcut: a delivery date that passed while the card sat in the bag is accepted, and a
+        // gift-card-only order still asks for a postal address; fix both when cards are really emailed.
         if (!item.giftCard) throw new OrderItemError(`${item.name} is missing its details.`);
         return { ...item, unitPrice: item.giftCard.amount };
       }
-      if (item.kind === 'bundle') throw new OrderItemError(`${item.name} can’t be ordered yet.`);
+      if (item.kind === 'bundle') {
+        const bundle = await getBundle(item.key.replace(/^bundle:/, ''));
+        if (!bundle) throw new OrderItemError(`${item.name} is no longer available.`);
+        return bundleLine(bundle, item.qty);
+      }
 
       const product = item.productSlug ? await getProduct(item.productSlug) : null;
       const variant = product?.variants.find((v) => v.id === item.variantId);
@@ -85,29 +91,43 @@ async function priceFromCatalog(items: CartItem[]): Promise<CartItem[]> {
   );
 }
 
+/** The catalogue variants one unit of a line takes from stock (a bundle takes each of its parts). */
+const unitsOf = (item: CartItem): string[] =>
+  item.kind === 'bundle' ? (item.bundleItems ?? []) : item.variantId ? [item.variantId] : [];
+
+/** Catalogue stock for every variant the lines take, bundle parts included. */
+async function stockFor(items: CartItem[]): Promise<Map<string, number>> {
+  const ids = [...new Set(items.flatMap(unitsOf))];
+  const found = await Promise.all(ids.map(getVariant));
+  return new Map(ids.map((id, i) => [id, found[i]?.variant.stock ?? 0]));
+}
+
 /**
  * Refuse lines that exceed what is left: catalog stock minus units already sold in saved
  * orders. This runs in the same synchronous step that reads and writes the order list (no
  * `await` between them), so two orders placed at the same moment cannot both take the last unit.
  */
-function reserveStock(items: CartItem[], savedOrders: Order[]): void {
+function reserveStock(items: CartItem[], savedOrders: Order[], stock: Map<string, number>): void {
   const sold = new Map<string, number>();
   for (const order of savedOrders) {
-    for (const { variantId, qty } of order.items) {
-      if (variantId) sold.set(variantId, (sold.get(variantId) ?? 0) + qty);
+    for (const item of order.items) {
+      for (const id of unitsOf(item)) sold.set(id, (sold.get(id) ?? 0) + item.qty);
     }
   }
-  const wanted = new Map<string, number>(); // the same variant may appear on two lines
+  const wanted = new Map<string, number>(); // a variant may be on two lines, or in a bundle too
   for (const item of items) {
-    if (!item.variantId || item.stock === undefined) continue;
-    const total = (wanted.get(item.variantId) ?? 0) + item.qty;
-    wanted.set(item.variantId, total);
-    const left = item.stock - (sold.get(item.variantId) ?? 0);
-    if (total > left) {
-      const label = [item.name, item.optionsLabel].filter(Boolean).join(' · ');
-      throw new OrderItemError(
-        left <= 0 ? `${label} is sold out.` : `Only ${left} left of ${label}.`,
-      );
+    for (const id of unitsOf(item)) {
+      const total = (wanted.get(id) ?? 0) + item.qty;
+      wanted.set(id, total);
+      const left = (stock.get(id) ?? 0) - (sold.get(id) ?? 0);
+      if (total > left) {
+        const label = [item.name, item.kind === 'bundle' ? '' : item.optionsLabel]
+          .filter(Boolean)
+          .join(' · ');
+        throw new OrderItemError(
+          left <= 0 ? `${label} is sold out.` : `Only ${left} left of ${label}.`,
+        );
+      }
     }
   }
 }
@@ -181,11 +201,12 @@ export async function createOrder(
     paymentMethod: input.paymentMethod,
   });
 
+  const stock = await stockFor(items);
   // From here to `writeJson` nothing awaits, so the stock check and the save are one step.
   // shortcut: stock left = catalog stock minus units in this browser's saved orders. Another
   // browser or device can't see them; a real backend must reserve against shared stock.
   const db = readDb();
-  reserveStock(items, db.orders);
+  reserveStock(items, db.orders, stock);
   const lastNumber = db.orders.reduce((max, o) => Math.max(max, Number(o.id.slice(4))), 0);
   const number = Math.max(FIRST_ORDER_NUMBER, lastNumber + 1);
   const created = now.toISOString();

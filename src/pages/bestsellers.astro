@@ -1,0 +1,37 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import CatalogExplorer from '@/components/islands/CatalogExplorer';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import CatalogTabs from '@/components/ui/CatalogTabs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts } from '@/lib/api';
+
+// The preset is applied here, so the island only ever sees this view's sets.
+const products = await getProducts({ category: 'sets', tags: ['bestseller'] });
+---
+
+<StorefrontLayout
+  title="Bestselling press-on nail sets"
+  description="Veraah's most-loved reusable press-on nail sets: the hand-painted sets our customers come back for."
+>
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: 'Shop', href: '/shop/' },
+        { label: 'Bestsellers' },
+      ]}
+    />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Most loved"
+      title="Bestsellers"
+      headingLevel="h1"
+    />
+    <p class="mb-lg max-w-prose text-body text-charcoal-muted">
+      The sets our customers reorder most, from everyday nudes to evening oxblood.
+    </p>
+    <CatalogTabs />
+    <CatalogExplorer client:load products={products} />
+  </section>
+</StorefrontLayout>

@@ -569,6 +569,7 @@
   }
 
   .chip[aria-pressed='true'],
+  .chip[aria-current='page'],
   .chip-selected {
     background-color: var(--color-burgundy);
     border-color: var(--color-burgundy);

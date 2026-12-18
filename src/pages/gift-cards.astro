@@ -1,20 +1,26 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import PageStub from '@/components/shell/PageStub.astro';
+import GiftCardForm from '@/components/islands/GiftCardForm';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
 ---
 
 <StorefrontLayout
   title="Gift cards"
-  description="Give the gift of Veraah with a digital gift card. The gift card form arrives in Phase 2 (milestone h)."
+  description="Give a Veraah digital gift card from ₹500 to ₹10,000, with a personal note, emailed to the recipient on the date you choose."
 >
-  <PageStub
-    eyebrow="Gift cards"
-    title="A little jewel box, delivered."
-    lead="Choose an amount, add a note and schedule delivery — the gift card form arrives in Phase 2 (milestone h)."
-    milestone="h"
-    primaryHref="/shop/"
-    primaryLabel="Shop all sets"
-    secondaryHref="/bundles/"
-    secondaryLabel="View bundles"
-  />
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Gift cards' }]} />
+    <SectionHeading
+      class="mt-lg mb-sm"
+      eyebrow="Gift cards"
+      title="A little jewel box, delivered"
+      headingLevel="h1"
+    />
+    <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
+      Choose an amount, add a note and pick the day it arrives. Gift cards are emailed, so there is
+      no shipping to pay.
+    </p>
+    <GiftCardForm client:load />
+  </section>
 </StorefrontLayout>

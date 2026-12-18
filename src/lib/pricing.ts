@@ -53,7 +53,8 @@ export function evaluateDiscount(
     return { ok: false, error: `${code} isn’t active right now.` };
   }
 
-  const subtotal = sum(items);
+  // Gift cards are money, not merchandise: no discount on them, and they don't count to a minimum.
+  const subtotal = sum(items, isShippable);
   if (subtotal < discount.minOrder) {
     return {
       ok: false,

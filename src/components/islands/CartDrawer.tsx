@@ -10,7 +10,7 @@ import { ShoppingBag, X } from '@/lib/icons';
 import { freeShippingThreshold } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 import { calculateTotals } from '@/lib/pricing';
-import { cartCount, cartStore, cartSubtotal, removeItem } from '@/stores/cart';
+import { cartCount, cartStore, cartSubtotal, lineHref, removeItem } from '@/stores/cart';
 import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
 import QuantityStepper from './QuantityStepper';
 import { useDialog } from './useDialog';
@@ -143,7 +143,7 @@ export default function CartDrawer() {
               {cart.items.map((item) => (
                 <li key={item.key} className="flex gap-md py-lg">
                   <a
-                    href={item.productSlug ? `/products/${item.productSlug}/` : '/shop/'}
+                    href={lineHref(item)}
                     onClick={closeCartDrawer}
                     className="block w-20 shrink-0 self-start overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
                   >

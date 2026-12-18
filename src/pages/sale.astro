@@ -1,0 +1,28 @@
+---
+import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import CatalogExplorer from '@/components/islands/CatalogExplorer';
+import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import CatalogTabs from '@/components/ui/CatalogTabs.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { getProducts } from '@/lib/api';
+
+// The preset is applied here, so the island only ever sees this view's sets.
+const products = await getProducts({ category: 'sets', tags: ['sale'] });
+---
+
+<StorefrontLayout
+  title="Press-on nail sets on sale"
+  description="Hand-painted, reusable Veraah press-on nail sets at a lower price while stock lasts. Prices shown include GST."
+>
+  <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
+    <Breadcrumbs
+      items={[{ label: 'Home', href: '/' }, { label: 'Shop', href: '/shop/' }, { label: 'Sale' }]}
+    />
+    <SectionHeading class="mt-lg mb-sm" eyebrow="Sale" title="On sale now" headingLevel="h1" />
+    <p class="mb-lg max-w-prose text-body text-charcoal-muted">
+      Selected sets at a lower price while stock lasts. The original price is shown struck through.
+    </p>
+    <CatalogTabs />
+    <CatalogExplorer client:load products={products} />
+  </section>
+</StorefrontLayout>

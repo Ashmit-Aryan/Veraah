@@ -70,6 +70,13 @@ describe('promo codes', () => {
     expect(evaluateDiscount('VELVET250', [line(1999)])).toMatchObject({ ok: true, discount: 250 });
   });
 
+  it('never discounts gift cards, and they do not count towards a minimum order', () => {
+    const gift = line(10000, 1, 'gift-card');
+    expect(evaluateDiscount('VERAAH10', [gift])).toMatchObject({ ok: false });
+    expect(evaluateDiscount('VERAAH10', [line(500), gift])).toMatchObject({ ok: false });
+    expect(evaluateDiscount('VERAAH10', [line(1000), gift])).toMatchObject({ discount: 100 });
+  });
+
   it('rejects paused, unknown and empty codes with a readable message', () => {
     expect(evaluateDiscount('BRIDAL20', [line(5000, 1, 'bundle')])).toEqual({
       ok: false,
