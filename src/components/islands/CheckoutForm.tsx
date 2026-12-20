@@ -15,11 +15,11 @@ import {
   calculateTotals,
   createOrder,
   validateDiscount,
+  type PricingRules,
 } from '@/lib/api';
-import { policies } from '@/lib/config';
 import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
-import { PAYMENTS } from '@/lib/pricing';
+import { paymentOptions } from '@/lib/pricing';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, replaceItems, setPromo } from '@/stores/cart';
@@ -47,7 +47,8 @@ const initial = {
   cardCvc: '',
 };
 
-export default function CheckoutForm() {
+export default function CheckoutForm({ rules }: { rules: PricingRules }) {
+  const { shipping: shippingRules } = rules;
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
   const [values, setValues] = useState(initial);
@@ -74,7 +75,8 @@ export default function CheckoutForm() {
   // Gift cards are emailed: with nothing to deliver there is no cash on delivery.
   const ships = cart.items.some((item) => item.kind !== 'gift-card');
   const payment = !ships && chosenPayment === 'cod' ? 'upi' : chosenPayment;
-  const payments = ships ? PAYMENTS : PAYMENTS.filter((m) => m.id !== 'cod');
+  const allPayments = paymentOptions(shippingRules.codFee);
+  const payments = ships ? allPayments : allPayments.filter((m) => m.id !== 'cod');
 
   const totals = useMemo(
     () =>
@@ -83,8 +85,9 @@ export default function CheckoutForm() {
         promoCode: cart.promoCode,
         shippingMethod,
         paymentMethod: payment,
+        rules,
       }),
-    [cart.items, cart.promoCode, shippingMethod, payment],
+    [cart.items, cart.promoCode, shippingMethod, payment, rules],
   );
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
@@ -355,11 +358,12 @@ export default function CheckoutForm() {
               checked={shippingMethod === 'standard'}
               onSelect={() => setShippingMethod('standard')}
               label="Standard"
-              note={`${policies.shipping.standardEtaDays.min}–${policies.shipping.standardEtaDays.max} business days`}
+              note={`${shippingRules.standardEtaDays.min}–${shippingRules.standardEtaDays.max} business days`}
               price={
-                calculateTotals({ items: cart.items, shippingMethod: 'standard' }).shipping === 0
+                calculateTotals({ items: cart.items, shippingMethod: 'standard', rules })
+                  .shipping === 0
                   ? 'Complimentary'
-                  : formatINR(policies.shipping.standardFee)
+                  : formatINR(shippingRules.standardFee)
               }
             />
             <Choice
@@ -367,8 +371,8 @@ export default function CheckoutForm() {
               checked={shippingMethod === 'express'}
               onSelect={() => setShippingMethod('express')}
               label="Express"
-              note={`${policies.shipping.expressEtaDays.min}–${policies.shipping.expressEtaDays.max} business days`}
-              price={formatINR(policies.shipping.expressFee)}
+              note={`${shippingRules.expressEtaDays.min}–${shippingRules.expressEtaDays.max} business days`}
+              price={formatINR(shippingRules.expressFee)}
             />
           </fieldset>
         )}

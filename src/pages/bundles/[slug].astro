@@ -6,7 +6,7 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Price from '@/components/ui/Price.astro';
 import TrustLine from '@/components/ui/TrustLine.astro';
-import { bundleLine, bundleVariants, getBundle, getBundles } from '@/lib/api';
+import { bundleLine, bundleVariants, getBundle, getBundles, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getVariantAddData } from '@/lib/product-card';
 import { storeConfig } from '@/lib/config';
@@ -19,7 +19,9 @@ export const getStaticPaths = (async () =>
   }))) satisfies GetStaticPaths;
 
 const bundle = (await getBundle(Astro.props.slug))!;
-const parts = bundleVariants(bundle).map(({ product, variant }) => ({
+const catalogue = await getProducts();
+const line = bundleLine(bundle, catalogue);
+const parts = bundleVariants(bundle, catalogue).map(({ product, variant }) => ({
   product,
   fit: getVariantAddData(product, variant).optionsLabel,
 }));
@@ -34,7 +36,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   <script
     slot="head"
     type="application/ld+json"
-    set:html={jsonLdHtml(bundleJsonLd(bundle, bundleLine(bundle).stock ?? 0, site))}
+    set:html={jsonLdHtml(bundleJsonLd(bundle, line.stock ?? 0, site))}
   />
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs
@@ -74,7 +76,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
         </p>
 
         <div class="mt-xl">
-          <AddBundleButton client:load line={bundleLine(bundle)} sticky />
+          <AddBundleButton client:load line={line} sticky />
         </div>
 
         <TrustLine class="mt-xl" />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundleLine, getBundle, getProduct } from '../src/lib/api';
+import { bundleLine, getBundle, getProduct, getProducts } from '../src/lib/api';
 import { FAQ_ENTRIES } from '../src/lib/faq';
 import {
   breadcrumbJsonLd,
@@ -75,7 +75,7 @@ describe('structured data', () => {
     const offers = (stock: number) =>
       (bundleJsonLd(bundle, stock, site) as { offers: { url: string; availability: string } })
         .offers;
-    expect(offers(bundleLine(bundle).stock ?? 0)).toMatchObject({
+    expect(offers(bundleLine(bundle, await getProducts()).stock ?? 0)).toMatchObject({
       url: 'https://veraah.in/bundles/evening-duo/',
       price: bundle.price,
       priceCurrency: 'INR',

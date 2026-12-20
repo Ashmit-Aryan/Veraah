@@ -8,7 +8,13 @@ import {
   getOrder,
   getOrders,
 } from '../src/lib/api/orders';
-import { bundleLine, bundleVariants, getBundle, getBundles } from '../src/lib/api/catalog';
+import {
+  bundleLine,
+  bundleVariants,
+  getBundle,
+  getBundles,
+  getProducts,
+} from '../src/lib/api/catalog';
 import { isRecentOrder } from '../src/stores/orders';
 import type { CartItem, CheckoutInput, Order } from '../src/lib/schemas';
 import {
@@ -247,7 +253,7 @@ describe('createOrder', () => {
 describe('bundles', () => {
   beforeEach(() => removeKey(STORAGE_KEYS.mockDb));
 
-  const bridal = async () => bundleLine((await getBundle('bridal-trio'))!);
+  const bridal = async () => bundleLine((await getBundle('bridal-trio'))!, await getProducts());
   // The Velvet Oxblood set inside The Bridal Trio: 12 in stock.
   const bridalOxblood: CartItem = {
     ...item,
@@ -278,12 +284,12 @@ describe('bundles', () => {
 
   it('every bundle points at real variants and saves money against its parts', async () => {
     for (const bundle of await getBundles()) {
-      const parts = bundleVariants(bundle);
+      const parts = bundleVariants(bundle, await getProducts());
       const worth = parts.reduce((sum, p) => sum + p.product.price * p.qty, 0);
       expect(bundle.compareAtPrice).toBe(worth);
       expect(bundle.savings).toBe(worth - bundle.price);
       expect(bundle.savings).toBeGreaterThan(0);
-      expect(bundleLine(bundle).bundleItems).toHaveLength(parts.length);
+      expect(bundleLine(bundle, await getProducts()).bundleItems).toHaveLength(parts.length);
     }
   });
 });

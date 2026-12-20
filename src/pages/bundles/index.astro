@@ -4,10 +4,11 @@ import AddBundleButton from '@/components/islands/AddBundleButton';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Price from '@/components/ui/Price.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { bundleLine, getBundles } from '@/lib/api';
+import { bundleLine, getBundles, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 
 const bundles = await getBundles();
+const catalogue = await getProducts();
 ---
 
 <StorefrontLayout
@@ -61,7 +62,7 @@ const bundles = await getBundles();
             </ul>
             <Price class="mt-md" price={bundle.price} compareAtPrice={bundle.compareAtPrice} />
             <div class="mt-auto pt-md">
-              <AddBundleButton client:idle line={bundleLine(bundle)} />
+              <AddBundleButton client:idle line={bundleLine(bundle, catalogue)} />
             </div>
           </article>
         </li>

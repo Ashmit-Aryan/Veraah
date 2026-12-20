@@ -7,7 +7,7 @@ import AdminLayout from '@/layouts/AdminLayout.astro';
 import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
 import { storeConfig } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import { PAYMENTS } from '@/lib/pricing';
+import { paymentOptions } from '@/lib/pricing';
 
 const { brand, site, policies, taxes, order, admin } = storeConfig;
 const { shipping, returns } = policies;
@@ -54,7 +54,12 @@ const CONFIG = 'src/data/store-config.ts';
       title="Payments and taxes"
       file={`${CONFIG} (fees, GST) · src/lib/pricing.ts (methods)`}
       rows={[
-        ['Methods', PAYMENTS.map((method) => method.label).join(', ')],
+        [
+          'Methods',
+          paymentOptions(shipping.codFee)
+            .map((method) => method.label)
+            .join(', '),
+        ],
         ['Cash on delivery fee', formatINR(shipping.codFee)],
         [
           'GST',

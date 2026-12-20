@@ -2,18 +2,37 @@
  * Pure cart maths: promo codes, shipping, COD fee, totals and delivery
  * estimates. No I/O, so it runs identically in the drawer, cart, checkout and
  * order service, and is unit-tested. Prices are whole rupees and GST-inclusive.
+ * The codes and shipping settings are passed in (`PricingRules`), never imported, so they can
+ * come from the API: `getPricingRules()` in `src/lib/api`.
  */
-import { discounts } from '@/data/discounts';
-import { policies } from '@/lib/config';
 import { formatDate, formatINR, toIsoDate } from '@/lib/format';
-import type { CartItem, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+import type { CartItem, Discount, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+
+/** The shipping settings the rules read: rupees, hours and business days. */
+export interface ShippingSettings {
+  freeShippingThreshold: number;
+  standardFee: number;
+  expressFee: number;
+  codFee: number;
+  dispatchWindowHours: number;
+  standardEtaDays: { min: number; max: number };
+  expressEtaDays: { min: number; max: number };
+}
+
+/** What prices a bag: the promo codes and the shipping settings. */
+export interface PricingRules {
+  discounts: Discount[];
+  shipping: ShippingSettings;
+}
 
 /** The ways to pay at checkout, in the order shown. The admin's Settings page lists them too. */
-export const PAYMENTS: Array<{ id: PaymentMethod; label: string; note: string }> = [
+export const paymentOptions = (
+  codFee: number,
+): Array<{ id: PaymentMethod; label: string; note: string }> => [
   { id: 'upi', label: 'UPI (GPay, PhonePe, Paytm)', note: 'Instant' },
   { id: 'card', label: 'Credit / Debit card', note: 'Visa · Mastercard · RuPay' },
   { id: 'wallet', label: 'Wallet', note: 'Paytm · PhonePe · Amazon Pay' },
-  { id: 'cod', label: 'Cash on delivery', note: `+${formatINR(policies.shipping.codFee)}` },
+  { id: 'cod', label: 'Cash on delivery', note: `+${formatINR(codFee)}` },
 ];
 
 export type DiscountResult =
@@ -33,8 +52,6 @@ export interface Totals {
   itemCount: number;
 }
 
-const { shipping: shippingPolicy } = policies;
-
 const sum = (items: CartItem[], include: (item: CartItem) => boolean = () => true) =>
   items.reduce((total, item) => (include(item) ? total + item.unitPrice * item.qty : total), 0);
 
@@ -44,6 +61,7 @@ const isShippable = (item: CartItem) => item.kind !== 'gift-card';
 export function evaluateDiscount(
   rawCode: string,
   items: CartItem[],
+  discounts: Discount[],
   now = new Date(),
 ): DiscountResult {
   const code = rawCode.trim().toUpperCase();
@@ -87,6 +105,7 @@ export interface TotalsInput {
   promoCode?: string | null;
   shippingMethod?: ShippingMethod;
   paymentMethod?: PaymentMethod;
+  rules: PricingRules;
 }
 
 export function calculateTotals({
@@ -94,10 +113,12 @@ export function calculateTotals({
   promoCode,
   shippingMethod = 'standard',
   paymentMethod,
+  rules,
 }: TotalsInput): Totals {
+  const { shipping: shippingPolicy } = rules;
   const subtotal = sum(items);
   const shippable = sum(items, isShippable);
-  const promo = promoCode ? evaluateDiscount(promoCode, items) : null;
+  const promo = promoCode ? evaluateDiscount(promoCode, items, rules.discounts) : null;
   const discount = promo?.ok ? promo.discount : 0;
 
   let shipping = 0;
@@ -145,7 +166,11 @@ export function addBusinessDays(from: Date, days: number): Date {
 }
 
 /** "22 Dec 2026 – 24 Dec 2026": dispatch within the policy window, then courier days. */
-export function deliveryWindowLabel(orderedAt: Date, method: ShippingMethod): string {
+export function deliveryWindowLabel(
+  orderedAt: Date,
+  method: ShippingMethod,
+  shippingPolicy: ShippingSettings,
+): string {
   const eta = method === 'express' ? shippingPolicy.expressEtaDays : shippingPolicy.standardEtaDays;
   const dispatch = new Date(orderedAt.getTime() + shippingPolicy.dispatchWindowHours * 3_600_000);
   return `${formatDate(addBusinessDays(dispatch, eta.min))} – ${formatDate(addBusinessDays(dispatch, eta.max))}`;
@@ -156,7 +181,10 @@ export type DeliveryEstimate =
   | { ok: false; error: string };
 
 /** Mock serviceability: Indian PIN codes start 1–8; every serviceable PIN supports COD. */
-export function estimateDeliveryForPin(pin: string): DeliveryEstimate {
+export function estimateDeliveryForPin(
+  pin: string,
+  shippingPolicy: ShippingSettings,
+): DeliveryEstimate {
   if (!/^\d{6}$/.test(pin)) return { ok: false, error: 'Enter a valid 6-digit PIN code.' };
   if (!/^[1-8]/.test(pin)) {
     return {

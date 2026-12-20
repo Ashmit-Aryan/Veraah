@@ -78,12 +78,16 @@ export async function getVariant(
   return null;
 }
 
-/** The catalogue variant each bundle item points at (throws if the data is wrong). */
+/**
+ * The catalogue variant each bundle item points at (throws if the data is wrong). The catalogue
+ * is passed in (from `getProducts()`), so it can come from the API.
+ */
 export function bundleVariants(
   bundle: Bundle,
+  catalogue: Product[],
 ): { product: Product; variant: Variant; qty: number }[] {
   return bundle.items.map((item) => {
-    const product = products.find((p) => p.slug === item.productSlug);
+    const product = catalogue.find((p) => p.slug === item.productSlug);
     const variant = product && findVariant(product, item);
     if (!product || !variant)
       throw new Error(`${bundle.slug}: ${item.productSlug} has no such variant`);
@@ -92,8 +96,8 @@ export function bundleVariants(
 }
 
 /** A bundle's bag line, built from the catalogue. `bundleItems` holds one variant id per unit. */
-export function bundleLine(bundle: Bundle, qty = 1): CartItem {
-  const parts = bundleVariants(bundle);
+export function bundleLine(bundle: Bundle, catalogue: Product[], qty = 1): CartItem {
+  const parts = bundleVariants(bundle, catalogue);
   return {
     key: `bundle:${bundle.slug}`,
     kind: 'bundle',

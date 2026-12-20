@@ -5,6 +5,9 @@ import CartDrawer from '../src/components/islands/CartDrawer';
 import type { CartItem } from '../src/lib/schemas';
 import { cartStore, clearCart } from '../src/stores/cart';
 import { cartDrawerOpen } from '../src/stores/ui';
+import { getPricingRules } from '../src/lib/api';
+
+const rules = await getPricingRules();
 
 // jsdom has no layout, so useDialog's visibility filter would see no focusable elements.
 HTMLElement.prototype.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
@@ -38,7 +41,7 @@ const giftCard: CartItem = {
 function renderDrawer(items: CartItem[]) {
   cartStore.set({ ...cartStore.get(), items });
   cartDrawerOpen.set(true);
-  return render(<CartDrawer />);
+  return render(<CartDrawer shipping={rules.shipping} />);
 }
 
 describe('CartDrawer free-shipping message', () => {
