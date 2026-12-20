@@ -8,6 +8,8 @@ import {
   quoteSchema,
   reviewView,
   adminProducts,
+  bundlePriceError,
+  bundleView,
   adminStateSchema,
   datedDemoOrder,
   emptyAdminState,
@@ -17,6 +19,7 @@ import {
   orderView,
   statusError,
   salesSummary,
+  setBundlePrice,
   setStock,
   stockOf,
   statusCounts,
@@ -29,6 +32,7 @@ import {
   getAdminReviews,
   getProducts,
   unitsSold,
+  getBundles,
 } from '../src/lib/api';
 import type { Order } from '../src/lib/schemas';
 
@@ -302,5 +306,28 @@ describe('custom requests and reviews', () => {
         (r) => r.status === 'published' && r.rating === 5 && r.productSlug === 'velvet-oxblood',
       ),
     ).toBe(true);
+  });
+});
+
+describe('bundles', () => {
+  it('applies the admin price, recomputes the saving, and stores only a changed price', async () => {
+    const [bundle] = await getBundles();
+    const worth = bundle!.compareAtPrice!;
+    let state = setBundlePrice(emptyAdminState, bundle!, worth - 100);
+    expect(bundleView(bundle!, state)).toMatchObject({
+      price: worth - 100,
+      savings: 100,
+      edited: true,
+    });
+    state = setBundlePrice(state, bundle!, bundle!.price); // back to the shop price
+    expect(state.bundlePrices).toEqual({});
+    expect(bundleView(bundle!, state)).toMatchObject({ price: bundle!.price, edited: false });
+  });
+
+  it('needs a whole-rupee price under the parts bought alone', () => {
+    expect(bundlePriceError(2999, 3000)).toBeNull();
+    expect(bundlePriceError(3000, 3000)).toMatch(/under ₹3,000/);
+    expect(bundlePriceError(0, 3000)).toMatch(/above ₹0/);
+    expect(bundlePriceError(99.5, 3000)).toMatch(/whole-rupee/);
   });
 });

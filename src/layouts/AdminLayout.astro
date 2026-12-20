@@ -13,6 +13,7 @@ import {
   ClipboardList,
   ExternalLink,
   FileText,
+  Gift,
   LayoutDashboard,
   Menu,
   Package,
@@ -40,7 +41,14 @@ const primaryNav = [
 /** Sidebar groups (PLAN C-57). */
 const groups = [
   { label: 'Overview', items: [primaryNav[0]] },
-  { label: 'Catalogue', items: [primaryNav[2], primaryNav[3]] },
+  {
+    label: 'Catalogue',
+    items: [
+      primaryNav[2],
+      primaryNav[3],
+      { id: 'bundles', label: 'Bundles', href: '/admin/bundles/', Icon: Gift },
+    ],
+  },
   {
     label: 'Sales',
     items: [

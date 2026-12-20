@@ -209,6 +209,27 @@ test('customers: a repeat buyer shows both orders, sizes, and keeps notes', asyn
   await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
 });
 
+test('bundles: a price must stay under the parts, saves, and goes back to the shop price', async ({
+  page,
+}) => {
+  await unlock(page);
+  await open(page, '/admin/bundles/');
+  const duo = page.getByRole('region', { name: 'Evening Duo' });
+  const price = duo.getByLabel('New price (₹)');
+  await price.fill('9999');
+  await duo.getByRole('button', { name: 'Save price' }).click();
+  await expect(duo.getByText(/Keep it under ₹/)).toBeVisible();
+  await expect(price).toBeFocused();
+  expect(await problems(page, 'bundle price error')).toEqual([]);
+  await price.fill('1999');
+  await duo.getByRole('button', { name: 'Save price' }).click();
+  await page.reload();
+  await expect(duo.getByText('₹1,999')).toBeVisible(); // kept after a reload
+  await duo.getByRole('button', { name: 'Use shop price (₹2,149)' }).click();
+  await expect(duo.getByText('₹2,149')).toBeVisible();
+  await expect(duo.getByRole('button', { name: /Use shop price/ })).toHaveCount(0);
+});
+
 test('discounts: refuse a bad code, create a good one, pause a code', async ({ page }) => {
   await unlock(page);
   await open(page, '/admin/discounts/');
