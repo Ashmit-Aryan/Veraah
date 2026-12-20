@@ -139,7 +139,10 @@ test('opened editors, the order panel and the refund dialog pass axe and 44 px c
   await expect(page.getByRole('heading', { name: 'VRH-2045' })).toBeVisible();
   found.push(...(await problems(page, 'order panel')));
   await page.getByRole('button', { name: 'Issue refund' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // The dialog fades in; measure contrast once it is fully opaque, as a person would see it.
+  await page
+    .getByRole('dialog')
+    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   found.push(...(await problems(page, 'refund dialog')));
   await open(page, '/admin/customers/?customer=rhea.shah@example.com');
   await expect(page.getByRole('heading', { name: 'Rhea Shah' })).toBeVisible();
