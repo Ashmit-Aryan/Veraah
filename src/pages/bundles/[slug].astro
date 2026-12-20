@@ -89,7 +89,7 @@ const parts = bundleVariants(bundle).map(({ product, variant }) => ({
                 >
                   {product.name}
                 </a>
-                <p class="font-body text-small text-charcoal-muted">{fit}</p>
+                {fit && <p class="font-body text-small text-charcoal-muted">{fit}</p>}
               </div>
               <span class="ml-auto font-body text-small text-charcoal-muted tabular-nums">
                 <span class="sr-only">Bought alone: </span>

@@ -30,6 +30,9 @@ describe('product card helpers', () => {
       unitPrice: 1099,
       compareAtPrice: 1399,
       stock: 12,
+      optionsLabel: 'Coffin · Medium · Size XS',
     });
+    // A tool has no shape, length or size to show in the bag.
+    expect(getAddToBagData(bySlug('sizing-kit')).optionsLabel).toBe('');
   });
 });

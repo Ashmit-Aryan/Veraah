@@ -48,7 +48,6 @@ export type ProductForm = z.infer<typeof productFormSchema>;
 const productEditSchema = productFormSchema.partial().extend({
   variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
 });
-export type ProductEdit = z.infer<typeof productEditSchema>;
 
 /** A set made with "New set": not in the catalogue, so it is always a draft here. */
 const draftSchema = z.object({
@@ -56,7 +55,6 @@ const draftSchema = z.object({
   shapes: z.array(shapeSchema).min(1),
   lengths: z.array(lengthSchema).min(1),
 });
-export type Draft = z.infer<typeof draftSchema>;
 
 const orderEditSchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
@@ -73,12 +71,13 @@ const stockLogSchema = z.object({
   from: z.number().int(),
   to: z.number().int(),
 });
-export type StockLogEntry = z.infer<typeof stockLogSchema>;
 
 export const adminStateSchema = z.object({
   products: z.record(z.string(), productEditSchema).default({}),
   drafts: z.array(draftSchema).default([]),
-  stock: z.record(z.string(), z.number().int().min(0)).default({}),
+  // Units the admin added (+) or removed (-), so sales made after the change still count.
+  // (Renamed from `stock`, which held a fixed count: an old count is dropped, not misread.)
+  stockAdjust: z.record(z.string(), z.number().int()).default({}),
   stockLog: z.array(stockLogSchema).default([]),
   orders: z.record(z.string(), orderEditSchema).default({}),
   customerNotes: z.record(z.string(), z.string().max(1000)).default({}),
@@ -108,7 +107,7 @@ export type AdminState = z.infer<typeof adminStateSchema>;
 export const emptyAdminState: AdminState = {
   products: {},
   drafts: [],
-  stock: {},
+  stockAdjust: {},
   stockLog: [],
   orders: {},
   customerNotes: {},
@@ -134,6 +133,8 @@ export interface AdminVariant {
   sizeSet: SizeSet;
   price: number;
   stock: number;
+  /** Catalogue stock less units sold, before the admin's changes. Below 0 if oversold. */
+  stockBase: number;
 }
 
 /** A product as the admin sees it: the catalogue record (or a draft) with the admin's edits. */
@@ -145,12 +146,26 @@ export interface AdminProduct extends ProductForm {
   variants: AdminVariant[];
 }
 
-/** Stock left: the admin's count if set, else catalogue stock less units sold in this browser. */
+const stockBaseOf = (variant: { id: string; stock: number }, sold: Map<string, number>) =>
+  variant.stock - (sold.get(variant.id) ?? 0);
+
+/** Stock left: catalogue stock, less units sold in this browser, plus the admin's adjustments. */
 export const stockOf = (
   variant: { id: string; stock: number },
   state: AdminState,
   sold: Map<string, number>,
-): number => state.stock[variant.id] ?? Math.max(0, variant.stock - (sold.get(variant.id) ?? 0));
+): number => Math.max(0, stockBaseOf(variant, sold) + (state.stockAdjust[variant.id] ?? 0));
+
+/**
+ * Variant prices to save: only those set apart from the base price (old or new). The rest follow
+ * the base, so changing the base moves every variant nobody priced on its own.
+ */
+export const keptVariantPrices = (
+  prices: readonly (readonly [string, number])[],
+  oldBase: number,
+  newBase: number,
+): Record<string, number> =>
+  Object.fromEntries(prices.filter(([, n]) => n !== oldBase && n !== newBase));
 
 const DRAFT_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
 
@@ -183,6 +198,7 @@ export function adminProducts(
         sizeSet: variant.sizeSet,
         price: edit.variantPrices?.[variant.id] ?? edit.price ?? variant.price, // follows the base price unless set
         stock: stockOf(variant, state, sold),
+        stockBase: stockBaseOf(variant, sold),
       })),
     };
   });
@@ -214,6 +230,7 @@ export function adminProducts(
               sizeSet,
               price: edit.variantPrices?.[id] ?? price,
               stock: stockOf({ id, stock: 0 }, state, sold),
+              stockBase: stockBaseOf({ id, stock: 0 }, sold),
             };
           }),
         ),
@@ -242,10 +259,13 @@ export function addDraft(state: AdminState, taken: string[]): { state: AdminStat
 
 const LOG_LIMIT = 50;
 
-/** Set a variant's stock (never below 0) and note the change at the top of the history. */
+/**
+ * Set a variant's stock (never below 0) and note the change at the top of the history.
+ * Saved as an adjustment from `stockBase`, so sales made later still come off it.
+ */
 export function setStock(
   state: AdminState,
-  variant: { id: string; stock: number },
+  variant: { id: string; stock: number; stockBase: number },
   label: string,
   next: number,
   at = new Date(),
@@ -254,7 +274,7 @@ export function setStock(
   if (!Number.isFinite(to) || to === variant.stock) return state;
   return {
     ...state,
-    stock: { ...state.stock, [variant.id]: to },
+    stockAdjust: { ...state.stockAdjust, [variant.id]: to - variant.stockBase },
     stockLog: [
       { at: at.toISOString(), variantId: variant.id, label, from: variant.stock, to },
       ...state.stockLog,
@@ -310,6 +330,24 @@ export function orderView(order: Order, state: AdminState): AdminOrder {
     timeline: edit.status ? timelineFor(status) : order.timeline,
     notes: edit.notes ?? '',
   };
+}
+
+/**
+ * Why a status can't be saved, or null: the same checks as the Mark as shipped and Issue refund
+ * buttons, so the status menu can't skip them. An order already refunded may be saved again.
+ */
+export function statusError(
+  order: Pick<Order, 'status' | 'paymentStatus'>,
+  to: Order['status'],
+  awb: string,
+): { field: 'awb' | 'status'; message: string } | null {
+  if (to === 'shipped' && !awb.trim()) {
+    return { field: 'awb', message: 'Add the tracking number first' };
+  }
+  if (to === 'refunded' && order.status !== 'refunded' && order.paymentStatus !== 'paid') {
+    return { field: 'status', message: 'Only a paid order can be refunded' };
+  }
+  return null;
 }
 
 export type StatusFilter = Order['status'] | 'all';

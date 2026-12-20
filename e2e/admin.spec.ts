@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { addVelvetOxblood, fillAddress, open, smallTargets } from './helpers';
+import { addVelvetOxblood, fillAddress, open, settled, smallTargets } from './helpers';
 
 const unlock = (page: import('@playwright/test').Page) =>
   page.addInitScript(() => sessionStorage.setItem('veraah:admin-gate', 'open'));
@@ -9,6 +9,7 @@ test('the demo gate asks for the passphrase it prints, then opens every screen',
   page,
 }) => {
   await open(page, '/admin/');
+  await settled(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
     .analyze();
@@ -48,6 +49,12 @@ test('orders: filter, ship with tracking, refund after confirming, and keep the 
   await expect(page.getByRole('status').filter({ hasText: 'order' })).toHaveText('1 order');
   await page.getByRole('button', { name: /VRH-2046/ }).click();
   await expect(page).toHaveURL(/order=VRH-2046/);
+  // Cash on delivery, not yet paid: the status menu can't record a refund either.
+  const status = page.getByLabel('Status', { exact: true });
+  await status.selectOption('refunded');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#order-status-error')).toHaveText('Only a paid order can be refunded');
+  await expect(status).toBeFocused();
   await page.getByRole('button', { name: 'Mark as shipped' }).click();
   await expect(page.getByText('Add the tracking number first')).toBeVisible();
   await page.getByRole('button', { name: 'Generate label' }).click();
@@ -114,6 +121,7 @@ test('products: validate, save, and start a draft set with its own variants', as
 
 /** axe problems, plus (on the phone project) controls under 44 px. */
 async function problems(page: import('@playwright/test').Page, where: string) {
+  await settled(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
@@ -139,10 +147,6 @@ test('opened editors, the order panel and the refund dialog pass axe and 44 px c
   await expect(page.getByRole('heading', { name: 'VRH-2045' })).toBeVisible();
   found.push(...(await problems(page, 'order panel')));
   await page.getByRole('button', { name: 'Issue refund' }).click();
-  // The dialog fades in; measure contrast once it is fully opaque, as a person would see it.
-  await page
-    .getByRole('dialog')
-    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   found.push(...(await problems(page, 'refund dialog')));
   await open(page, '/admin/customers/?customer=rhea.shah@example.com');
   await expect(page.getByRole('heading', { name: 'Rhea Shah' })).toBeVisible();

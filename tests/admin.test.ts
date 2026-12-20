@@ -13,9 +13,12 @@ import {
   emptyAdminState,
   filterOrders,
   lowStock,
+  keptVariantPrices,
   orderView,
+  statusError,
   salesSummary,
   setStock,
+  stockOf,
   statusCounts,
   topProducts,
   type AdminState,
@@ -48,17 +51,26 @@ describe('admin demo orders', () => {
 });
 
 describe('stock', () => {
-  it('takes units sold in this browser off catalogue stock, and an admin count replaces both', async () => {
+  it('takes units sold off catalogue stock, and keeps counting sales after an admin count', async () => {
     const catalogue = await getProducts();
     const variant = catalogue[0]!.variants[0]!;
     const sold = new Map([[variant.id, 3]]);
-    const left = () =>
-      adminProducts(catalogue, state, sold).find((p) => p.key === catalogue[0]!.slug)!.variants[0]!
-        .stock;
+    const row = () =>
+      adminProducts(catalogue, state, sold).find((p) => p.key === catalogue[0]!.slug)!.variants[0]!;
+    const left = () => row().stock;
     let state: AdminState = emptyAdminState;
     expect(left()).toBe(variant.stock - 3);
-    state = setStock(state, { id: variant.id, stock: left() }, 'x', 20);
+    state = setStock(state, row(), 'x', 20);
     expect(left()).toBe(20);
+    sold.set(variant.id, 4); // a sale after the count was set still comes off it
+    expect(left()).toBe(19);
+
+    // The shop never sees admin counts, so it can sell past one: the count shows 0, not below.
+    state = setStock(state, row(), 'x', 1);
+    sold.set(variant.id, 7);
+    expect(left()).toBe(0);
+    state = setStock(state, row(), 'x', 5); // a recount after that still lands exactly
+    expect(left()).toBe(5);
   });
 
   it('counts bundle parts as sold, like checkout does', () => {
@@ -71,14 +83,25 @@ describe('stock', () => {
     expect(Object.fromEntries(unitsSold([order]))).toEqual({ a: 3, b: 2 });
   });
 
+  it('keeps only variant prices set apart from the base, old or new', () => {
+    const prices = [
+      ['untouched', 999],
+      ['own', 1299],
+      ['same-as-new', 1099],
+    ] as const;
+    // Base moves 999 → 1099: the untouched variant follows it, and so does one equal to it.
+    expect(keptVariantPrices(prices, 999, 1099)).toEqual({ own: 1299 });
+  });
+
   it('never goes below zero, ignores no-change, and logs newest first (at most 50)', () => {
-    const v = { id: 'v1', stock: 2 };
+    const v = { id: 'v1', stock: 2, stockBase: 2 };
     expect(setStock(emptyAdminState, v, 'V1', 2)).toBe(emptyAdminState);
     const s1 = setStock(emptyAdminState, v, 'V1', -4);
-    expect(s1.stock.v1).toBe(0);
+    expect(stockOf(v, s1, new Map())).toBe(0);
     expect(s1.stockLog[0]).toMatchObject({ from: 2, to: 0, label: 'V1' });
     let s = s1;
-    for (let i = 1; i <= 60; i += 1) s = setStock(s, { id: 'v1', stock: i - 1 }, 'V1', i);
+    for (let i = 1; i <= 60; i += 1)
+      s = setStock(s, { id: 'v1', stock: i - 1, stockBase: 2 }, 'V1', i);
     expect(s.stockLog).toHaveLength(50);
     expect(s.stockLog[0]!.to).toBe(60);
   });
@@ -86,8 +109,8 @@ describe('stock', () => {
   it('lists low stock emptiest first', async () => {
     const catalogue = await getProducts();
     const [a, b] = catalogue[0]!.variants;
-    let state = setStock(emptyAdminState, a!, 'a', 4);
-    state = setStock(state, b!, 'b', 1);
+    let state = setStock(emptyAdminState, { ...a!, stockBase: a!.stock }, 'a', 4);
+    state = setStock(state, { ...b!, stockBase: b!.stock }, 'b', 1);
     const rows = lowStock(adminProducts(catalogue, state, new Map()), 5);
     const ids = rows.map((r) => r.variant.id);
     expect(ids.indexOf(b!.id)).toBeLessThan(ids.indexOf(a!.id));
@@ -131,6 +154,20 @@ describe('orders', () => {
     expect(orderView(order!, state).paymentStatus).toBe('refunded'); // a refunded order is never "Paid"
     state.orders[order!.id]!.awb = '123';
     expect(orderView(order!, state).tracking).toEqual({ courier: 'BlueDart', awb: '123' });
+  });
+
+  it('the status menu needs a tracking number to ship and a paid order to refund', () => {
+    const paid = { status: 'packed', paymentStatus: 'paid' } as const;
+    const cod = { status: 'packed', paymentStatus: 'pending' } as const;
+    expect(statusError(paid, 'shipped', '  ')).toMatchObject({ field: 'awb' });
+    expect(statusError(paid, 'shipped', '1234')).toBeNull();
+    expect(statusError(cod, 'refunded', '')).toMatchObject({ field: 'status' });
+    expect(statusError(paid, 'refunded', '')).toBeNull();
+    // Saving notes on an order already refunded is fine.
+    expect(
+      statusError({ status: 'refunded', paymentStatus: 'refunded' }, 'refunded', ''),
+    ).toBeNull();
+    expect(statusError(cod, 'cancelled', '')).toBeNull();
   });
 
   it('filters by status, every search word and earliest date together', async () => {

@@ -7,7 +7,6 @@ import { formatINR } from '@/lib/format';
 import {
   CARD_TAG_CLASSES,
   CARD_TAG_LABELS,
-  formatVariantOptions,
   getAddToBagData,
   getCardMeta,
   getCardTag,
@@ -112,7 +111,7 @@ export default function ProductCard({
           sku={addData.sku}
           name={addData.name}
           image={addData.image}
-          optionsLabel={formatVariantOptions(variant)}
+          optionsLabel={addData.optionsLabel}
           unitPrice={addData.unitPrice}
           compareAtPrice={addData.compareAtPrice}
           stock={addData.stock}
