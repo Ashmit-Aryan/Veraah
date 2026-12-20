@@ -11,8 +11,8 @@ const countFor = (slug: string) =>
 ---
 
 <StorefrontLayout
-  title="Collections"
-  description="Three Veraah collections: Evening Oxblood, Swan Lake Pearl and French Atelier."
+  title="Press-on nail collections"
+  description="Shop three Veraah reusable press-on nail collections: Evening Oxblood, Swan Lake Pearl and French Atelier, hand-finished in small batches and delivered across India."
 >
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Collections' }]} />
@@ -25,7 +25,7 @@ const countFor = (slug: string) =>
       Three small-batch editions, each with its own mood.
     </SectionHeading>
     <ul class="mt-xl grid gap-xl sm:grid-cols-3">
-      {collections.map((collection) => (
+      {collections.map((collection, index) => (
         <li>
           <a href={`/collections/${collection.slug}/`} class="group block">
             <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve">
@@ -34,7 +34,7 @@ const countFor = (slug: string) =>
                 alt={collection.image.alt}
                 width="800"
                 height="1000"
-                loading="lazy"
+                loading={index === 0 ? 'eager' : 'lazy'}
                 decoding="async"
                 class="aspect-[4/5] h-auto w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
               />

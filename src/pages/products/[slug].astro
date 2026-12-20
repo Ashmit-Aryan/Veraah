@@ -54,7 +54,7 @@ const accordions = [
 ---
 
 <StorefrontLayout
-  title={product.name}
+  title={product.category === 'sets' ? `${product.name} press-on nails` : product.name}
   description={productMetaDescription(product)}
   ogType="product"
 >

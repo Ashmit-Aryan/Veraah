@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getProduct } from '../src/lib/api';
+import { bundleLine, getBundle, getProduct } from '../src/lib/api';
 import { FAQ_ENTRIES } from '../src/lib/faq';
 import {
   breadcrumbJsonLd,
+  bundleJsonLd,
   faqJsonLd,
   jsonLdHtml,
   organizationJsonLd,
@@ -67,6 +68,20 @@ describe('structured data', () => {
     expect((productJsonLd(soldOut, site) as typeof data).offers.availability).toBe(
       'https://schema.org/OutOfStock',
     );
+  });
+
+  it('sells a bundle at its own price, in stock only while every part is', async () => {
+    const bundle = (await getBundle('evening-duo'))!;
+    const offers = (stock: number) =>
+      (bundleJsonLd(bundle, stock, site) as { offers: { url: string; availability: string } })
+        .offers;
+    expect(offers(bundleLine(bundle).stock ?? 0)).toMatchObject({
+      url: 'https://veraah.in/bundles/evening-duo/',
+      price: bundle.price,
+      priceCurrency: 'INR',
+      availability: 'https://schema.org/InStock',
+    });
+    expect(offers(0).availability).toBe('https://schema.org/OutOfStock');
   });
 
   it('gives every product a search snippet of a useful length', async () => {
