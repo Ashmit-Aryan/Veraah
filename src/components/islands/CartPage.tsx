@@ -7,21 +7,27 @@ import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { Check, CircleAlert } from '@/lib/icons';
 import { calculateTotals, estimateDelivery, validateDiscount } from '@/lib/api';
-import type { DeliveryEstimate } from '@/lib/api';
+import type { DeliveryEstimate, PricingRules } from '@/lib/api';
 import { formatINR } from '@/lib/format';
-import { freeShippingThreshold } from '@/lib/config';
 import type { Product } from '@/lib/schemas';
 import { cartStore, lineHref, removeItem, removePromo, setPromo } from '@/stores/cart';
 import ProductCard from './ProductCard';
 import QuantityStepper from './QuantityStepper';
 import { useHydrated } from './useHydrated';
 
-export default function CartPage({ suggestions }: { suggestions: Product[] }) {
+export default function CartPage({
+  suggestions,
+  rules,
+}: {
+  suggestions: Product[];
+  rules: PricingRules;
+}) {
+  const { freeShippingThreshold } = rules.shipping;
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
   const totals = useMemo(
-    () => calculateTotals({ items: cart.items, promoCode: cart.promoCode }),
-    [cart.items, cart.promoCode],
+    () => calculateTotals({ items: cart.items, promoCode: cart.promoCode, rules }),
+    [cart.items, cart.promoCode, rules],
   );
   const promoId = useId();
   const pinId = useId();

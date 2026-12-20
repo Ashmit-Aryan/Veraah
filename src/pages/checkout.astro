@@ -1,6 +1,7 @@
 ---
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
 import CheckoutForm from '@/components/islands/CheckoutForm';
+import { getPricingRules } from '@/lib/api';
 ---
 
 <FocusedLayout
@@ -11,6 +12,6 @@ import CheckoutForm from '@/components/islands/CheckoutForm';
   secureLabel="Secure checkout"
 >
   <section class="container-page py-xl lg:py-2xl">
-    <CheckoutForm client:load />
+    <CheckoutForm client:load rules={await getPricingRules()} />
   </section>
 </FocusedLayout>

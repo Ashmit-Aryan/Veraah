@@ -7,21 +7,25 @@
 import { useRef } from 'react';
 import { useStore } from '@nanostores/react';
 import { ShoppingBag, X } from '@/lib/icons';
-import { freeShippingThreshold } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import { calculateTotals } from '@/lib/pricing';
+import { calculateTotals, type ShippingSettings } from '@/lib/pricing';
 import { cartCount, cartStore, cartSubtotal, lineHref, removeItem } from '@/stores/cart';
 import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
 import QuantityStepper from './QuantityStepper';
 import { useDialog } from './useDialog';
 
-export default function CartDrawer() {
+export default function CartDrawer({ shipping }: { shipping: ShippingSettings }) {
+  const { freeShippingThreshold } = shipping;
   const open = useStore(cartDrawerOpen);
   const cart = useStore(cartStore);
   const count = useStore(cartCount);
   const subtotal = useStore(cartSubtotal);
   // Same rule as the cart page and checkout (gift cards don't ship, so they don't count).
-  const { freeShippingRemaining: remaining } = calculateTotals({ items: cart.items });
+  // No promo code in the drawer, so it needs no codes (and none are written into every page).
+  const { freeShippingRemaining: remaining } = calculateTotals({
+    items: cart.items,
+    rules: { discounts: [], shipping },
+  });
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 

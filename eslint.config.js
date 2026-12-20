@@ -93,23 +93,28 @@ const veraahPlugin = {
       },
     },
     /**
-     * Mock catalogue data in src/data must only be imported inside src/lib (API layer)
-     * and tests. Pages, layouts, components and islands talk to src/lib/api instead.
+     * Mock data in src/data may only be imported by the API layer (src/lib/api, the one place a
+     * backend replaces), the store config gateway (src/lib/config.ts) and tests. Other modules
+     * get data from src/lib/api or as arguments; some still read settings via src/lib/config.
      */
     'no-direct-data-import': {
       meta: {
         type: 'problem',
         docs: {
-          description: 'Disallow importing src/data/* outside src/lib/** and tests.',
+          description:
+            'Disallow importing src/data/* outside src/lib/api, src/lib/config.ts and tests.',
         },
         schema: [],
         messages: {
-          data: 'Import mock data through src/lib/api (or a src/lib helper) instead of importing "{{source}}" directly in {{file}}.',
+          data: 'Get data through src/lib/api (or pass it in as an argument) instead of importing "{{source}}" directly in {{file}}.',
         },
       },
       create(context) {
         const filename = context.filename.replaceAll('\\', '/');
-        const allowed = filename.includes('/src/lib/') || filename.includes('/tests/');
+        const allowed =
+          filename.includes('/src/lib/api/') ||
+          filename.endsWith('/src/lib/config.ts') ||
+          filename.includes('/tests/');
         if (allowed) return {};
 
         /** @param {string} value @param {import('estree').Node} node */
