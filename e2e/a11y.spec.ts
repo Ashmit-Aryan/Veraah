@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open } from './helpers';
+import { open, settled } from './helpers';
 
 // Every built page (run `npm run build` first). Styleguide is a developer page, not for shoppers.
 const PAGES = readdirSync('dist', { recursive: true, encoding: 'utf8' })
@@ -27,6 +27,7 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
   for (const url of PAGES) {
     await open(page, url);
     if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
+    await settled(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .analyze();

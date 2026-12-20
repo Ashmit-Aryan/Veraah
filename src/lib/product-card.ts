@@ -78,7 +78,8 @@ export function getVariantAddData(product: Product, variant: Variant): AddToBagD
     sku: variant.sku,
     name: product.name,
     image: product.images[0]?.src ?? '',
-    optionsLabel: formatVariantOptions(variant),
+    // Tools carry placeholder shape and length values; only nail sets have options to show.
+    optionsLabel: product.category === 'sets' ? formatVariantOptions(variant) : '',
     unitPrice: variant.price,
     compareAtPrice: variant.compareAtPrice,
     stock: variant.stock,

@@ -26,6 +26,22 @@ export async function fillAddress(page: Page) {
   await page.getByLabel('PIN code').fill('400050');
 }
 
+/**
+ * Wait for running animations and transitions to finish, so a scan measures the colours a person
+ * sees, not a mid-fade blend. Endless ones (spinners) are skipped: they never finish. Two frames
+ * first, so a fade a click or scroll has only just started is caught too.
+ */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 2; i += 1) await new Promise((done) => requestAnimationFrame(done));
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)), // a cancelled animation is settled too
+    );
+  });
+
 export const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 

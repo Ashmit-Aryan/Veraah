@@ -8,6 +8,14 @@ import { policies } from '@/lib/config';
 import { formatDate, formatINR, toIsoDate } from '@/lib/format';
 import type { CartItem, PaymentMethod, ShippingMethod } from '@/lib/schemas';
 
+/** The ways to pay at checkout, in the order shown. The admin's Settings page lists them too. */
+export const PAYMENTS: Array<{ id: PaymentMethod; label: string; note: string }> = [
+  { id: 'upi', label: 'UPI (GPay, PhonePe, Paytm)', note: 'Instant' },
+  { id: 'card', label: 'Credit / Debit card', note: 'Visa · Mastercard · RuPay' },
+  { id: 'wallet', label: 'Wallet', note: 'Paytm · PhonePe · Amazon Pay' },
+  { id: 'cod', label: 'Cash on delivery', note: `+${formatINR(policies.shipping.codFee)}` },
+];
+
 export type DiscountResult =
   { ok: true; code: string; label: string; discount: number } | { ok: false; error: string };
 

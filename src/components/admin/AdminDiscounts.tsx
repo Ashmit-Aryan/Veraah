@@ -74,14 +74,7 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
       focusFirstInvalid();
       return;
     }
-    const description =
-      parsed.data.type === 'percent'
-        ? `${parsed.data.value}% off`
-        : `${formatINR(parsed.data.value)} off`;
-    updateAdmin((s) => ({
-      ...s,
-      newDiscounts: [{ ...parsed.data, description }, ...s.newDiscounts],
-    }));
+    updateAdmin((s) => ({ ...s, newDiscounts: [parsed.data, ...s.newDiscounts] }));
     setErrors({});
     setForm(EMPTY);
     setCreated(parsed.data.code);

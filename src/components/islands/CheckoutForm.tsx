@@ -19,6 +19,7 @@ import {
 import { policies } from '@/lib/config';
 import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
+import { PAYMENTS } from '@/lib/pricing';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, replaceItems, setPromo } from '@/stores/cart';
@@ -27,13 +28,6 @@ import { useHydrated } from './useHydrated';
 
 const WALLETS = ['Paytm', 'PhonePe', 'Amazon Pay'];
 const UPI_APPS = ['GPay', 'PhonePe', 'Paytm', 'Other UPI app'];
-
-const PAYMENTS: Array<{ id: PaymentMethod; label: string; note: string }> = [
-  { id: 'upi', label: 'UPI (GPay, PhonePe, Paytm)', note: 'Instant' },
-  { id: 'card', label: 'Credit / Debit card', note: 'Visa · Mastercard · RuPay' },
-  { id: 'wallet', label: 'Wallet', note: 'Paytm · PhonePe · Amazon Pay' },
-  { id: 'cod', label: 'Cash on delivery', note: `+${formatINR(policies.shipping.codFee)}` },
-];
 
 type Errors = Record<string, string>;
 

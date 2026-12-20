@@ -4,7 +4,13 @@
  * shortcut: no image upload or reorder; every catalogue product has one image until photos exist.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { addDraft, productFormSchema, type AdminProduct, type ProductForm } from '@/lib/admin';
+import {
+  addDraft,
+  keptVariantPrices,
+  productFormSchema,
+  type AdminProduct,
+  type ProductForm,
+} from '@/lib/admin';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
@@ -186,10 +192,7 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
       focusFirstInvalid();
       return;
     }
-    // Keep only prices set apart from the base (old or new); the rest follow the base price.
-    const variantPrices = Object.fromEntries(
-      variantNumbers.filter(([, n]) => n !== product.price && n !== parsed.data.price),
-    );
+    const variantPrices = keptVariantPrices(variantNumbers, product.price, parsed.data.price);
     updateAdmin((state) => ({
       ...state,
       products: { ...state.products, [product.key]: { ...parsed.data, variantPrices } },

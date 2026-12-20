@@ -8,6 +8,7 @@ import type { AdminDemoOrder } from '@/lib/api';
 import {
   filterOrders,
   statusCounts,
+  statusError,
   type AdminOrder,
   type OrderEdit,
   type StatusFilter,
@@ -148,20 +149,25 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
   const [notes, setNotes] = useState(order.notes);
   const [refunding, setRefunding] = useState(false);
   const [trackingError, setTrackingError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const a = order.shippingAddress;
   const closed = order.status === 'cancelled' || order.status === 'refunded';
 
+  /** Shows the reason a status can't be saved, next to the field to fix; true when blocked. */
+  const blocked = (to: AdminOrder['status']) => {
+    const problem = statusError(order, to, awb);
+    setTrackingError(problem?.field === 'awb' ? problem.message : '');
+    setStatusMessage(problem?.field === 'status' ? problem.message : '');
+    if (problem) document.getElementById(`order-${problem.field}`)?.focus();
+    return problem !== null;
+  };
   const save = () => {
+    if (blocked(status)) return;
     saveEdit(order.id, { status, courier, awb: awb.trim(), notes });
     showToast(`${order.id} saved`, 'success');
   };
   const markShipped = () => {
-    if (!awb.trim()) {
-      setTrackingError('Add the tracking number first');
-      document.getElementById('order-awb')?.focus();
-      return;
-    }
-    setTrackingError('');
+    if (blocked('shipped')) return;
     setStatus('shipped');
     saveEdit(order.id, { status: 'shipped', courier, awb: awb.trim() });
     showToast(`${order.id} marked as shipped`, 'success');
@@ -193,7 +199,9 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
           </h2>
           <p className="font-body text-small text-charcoal-muted">
             {formatDate(order.createdAt)} · {order.paymentLabel} ·{' '}
-            {PAYMENT_LABELS[order.paymentStatus]}
+            {order.status === 'cancelled' && order.paymentStatus === 'pending'
+              ? 'Not paid'
+              : PAYMENT_LABELS[order.paymentStatus]}
           </p>
         </div>
         <button type="button" className="btn btn-text" onClick={onClose}>
@@ -209,6 +217,8 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
           id="order-status"
           className="field-input"
           value={status}
+          aria-invalid={statusMessage ? true : undefined}
+          aria-describedby={statusMessage ? 'order-status-error' : undefined}
           onChange={(event) => setStatus(event.target.value as AdminOrder['status'])}
         >
           {ORDER_STATUSES.map((value) => (
@@ -217,6 +227,11 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
             </option>
           ))}
         </select>
+        {statusMessage && (
+          <p id="order-status-error" className="field-error">
+            {statusMessage}
+          </p>
+        )}
       </div>
 
       <div className="font-body text-small">
