@@ -137,9 +137,10 @@ Milestone (i) is complete: a **demo admin** at `/admin/`.
 - Products: search, "New set" drafts, and an editor for name, description, price, collection, publishing, search-engine fields and per-variant prices.
 - Inventory: every variant with − / + stock, a low-stock filter and a change log.
 - Orders: status tabs with counts, search, a date filter, status, tracking (with a demo label), refund after a confirmation, and internal notes.
-- Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, unless the admin set a count.
+- Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, plus the admin's changes.
 - Part 2: **Customers** (built from orders: spend, sizes ordered, team notes), **Discounts** (pause or resume, create a code with checks), **Custom orders** (read a request, send a quote), **Reviews** (publish, hide, reply; filter by status, rating and product), and a phone "More" menu.
 - Part 2 limits: custom requests and waiting reviews are demo records, because the shop's forms store nothing. Codes created or paused here don't change checkout.
+- **Bundles:** set each bundle's price, kept under its parts bought alone; the saving is worked out again. Like every admin edit it stays in this browser, and the shop charges `src/data/bundles.ts` until a backend exists, which is also when new bundles can be added.
 - Part 3: **Content** and **Settings** are read-only. They show the journal posts, FAQ counts, the announcement, and the store's shipping, payment, tax, return and order settings, each with the file to edit, because these live in the code and a browser-only editor would change nothing. Team accounts and emails wait for a backend, as do saved sizes and addresses.
 
 ## Requirements

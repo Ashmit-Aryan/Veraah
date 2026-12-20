@@ -1,0 +1,19 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminBundles from '@/components/admin/AdminBundles';
+import { getBundles } from '@/lib/api';
+
+const bundles = await getBundles();
+---
+
+<AdminLayout title="Admin · Bundles" active="bundles">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Catalogue</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Bundles</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Set each bundle&rsquo;s price. It has to stay under the price of its parts bought alone, and
+      the saving is worked out from that.
+    </p>
+  </header>
+  <AdminBundles client:load bundles={bundles} />
+</AdminLayout>

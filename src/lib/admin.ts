@@ -5,10 +5,11 @@
  * with the backend's admin API when one exists.
  */
 import { z } from 'zod';
-import { toIsoDate } from '@/lib/format';
+import { formatINR, toIsoDate } from '@/lib/format';
 import {
   LENGTHS,
   discountSchema,
+  type Bundle,
   type Discount,
   type Review,
   ORDER_STATUSES,
@@ -102,6 +103,8 @@ export const adminStateSchema = z.object({
       }),
     )
     .default({}),
+  // Bundle prices the admin set, by bundle slug. A bundle without one sells at its shop price.
+  bundlePrices: z.record(z.string(), z.number().int().positive()).default({}),
 });
 export type AdminState = z.infer<typeof adminStateSchema>;
 export const emptyAdminState: AdminState = {
@@ -115,6 +118,7 @@ export const emptyAdminState: AdminState = {
   newDiscounts: [],
   customRequests: {},
   reviews: {},
+  bundlePrices: {},
 };
 
 /**
@@ -295,6 +299,30 @@ export const lowStock = (products: AdminProduct[], threshold: number): StockRow[
   stockRows(products)
     .filter((row) => !row.product.isNew && row.variant.stock <= threshold)
     .sort((a, b) => a.variant.stock - b.variant.stock);
+
+/* Bundles ------------------------------------------------------------------------------------ */
+
+/** A bundle with the admin's price applied; the saving is worked out again from it. */
+export function bundleView(bundle: Bundle, state: AdminState) {
+  const price = state.bundlePrices[bundle.slug] ?? bundle.price;
+  const worth = bundle.compareAtPrice ?? price;
+  return { ...bundle, price, savings: worth - price, edited: bundle.slug in state.bundlePrices };
+}
+
+/** Why a bundle price can't be saved, or null. A bundle has to cost less than its parts. */
+export function bundlePriceError(price: number, worth: number): string | null {
+  if (!Number.isInteger(price) || price <= 0) return 'Enter a whole-rupee price above ₹0';
+  if (price >= worth)
+    return `Keep it under ${formatINR(worth)}, the price of its parts bought alone`;
+  return null;
+}
+
+/** Save a bundle price. The shop's own price is not stored, so the bundle simply follows it. */
+export function setBundlePrice(state: AdminState, bundle: Bundle, price: number): AdminState {
+  const bundlePrices = { ...state.bundlePrices, [bundle.slug]: price };
+  if (price === bundle.price) delete bundlePrices[bundle.slug];
+  return { ...state, bundlePrices };
+}
 
 /* Orders ------------------------------------------------------------------------------------- */
 
