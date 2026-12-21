@@ -46,6 +46,11 @@ const server = createApp({
   onWrite: () => void post.flush(),
   log: (line) => console.log(line),
 });
+server.on('error', (error: NodeJS.ErrnoException) => {
+  const taken = error.code === 'EADDRINUSE';
+  console.error(taken ? `Port ${config.port} is in use. Is the backend already running?` : error);
+  process.exit(1);
+});
 server.listen(config.port, config.host, () => {
   // "localhost", like the shop's own address: to a browser 127.0.0.1 is another site, without cookies.
   const host = config.host === '127.0.0.1' ? 'localhost' : config.host;
