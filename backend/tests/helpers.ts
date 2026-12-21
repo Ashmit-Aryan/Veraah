@@ -1,0 +1,108 @@
+/** A real server on a free port with its own database in memory, for one test. */
+import type { AddressInfo } from 'node:net';
+import type { TestContext } from 'node:test';
+import type { CartItem, Order } from '@/lib/schemas';
+import { createApp, type AppOptions } from '../src/app.ts';
+import { openDb, run } from '../src/db.ts';
+import { seedCatalogue } from '../src/seed.ts';
+
+export const SHOP = 'http://localhost:4321';
+
+export interface Answer {
+  status: number;
+  // The tests check the shape themselves.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: any;
+  headers: Headers;
+}
+
+export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
+  const db = openDb(':memory:');
+  seedCatalogue(db);
+  const server = createApp({
+    db,
+    config: { shopOrigins: [SHOP], trustProxy: false, secureCookies: false, payments: 'demo' },
+    ...options,
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+    db.close();
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  async function call(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<Answer> {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : undefined,
+      headers: response.headers,
+    };
+  }
+
+  const stockOf = (id: string) =>
+    (db.prepare('SELECT stock FROM variants WHERE id = ?').get(id) as { stock: number }).stock;
+  const setStock = (id: string, stock: number) =>
+    run(db, 'UPDATE variants SET stock = ? WHERE id = ?', stock, id);
+
+  return { db, base, call, stockOf, setStock };
+}
+
+export const OXBLOOD = 'set-velvet-oxblood:almond:medium:S';
+
+/** Velvet Oxblood as the shop's bag holds it (₹1,299). */
+export const oxblood = (patch: Partial<CartItem> = {}): CartItem => ({
+  key: OXBLOOD,
+  kind: 'variant',
+  productSlug: 'velvet-oxblood',
+  variantId: OXBLOOD,
+  name: 'Velvet Oxblood',
+  image: '/images/products/velvet-oxblood.svg',
+  unitPrice: 1299,
+  qty: 1,
+  ...patch,
+});
+
+/** The Evening Duo as the shop's bag holds it (₹2,149). */
+export const eveningDuo = (patch: Partial<CartItem> = {}): CartItem => ({
+  key: 'bundle:evening-duo',
+  kind: 'bundle',
+  name: 'Evening Duo',
+  image: '/images/bundles/evening-duo.svg',
+  unitPrice: 2149,
+  qty: 1,
+  ...patch,
+});
+
+export const checkout = (patch: object = {}) => ({
+  email: 'ananya@example.com',
+  phone: '9876543210',
+  shippingAddress: {
+    firstName: 'Ananya',
+    lastName: 'Mehta',
+    street: '14B Pali Hill Residences',
+    city: 'Mumbai',
+    state: 'Maharashtra',
+    pin: '400050',
+    phone: '9876543210',
+  } satisfies Order['shippingAddress'],
+  shippingMethod: 'standard',
+  paymentMethod: 'upi',
+  paymentDetail: 'GPay',
+  items: [oxblood()],
+  ...patch,
+});

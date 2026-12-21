@@ -1,0 +1,61 @@
+/** Settings from the environment (see .env.example). A bad value stops the server from starting. */
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+const optional = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined)
+  .optional();
+
+const schema = z.object({
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(0).max(65535).default(4500),
+  DATABASE_FILE: z.string().default('./data/veraah.db'),
+  SHOP_ORIGINS: z
+    .string()
+    .default('http://localhost:4321,http://127.0.0.1:4321')
+    .transform((list) =>
+      list
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url().transform((url) => new URL(url).origin)).min(1)),
+  ADMIN_EMAIL: optional.pipe(z.email().toLowerCase().optional()),
+  ADMIN_PASSWORD: optional.pipe(z.string().min(12, 'Use at least 12 characters').optional()),
+  PAYMENTS: z.enum(['off', 'demo']).default('off'),
+  SMTP_URL: optional,
+  EMAIL_FROM: z.string().default('Veraah <care@veraah.in>'),
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+export function loadConfig(env: NodeJS.ProcessEnv) {
+  const result = schema.safeParse(env);
+  if (!result.success) throw new Error(`Check backend/.env:\n${z.prettifyError(result.error)}`);
+  const { data } = result;
+  return {
+    host: data.HOST,
+    port: data.PORT,
+    databaseFile:
+      data.DATABASE_FILE === ':memory:'
+        ? ':memory:'
+        : fileURLToPath(new URL(data.DATABASE_FILE, new URL('../', import.meta.url))),
+    shopOrigins: data.SHOP_ORIGINS,
+    /** Cookies only travel over HTTPS, unless the shop itself is only on this computer. */
+    secureCookies: !data.SHOP_ORIGINS.every((origin) => LOCAL.test(origin)),
+    adminEmail: data.ADMIN_EMAIL,
+    adminPassword: data.ADMIN_PASSWORD,
+    payments: data.PAYMENTS,
+    smtpUrl: data.SMTP_URL,
+    emailFrom: data.EMAIL_FROM,
+    trustProxy: data.TRUST_PROXY,
+  };
+}
+
+export type Config = ReturnType<typeof loadConfig>;

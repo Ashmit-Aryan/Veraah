@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "node_modules", "veraah"],
+  "exclude": ["dist", "node_modules", "veraah", "backend"],
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {

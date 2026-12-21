@@ -1,0 +1,25 @@
+{
+  "name": "veraah-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Veraah's backend: catalogue, orders, stock, accounts and the admin, on Node and SQLite.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --import ./src/alias.mjs src/main.ts",
+    "dev": "node --watch --disable-warning=ExperimentalWarning --import ./src/alias.mjs src/main.ts",
+    "task": "node --disable-warning=ExperimentalWarning --import ./src/alias.mjs src/tasks.ts",
+    "check": "tsc -p tsconfig.json",
+    "test": "node --disable-warning=ExperimentalWarning --import ./src/alias.mjs --test \"tests/*.test.ts\"",
+    "verify": "npm run check && npm run test"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/nodemailer": "8.0.2"
+  }
+}

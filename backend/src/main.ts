@@ -1,0 +1,50 @@
+/** Starts the backend: `npm start`. */
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createApp } from './app.ts';
+import { loadConfig } from './config.ts';
+import { openDb, run } from './db.ts';
+import { startPost } from './email.ts';
+import { seedCatalogue } from './seed.ts';
+
+const envFile = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+const config = loadConfig(process.env);
+
+const db = openDb(config.databaseFile);
+if (seedCatalogue(db)) console.log('New database: filled with the catalogue from src/data.');
+if (run(db, 'UPDATE orders SET refunding = 0 WHERE refunding = 1') > 0) {
+  console.warn('A refund was cut off when the server stopped. Check it with the payment provider.');
+}
+
+const post = startPost(db, {
+  smtpUrl: config.smtpUrl,
+  from: config.emailFrom,
+  shop: config.shopOrigins[0]!,
+});
+void post.flush();
+if (!config.smtpUrl)
+  console.warn('No SMTP_URL: emails are kept, not sent. See `npm run task emails`.');
+if (config.payments === 'demo')
+  console.warn('PAYMENTS=demo: orders are marked paid, but no money moves.');
+
+const server = createApp({
+  db,
+  config,
+  onWrite: () => void post.flush(),
+  log: (line) => console.log(line),
+});
+server.listen(config.port, config.host, () => {
+  console.log(`Veraah backend on http://${config.host}:${config.port}`);
+});
+
+function stop() {
+  post.stop();
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  server.closeIdleConnections();
+}
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
