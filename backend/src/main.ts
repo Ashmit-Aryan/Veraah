@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
+import { hasAdmin, setAdmin } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb, run } from './db.ts';
 import { startPost } from './email.ts';
@@ -15,6 +16,17 @@ const db = openDb(config.databaseFile);
 if (seedCatalogue(db)) console.log('New database: filled with the catalogue from src/data.');
 if (run(db, 'UPDATE orders SET refunding = 0 WHERE refunding = 1') > 0) {
   console.warn('A refund was cut off when the server stopped. Check it with the payment provider.');
+}
+
+if (!hasAdmin(db)) {
+  if (config.adminEmail && config.adminPassword) {
+    await setAdmin(db, config.adminEmail, config.adminPassword);
+    console.log('Created the admin from ADMIN_EMAIL and ADMIN_PASSWORD.');
+  } else {
+    console.warn(
+      'No admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env and start again.',
+    );
+  }
 }
 
 const post = startPost(db, {

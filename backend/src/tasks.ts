@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { backup } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { setAdmin } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 import { waitingEmails, withShopLinks } from './email.ts';
@@ -22,6 +23,13 @@ switch (name) {
     seedDemo(db);
     console.log('Added the demo orders, reviews and custom requests.');
     break;
+  case 'admin':
+    if (!config.adminEmail || !config.adminPassword) {
+      throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env first.');
+    }
+    await setAdmin(db, config.adminEmail, config.adminPassword);
+    console.log('That email is now an admin with that password, and signed out everywhere.');
+    break;
   case 'emails':
     for (const { recipient, subject, body } of waitingEmails(db)) {
       console.log(
@@ -39,7 +47,8 @@ switch (name) {
   }
   default:
     console.error(
-      'Tasks:\n  demo           add made-up orders and reviews to a new database (not for the live shop)\n' +
+      'Tasks:\n  admin          give ADMIN_EMAIL the password in ADMIN_PASSWORD (a new admin, or a forgotten one)\n' +
+        '  demo           add made-up orders and reviews to a new database (not for the live shop)\n' +
         '  emails         show emails waiting to be sent\n  backup [file]  save a copy of the database',
     );
     process.exitCode = 1;

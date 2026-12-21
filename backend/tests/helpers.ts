@@ -16,6 +16,11 @@ export interface Answer {
   headers: Headers;
 }
 
+/** The Cookie header a browser would send after this answer. */
+export const cookieOf = (answer: Answer) => ({
+  Cookie: answer.headers.getSetCookie()[0]!.split(';')[0]!,
+});
+
 export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
   const db = openDb(':memory:');
   seedCatalogue(db);
@@ -67,7 +72,13 @@ export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
   const setStock = (id: string, stock: number) =>
     run(db, 'UPDATE variants SET stock = ? WHERE id = ?', stock, id);
 
-  return { db, base, call, place, stockOf, setStock };
+  /** Signs up a shopper and returns the header that makes a call theirs. */
+  async function shopper(email = 'ananya@example.com') {
+    const input = { name: 'Ananya Mehta', email, password: 'correct horse' };
+    return cookieOf(await call('POST', '/auth/sign-up', input));
+  }
+
+  return { db, base, call, place, shopper, stockOf, setStock };
 }
 
 export const OXBLOOD = 'set-velvet-oxblood:almond:medium:S';

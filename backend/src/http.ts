@@ -103,7 +103,7 @@ function answerFor(error: unknown): { status: number; body: object } {
 function compile(routes: Routes) {
   return Object.entries(routes).map(([key, route]) => {
     const [method, path] = key.split(' ') as [string, string];
-    return { method, segments: path.split('/').filter(Boolean), route };
+    return { key, method, segments: path.split('/').filter(Boolean), route };
   });
 }
 
@@ -148,13 +148,13 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
     }
 
     const method = req.method === 'HEAD' ? 'GET' : req.method;
-    let found: { route: Route; params: Record<string, string> } | undefined;
+    let found: { key: string; route: Route; params: Record<string, string> } | undefined;
     let otherMethod = false;
     for (const entry of table) {
       const params = match(segments, entry.segments);
       if (!params) continue;
       if (entry.method === method) {
-        found = { route: entry.route, params };
+        found = { key: entry.key, route: entry.route, params };
         break;
       }
       otherMethod = true;
@@ -175,7 +175,7 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
         : new HttpError(404, 'Not found.');
     }
 
-    const { route, params } = found;
+    const { key, route, params } = found;
     if (route.limit !== undefined) {
       const forwarded = config.trustProxy
         ? String(req.headers['x-forwarded-for'] ?? '')
@@ -184,7 +184,7 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
             ?.trim()
         : undefined;
       const address = forwarded || req.socket.remoteAddress || '';
-      if (!allow(`${method} ${segments[0]}/${segments[1] ?? ''} ${address}`, route.limit)) {
+      if (!allow(`${key} ${address}`, route.limit)) {
         throw new HttpError(429, 'Too many tries. Please wait a few minutes.');
       }
     }
