@@ -168,6 +168,12 @@ test('when it isn’t known whether the shopper paid, the order is kept to be ch
   assert.equal(orderById(db, 'VRH-2049').paymentStatus, 'pending');
   assert.equal((await place({}, headers)).status, 409, 'trying again does not charge again');
   assert.equal(orderCount(db), 1);
+
+  const patch = (status: string) =>
+    patchOrder(db, null, 'VRH-2049', { status, awb: '1', courier: 'x' });
+  await assert.rejects(patch('shipped'), /hasn’t been paid for/);
+  await patch('cancelled');
+  assert.equal(stockOf(OXBLOOD), 12);
 });
 
 test('cancelling an order while it is being paid returns the stock once', async (t) => {

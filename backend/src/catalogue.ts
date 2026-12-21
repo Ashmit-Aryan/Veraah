@@ -1,6 +1,7 @@
 /** Products, stock, collections, bundles and promo codes: what the shop reads and the admin edits. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { storeConfig } from '@/data/store-config';
 import {
   bundlePriceError,
   discountFormSchema,
@@ -417,6 +418,16 @@ export const stockLog = (db: Db) =>
     db,
     `SELECT at, variant_id AS variantId, label, from_stock AS "from", to_stock AS "to"
      FROM stock_log ORDER BY id DESC LIMIT 100`,
+  );
+
+/** What will soon be sold out, emptiest first. */
+export const lowStock = (db: Db) =>
+  all<{ variantId: string; sku: string; name: string; productSlug: string; stock: number }>(
+    db,
+    `SELECT v.id AS variantId, v.sku, json_extract(p.data, '$.name') AS name, p.slug AS productSlug, v.stock
+     FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE p.status = 'active' AND v.stock <= ? ORDER BY v.stock, p.position, v.position`,
+    storeConfig.admin.lowStockThreshold,
   );
 
 export function addStockAlert(db: Db, variantId: string, email: string, now = new Date()): void {

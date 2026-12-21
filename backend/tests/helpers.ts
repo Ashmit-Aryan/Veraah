@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { TestContext } from 'node:test';
 import type { CartItem, Order } from '@/lib/schemas';
 import { createApp, type AppOptions } from '../src/app.ts';
+import { setAdmin } from '../src/auth.ts';
 import { openDb, run } from '../src/db.ts';
 import { seedCatalogue } from '../src/seed.ts';
 
@@ -78,7 +79,15 @@ export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
     return cookieOf(await call('POST', '/auth/sign-up', input));
   }
 
-  return { db, base, call, place, shopper, stockOf, setStock };
+  /** Signs the admin in and returns a `call` that is theirs. */
+  async function admin() {
+    const input = { email: 'owner@example.com', password: 'the real owner’s password' };
+    await setAdmin(db, input.email, input.password);
+    const cookie = cookieOf(await call('POST', '/auth/sign-in', input));
+    return (method: string, path: string, body?: unknown) => call(method, path, body, cookie);
+  }
+
+  return { db, base, call, place, shopper, admin, stockOf, setStock };
 }
 
 export const OXBLOOD = 'set-velvet-oxblood:almond:medium:S';
