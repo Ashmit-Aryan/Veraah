@@ -128,7 +128,7 @@ const orderInputSchema = checkoutInputSchema.extend({
   promoCode: quoteInputSchema.shape.promoCode,
   paymentDetail: z.string().trim().max(40).optional(),
   /** The total the shopper was shown. If the real one differs, they are asked to look again. */
-  expectedTotal: z.number().int().nonnegative().optional(),
+  expectedTotal: z.number({ error: 'Send the total the shopper was shown' }).int().nonnegative(),
 });
 
 const idempotencyKeySchema = z.string().regex(/^[\w-]{16,100}$/, 'Send a longer Idempotency-Key.');
@@ -291,7 +291,7 @@ export async function placeOrder(
     if (totals.promoError) {
       throw new HttpError(409, totals.promoError, { code: 'promo', totals });
     }
-    if (expectedTotal !== undefined && expectedTotal !== totals.total) {
+    if (expectedTotal !== totals.total) {
       throw new HttpError(
         409,
         `Your total is now ${formatINR(totals.total)}. Please check it before you order.`,
@@ -361,10 +361,7 @@ export async function placeOrder(
   if (repeated || paymentMethod === 'cod') return order;
 
   // 2. Charge for it. The stock is already set aside, so nobody pays for a set that has just gone.
-  // shortcut: if the server dies during the charge, the order stays "payment pending" and keeps its
-  // stock until the admin cancels it. A real provider's webhook should settle those.
-  let paymentId: string | null = null;
-  let failure: unknown;
+  let paymentId: string | null;
   try {
     paymentId = await payments!.charge({
       orderId: order.id,
@@ -373,36 +370,38 @@ export async function placeOrder(
       detail: paymentDetail,
     });
   } catch (error) {
-    failure = error;
+    // The money may have been taken, so the order stays, unpaid and with its stock set aside.
+    // shortcut: the team checks these with the provider by hand (as after a crash at this point);
+    // a real provider's webhook should settle them.
+    console.error(error);
+    throw new HttpError(
+      502,
+      `We couldn’t confirm your payment for order ${order.id}. Please don’t pay again. We’ll check it and email you.`,
+      { code: 'payment-unconfirmed', orderId: order.id },
+    );
   }
 
-  // 3. Record the payment, or undo the order.
-  return (
-    tx(db, () => {
-      if (paymentId === null) {
-        returnStockOf(db, order);
-        run(db, 'DELETE FROM orders WHERE number = ?', numberOf(order.id));
-        return null;
-      }
-      const paid: Order = { ...order, paymentStatus: 'paid' };
-      saveOrder(db, paid);
-      run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, numberOf(order.id));
-      emailConfirmation(db, paid);
-      return paid;
-    }) ?? declined(failure)
-  );
-}
-
-function declined(failure: unknown): never {
-  if (failure !== undefined) {
-    console.error(failure);
-    throw new HttpError(502, 'We couldn’t reach the payment service. You were not charged.', {
+  // 3. Record the payment, or undo the order. It is read again: the team may have cancelled it.
+  const paid = tx(db, () => {
+    const row = rowById(db, order.id);
+    const current = orderIn(row);
+    if (paymentId === null) {
+      if (row.holds_stock) returnStockOf(db, current);
+      run(db, 'DELETE FROM orders WHERE number = ?', row.number);
+      return null;
+    }
+    const next: Order = { ...current, paymentStatus: 'paid' };
+    saveOrder(db, next);
+    run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, row.number);
+    if (next.status === 'new') emailConfirmation(db, next);
+    return next;
+  });
+  if (!paid) {
+    throw new HttpError(402, 'Your card was declined. Please try another card or payment method.', {
       code: 'payment-failed',
     });
   }
-  throw new HttpError(402, 'Your card was declined. Please try another card or payment method.', {
-    code: 'payment-failed',
-  });
+  return paid;
 }
 
 /* Reading orders ----------------------------------------------------------------------------- */

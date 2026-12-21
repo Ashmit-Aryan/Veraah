@@ -54,12 +54,20 @@ export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
     };
   }
 
+  /** Order as the shop does: ask for the total first, then send it along. */
+  async function place(patch: object = {}, headers?: Record<string, string>) {
+    const input = checkout(patch);
+    const quote = await call('POST', '/quote', input);
+    const expectedTotal = quote.body.totals?.total ?? 0;
+    return call('POST', '/orders', { expectedTotal, ...input }, headers);
+  }
+
   const stockOf = (id: string) =>
     (db.prepare('SELECT stock FROM variants WHERE id = ?').get(id) as { stock: number }).stock;
   const setStock = (id: string, stock: number) =>
     run(db, 'UPDATE variants SET stock = ? WHERE id = ?', stock, id);
 
-  return { db, base, call, stockOf, setStock };
+  return { db, base, call, place, stockOf, setStock };
 }
 
 export const OXBLOOD = 'set-velvet-oxblood:almond:medium:S';

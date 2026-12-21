@@ -1,9 +1,9 @@
 /**
  * Taking and returning money.
  *
- * PLACEHOLDER: only a pretend provider exists. A real one (Razorpay, Cashfree, ...) implements
- * `Payments` with your account's keys; see NEEDED-FROM-YOU.md. Nothing else has to change here,
- * but the shop's checkout then opens the provider's own page, so card numbers never reach us.
+ * PLACEHOLDER: only a pretend provider exists. A real one (Razorpay, Cashfree, ...) is more than keys:
+ * the shopper pays on the provider's own page, so the order is first created unpaid, and becomes paid
+ * when the provider's signed message says so. That is still to be built; see NEEDED-FROM-YOU.md.
  */
 import { randomUUID } from 'node:crypto';
 import type { PaymentMethod } from '@/lib/schemas';
@@ -11,7 +11,10 @@ import type { PaymentMethod } from '@/lib/schemas';
 export type Prepaid = Exclude<PaymentMethod, 'cod'>;
 
 export interface Payments {
-  /** The payment's reference, or null when it was declined. `amount` is in whole rupees. */
+  /**
+   * The payment's reference, or null when it was declined. `amount` is in whole rupees.
+   * Throws when it isn't known whether the shopper was charged, e.g. after a timeout.
+   */
   charge(payment: {
     orderId: string;
     amount: number;

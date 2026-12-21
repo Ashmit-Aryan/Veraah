@@ -39,6 +39,12 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const result = schema.safeParse(env);
   if (!result.success) throw new Error(`Check backend/.env:\n${z.prettifyError(result.error)}`);
   const { data } = result;
+  const onlyLocal = data.SHOP_ORIGINS.every((origin) => LOCAL.test(origin));
+  if (data.PAYMENTS === 'demo' && !onlyLocal) {
+    throw new Error(
+      'Check backend/.env:\nPAYMENTS=demo would mark unpaid orders as paid on a live shop. Use off.',
+    );
+  }
   return {
     host: data.HOST,
     port: data.PORT,
@@ -48,7 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
         : fileURLToPath(new URL(data.DATABASE_FILE, new URL('../', import.meta.url))),
     shopOrigins: data.SHOP_ORIGINS,
     /** Cookies only travel over HTTPS, unless the shop itself is only on this computer. */
-    secureCookies: !data.SHOP_ORIGINS.every((origin) => LOCAL.test(origin)),
+    secureCookies: !onlyLocal,
     adminEmail: data.ADMIN_EMAIL,
     adminPassword: data.ADMIN_PASSWORD,
     payments: data.PAYMENTS,

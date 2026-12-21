@@ -7,6 +7,8 @@ import { openDb } from './db.ts';
 import { waitingEmails, withShopLinks } from './email.ts';
 import { seedCatalogue, seedDemo } from './seed.ts';
 
+process.umask(0o077); // files made here hold customers' details: this user only
+
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 const config = loadConfig(process.env);
