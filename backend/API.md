@@ -142,6 +142,7 @@ go on sale once it is complete and has a photo.
 be below what the parts cost together. That sum and the saving are worked out from today's prices.
 
 **An order.** `shipped` needs `courier` and `awb`. Cancelling or refunding an order that hasn't left puts
-its items back in stock; one that has left doesn't. Refunding sends the money back first and only then
-says so. Cash on delivery counts as paid once delivered. The shopper is emailed when the order is
+its items back in stock; one that has left doesn't. Refunding an online payment sends the money back first
+and only then says so. Cash on delivery counts as paid once delivered, and **you pay a cash refund back
+yourself**: the backend only marks it and tells the shopper you will write. The shopper is emailed when the order is
 shipped, cancelled or refunded.

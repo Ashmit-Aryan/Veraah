@@ -14,10 +14,6 @@ const config = loadConfig(process.env);
 
 const db = openDb(config.databaseFile);
 if (seedCatalogue(db)) console.log('New database: filled with the catalogue from src/data.');
-if (run(db, 'UPDATE orders SET refunding = 0 WHERE refunding = 1') > 0) {
-  console.warn('A refund was cut off when the server stopped. Check it with the payment provider.');
-}
-
 if (!hasAdmin(db)) {
   if (config.adminEmail && config.adminPassword) {
     await setAdmin(db, config.adminEmail, config.adminPassword);
@@ -34,7 +30,6 @@ const post = startPost(db, {
   from: config.emailFrom,
   shop: config.shopOrigins[0]!,
 });
-void post.flush();
 if (!config.smtpUrl)
   console.warn('No SMTP_URL: emails are kept, not sent. See `npm run task emails`.');
 if (config.payments === 'demo')
@@ -43,7 +38,7 @@ if (config.payments === 'demo')
 const server = createApp({
   db,
   config,
-  onWrite: () => void post.flush(),
+  onWrite: () => void post.flush({ onlyNew: true }),
   log: (line) => console.log(line),
 });
 server.on('error', (error: NodeJS.ErrnoException) => {
@@ -55,6 +50,13 @@ server.listen(config.port, config.host, () => {
   // "localhost", like the shop's own address: to a browser 127.0.0.1 is another site, without cookies.
   const host = config.host === '127.0.0.1' ? 'localhost' : config.host;
   console.log(`Veraah backend on http://${host}:${config.port}`);
+  // Only now, so that starting it twice by accident doesn't disturb the one that is running.
+  if (run(db, 'UPDATE orders SET refunding = 0 WHERE refunding = 1') > 0) {
+    console.warn(
+      'A refund was cut off when the server stopped. Check it with the payment provider.',
+    );
+  }
+  void post.flush();
 });
 
 function stop() {

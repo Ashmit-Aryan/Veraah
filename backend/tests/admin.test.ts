@@ -322,6 +322,21 @@ test('cancelling and refunding give the money and the stock back, once', async (
   assert.equal(stockOf(OXBLOOD), 11, 'it has left; the team counts it in when it comes back');
 });
 
+test('cash is paid back by hand, and the email says so', async (t) => {
+  const { admin, place, db } = await start(t);
+  const as = await admin();
+  const lastEmail = () =>
+    (db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string }).body;
+  const { body: cash } = await place({ paymentMethod: 'cod' });
+  await as('PATCH', `/admin/orders/${cash.id}`, { status: 'delivered' });
+  await as('PATCH', `/admin/orders/${cash.id}`, { status: 'refunded' });
+  assert.match(lastEmail(), /write to you to arrange/);
+  assert.doesNotMatch(lastEmail(), /have refunded/);
+  const { body: online } = await place();
+  await as('PATCH', `/admin/orders/${online.id}`, { status: 'refunded' });
+  assert.match(lastEmail(), /have refunded ₹1,378/);
+});
+
 test('when the refund fails, the order does not say it was refunded', async (t) => {
   t.mock.method(console, 'error', () => {});
   let down = true;

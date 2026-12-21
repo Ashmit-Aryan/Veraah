@@ -1,6 +1,6 @@
 /** The read routes, checked with the shop's own schemas: what it would refuse, fails here. */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -166,6 +166,7 @@ test('the database file keeps its data, is private, and is only filled once', (t
   run(db, "UPDATE products SET price = 1777 WHERE slug = 'velvet-oxblood'");
   db.close();
   assert.equal(statSync(file).mode & 0o077, 0);
+  assert.equal(readFileSync(join(folder, 'deep', '.gitignore'), 'utf8'), '*\n');
   db = openDb(file);
   assert.equal(seedCatalogue(db), false);
   assert.deepEqual(

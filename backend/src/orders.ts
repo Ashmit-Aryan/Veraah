@@ -497,7 +497,7 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
   };
 }
 
-function emailStatus(db: Db, order: Order): void {
+function emailStatus(db: Db, order: Order, paidOnline: boolean): void {
   const { id, status, tracking, customer } = order;
   if (status === 'shipped' && tracking) {
     queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
@@ -511,7 +511,9 @@ function emailStatus(db: Db, order: Order): void {
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
-      `We have refunded ${formatINR(order.total)} for order ${id}. Your bank may take a few days to show it.`,
+      paidOnline
+        ? `We have refunded ${formatINR(order.total)} for order ${id}. Your bank may take a few days to show it.`
+        : `We are returning the ${formatINR(order.total)} you paid in cash for order ${id}. We’ll write to you to arrange it.`,
     ]);
   }
 }
@@ -563,7 +565,7 @@ export async function patchOrder(
         if (stillHere) returnStockOf(db, next);
         run(db, 'UPDATE orders SET holds_stock = 0 WHERE number = ?', row.number);
       }
-      emailStatus(db, next);
+      emailStatus(db, next, row.payment_id !== null);
     }
     return orderById(db, id);
   });

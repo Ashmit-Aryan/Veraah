@@ -45,12 +45,18 @@ Tell me if you want any of these to be different.
 Work for me, not for you. In the order I would do it:
 
 1. **Connect the shop and the admin pages.** The `standin-backend` branch can already read products,
-   bundles, reviews, codes and fees from this backend, but only when the shop is built. Checkout, sign-in,
-   the forms and the whole admin still save in the browser. These are steps 3 to 5 in
-   [STANDIN_BACKEND.md](../STANDIN_BACKEND.md).
+   bundles, reviews, codes and fees from this backend, but a finished build shows a new price only after the
+   next build. Checkout, sign-in, the forms and the whole admin still save in the browser. These are steps 3
+   to 5 in [STANDIN_BACKEND.md](../STANDIN_BACKEND.md). That plan was written before this backend: where the
+   two differ (admin sign-in, tracking, bundle prices, customer notes), [API.md](API.md) is right, and the
+   routes it describes are done.
 2. **A page for choosing a new password.** The reset email links to it.
-3. **Real payments**, once you have test keys.
-4. **Photo uploads** in the admin. For now a photo is a file in the shop's `public/images`.
-5. **Gift cards:** they can be bought, but no code is sent to the recipient or accepted at checkout.
+3. **Real payments**, once you have test keys. That includes finding out what happened when a payment or
+   refund gets no answer in time. Today you would look it up at the provider.
+4. **Gift card codes.** A gift card can be bought, but no code is sent or accepted at checkout. **Keep gift
+   cards hidden when you open**, until this is done.
+5. **More in the admin:** uploading photos (for now a photo is a file in the shop's `public/images`), adding
+   tools, changing a set's shapes and sizes after it is made, editing collections, and deleting things. A
+   product or bundle can be taken off sale instead.
 6. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
    data protection law asks for.

@@ -23,11 +23,19 @@ npm start
 Open <http://localhost:4500/products>. The first start fills the database from `../src/data`. After that the
 database is what counts: editing those files changes nothing here.
 
-To see the shop read from it, on the `standin-backend` branch, with the backend running:
+To see the shop read from it: the pages that can do that are on another branch, `standin-backend`, so give
+them a folder of their own next to this one. With the backend running, from the main folder:
 
 ```sh
+git worktree add ../Veraah-shop standin-backend
+cd ../Veraah-shop
+npm ci
 PUBLIC_API_URL=http://localhost:4500 npm run dev
 ```
+
+Then open <http://localhost:4321>. A product or bundle page shows a new price when you reload it. A shop made
+with `npm run build` shows it after the next build. Return days and contact details don't come from the
+backend yet.
 
 Use `localhost` for both, not `127.0.0.1`: to a browser they are different sites, and the sign-in cookie
 stays behind.
@@ -43,7 +51,8 @@ stays behind.
 | `npm run task emails`        | Shows emails that are waiting to be sent                                 |
 | `npm run task backup [file]` | Saves a copy of the database, also while the server runs                 |
 
-To start over, stop the server and delete `data/`. **That deletes every order.**
+To start over, stop the server and delete `data/`. **That deletes every order.** Never commit that folder:
+it holds customers' names and addresses, and this project is public.
 
 ## How it works
 

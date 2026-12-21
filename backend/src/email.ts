@@ -28,6 +28,7 @@ interface Waiting {
   recipient: string;
   subject: string;
   body: string;
+  attempts: number;
 }
 
 const MAX_ATTEMPTS = 8;
@@ -37,7 +38,7 @@ const TOO_OLD_MS = 24 * 3_600_000;
 export const waitingEmails = (db: Db, now = new Date()) =>
   all<Waiting>(
     db,
-    `SELECT id, recipient, subject, body FROM outbox
+    `SELECT id, recipient, subject, body, attempts FROM outbox
      WHERE sent_at IS NULL AND attempts < ? AND created_at > ? ORDER BY id`,
     MAX_ATTEMPTS,
     new Date(now.getTime() - TOO_OLD_MS).toISOString(),
@@ -45,45 +46,67 @@ export const waitingEmails = (db: Db, now = new Date()) =>
 
 export const withShopLinks = (body: string, shop: string) => body.replaceAll(SHOP, shop);
 
-/** Sends what is waiting, now and every minute. Returns how to send at once and how to stop. */
+/** The server took our call but not this email. Any other failure is about the server or our login. */
+const turnedAway = (code: unknown) => code === 'EENVELOPE' || code === 'EMESSAGE';
+
+interface Post {
+  /** `onlyNew` leaves emails that were turned away before to the timer. */
+  flush(options?: { onlyNew?: boolean }): Promise<void>;
+  stop(): void;
+}
+
+/** Sends what is waiting, now and every five minutes. Returns how to send at once and how to stop. */
 export function startPost(
   db: Db,
   { smtpUrl, from, shop }: { smtpUrl: string | undefined; from: string; shop: string },
-) {
+): Post {
   if (!smtpUrl) return { flush: async () => {}, stop: () => {} };
   const transport = createTransport(smtpUrl);
   let sending = false;
+  let again = false;
 
-  async function flush() {
-    if (sending) return;
+  async function sendWaiting(onlyNew: boolean) {
+    for (const { id, recipient, subject, body, attempts } of waitingEmails(db)) {
+      if (onlyNew && attempts > 0) continue;
+      try {
+        await transport.sendMail({ from, to: recipient, subject, text: withShopLinks(body, shop) });
+        // The text may hold a reset link or an address, so it isn't kept once sent.
+        run(
+          db,
+          "UPDATE outbox SET sent_at = ?, body = '' WHERE id = ?",
+          new Date().toISOString(),
+          id,
+        );
+      } catch (error) {
+        const { code, message } = error as Error & { code?: string };
+        if (!turnedAway(code)) {
+          // The others would fail the same way. None of them is to blame, so none loses a try.
+          console.error(`Emails are waiting: the mail server can’t be used. ${message}`);
+          return;
+        }
+        run(db, 'UPDATE outbox SET attempts = attempts + 1 WHERE id = ?', id);
+        console.error(`Email ${id} was turned away (${code}).`);
+      }
+    }
+  }
+
+  async function flush({ onlyNew = false } = {}) {
+    again = true;
+    if (sending) return; // the pass under way starts over when it is done
     sending = true;
     try {
-      for (const { id, recipient, subject, body } of waitingEmails(db)) {
-        try {
-          await transport.sendMail({
-            from,
-            to: recipient,
-            subject,
-            text: withShopLinks(body, shop),
-          });
-          // The text may hold a reset link or an address, so it isn't kept once sent.
-          run(
-            db,
-            "UPDATE outbox SET sent_at = ?, body = '' WHERE id = ?",
-            new Date().toISOString(),
-            id,
-          );
-        } catch (error) {
-          run(db, 'UPDATE outbox SET attempts = attempts + 1 WHERE id = ?', id);
-          console.error(`Email ${id} was not sent: ${(error as Error).message}`);
-        }
+      while (again) {
+        again = false;
+        await sendWaiting(onlyNew);
       }
+    } catch (error) {
+      console.error(error); // nobody waits for this, so it must not stop the server
     } finally {
       sending = false;
     }
   }
 
-  const timer = setInterval(() => void flush(), 60_000);
+  const timer = setInterval(() => void flush(), 5 * 60_000);
   timer.unref();
   return {
     flush,

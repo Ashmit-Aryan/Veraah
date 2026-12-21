@@ -4,8 +4,8 @@
  * shortcut: one server on one persistent disk. That suits a shop this size (one write at a time is
  * exactly what stops two people buying the last set); move to Postgres when you need more servers.
  */
-import { chmodSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
@@ -178,7 +178,10 @@ const MIGRATIONS = [
 ];
 
 export function openDb(file: string): Db {
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  if (file !== ':memory:' && mkdirSync(dirname(file), { recursive: true, mode: 0o700 })) {
+    // A new folder: keep customers' details out of git, whichever branch is checked out.
+    writeFileSync(join(dirname(file), '.gitignore'), '*\n');
+  }
   const db = new DatabaseSync(file);
   if (file !== ':memory:') chmodSync(file, 0o600); // customers' details: this user only
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');

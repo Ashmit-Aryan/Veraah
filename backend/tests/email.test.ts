@@ -59,6 +59,38 @@ test('a waiting email is sent once, with links to the shop, and its text is not 
   assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM outbox').all()), /abc/);
 });
 
+test('emails survive a mail server that is down for a while', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  const errors = t.mock.method(console, 'error', () => {});
+  const db = openDb(':memory:');
+  const settings = { from: 'care@veraah.test', shop: 'https://veraah.test' };
+  const down = startPost(db, { ...settings, smtpUrl: 'smtp://127.0.0.1:1' });
+  for (const to of ['a@example.com', 'b@example.com']) queueEmail(db, to, 'Your order', ['Hi']);
+  for (let i = 0; i < 10; i += 1) await down.flush();
+  down.stop();
+  assert.equal(errors.mock.callCount(), 10, 'one line per try, not one per email');
+  const up = startPost(db, { ...settings, smtpUrl });
+  t.after(() => up.stop());
+  await up.flush();
+  assert.equal(state.received.length, 2);
+});
+
+test('one that is turned away is left for the timer, then given up', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  t.mock.method(console, 'error', () => {});
+  const db = openDb(':memory:');
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
+  state.refuse = true;
+  const attempts = () => db.prepare('SELECT attempts FROM outbox').get()!.attempts;
+  for (let i = 0; i < 5; i += 1) await post.flush({ onlyNew: true });
+  assert.equal(attempts(), 1, 'requests don’t use up its tries');
+  for (let i = 0; i < 20; i += 1) await post.flush();
+  assert.equal(attempts(), 8);
+  assert.equal(waitingEmails(db).length, 0);
+});
+
 test('old emails are not sent when email is set up later', () => {
   const db = openDb(':memory:');
   queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
