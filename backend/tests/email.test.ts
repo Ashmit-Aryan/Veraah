@@ -1,0 +1,68 @@
+/** Emails, sent to a small mail server that runs inside the test. */
+import assert from 'node:assert/strict';
+import { createServer, type AddressInfo } from 'node:net';
+import { test, type TestContext } from 'node:test';
+import { openDb, run } from '../src/db.ts';
+import { queueEmail, startPost, waitingEmails } from '../src/email.ts';
+
+/** Speaks just enough SMTP. `refuse` makes it turn every message away. */
+async function mailServer(t: TestContext) {
+  const state = { refuse: false, received: [] as string[] };
+  const server = createServer((socket) => {
+    let message: string | null = null;
+    socket.on('error', () => {});
+    socket.write('220 test\r\n');
+    socket.on('data', (chunk) => {
+      const text = chunk.toString();
+      if (message !== null) {
+        message += text;
+        if (!message.endsWith('\r\n.\r\n')) return;
+        state.received.push(message);
+        message = null;
+        socket.write('250 ok\r\n');
+      } else if (text.startsWith('DATA')) {
+        message = '';
+        socket.write('354 go on\r\n');
+      } else if (text.startsWith('MAIL') && state.refuse) {
+        socket.write('451 try later\r\n');
+      } else {
+        socket.write('250 ok\r\n');
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  return { state, smtpUrl: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+test('a waiting email is sent once, with links to the shop, and its text is not kept', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  t.mock.method(console, 'error', () => {});
+  const db = openDb(':memory:');
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  queueEmail(db, 'a@example.com', 'Hello\r\nBcc: spy@example.com', ['Hi', { link: '/reset/#abc' }]);
+
+  state.refuse = true;
+  await post.flush();
+  assert.equal(state.received.length, 0);
+  assert.equal(waitingEmails(db).length, 1, 'it waits for the next try');
+
+  state.refuse = false;
+  await Promise.all([post.flush(), post.flush()]);
+  await post.flush();
+  assert.equal(state.received.length, 1);
+  const [message] = state.received;
+  assert.match(message!, /https:\/\/veraah\.test\/reset\/#abc/);
+  assert.match(message!, /^To: a@example\.com\r$/m);
+  assert.doesNotMatch(message!, /^Bcc:/m);
+  assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM outbox').all()), /abc/);
+});
+
+test('old emails are not sent when email is set up later', () => {
+  const db = openDb(':memory:');
+  queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
+  assert.equal(waitingEmails(db).length, 1);
+  run(db, "UPDATE outbox SET created_at = '2026-01-01T00:00:00.000Z'");
+  assert.equal(waitingEmails(db).length, 0);
+});

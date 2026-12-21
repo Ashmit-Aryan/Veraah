@@ -47,7 +47,9 @@ const server = createApp({
   log: (line) => console.log(line),
 });
 server.listen(config.port, config.host, () => {
-  console.log(`Veraah backend on http://${config.host}:${config.port}`);
+  // "localhost", like the shop's own address: to a browser 127.0.0.1 is another site, without cookies.
+  const host = config.host === '127.0.0.1' ? 'localhost' : config.host;
+  console.log(`Veraah backend on http://${host}:${config.port}`);
 });
 
 function stop() {

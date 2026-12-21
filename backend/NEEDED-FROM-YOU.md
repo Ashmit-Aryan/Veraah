@@ -1,4 +1,56 @@
-# What I need from you
+# Needed from you
 
-Placeholder: this is filled in as the backend is built. Until each item arrives, the backend uses a
-safe stand-in for it.
+The backend runs today without any of this. Each item below has a safe stand-in until you bring the real
+thing. Never put passwords or keys in this file or in git: they go in `backend/.env`, which git ignores.
+
+## To open the shop
+
+- [ ] **An admin email and password.** Put them in `backend/.env` as `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+      (12 characters or more), then start the backend.
+  - _Until then:_ nobody can sign in as the admin.
+- [ ] **Email sending.** A mailbox or email service for `care@veraah.in` (or the address you choose), and
+      its SMTP address, user name and password. They go in `SMTP_URL` and `EMAIL_FROM`.
+  - _Until then:_ order confirmations, password resets and replies to you are written to the database but
+    not sent. `npm run task emails` shows them. Any older than a day are never sent.
+- [ ] **A payment provider account** (Razorpay, Cashfree or another). Only you can open it: they check your
+      business papers and bank account. Tell me which one you choose and get its **test** keys.
+  - _Until then:_ only cash on delivery works. On your own computer, `PAYMENTS=demo` pretends to charge.
+  - _This also needs building, not just keys:_ the shopper pays on the provider's page, and the provider
+    then tells the backend. I can build and try that with the test keys, before any real money moves.
+- [ ] **A server that keeps its files**, such as a small Linux VPS. The database is one file, so hosts that
+      wipe the disk on every update (Vercel, Netlify and the like) can't run the backend. They can still
+      host the shop.
+- [ ] **The domain**, with the backend on a name under it: shop on `veraah.in`, backend on
+      `api.veraah.in`. On an unrelated name, browsers don't send the sign-in cookie and nobody stays signed
+      in.
+- [ ] **A place for backups**, away from that server. The database holds every order.
+- [ ] **Photos, prices, business and legal details:** all in [LAUNCH-CONTENT.md](../LAUNCH-CONTENT.md).
+
+## Decisions I made for you
+
+Tell me if you want any of these to be different.
+
+1. **The database is SQLite**, one file and no separate database server. It suits one server; Postgres is
+   the next step if you ever need several.
+2. **Cancelled orders go back into stock by themselves** if they haven't left. After an order is sent, you
+   count returned items in yourself, because they may be damaged.
+3. **An account shows only orders placed while signed in.** Email addresses aren't confirmed yet, so
+   showing every order with the same email would let a stranger see them. Guests use "Track order".
+4. **A new shop starts without demo orders and reviews.** `npm run task demo` adds them, for trying things.
+5. **Return requests need the right order number and email**, so strangers can't send them in.
+6. **There is one kind of admin**, who can do everything.
+
+## Not built yet
+
+Work for me, not for you. In the order I would do it:
+
+1. **Connect the shop and the admin pages.** The `standin-backend` branch can already read products,
+   bundles, reviews, codes and fees from this backend, but only when the shop is built. Checkout, sign-in,
+   the forms and the whole admin still save in the browser. These are steps 3 to 5 in
+   [STANDIN_BACKEND.md](../STANDIN_BACKEND.md).
+2. **A page for choosing a new password.** The reset email links to it.
+3. **Real payments**, once you have test keys.
+4. **Photo uploads** in the admin. For now a photo is a file in the shop's `public/images`.
+5. **Gift cards:** they can be bought, but no code is sent to the recipient or accepted at checkout.
+6. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
+   data protection law asks for.

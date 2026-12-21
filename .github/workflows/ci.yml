@@ -28,6 +28,9 @@ jobs:
       - run: npm audit --audit-level=high
       # Type check, lint, Prettier, unit tests, production build.
       - run: npm run verify
+      # The backend: its own packages, type check and tests.
+      - run: npm ci && npm audit --audit-level=high && npm run verify
+        working-directory: backend
       - run: npx playwright install --with-deps chromium
       # Drives the built site: buy a set, declined card, COD, search, empty states.
       - run: npm run test:e2e
