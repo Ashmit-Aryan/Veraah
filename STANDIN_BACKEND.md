@@ -19,9 +19,9 @@ there.
 | –    | The backend itself                        | Done        |
 | –    | Price rules take their data as inputs     | Done        |
 | 1    | Shop pages read from the backend          | Not started |
-| 2    | Admin: products, stock, codes, bundles    | Not started |
-| 3    | Admin: orders, customers, reviews, quotes | Not started |
-| 4    | Admin: settings                           | Not started |
+| 2    | Admin: products, stock, codes, bundles    | Done        |
+| 3    | Admin: orders, customers, reviews, quotes | Done        |
+| 4    | Admin: settings                           | Form done   |
 | 5    | Checkout, orders, accounts and forms      | Not started |
 
 ## Rules for every step

@@ -157,7 +157,8 @@ function OrderDetail({
   onSaved: () => void;
 }) {
   const { save: send, saving } = useSave();
-  const [status, setStatus] = useState(order.status);
+  const [picked, setPicked] = useState<AdminOrder['status'] | null>(null); // null: as it is saved
+  const status = picked ?? order.status;
   const [courier, setCourier] = useState(order.tracking?.courier ?? COURIERS[0]!);
   const [awb, setAwb] = useState(order.tracking?.awb ?? '');
   const [notes, setNotes] = useState(order.notes);
@@ -182,23 +183,30 @@ function OrderDetail({
       setStatusMessage(problems.status ?? '');
       return;
     }
-    if (edit.status) setStatus(edit.status);
+    setPicked(null);
     onSaved();
   };
   const tracking = { courier, awb: awb.trim() };
+  // Only what was changed here is sent: this page may be older than a change made somewhere else.
+  const typed: OrderEdit = {
+    ...(notes !== order.notes && { notes }),
+    ...(tracking.awb &&
+      (tracking.awb !== order.tracking?.awb || courier !== order.tracking.courier) &&
+      tracking),
+  };
   const save = () => {
     if (blocked(status)) return;
     // Refunding sends money back, so it is always asked twice.
     if (status === 'refunded' && order.status !== 'refunded') setRefunding(true);
-    else void store({ status, ...(tracking.awb && tracking), notes }, `${order.id} saved`);
+    else void store({ ...typed, ...(picked && { status: picked }) }, `${order.id} saved`);
   };
   const markShipped = () => {
     if (blocked('shipped')) return;
-    void store({ status: 'shipped', ...tracking }, `${order.id} marked as shipped`);
+    void store({ ...typed, status: 'shipped' }, `${order.id} marked as shipped`);
   };
   const refund = () => {
     setRefunding(false);
-    void store({ status: 'refunded', notes }, `${order.id} refunded`);
+    void store({ ...typed, status: 'refunded' }, `${order.id} refunded`);
   };
   const cash = /^cash/i.test(order.paymentLabel);
 
@@ -233,7 +241,10 @@ function OrderDetail({
           value={status}
           aria-invalid={statusMessage ? true : undefined}
           aria-describedby={statusMessage ? 'order-status-error' : undefined}
-          onChange={(event) => setStatus(event.target.value as AdminOrder['status'])}
+          onChange={(event) => {
+            const next = event.target.value as AdminOrder['status'];
+            setPicked(next === order.status ? null : next);
+          }}
         >
           {ORDER_STATUSES.map((value) => (
             <option key={value} value={value}>

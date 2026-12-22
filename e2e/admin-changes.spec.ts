@@ -181,6 +181,22 @@ test('orders: ship with tracking, refund after confirming, and the customer is t
   expect(emails.some((e) => /^rhea/.test(e.recipient))).toBe(true);
 });
 
+test('orders: saving a note on an old page does not undo a change made elsewhere', async ({
+  page,
+}) => {
+  await open(page, '/admin/orders/?order=VRH-2045'); // on its way
+  await expect(page.getByLabel('Status', { exact: true })).toHaveValue('shipped');
+  const elsewhere = await page.request.patch(`${BACKEND}/admin/orders/VRH-2045`, {
+    data: { status: 'delivered' },
+  });
+  expect(elsewhere.ok()).toBe(true);
+  await page.locator('#order-notes').fill('Left with the neighbour');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'VRH-2045 saved');
+  await expect(page.getByLabel('Status', { exact: true })).toHaveValue('delivered');
+  await expect(page.locator('#order-notes')).toHaveValue('Left with the neighbour');
+});
+
 test('customers: a repeat buyer shows both orders, sizes, and keeps notes', async ({ page }) => {
   await open(page, '/admin/customers/');
   await page.getByLabel('Search customers').fill('bengaluru');

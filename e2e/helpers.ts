@@ -88,7 +88,9 @@ export const smallTargets = (page: Page) =>
       ),
     ]
       .filter((el) => {
-        const r = el.getBoundingClientRect();
+        // A tick box is tapped by its whole label.
+        const label = el.matches('[type="checkbox"], [type="radio"]') && el.closest('label');
+        const r = (label || el).getBoundingClientRect();
         if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
         if (el.classList.contains('sr-only')) return false; // the skip link grows when focused
         // Links inside running text are exempt (WCAG 2.5.8 "inline").

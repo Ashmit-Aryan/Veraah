@@ -2,7 +2,7 @@
 
 Veraah is a premium, reusable press-on nail brand. This repository holds the static storefront built with **Astro 7 + React islands + Tailwind CSS v4**, and the backend it is going to use, in [`backend/`](./backend/README.md). The pages aren't connected to it yet, so for now they run on typed mock data; [`STANDIN_BACKEND.md`](./STANDIN_BACKEND.md) is the plan for connecting them.
 
-> **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h, then the demo admin i).  
+> **Approved plan:** [`PLAN.md`](./PLAN.md) (milestones a–g, then Phase 2 h, then the admin i).  
 > **Read-only reference:** `./veraah` contains the original 41 Stitch HTML exports and 5 brand PNGs. It is never modified, formatted, linted or scanned by Tailwind. No Stitch HTML is copied as-is.
 
 ## Continuous integration
@@ -39,7 +39,6 @@ Milestone (h) part 3 adds reviews and custom orders:
 
 - **Ratings come only from review records.** The invented `rating` and `reviewCount` fields are gone from the products. Stars on product pages, the `/reviews/` summary, Home's "Worn & loved" quotes and the product's search-engine rating (`aggregateRating`) are all computed from `getReviews()` in `src/lib/api/reviews.ts`. A product or page with no reviews claims no rating.
 - **Seeded reviews are demo content.** The six reviews in `src/data/reviews.ts` are marked `demo: true` and are dropped when `PUBLIC_ALLOW_INDEXING=true`. **Before launch:** if you open the shop to real customers with indexing still off, the demo reviews will show. Turn indexing on, or delete the seeds.
-- **The demo admin is left out of the live site.** With `PUBLIC_ALLOW_INDEXING=true`, every `/admin/` page shows only "The admin is not part of the live site yet": the demo's passphrase is printed on screen and its orders and customers are made up. The real admin needs a backend.
 - `/reviews/`: rating summary and distribution, every review, and a "Write a review" form. The form validates and thanks the customer. Nothing is stored or published, because moderation needs a backend (admin, milestone i).
 - `/custom-order/`: a one-page request form covering sizes, design, budget, an optional event date (today or later, in India's time zone), name, email and an optional WhatsApp number. It confirms with a `#CUS-…` reference. There are no photo uploads, since there is no server to receive them: the confirmation asks the customer to reply to our email with photos.
 - Footer links to both pages. The privacy policy lists what the two forms collect.
@@ -131,17 +130,19 @@ Milestone (d) adds the catalogue pages:
 
 Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
-Milestone (i) is complete: a **demo admin** at `/admin/`.
+The **admin** at `/admin/` reads and saves through the backend. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`; what you save shows in the shop on the next visit (a shared cache in front of it may keep a page for 30 seconds).
 
-- Dashboard: takings, orders and average order for the last 7 or 30 days, a daily chart, low stock, recent orders and best sellers.
-- Products: search, "New set" drafts, and an editor for name, description, price, collection, publishing, search-engine fields and per-variant prices.
-- Inventory: every variant with − / + stock, a low-stock filter and a change log.
-- Orders: status tabs with counts, search, a date filter, status, tracking (with a demo label), refund after a confirmation, and internal notes.
-- Limits: the passphrase gate is printed on screen (`veraah-demo`) and keeps nobody out. Edits are saved in this browser only (`veraah:admin:v1`) and never reach the shop. It shows 8 demo orders plus orders placed in this browser. Stock is catalogue stock less units sold in this browser, plus the admin's changes.
-- Part 2: **Customers** (built from orders: spend, sizes ordered, team notes), **Discounts** (pause or resume, create a code with checks), **Custom orders** (read a request, send a quote), **Reviews** (publish, hide, reply; filter by status, rating and product), and a phone "More" menu.
-- Part 2 limits: custom requests and waiting reviews are demo records, because the shop's forms store nothing. Codes created or paused here don't change checkout.
-- **Bundles:** set each bundle's price, kept under its parts bought alone; the saving is worked out again. Like every admin edit it stays in this browser, and the shop charges `src/data/bundles.ts` until a backend exists, which is also when new bundles can be added.
-- Part 3: **Content** and **Settings** are read-only. They show the journal posts, FAQ counts, the announcement, and the store's shipping, payment, tax, return and order settings, each with the file to edit, because these live in the code and a browser-only editor would change nothing. Team accounts and emails wait for a backend, as do saved sizes and addresses.
+- **Dashboard:** what is waiting for you, takings for the last 7 or 30 days, low stock, recent orders and best sellers.
+- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published or Draft. A new set starts as a draft; its shapes and lengths are chosen then and can't change later. A photo is a file in `public/images`, so a new one needs a new build.
+- **Inventory:** the count of every variant, a low-stock filter and a change log. If a sale came between, the save is refused and the new count shown.
+- **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale.
+- **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed. Cash refunds are paid back by hand.
+- **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
+- **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact).
+- **Content** is read-only: journal posts and FAQ answers live in the code.
+- Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
+- Not in the admin yet: photo uploads, "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
+- Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 
 ## Requirements
 

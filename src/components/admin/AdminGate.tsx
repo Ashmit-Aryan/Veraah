@@ -38,7 +38,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   return (
     <>
       {isAdmin ? (
-        <div className="mb-lg flex flex-wrap items-center justify-between gap-sm rounded-sm border border-champagne-gold/60 bg-ivory px-md font-body text-small text-charcoal-muted">
+        <div className="mb-lg flex flex-wrap items-center justify-between gap-sm rounded-sm border border-champagne-gold/60 bg-ivory px-md py-xs font-body text-small text-charcoal-muted">
           <p>
             Signed in as <strong className="font-medium text-burgundy">{user.name}</strong>. What
             you save here shows in the shop.

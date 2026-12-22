@@ -211,7 +211,7 @@ function StockCell({ variant, onSaved }: { variant: Variant; onSaved: () => void
         aria-label={`Stock of ${variant.sku}`}
         aria-invalid={count === null ? true : undefined}
         inputMode="numeric"
-        className="field-input w-16 text-center tabular-nums"
+        className="field-input w-16 px-xs text-center tabular-nums"
         value={value}
         onChange={(event) => setTyped(event.target.value)}
       />

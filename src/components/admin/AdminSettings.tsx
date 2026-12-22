@@ -116,7 +116,12 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
                       key={name}
                       className="flex min-h-[44px] items-center gap-sm font-body text-small sm:col-span-2"
                     >
-                      <input type="checkbox" name={name} defaultChecked={value} />
+                      <input
+                        type="checkbox"
+                        name={name}
+                        defaultChecked={value}
+                        className="h-5 w-5 shrink-0 accent-burgundy"
+                      />
                       {label}
                     </label>
                   );
