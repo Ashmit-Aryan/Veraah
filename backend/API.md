@@ -148,8 +148,8 @@ bundle that stops saving anything leaves the shop until it does again. `GET /adm
 with `savings` 0.
 
 **An order.** `shipped` needs `courier` and `awb`. Cancelling or refunding an order that hasn't left puts
-its items back in stock; one that has left doesn't. A delivered order can't be cancelled, only refunded.
-Refunding an online payment sends the money back first and only then says so. Cash on delivery counts as
-paid only while the order is delivered, and **you pay a cash refund back yourself**: the backend only marks
-it and tells the shopper you will write. The shopper is emailed when the order is shipped, cancelled or
-refunded.
+its items back in stock; one that was ever marked shipped or delivered doesn't, even if its status is moved
+back. A delivered order can't be cancelled, only refunded. Refunding an online payment sends the money back
+first and only then says so. Cash on delivery counts as paid only while the order is delivered, and **you
+pay a cash refund back yourself**: the backend only marks it and tells the shopper you will write. The
+shopper is emailed when the order is shipped, cancelled or refunded.

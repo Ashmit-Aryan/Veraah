@@ -605,11 +605,12 @@ export async function patchOrder(
       run(db, 'UPDATE orders SET notes = ? WHERE number = ?', patch.notes, row.number);
     }
     if (next.status !== before.status) {
-      // Goods that never left go back on the shelf. Once sent, the team counts what comes back.
+      // Goods that never left go back on the shelf. Once sent, the team counts what comes back, even
+      // if the status is moved back afterwards.
+      const sent = next.status === 'shipped' || next.status === 'delivered';
       const closed = next.status === 'cancelled' || next.status === 'refunded';
-      const stillHere = before.status === 'new' || before.status === 'packed';
-      if (closed && row.holds_stock) {
-        if (stillHere) returnStockOf(db, next);
+      if (row.holds_stock && (sent || closed)) {
+        if (closed) returnStockOf(db, next);
         run(db, 'UPDATE orders SET holds_stock = 0 WHERE number = ?', row.number);
       }
       emailStatus(db, next, row.payment_id !== null);

@@ -389,6 +389,22 @@ test('cancelling and refunding give the money and the stock back, once', async (
   assert.equal(stockOf(OXBLOOD), 11, 'it has left; the team counts it in when it comes back');
 });
 
+test('what was sent never goes back into stock by itself, even if the status is moved back', async (t) => {
+  const { admin, place, stockOf } = await start(t);
+  const as = await admin();
+  for (const [sent, closed, left] of [
+    ['shipped', 'cancelled', 11],
+    ['delivered', 'refunded', 10],
+  ] as const) {
+    const { body: order } = await place();
+    for (const status of [sent, 'packed', closed]) {
+      const change = { status, courier: 'Delhivery', awb: 'DL1' };
+      assert.equal((await as('PATCH', `/admin/orders/${order.id}`, change)).status, 200);
+    }
+    assert.equal(stockOf(OXBLOOD), left);
+  }
+});
+
 test('cash is paid back by hand, and the email says so', async (t) => {
   const { admin, place, db } = await start(t);
   const as = await admin();

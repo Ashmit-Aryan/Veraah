@@ -14,7 +14,7 @@ const SHOP = '{shop}';
 export function queueEmail(db: Db, to: string, subject: string, lines: Line[]): void {
   const body = lines.map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`));
   // Those too old to send may hold a reset link or an address, so their text isn't kept either.
-  run(db, "UPDATE outbox SET body = '' WHERE created_at <= ?", oldest(new Date()));
+  run(db, "UPDATE outbox SET body = '' WHERE created_at <= ? AND body != ''", oldest(new Date()));
   run(
     db,
     'INSERT INTO outbox (created_at, recipient, subject, body) VALUES (?, ?, ?, ?)',

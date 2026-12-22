@@ -33,8 +33,9 @@ Tell me if you want any of these to be different.
 
 1. **The database is SQLite**, one file and no separate database server. It suits one server; Postgres is
    the next step if you ever need several.
-2. **Cancelled orders go back into stock by themselves** if they haven't left. After an order is sent, you
-   count returned items in yourself, because they may be damaged.
+2. **Cancelled orders go back into stock by themselves** if they haven't left. Once an order was marked
+   shipped, you count returned items in yourself, because they may be damaged. Marked it by mistake? Then
+   add them back in Inventory if you cancel it.
 3. **An account shows only orders placed while signed in.** Email addresses aren't confirmed yet, so
    showing every order with the same email would let a stranger see them. Guests use "Track order".
 4. **A new shop starts without demo orders and reviews.** `npm run task demo` adds them, for trying things.
