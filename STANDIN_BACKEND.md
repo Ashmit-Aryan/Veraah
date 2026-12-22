@@ -1,28 +1,27 @@
 # Connecting the shop and the admin to the backend
 
-> **The admin writes to the backend, and the shop reads from the backend.** A price, stock count,
-> setting or bundle changed in the admin shows on the site straight away.
+> **The goal: the admin writes to the backend, and the shop reads from the backend.** A price, stock
+> count, setting or bundle changed in the admin then shows on the site straight away. The table under
+> "Status" says which parts are done.
 
-The backend is built: it is in [`backend/`](./backend/README.md), and [`backend/API.md`](./backend/API.md)
-lists every address it answers. What is left is the pages. Today the shop shows the files in `src/data`,
-and the admin, checkout, sign-in and forms save in the browser only (`veraah:admin:v1`,
-`veraah:mock-db:v1`).
+The backend is in [`backend/`](./backend/README.md), and [`backend/API.md`](./backend/API.md) lists every
+address it answers. The files in `src/data` only fill a new database, and give the unit tests something to
+work with.
 
 This file used to plan a small stand-in server, for the time before there was a real one. **The stand-in is
-no longer needed**: don't merge the `standin-backend` branch. Part of it is worth copying in Step 1, see
-there.
+no longer needed**: don't merge the `standin-backend` branch.
 
 ## Status
 
-| Step | What                                      | Status      |
-| ---- | ----------------------------------------- | ----------- |
-| –    | The backend itself                        | Done        |
-| –    | Price rules take their data as inputs     | Done        |
-| 1    | Shop pages read from the backend          | Not started |
-| 2    | Admin: products, stock, codes, bundles    | Done        |
-| 3    | Admin: orders, customers, reviews, quotes | Done        |
-| 4    | Admin: settings                           | Form done   |
-| 5    | Checkout, orders, accounts and forms      | Not started |
+| Step | What                                      | Status |
+| ---- | ----------------------------------------- | ------ |
+| –    | The backend itself                        | Done   |
+| –    | Price rules take their data as inputs     | Done   |
+| 1    | Shop pages read from the backend          | Done   |
+| 2    | Admin: products, stock, codes, bundles    | Done   |
+| 3    | Admin: orders, customers, reviews, quotes | Done   |
+| 4    | Admin: settings                           | Done   |
+| 5    | Checkout, orders, accounts and forms      | Done   |
 
 ## Rules for every step
 
@@ -60,12 +59,13 @@ there.
 
 **Done when:**
 
-- [ ] A product's price changed in the backend shows on its page on the next visit, with no rebuild.
-- [ ] Every page that worked before still does. `/products/nope/` and the other slug pages answer 404 with
+- [x] A product's price changed in the backend shows on its page on the next visit, with no rebuild.
+- [x] Every page that worked before still does. `/products/nope/` and the other slug pages answer 404 with
       the normal page.
-- [ ] The page HTML and the browser's requests contain no list of promo codes.
-- [ ] Every page sends the CSP, HSTS and `frame-ancestors`, and the sitemap lists the same pages as before.
-- [ ] The full browser suite runs against the server build, locally and in CI.
+- [x] The page HTML and the browser's requests contain no list of promo codes.
+- [x] Every page sends the CSP, HSTS and `frame-ancestors`, and the sitemap lists the same pages as before.
+- [x] The full browser suite runs against the server build. CI runs the same command, but hasn't yet:
+      nothing has been pushed.
 
 ## Step 2. Admin: products, stock, codes and bundles
 
@@ -74,16 +74,17 @@ there.
   `src/lib/api/admin.ts` instead of `updateAdmin`, and show saving and error states.
 - `AdminBundles` gets a builder: name, address, description, products with a variant and a quantity each, a
   live price check, a picture from the products' own, and draft or on sale.
-- Old browser edits under `veraah:admin:v1` are dropped once, with a one-line notice.
+- Old browser edits under `veraah:admin:v1` are dropped, without a notice: they were only a trial.
 
 **Done when:**
 
-- [ ] Browser test: change a price in the admin, open the product in a fresh browser, and see it. The same
+- [x] Browser test: change a price in the admin, open the product in a fresh browser, and see it. The same
       for stock, a paused promo code (refused at the bag) and a bundle price.
-- [ ] Browser test: create a bundle from two products and put it on sale. It appears on `/bundles/`, in search
-      and in the sitemap, can be ordered, and the order takes each part from stock.
-- [ ] What the backend refuses is shown next to the field it is about.
-- [ ] A draft bundle answers 404 in the shop.
+- [x] Browser test: create a bundle from two products and put it on sale. It appears on `/bundles/` and in
+      the sitemap, can be ordered, and the order takes each part from stock. (Not in search: that covers
+      sets and tools only, and links to the bundles page.)
+- [x] What the backend refuses is shown next to the field it is about.
+- [x] A draft bundle answers 404 in the shop.
 
 ## Step 3. Admin: orders, customers, reviews and custom orders
 
@@ -92,9 +93,9 @@ there.
 
 **Done when:**
 
-- [ ] Browser test: mark an order shipped. The shopper's tracking page shows it, with the tracking number.
-- [ ] Browser test: publish a review. It shows on the product page.
-- [ ] `src/stores/admin.ts` and the `veraah:admin:v1` key are gone.
+- [x] Browser test: mark an order shipped. The shopper's tracking page shows it, with the tracking number.
+- [x] Browser test: publish a review. It shows on the product page.
+- [x] `src/stores/admin.ts` and the `veraah:admin:v1` key are gone.
 
 ## Step 4. Admin: settings
 
@@ -106,9 +107,9 @@ there.
 
 **Done when:**
 
-- [ ] Browser test: change the free-shipping threshold. The announcement bar, bag drawer, bag page, checkout,
+- [x] Browser test: change the free-shipping threshold. The announcement bar, bag drawer, bag page, checkout,
       shipping policy and FAQ show the new one, with no restart.
-- [ ] No page, layout or island imports a setting from `src/lib/config.ts`.
+- [x] No page, layout or island imports a setting from `src/lib/config.ts`.
 
 ## Step 5. Checkout, orders, accounts and forms
 
@@ -121,9 +122,9 @@ there.
 
 **Done when:**
 
-- [ ] Browser test: two browsers try to buy the last one. One order succeeds, the other sees "sold out".
-- [ ] A paused or expired code is refused even if the browser thinks it works.
-- [ ] An order placed in one browser shows in the admin, and on order tracking in another browser.
+- [x] Browser test: two browsers try to buy the last one. One order succeeds, the other sees "sold out".
+- [x] A paused or expired code is refused even if the browser thinks it works.
+- [x] An order placed in one browser shows in the admin, and on order tracking in another browser.
 
 ## After this
 

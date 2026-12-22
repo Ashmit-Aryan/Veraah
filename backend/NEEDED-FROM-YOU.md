@@ -19,8 +19,8 @@ thing. Never put passwords or keys in this file or in git: they go in `backend/.
   - _This also needs building, not just keys:_ the shopper pays on the provider's page, and the provider
     then tells the backend. I can build and try that with the test keys, before any real money moves.
 - [ ] **A server that keeps its files**, such as a small Linux VPS. The database is one file, so hosts that
-      wipe the disk on every update (Vercel, Netlify and the like) can't run the backend. They can still
-      host the shop.
+      wipe the disk on every update (Vercel, Netlify and the like) can't run the backend. The
+      shop itself also runs as a small Node server now, on the same VPS or on its own.
 - [ ] **The domain**, with the backend on a name under it: shop on `veraah.in`, backend on
       `api.veraah.in`. On an unrelated name, browsers don't send the sign-in cookie and nobody stays signed
       in.
@@ -51,15 +51,12 @@ Tell me if you want any of these to be different.
 
 Work for me, not for you. In the order I would do it:
 
-1. **Connect the shop and the admin pages.** Today they don't use this backend at all. The steps are in
-   [STANDIN_BACKEND.md](../STANDIN_BACKEND.md).
-2. **A page for choosing a new password.** The reset email links to it.
-3. **Real payments**, once you have test keys. That includes finding out what happened when a payment or
+1. **Real payments**, once you have test keys. That includes finding out what happened when a payment or
    refund gets no answer in time. Today you would look it up at the provider.
-4. **Gift card codes.** A gift card can be bought, but no code is sent or accepted at checkout. **Keep gift
+2. **Gift card codes.** A gift card can be bought, but no code is sent or accepted at checkout. **Keep gift
    cards hidden when you open**, until this is done.
-5. **More in the admin:** uploading photos (for now a photo is a file in the shop's `public/images`), adding
+3. **More in the admin:** uploading photos (for now a photo is a file in the shop's `public/images`), adding
    tools, changing a set's shapes and sizes after it is made, editing collections, and deleting things. A
    product or bundle can be taken off sale instead.
-6. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
+4. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
    data protection law asks for.

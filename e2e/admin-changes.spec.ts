@@ -5,7 +5,16 @@
  */
 import { expect, test as base, type Page } from '@playwright/test';
 import { BACKEND } from '../playwright.config';
-import { addVelvetOxblood, buyOneSet, emailsTo, newEmail, open, signInAdmin } from './helpers';
+import {
+  addVelvetOxblood,
+  buyOneSet,
+  emailsTo,
+  fillAddress,
+  newEmail,
+  open,
+  placeOrder,
+  signInAdmin,
+} from './helpers';
 
 const test = base.extend<{ visitor: Page }>({
   page: async ({ page }, use) => {
@@ -18,6 +27,12 @@ const test = base.extend<{ visitor: Page }>({
     await context.close();
   },
 });
+const stockOf = async (page: Page, slug: string, id: string) => {
+  const answer = await page.request.get(`${BACKEND}/products/${slug}`);
+  const { variants }: { variants: { id: string; stock: number }[] } = await answer.json();
+  return variants.find((v) => v.id === id)!.stock;
+};
+const SIZE_S = 'set-velvet-oxblood:almond:medium:S';
 /** The message at the foot of the page. */
 const says = (page: Page, text: string | RegExp) =>
   expect(page.locator('[aria-live="polite"]').filter({ hasText: text })).toBeVisible();
@@ -130,25 +145,19 @@ test('stock: typed or stepped, saved once, logged, and refused when a sale came 
   await expect(page.getByText(new RegExp(`${sku}: 3 → 0`))).toBeVisible();
   await expect(page.getByRole('button', { name: `One fewer ${sku}` })).toBeDisabled();
 
-  const { variants } = await (
-    await visitor.request.get(`${BACKEND}/products/velvet-oxblood`)
-  ).json();
-  expect(variants.find((v: { id: string }) => v.id === id).stock).toBe(0);
+  await open(visitor, '/products/velvet-oxblood/');
+  await visitor.getByRole('button', { name: 'XS', exact: true }).click();
+  await expect(visitor.getByText(`SKU ${sku} · Sold out`)).toBeVisible();
 });
 
 test('an order bought in the shop arrives, takes its stock, and its tracking reaches the shopper', async ({
   page,
   visitor,
 }) => {
-  const inStock = async () => {
-    const answer = await visitor.request.get(`${BACKEND}/products/velvet-oxblood`);
-    const { variants }: { variants: { id: string; stock: number }[] } = await answer.json();
-    return variants.find((v) => v.id === 'set-velvet-oxblood:almond:medium:S')!.stock;
-  };
-  const before = await inStock();
+  const before = await stockOf(visitor, 'velvet-oxblood', SIZE_S);
   const email = newEmail();
   const number = await buyOneSet(visitor, email);
-  expect(await inStock()).toBe(before - 1);
+  expect(await stockOf(visitor, 'velvet-oxblood', SIZE_S)).toBe(before - 1);
   await open(page, '/admin/orders/');
   await page.getByRole('button', { name: new RegExp(number) }).click();
   await expect(page.locator('#order-detail')).toContainText('1 × Velvet Oxblood');
@@ -248,10 +257,11 @@ test('bundles: build one from products, put it on sale, change its price, take i
   await page.getByRole('button', { name: 'New bundle' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Rose Starter');
   await page.getByLabel('Description').fill('A first set with everything to put it on.');
-  await page.getByLabel('Item 1', { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel('Item 1', { exact: true }).selectOption(SIZE_S);
   const second = page.getByLabel('Item 2', { exact: true });
   const pusher = second.locator('option', { hasText: 'Cuticle Pusher' }).first();
-  await second.selectOption((await pusher.getAttribute('value'))!);
+  const pusherId = (await pusher.getAttribute('value'))!;
+  await second.selectOption(pusherId);
   await page.getByLabel('Bundle price (₹)').fill('99999');
   await page.getByRole('button', { name: 'Create draft' }).click();
   await expect(page.locator('#bundle-price-error')).toHaveText(/Keep it under ₹/);
@@ -276,9 +286,26 @@ test('bundles: build one from products, put it on sale, change its price, take i
   await visitor.reload();
   await expect(visitor.getByText('₹749').first()).toBeVisible();
 
+  const parts = () =>
+    Promise.all([
+      stockOf(visitor, 'velvet-oxblood', SIZE_S),
+      stockOf(visitor, 'cuticle-pusher', pusherId),
+    ]);
+  const before = await parts();
+  await visitor.waitForFunction(() => !document.querySelector('astro-island[client="idle"][ssr]'));
+  await visitor
+    .getByRole('button', { name: /^add bundle to bag/i })
+    .first()
+    .click();
+  await expect(visitor.getByRole('dialog', { name: 'Your bag' })).toContainText('Rose Starter');
+  await open(visitor, '/checkout/');
+  await fillAddress(visitor);
+  await placeOrder(visitor);
+  expect(await parts()).toEqual(before.map((count) => count - 1));
+
   await mine.getByRole('button', { name: /Take off sale/ }).click();
   await expect(mine).toContainText('Draft');
-  expect((await visitor.reload())!.status()).toBe(404);
+  expect((await visitor.goto('/bundles/rose-starter/'))!.status()).toBe(404);
 });
 
 test('discounts: a new code works at the bag, and a paused one is refused', async ({
