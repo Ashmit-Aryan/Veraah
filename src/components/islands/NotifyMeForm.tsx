@@ -1,7 +1,7 @@
-/** Back-in-stock email signup for a sold-out variant (mock service). */
+/** Back-in-stock email signup for a sold-out variant. */
 import { useId, useState, type SyntheticEvent } from 'react';
 import { Check, CircleAlert } from '@/lib/icons';
-import { notifyMe } from '@/lib/api';
+import { messageOf, notifyMe } from '@/lib/api';
 import { notifyMeInputSchema } from '@/lib/schemas';
 
 interface Props {
@@ -28,8 +28,8 @@ export default function NotifyMeForm({ productSlug, variantId }: Props) {
     setSubmitting(true);
     try {
       setMessage((await notifyMe(parsed.data)).message);
-    } catch {
-      setError('Something went wrong. Please try again.');
+    } catch (failure) {
+      setError(messageOf(failure));
     } finally {
       setSubmitting(false);
     }

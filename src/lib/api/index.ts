@@ -1,7 +1,4 @@
-/**
- * Public mock API surface. Pages, layouts and islands import from '@/lib/api'
- * only; account and admin services arrive with their milestones.
- */
+/** Everything the shop and the admin ask the backend. Pages and islands import only from here. */
 export * from './forms';
 export * from './catalog';
 export * from './content';

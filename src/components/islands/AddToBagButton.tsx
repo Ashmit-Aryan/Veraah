@@ -4,7 +4,7 @@
  * Astro cards (used directly inside the React ProductCard parity component).
  */
 import { ShoppingBag } from '@/lib/icons';
-import { addItem } from '@/stores/cart';
+import { addItem, limitMessage } from '@/stores/cart';
 import { openCartDrawer, showToast } from '@/stores/ui';
 
 export interface AddToBagButtonProps {
@@ -58,7 +58,7 @@ export default function AddToBagButton({
     });
     openCartDrawer();
     showToast(
-      added ? `${name} added to your bag` : `You've reached the limit for ${name}`,
+      added ? `${name} added to your bag` : limitMessage(name),
       added ? 'success' : 'default',
     );
   }

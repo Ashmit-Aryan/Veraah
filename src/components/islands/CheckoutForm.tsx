@@ -1,30 +1,28 @@
 /**
- * CheckoutForm — /checkout/ (demo: no real payment is taken).
- * Validation reuses `checkoutInputSchema`; totals come from `calculateTotals`.
- * Card details live only in component state: they are never stored, and only
- * the last four digits reach `createOrder`.
+ * CheckoutForm — /checkout/. Validation reuses `checkoutInputSchema`; totals come from `useQuote`.
+ * Card details live only in component state: they are never stored, and only the last four digits
+ * reach `createOrder`.
  */
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
-import {
-  OrderItemError,
-  PaymentFailedError,
-  PriceChangedError,
-  type PriceChange,
-  calculateTotals,
-  createOrder,
-  validateDiscount,
-  type PricingRules,
-} from '@/lib/api';
+import { ApiError, createOrder, messageOf, quoteSchema, validateDiscount } from '@/lib/api';
 import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
-import { paymentOptions } from '@/lib/pricing';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
-import { checkoutInputSchema, type PaymentMethod, type ShippingMethod } from '@/lib/schemas';
-import { cartStore, clearCart, removePromo, replaceItems, setPromo } from '@/stores/cart';
+import { forgetOrderKey, orderKey } from '@/lib/order-key';
+import { calculateTotals, paymentOptions, type Totals } from '@/lib/pricing';
+import {
+  checkoutInputSchema,
+  type PaymentMethod,
+  type ShippingMethod,
+  type ShopSettings,
+} from '@/lib/schemas';
+import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
+import { focusFirstInvalid } from './formKit';
 import { useHydrated } from './useHydrated';
+import { PriceChanges, useQuote } from './useQuote';
 
 const WALLETS = ['Paytm', 'PhonePe', 'Amazon Pay'];
 const UPI_APPS = ['GPay', 'PhonePe', 'Paytm', 'Other UPI app'];
@@ -47,18 +45,34 @@ const initial = {
   cardCvc: '',
 };
 
-export default function CheckoutForm({ rules }: { rules: PricingRules }) {
-  const { shipping: shippingRules } = rules;
+/** The form field a refusal is about. What belongs to no field goes above the form. */
+function fieldOf(path: PropertyKey[]): string {
+  const name = path.filter((part) => part !== 'shippingAddress').join('.');
+  if (name === 'paymentDetail') return 'cardNumber';
+  return name in initial ? name : 'form';
+}
+
+/** After these, trying the same again can work. The button says what it does. */
+const RETRY: Record<string, string> = {
+  'price-changed': 'Accept new prices and place order',
+  'total-changed': 'Accept new total and place order',
+  'payment-failed': 'Retry payment',
+};
+/** After these it can't: the bag must change first. */
+const NEEDS_BAG = ['sold-out', 'unavailable'];
+
+export default function CheckoutForm({
+  shipping: shippingRules,
+  payments,
+}: Pick<ShopSettings, 'shipping' | 'payments'>) {
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
   const [values, setValues] = useState(initial);
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('standard');
-  const [chosenPayment, setPayment] = useState<PaymentMethod>('upi');
+  const [chosenPayment, setPayment] = useState<PaymentMethod | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
-  const [failure, setFailure] = useState('');
-  const [priceChanges, setPriceChanges] = useState<PriceChange[] | null>(null); // set when the bag was re-priced
-  const [failureNeedsBag, setFailureNeedsBag] = useState(false); // retrying can't help: the bag must change
+  const [failure, setFailure] = useState<ApiError | null>(null);
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
 
@@ -72,23 +86,16 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
     return () => window.removeEventListener('pageshow', unfreeze);
   }, []);
 
-  // Gift cards are emailed: with nothing to deliver there is no cash on delivery.
   const ships = cart.items.some((item) => item.kind !== 'gift-card');
-  const payment = !ships && chosenPayment === 'cod' ? 'upi' : chosenPayment;
-  const allPayments = paymentOptions(shippingRules.codFee);
-  const payments = ships ? allPayments : allPayments.filter((m) => m.id !== 'cod');
-
-  const totals = useMemo(
-    () =>
-      calculateTotals({
-        items: cart.items,
-        promoCode: cart.promoCode,
-        shippingMethod,
-        paymentMethod: payment,
-        rules,
-      }),
-    [cart.items, cart.promoCode, shippingMethod, payment, rules],
+  // A gift card is emailed before anyone comes to the door, so it can't be paid there.
+  const hasGiftCard = cart.items.some((item) => item.kind === 'gift-card');
+  const options = paymentOptions(shippingRules.codFee).filter(
+    (m) => payments.methods.includes(m.id) && !(m.id === 'cod' && hasGiftCard),
   );
+  /** Missing when nothing that is open can pay for this bag. */
+  const payment = (options.find((m) => m.id === chosenPayment) ?? options[0])?.id;
+  const quote = useQuote(shippingRules, shippingMethod, payment);
+  const { totals } = quote;
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
 
@@ -113,7 +120,7 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (processing) return;
+    if (processing || !payment) return;
     const cardDigits = values.cardNumber.replace(/\s/g, '');
     const paymentDetail =
       payment === 'upi'
@@ -146,40 +153,46 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
     const next: Errors = payment === 'card' ? validateCard(values) : {};
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const path = issue.path.filter((p) => p !== 'shippingAddress').join('.');
-        const key = path === 'items' ? 'form' : path;
-        if (!next[key]) next[key] = issue.message;
+        next[fieldOf(issue.path)] ??= issue.message;
       }
     }
     if (Object.keys(next).length > 0 || !parsed.success) {
       setErrors(next);
-      const first = document.querySelector<HTMLElement>('[aria-invalid="true"]');
-      first?.focus();
+      focusFirstInvalid();
       return;
     }
 
     setErrors({});
-    setFailure('');
-    setFailureNeedsBag(false);
-    setPriceChanges(null);
+    setFailure(null);
     setProcessing(true);
     try {
-      const order = await createOrder(parsed.data);
+      const order = await createOrder(parsed.data, totals.total, orderKey());
+      forgetOrderKey();
       lastOrderStore.set(order);
       clearCart();
       window.location.assign('/order-confirmation/');
     } catch (error) {
-      if (error instanceof PriceChangedError) {
-        replaceItems(error.items);
-        setPriceChanges(error.changes);
-      } else if (error instanceof OrderItemError) setFailureNeedsBag(true);
-      setFailure(
-        error instanceof PaymentFailedError || error instanceof OrderItemError
-          ? error.message
-          : 'Something went wrong placing your order. Please try again.',
-      );
+      refused(error instanceof ApiError ? error : new ApiError(messageOf(error)));
       setProcessing(false);
     }
+  }
+
+  function refused(error: ApiError) {
+    const fields = Object.entries(error.fields);
+    if (fields.length > 0) {
+      focusFirstInvalid(() =>
+        setErrors(
+          Object.fromEntries(fields.map(([path, message]) => [fieldOf(path.split('.')), message])),
+        ),
+      );
+      return;
+    }
+    // The answer holds the new prices or total, so the page shows them at once.
+    const now = quoteSchema.safeParse({ items: cart.items, changes: [], ...error.data });
+    if (now.success) quote.accept(now.data);
+    // That order exists: buying again on purpose is a new one.
+    if (error.code === 'already-ordered') forgetOrderKey();
+    setFailure(error);
   }
 
   async function applyPromo() {
@@ -190,9 +203,14 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
         setCode('');
         setPromoError('');
       } else setPromoError(result.error);
-    } catch {
-      setPromoError('We couldn’t check that code. Please try again.');
+    } catch (error) {
+      setPromoError(messageOf(error));
     }
+  }
+
+  function removeCode() {
+    removePromo();
+    setFailure(null);
   }
 
   const placeLabel = processing ? 'Processing…' : `Place order — ${formatINR(totals.total)}`;
@@ -202,7 +220,7 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
       <form id="checkout-form" onSubmit={submit} noValidate className="space-y-xl pb-24 lg:pb-0">
         <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">Checkout</h1>
 
-        {failure && (
+        {(failure || quote.error || quote.changes.length > 0) && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-md rounded-md border border-error bg-ivory p-md"
@@ -215,25 +233,13 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
                 focusable="false"
                 className="mt-0.5 shrink-0"
               />
-              {failure}
+              {failure?.message || quote.error || 'Some prices in your bag have changed.'}
             </p>
-            {priceChanges && priceChanges.length > 0 && (
-              <ul className="w-full font-body text-small text-charcoal">
-                {priceChanges.map((change) => (
-                  <li key={change.label}>
-                    {change.label}: {formatINR(change.from)} → {formatINR(change.to)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {failureNeedsBag ? (
-              <a href="/cart/" className="btn btn-secondary">
-                Review your bag
-              </a>
+            <PriceChanges changes={quote.changes} />
+            {failure ? (
+              <NextStep failure={failure} disabled={processing} onRemovePromo={removeCode} />
             ) : (
-              <button type="submit" className="btn btn-secondary" disabled={processing}>
-                {priceChanges ? 'Accept new prices and place order' : 'Retry payment'}
-              </button>
+              quote.error && <ReviewBag />
             )}
           </div>
         )}
@@ -360,8 +366,10 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
               label="Standard"
               note={`${shippingRules.standardEtaDays.min}–${shippingRules.standardEtaDays.max} business days`}
               price={
-                calculateTotals({ items: cart.items, shippingMethod: 'standard', rules })
-                  .shipping === 0
+                calculateTotals({
+                  items: cart.items,
+                  rules: { discounts: [], shipping: shippingRules },
+                }).shipping === 0
                   ? 'Complimentary'
                   : formatINR(shippingRules.standardFee)
               }
@@ -381,11 +389,19 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
           <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
             Payment
           </legend>
-          <p className="font-body text-small text-charcoal-muted">
-            Demo checkout: no real payment is taken. Use a card ending 0002 (4000 0000 0000 0002) to
-            see a failed payment.
-          </p>
-          {payments.map((m) => (
+          {payments.demo && (
+            <p className="font-body text-small text-charcoal-muted">
+              Demo checkout: no real payment is taken. Use a card ending 0002 (4000 0000 0000 0002)
+              to see a failed payment.
+            </p>
+          )}
+          {!payment && (
+            <p role="alert" className="field-error">
+              Gift cards need online payment, which isn’t open yet.
+              {ships && ' Take the gift card out of your bag to pay cash on delivery.'}
+            </p>
+          )}
+          {options.map((m) => (
             <Choice
               key={m.id}
               name="payment"
@@ -477,7 +493,7 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
 
         <button
           type="submit"
-          disabled={processing}
+          disabled={processing || !payment}
           className="btn btn-primary hidden w-full lg:inline-flex"
         >
           {placeLabel}
@@ -511,7 +527,7 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
         <button
           type="submit"
           form="checkout-form"
-          disabled={processing}
+          disabled={processing || !payment}
           className="btn btn-primary w-full"
         >
           {placeLabel}
@@ -520,6 +536,42 @@ export default function CheckoutForm({ rules }: { rules: PricingRules }) {
     </div>
   );
 }
+
+/** What the shopper can do about a refused order. */
+function NextStep({
+  failure: { code = '' },
+  disabled,
+  onRemovePromo,
+}: {
+  failure: ApiError;
+  disabled: boolean;
+  onRemovePromo: () => void;
+}) {
+  if (NEEDS_BAG.includes(code)) return <ReviewBag />;
+  if (code === 'promo') {
+    return (
+      <button type="button" className="btn btn-secondary" onClick={onRemovePromo}>
+        Remove the code
+      </button>
+    );
+  }
+  // Another code means the message says what to do: a second payment must never be invited when
+  // the first may have gone through.
+  const label = RETRY[code] ?? (code === '' ? 'Try again' : null);
+  return (
+    label && (
+      <button type="submit" className="btn btn-secondary" disabled={disabled}>
+        {label}
+      </button>
+    )
+  );
+}
+
+const ReviewBag = () => (
+  <a href="/cart/" className="btn btn-secondary">
+    Review your bag
+  </a>
+);
 
 function Summary({
   cart,
@@ -531,7 +583,7 @@ function Summary({
   applyPromo,
 }: {
   cart: ReturnType<typeof cartStore.get>;
-  totals: ReturnType<typeof calculateTotals>;
+  totals: Totals;
   code: string;
   setCode: (v: string) => void;
   promoError: string;

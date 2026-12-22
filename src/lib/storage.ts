@@ -108,29 +108,23 @@ export function notifyKey(key: string, value: string | null): void {
   listeners.get(key)?.forEach((callback) => callback(value));
 }
 
-/** Storage key catalogue (bump the version suffix to invalidate old demo data). */
+/** Storage key catalogue (a new version suffix forgets what browsers have saved). */
 export const STORAGE_KEYS = {
   cart: 'veraah:cart:v1',
   wishlist: 'veraah:wishlist:v1',
   lastOrder: 'veraah:last-order:v1',
   recentSearches: 'veraah:recent-searches:v1',
-  auth: 'veraah:auth:v1',
-  account: 'veraah:account:v1',
-  mockDb: 'veraah:mock-db:v1',
-  mockDbUnreadable: 'veraah:mock-db:v1:unreadable', // copy of orders a newer schema couldn't read
   admin: 'veraah:admin:v1', // demo admin edits (milestone i); they never reach the shop
   adminGate: 'veraah:admin-gate', // sessionStorage: the demo passphrase was entered in this tab
 } as const;
 
-/**
- * Forget every order placed on this device. Checkout subtracts sold units from stock, and the
- * mock keeps all orders forever, so a tester who buys one set often enough sees it sell out.
- * shortcut: demo-only; remove with the mock order service when a backend exists.
- */
-export function resetDemoOrders(): void {
-  removeKey(STORAGE_KEYS.mockDb);
-  removeKey(STORAGE_KEYS.mockDbUnreadable); // the copy of unreadable orders holds orders too
-  removeKey(STORAGE_KEYS.lastOrder);
-}
+/** What the demo kept in the browser before there was a backend: orders, names and addresses. */
+const DEMO_KEYS = [
+  'veraah:mock-db:v1',
+  'veraah:mock-db:v1:unreadable',
+  'veraah:auth:v1',
+  'veraah:account:v1',
+];
+export const forgetDemoData = () => DEMO_KEYS.forEach(removeKey);
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

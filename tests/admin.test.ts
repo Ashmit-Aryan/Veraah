@@ -31,10 +31,8 @@ import {
   getAdminDiscounts,
   getAdminReviews,
   getProducts,
-  unitsSold,
   getBundles,
 } from '../src/lib/api';
-import type { Order } from '../src/lib/schemas';
 
 const now = new Date('2026-12-18T12:00:00+05:30');
 const demo = async () => (await getAdminDemoOrders()).map((order) => datedDemoOrder(order, now));
@@ -75,16 +73,6 @@ describe('stock', () => {
     expect(left()).toBe(0);
     state = setStock(state, row(), 'x', 5); // a recount after that still lands exactly
     expect(left()).toBe(5);
-  });
-
-  it('counts bundle parts as sold, like checkout does', () => {
-    const order = {
-      items: [
-        { kind: 'bundle', qty: 2, bundleItems: ['a', 'b'] },
-        { kind: 'variant', variantId: 'a', qty: 1 },
-      ],
-    } as unknown as Order;
-    expect(Object.fromEntries(unitsSold([order]))).toEqual({ a: 3, b: 2 });
   });
 
   it('keeps only variant prices set apart from the base, old or new', () => {

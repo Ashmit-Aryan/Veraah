@@ -92,6 +92,17 @@ describe('persisted store hydration', () => {
     expect(saved.items[0].qty).toBe(1);
   });
 
+  it('removes what the demo kept: orders, names and addresses', async () => {
+    vi.resetModules();
+    const demo = ['mock-db:v1', 'mock-db:v1:unreadable', 'auth:v1', 'account:v1'];
+    const storage = installWindow({
+      [cartKey]: JSON.stringify(seededCart),
+      ...Object.fromEntries(demo.map((name) => [`veraah:${name}`, 'Ananya'])),
+    });
+    (await import('../src/stores/persist')).hydrateStores();
+    expect([...storage.raw.keys()]).toEqual([cartKey]);
+  });
+
   it('keeps the in-memory fallback write when localStorage is unavailable', async () => {
     vi.resetModules();
     (globalThis as { window?: unknown }).window = {

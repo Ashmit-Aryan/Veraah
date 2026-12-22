@@ -74,8 +74,7 @@ export default function OrderConfirmation({ suggestions }: { suggestions: Produc
           Thank you, {a.firstName}
         </h1>
         <p className="mx-auto mt-md max-w-prose font-body text-body-lg text-charcoal-muted">
-          Your Veraah order is confirmed. A confirmation letter has been sent to{' '}
-          {order.customer.email}.
+          We have your order. We’ll email the details to {order.customer.email}.
         </p>
       </div>
 

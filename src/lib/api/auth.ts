@@ -1,34 +1,26 @@
-/**
- * Mock sign-in. Nothing is checked against a server and passwords are never stored: any email with
- * a password of eight or more characters signs in. A real backend replaces these functions.
- */
-import { nameFromEmail } from '@/lib/account';
-import {
-  resetPasswordInputSchema,
-  signInInputSchema,
-  signUpInputSchema,
-  type AuthUser,
-  type SignInInput,
-  type SignUpInput,
-} from '@/lib/schemas';
+/** Accounts. Signing in sets a cookie that no script can read; the browser sends it by itself. */
+import { z } from 'zod';
+import { authUserSchema, type SignInInput, type SignUpInput } from '@/lib/schemas';
+import { request } from './http';
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const messageSchema = z.object({ message: z.string() });
 
-export async function signIn(input: SignInInput): Promise<AuthUser> {
-  const parsed = signInInputSchema.parse(input);
-  await wait(400);
-  const email = parsed.email.trim().toLowerCase();
-  return { email, name: nameFromEmail(email) };
-}
+/** Who is signed in, or null. */
+export const getMe = async () =>
+  (await request('auth/me', z.object({ user: authUserSchema.nullable() }))).user;
 
-export async function signUp(input: SignUpInput): Promise<AuthUser> {
-  const parsed = signUpInputSchema.parse(input);
-  await wait(400);
-  return { email: parsed.email.trim().toLowerCase(), name: parsed.name };
-}
+export const signIn = (input: SignInInput) =>
+  request('auth/sign-in', authUserSchema, { method: 'POST', body: input });
 
-export async function requestPasswordReset(email: string): Promise<{ message: string }> {
-  const parsed = resetPasswordInputSchema.parse({ email });
-  await wait(400);
-  return { message: `If an account exists for ${parsed.email}, a reset link is on its way.` };
-}
+export const signUp = (input: SignUpInput) =>
+  request('auth/sign-up', authUserSchema, { method: 'POST', body: input });
+
+export const signOut = () =>
+  request('auth/sign-out', z.object({ ok: z.boolean() }), { method: 'POST' });
+
+export const requestPasswordReset = (email: string) =>
+  request('auth/forgot-password', messageSchema, { method: 'POST', body: { email } });
+
+/** `token` comes from the link in the email. */
+export const resetPassword = (token: string, password: string) =>
+  request('auth/reset-password', messageSchema, { method: 'POST', body: { token, password } });

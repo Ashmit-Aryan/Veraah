@@ -79,9 +79,13 @@ export async function request<T>(
 }
 
 /** The same, with null for a record that doesn't exist. Any other failure still throws. */
-export async function requestOrNull<T>(path: string, schema: z.ZodType<T>): Promise<T | null> {
+export async function requestOrNull<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options?: RequestOptions,
+): Promise<T | null> {
   try {
-    return await request(path, schema);
+    return await request(path, schema, options);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;

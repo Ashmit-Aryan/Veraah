@@ -2,9 +2,11 @@
 import { beforeEach, vi } from 'vitest';
 import { bundles } from '@/data/bundles';
 import { collections } from '@/data/collections';
+import { discounts } from '@/data/discounts';
 import { products } from '@/data/products';
 import { reviews } from '@/data/reviews';
 import { storeConfig } from '@/data/store-config';
+import { calculateTotals, type TotalsInput } from '@/lib/pricing';
 import { PAYMENT_METHODS } from '@/lib/schemas';
 
 const { brand, policies, taxes } = storeConfig;
@@ -17,8 +19,16 @@ export const settings = {
 };
 const lists: Record<string, object[]> = { products, collections, bundles, reviews };
 
-async function backend(address: string) {
+/** What POST /quote answers when no price has changed. */
+export const quoteFor = (input: Omit<TotalsInput, 'rules'>) => ({
+  items: input.items,
+  changes: [],
+  totals: calculateTotals({ ...input, rules: { discounts, shipping: settings.shipping } }),
+});
+
+async function backend(address: string, init: RequestInit = {}) {
   const [name = '', slug] = new URL(address).pathname.slice(1).split('/');
+  if (name === 'quote') return Response.json(quoteFor(JSON.parse(String(init.body))));
   const answer =
     name === 'settings'
       ? settings

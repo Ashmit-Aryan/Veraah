@@ -1,0 +1,15 @@
+---
+import AuthForms from '@/components/islands/AuthForms';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+---
+
+<FocusedLayout
+  title="New password"
+  description="Choose a new password for your Veraah account."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page py-xl lg:py-2xl">
+    <AuthForms client:load newPassword />
+  </section>
+</FocusedLayout>

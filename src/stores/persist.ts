@@ -14,7 +14,7 @@
  */
 import { atom, type WritableAtom } from 'nanostores';
 import type { ZodType } from 'zod';
-import { readJson, writeJson, subscribeKey } from '@/lib/storage';
+import { forgetDemoData, readJson, subscribeKey, writeJson } from '@/lib/storage';
 
 type Hydrator = () => void;
 const hydrators: Hydrator[] = [];
@@ -76,6 +76,7 @@ export function persistedAtom<T>(key: string, schema: ZodType<T>, initial: T): W
 export function hydrateStores(): void {
   if (typeof window === 'undefined' || hydrated) return;
   hydrated = true;
+  forgetDemoData();
   for (const hydrate of hydrators) hydrate();
   hydrationListeners.forEach((listener) => listener());
 }

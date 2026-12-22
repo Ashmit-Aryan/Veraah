@@ -1,11 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fillAddress, open } from './helpers';
-
-const placeOrder = (page: import('@playwright/test').Page) =>
-  page
-    .getByRole('button', { name: /place order/i })
-    .last()
-    .click();
+import { fillAddress, open, placeOrder } from './helpers';
 
 test('a custom gift card checks out on its own, with no shipping and no discount', async ({
   page,
@@ -35,7 +29,6 @@ test('a custom gift card checks out on its own, with no shipping and no discount
   await expect(page.getByText('Cash on delivery')).toHaveCount(0); // nobody to collect cash
   await fillAddress(page);
   await placeOrder(page);
-  await expect(page).toHaveURL(/\/order-confirmation\/$/);
   await expect(page.getByText('Veraah gift card')).toBeVisible();
   await expect(page.getByText(/estimated arrival: by email on/i)).toBeVisible();
   await expect(page.getByText('₹2,500').first()).toBeVisible();
@@ -67,7 +60,6 @@ test('a bundle is one line in the bag and checks out at the bundle price', async
   await open(page, '/checkout/');
   await fillAddress(page);
   await placeOrder(page);
-  await expect(page).toHaveURL(/\/order-confirmation\/$/);
   await expect(page.getByText('The Bridal Trio')).toBeVisible();
   await expect(page.getByText('₹3,299').first()).toBeVisible(); // free shipping above ₹1,499
 });

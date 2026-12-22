@@ -1,10 +1,10 @@
 /**
- * ReturnRequestForm — ask to return or exchange a set (mock: nothing is sent). `?order=` fills the
+ * ReturnRequestForm — ask to return or exchange a set. `?order=` fills the
  * order number (the account order page links here). Same pattern as ContactForm.
  */
 import { useState, type SyntheticEvent } from 'react';
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from '@/lib/account';
-import { submitReturnRequest } from '@/lib/api';
+import { messageOf, submitReturnRequest } from '@/lib/api';
 import { returnRequestInputSchema } from '@/lib/schemas';
 import { useUrlSearch } from './useUrlQuery';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
@@ -60,8 +60,8 @@ export default function ReturnRequestForm() {
     try {
       setSent(await submitReturnRequest(parsed.data));
       setValues(empty);
-    } catch {
-      setFailure('Something went wrong sending your request. Please try again.');
+    } catch (error) {
+      setFailure(messageOf(error));
     } finally {
       setSending(false);
     }

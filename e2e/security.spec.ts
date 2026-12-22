@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { discounts } from '../src/data/discounts';
 import { addVelvetOxblood, open, PAGES as ALL } from './helpers';
 
 // Every page, plus a search query so its results render.
@@ -53,5 +54,19 @@ test('pages are sent with the headers that protect them, and private ones are ne
   expect(home['strict-transport-security']).toContain('max-age=31536000');
   for (const path of ['/cart/', '/checkout/', '/account/', '/admin/', '/products/nope/']) {
     expect((await headers(path))['cache-control'], path).toBe('private, no-store');
+  }
+});
+
+test('no page a shopper opens gives away the promo codes', async ({ request }) => {
+  test.skip(test.info().project.name !== 'desktop', 'the same on every screen size');
+  const shop = PAGES.filter((path) => !path.startsWith('/admin/'));
+  const pages = await Promise.all(shop.map(async (path) => (await request.get(path)).text()));
+  const scripts = new Set(pages.flatMap((html) => html.match(/\/_astro\/[\w.-]+\.js/g) ?? []));
+  expect(scripts.size).toBeGreaterThan(10);
+  const sent = await Promise.all(
+    [...scripts].map(async (path) => (await request.get(path)).text()),
+  );
+  for (const { code } of discounts) {
+    for (const text of [...pages, ...sent]) expect(text.includes(code)).toBe(false);
   }
 });

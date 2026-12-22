@@ -3,9 +3,9 @@
  * Everything here waits for the browser (dates, stored edits), so screens render nothing
  * date- or storage-dependent while the page is built.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useStore } from '@nanostores/react';
-import { getOrders, unitsSold, type AdminDemoOrder } from '@/lib/api';
+import type { AdminDemoOrder } from '@/lib/api';
 import {
   adminProducts,
   datedDemoOrder,
@@ -13,7 +13,7 @@ import {
   type AdminOrder,
   type AdminProduct,
 } from '@/lib/admin';
-import type { Order, Product } from '@/lib/schemas';
+import type { Product } from '@/lib/schemas';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { adminStore } from '@/stores/admin';
 import { useHydrated } from '../islands/useHydrated';
@@ -50,42 +50,26 @@ export function useGateOpen(): boolean | null {
   );
 }
 
-/** Orders placed in this browser's shop (null until read). */
-function useShopOrders(): Order[] | null {
-  const hydrated = useHydrated();
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  useEffect(() => {
-    if (!hydrated) return;
-    let current = true;
-    void getOrders().then((found) => {
-      if (current) setOrders(found);
-    });
-    return () => {
-      current = false;
-    };
-  }, [hydrated]);
-  return orders;
-}
-
 /** Products (drafts first) with edits, prices and stock left; null until loaded. */
 export function useAdminProducts(catalogue: Product[]): AdminProduct[] | null {
   const state = useStore(adminStore);
-  const shopOrders = useShopOrders();
+  const hydrated = useHydrated();
   return useMemo(
-    () => (shopOrders ? adminProducts(catalogue, state, unitsSold(shopOrders)) : null),
-    [catalogue, state, shopOrders],
+    () => (hydrated ? adminProducts(catalogue, state, new Map()) : null),
+    [catalogue, state, hydrated],
   );
 }
 
-/** Demo orders and this browser's orders, newest first, with the admin's changes; null until loaded. */
+/** Demo orders, newest first, with the admin's changes; null until loaded. */
 export function useAdminOrders(demo: AdminDemoOrder[]): AdminOrder[] | null {
   const state = useStore(adminStore);
-  const shopOrders = useShopOrders();
+  const hydrated = useHydrated();
   return useMemo(() => {
-    if (!shopOrders) return null;
+    if (!hydrated) return null;
     const now = new Date();
-    return [...shopOrders, ...demo.map((order) => datedDemoOrder(order, now))]
+    return demo
+      .map((order) => datedDemoOrder(order, now))
       .map((order) => orderView(order, state))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [demo, state, shopOrders]);
+  }, [demo, state, hydrated]);
 }

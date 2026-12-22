@@ -44,6 +44,13 @@ test('settings have what the shop needs', async (t) => {
   assert.equal(settings.shipping.freeShippingThreshold, 1499);
   assert.equal(settings.contact.supportEmail, 'care@veraah.in');
   assert.equal('wordmark' in settings.contact, false);
+  assert.deepEqual(settings.payments, { methods: ['upi', 'card', 'wallet', 'cod'], demo: true });
+
+  const off = await start(t, {
+    config: { shopOrigins: [SHOP], trustProxy: false, secureCookies: false, payments: 'off' },
+  });
+  const { payments } = (await off.call('GET', '/settings')).body;
+  assert.deepEqual(payments, { methods: ['cod'], demo: false });
 });
 
 test('a new shop has no made-up reviews; the demo ones only show when published', async (t) => {

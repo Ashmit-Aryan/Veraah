@@ -6,8 +6,8 @@ import { timelineFor } from '@/lib/admin';
 import { getAddToBagData } from '@/lib/product-card';
 import { calculateTotals } from '@/lib/pricing';
 import type { CartItem, Order } from '@/lib/schemas';
-import { getPricingRules } from './cart';
 import { getProduct } from './catalog';
+import { getSettings } from './settings';
 
 /** A demo order whose date is set in the browser: `createdAt` becomes "now minus daysAgo". */
 export type AdminDemoOrder = Order & { daysAgo: number };
@@ -38,7 +38,7 @@ export async function getAdminDemoOrders(): Promise<AdminDemoOrder[]> {
         promoCode: null,
         shippingMethod: seed.shippingMethod,
         paymentMethod: seed.paymentMethod,
-        rules: await getPricingRules(),
+        rules: { discounts, shipping: (await getSettings()).shipping },
       });
       const { firstName, lastName, email, phone } = seed.customer;
       const paymentStatus =

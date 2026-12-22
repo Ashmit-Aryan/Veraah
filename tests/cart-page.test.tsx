@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import CartPage from '../src/components/islands/CartPage';
-import { policies } from '../src/lib/config';
 import type { CartItem } from '../src/lib/schemas';
 import { cartStore, clearCart } from '../src/stores/cart';
 import { hydrateStores } from '../src/stores/persist';
+import { settings } from './setup';
 
 const line = (patch: Partial<CartItem>): CartItem => ({
   key: 'velvet-oxblood:v1',
@@ -41,8 +41,8 @@ describe('CartPage free-shipping bar', () => {
 
   const bar = (items: CartItem[], freeShippingThreshold = 2000) => {
     cartStore.set({ ...cartStore.get(), items });
-    const shipping = { ...policies.shipping, freeShippingThreshold };
-    render(<CartPage suggestions={[]} rules={{ discounts: [], shipping }} />);
+    const shipping = { ...settings.shipping, freeShippingThreshold };
+    render(<CartPage suggestions={[]} shipping={shipping} />);
     const progress = screen.getByRole('progressbar', { name: 'Free shipping progress' });
     const width = (progress.firstElementChild as HTMLElement).style.width;
     return { now: progress.getAttribute('aria-valuenow'), width };
@@ -57,5 +57,36 @@ describe('CartPage free-shipping bar', () => {
     expect(bar([line({ unitPrice: 2500 })])).toEqual({ now: '2000', width: '100%' });
     cleanup();
     expect(bar([line({})], 0).width).toBe('100%');
+  });
+});
+
+describe('CartPage when the backend refuses the bag', () => {
+  afterEach(() => {
+    cleanup();
+    clearCart();
+  });
+
+  it('says why, and the line can still be removed', async () => {
+    const error = 'Velvet Oxblood is no longer available.';
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error, code: 'unavailable', key: line({}).key }, { status: 409 }),
+    );
+    cartStore.set({ ...cartStore.get(), items: [line({})] });
+    render(<CartPage suggestions={[]} shipping={settings.shipping} />);
+    expect((await screen.findByRole('alert')).textContent).toContain(error);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Velvet Oxblood from bag' }));
+    expect(cartStore.get().items).toEqual([]);
+  });
+
+  it('shows what is left, what is sold out and how much one order can hold', () => {
+    const items = [
+      line({ key: 'a', qty: 9, stock: 9 }),
+      line({ key: 'b', name: 'Lavender Mist', qty: 1, stock: 0 }),
+    ];
+    cartStore.set({ ...cartStore.get(), items });
+    render(<CartPage suggestions={[]} shipping={settings.shipping} />);
+    expect(document.body.textContent).toContain('Only 9 left.');
+    expect(document.body.textContent).toContain('Sold out.');
+    expect(document.body.textContent).toContain('One order can hold up to 10 items');
   });
 });

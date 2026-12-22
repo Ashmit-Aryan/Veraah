@@ -1,17 +1,18 @@
 ---
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
 import CheckoutForm from '@/components/islands/CheckoutForm';
-import { getPricingRules } from '@/lib/api';
+
+const { shipping, payments } = Astro.locals.settings;
 ---
 
 <FocusedLayout
   title="Checkout"
-  description="Veraah checkout. Demo checkout: no real payment is taken."
+  description="Veraah checkout: delivery and payment."
   backHref="/cart/"
   backLabel="Back to bag"
   secureLabel="Secure checkout"
 >
   <section class="container-page py-xl lg:py-2xl">
-    <CheckoutForm client:load rules={await getPricingRules()} />
+    <CheckoutForm client:load shipping={shipping} payments={payments} />
   </section>
 </FocusedLayout>

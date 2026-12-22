@@ -2,7 +2,7 @@
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CartPage from '@/components/islands/CartPage';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { getPricingRules, getProducts } from '@/lib/api';
+import { getProducts } from '@/lib/api';
 
 const suggestions = (await getProducts()).filter((p) => p.category === 'sets').slice(0, 3);
 ---
@@ -10,6 +10,6 @@ const suggestions = (await getProducts()).filter((p) => p.category === 'sets').s
 <StorefrontLayout title="Your bag" description="Review the sets in your Veraah bag." noindex>
   <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
     <SectionHeading class="mb-xl" eyebrow="Shopping bag" title="Your bag" headingLevel="h1" />
-    <CartPage client:load suggestions={suggestions} rules={await getPricingRules()} />
+    <CartPage client:load suggestions={suggestions} shipping={Astro.locals.settings.shipping} />
   </section>
 </StorefrontLayout>
