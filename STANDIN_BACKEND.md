@@ -129,7 +129,5 @@ no longer needed**: don't merge the `standin-backend` branch.
 ## After this
 
 - **Bundles in the shop menu.** They are only linked from the footer and search today.
-- What the backend still needs, and what it needs from you:
-  [`backend/NEEDED-FROM-YOU.md`](./backend/NEEDED-FROM-YOU.md).
-- **Launch content** from [`LAUNCH-CONTENT.md`](./LAUNCH-CONTENT.md), then `PUBLIC_ALLOW_INDEXING=true` and
-  the SEO and security checks again on the live site.
+- **What is still a placeholder, and what is needed from you:** [`PLACEHOLDERS.md`](./PLACEHOLDERS.md). Then
+  `PUBLIC_ALLOW_INDEXING=true` and the SEO and security checks again on the live site.

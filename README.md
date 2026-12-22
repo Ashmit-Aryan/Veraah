@@ -257,7 +257,7 @@ Derived/generated assets (all local, no remote Stitch image URLs):
 - `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
 - `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `apply/step-01…06`, `remove/step-01…06`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.
 
-The two milestone (b) specimen sets in `src/data/sample-products.ts` re-use these local placeholder illustrations. The swap checklist for real product photography arrives with the catalogue milestone (d).
+The checklist for replacing them is in [`PLACEHOLDERS.md`](./PLACEHOLDERS.md).
 
 ## Hosting
 
@@ -269,8 +269,4 @@ The shop is a small Node server: run `npm run build`, then `npm start`, behind a
 
 ## What is still pretend
 
-- **Online payments.** No provider is connected. With `PAYMENTS=off` (the default) only cash on delivery is offered. `PAYMENTS=demo` pretends to charge, for your own computer, and checkout says so.
-- **Emails** are written but not sent until the backend has `SMTP_URL`.
-- **Gift cards** can be bought, but no code is sent yet.
-
-[`backend/NEEDED-FROM-YOU.md`](./backend/NEEDED-FROM-YOU.md) has the full list.
+Payments, emails, stock, prices, photos and most of the wording: [`PLACEHOLDERS.md`](./PLACEHOLDERS.md) lists all of it, for a final review before launch.

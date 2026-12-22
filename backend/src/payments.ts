@@ -4,7 +4,7 @@
  * PLACEHOLDER: only a pretend provider exists. A real one (Razorpay, Cashfree, ...) is more than keys:
  * the shopper pays on the provider's own page, so the order is first created unpaid, and becomes paid
  * when the provider's signed message says so. The team must also be able to record a refund made on the
- * provider's own site. That is still to be built; see NEEDED-FROM-YOU.md.
+ * provider's own site. That is still to be built; see PLACEHOLDERS.md.
  */
 import { randomUUID } from 'node:crypto';
 import type { PaymentMethod } from '@/lib/schemas';
