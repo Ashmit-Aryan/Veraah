@@ -111,8 +111,14 @@ test('forms say what is wrong next to the field, before anything is saved', asyn
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('#product-name-error')).toHaveText(/Enter a name/);
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
-  // This one only the backend knows, and it saves nothing.
   await page.getByLabel('Name', { exact: true }).fill('Lavender Mist');
+  const line = page.locator('#product-shortDescription');
+  const written = await line.inputValue();
+  await line.fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#product-shortDescription-error')).toHaveText('Write a short line');
+  await line.fill(written);
+  // This one only the backend knows, and it saves nothing.
   await page.getByLabel('URL slug').fill('velvet-oxblood');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('#product-slug-error')).toBeVisible();

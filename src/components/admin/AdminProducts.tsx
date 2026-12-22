@@ -266,6 +266,11 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
       focusFirstInvalid();
       return;
     }
+    if (product.shortDescription && !form.shortDescription.trim()) {
+      setErrors({ shortDescription: 'Write a short line' });
+      focusFirstInvalid();
+      return;
+    }
     setErrors({});
     if (badPrice) return;
     const newPhoto = { src: form.photo.trim(), alt: form.photoAlt.trim() };
@@ -274,7 +279,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
       () =>
         saveAdminProduct(product.slug, {
           ...parsed.data,
-          // Left empty, the backend takes the description's first sentence.
+          // A new set may leave it empty: the backend then takes the description's first sentence.
           shortDescription: form.shortDescription.trim() || undefined,
           colorFamily: form.colorFamily as Product['colorFamily'],
           finish: form.finish as Product['finish'],
