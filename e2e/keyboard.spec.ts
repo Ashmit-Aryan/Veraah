@@ -1,11 +1,8 @@
-import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { open, smallTargets } from './helpers';
+import { open, PAGES as ALL, smallTargets } from './helpers';
 
-/** Every built shopper page (run `npm run build` first); account pages redirect when signed out. */
-const PAGES = readdirSync('dist', { recursive: true, encoding: 'utf8' })
-  .filter((f) => f.endsWith('index.html') && !/^(styleguide|account)/.test(f))
-  .map((f) => `/${f.replace(/index\.html$/, '')}`);
+/** Every shopper page; account pages redirect when signed out. */
+const PAGES = ALL.filter((path) => !/^\/(styleguide|account|404)\//.test(path));
 
 const focused = (page: Page) =>
   page.evaluate(() => {

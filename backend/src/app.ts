@@ -1,7 +1,7 @@
 /** Every address the backend answers, in one list. What each one takes and gives is in API.md. */
 import { z } from 'zod';
 import { filterOrders, salesSummary, statusCounts, topProducts } from '@/lib/admin';
-import { ORDER_STATUSES } from '@/lib/schemas';
+import { ORDER_STATUSES, PAYMENT_METHODS } from '@/lib/schemas';
 import {
   getProfile,
   requestPasswordReset,
@@ -106,7 +106,15 @@ export function routesFor({
     'GET /bundles/:slug': {
       handle: ({ params }) => found(shopBundles(db).find((b) => b.slug === params.slug)),
     },
-    'GET /settings': { handle: () => getSettings(db) },
+    'GET /settings': {
+      handle: () => ({
+        ...getSettings(db),
+        payments: {
+          methods: payments ? PAYMENT_METHODS : ['cod'],
+          demo: payments === demoPayments,
+        },
+      }),
+    },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
     'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
     'POST /orders': {

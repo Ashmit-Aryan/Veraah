@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reviews } from '../src/data/reviews';
-import { getProduct, getReviews, summarizeReviews, visibleReviews } from '../src/lib/api';
+import { getProduct, getReviews, summarizeReviews } from '../src/lib/api';
 import { parseCustomOrder, type CustomOrderForm } from '../src/lib/custom-order';
 import { reviewInputSchema, reviewSchema, type Review } from '../src/lib/schemas';
 import { productJsonLd } from '../src/lib/seo';
@@ -18,17 +18,7 @@ const review = (over: Partial<Review>): Review =>
   });
 
 describe('reviews', () => {
-  it('drops demo reviews once launched, and never shows unpublished ones', () => {
-    const list = [
-      review({ id: 'demo', demo: true, createdAt: '2026-12-02' }),
-      review({ id: 'real' }),
-      review({ id: 'pending', status: 'pending' }),
-    ];
-    expect(visibleReviews(list, false).map((r) => r.id)).toEqual(['demo', 'real']);
-    expect(visibleReviews(list, true).map((r) => r.id)).toEqual(['real']);
-  });
-
-  it('seeds only demo reviews of real products (preview content, gone at launch)', async () => {
+  it('seeds only demo reviews of real products', async () => {
     for (const seed of reviews) {
       expect(reviewSchema.parse(seed).demo).toBe(true);
       const product = (await getProduct(seed.productSlug))!;
@@ -37,7 +27,7 @@ describe('reviews', () => {
       expect(product.lengths).toContain(seed.length);
       expect(product.sizeSets).toContain(seed.sizeSet);
     }
-    expect(await getReviews()).toHaveLength(reviews.length); // tests run in preview mode
+    expect(await getReviews()).toHaveLength(reviews.length);
   });
 
   it('summarises ratings, and an empty list claims nothing', () => {

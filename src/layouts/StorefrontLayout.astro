@@ -10,7 +10,6 @@ import AnnouncementBar from '@/components/shell/AnnouncementBar.astro';
 import Navbar from '@/components/shell/Navbar.astro';
 import Footer from '@/components/shell/Footer.astro';
 import CartDrawer from '@/components/islands/CartDrawer';
-import { getPricingRules } from '@/lib/api';
 
 interface Props {
   title: string;
@@ -52,6 +51,6 @@ const {
     </main>
     <Footer variant="full" />
   </div>
-  <CartDrawer client:load shipping={(await getPricingRules()).shipping} />
+  <CartDrawer client:load shipping={Astro.locals.settings.shipping} />
   <slot name="head" slot="head" />
 </BaseLayout>

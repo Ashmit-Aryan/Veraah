@@ -1,0 +1,27 @@
+---
+/** Shown when a page can't be made, e.g. the backend is down. Made at build time, so it needs nothing. */
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+import Button from '@/components/ui/Button.astro';
+import Eyebrow from '@/components/ui/Eyebrow.astro';
+
+export const prerender = true;
+---
+
+<FocusedLayout
+  title="Something went wrong"
+  description="This page could not be shown just now. Please try again in a minute."
+  backHref={null}
+>
+  <section class="container-page flex flex-col items-center py-2xl text-center lg:py-3xl">
+    <Eyebrow>Something went wrong</Eyebrow>
+    <h1 class="mt-sm font-display text-display-mobile text-burgundy sm:text-display">
+      We can’t show this page right now.
+    </h1>
+    <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
+      The problem is on our side. Your bag is safe. Please try again in a minute.
+    </p>
+    <Button href="/" class="mt-xl">
+      Return home
+    </Button>
+  </section>
+</FocusedLayout>

@@ -1,9 +1,37 @@
+import { readdirSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { bundles } from '../src/data/bundles';
+import { collections } from '../src/data/collections';
+import { products } from '../src/data/products';
+import { POLICIES } from '../src/lib/policies';
+import { pagePaths } from '../src/lib/sitemap';
+
+const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' });
+const slugs = (folder: string, records: { slug: string }[]) =>
+  records.map(({ slug }) => `/${folder}/${slug}/`);
+
+/** Every page of the shop and the admin. The test backend starts with the records in src/data. */
+export const PAGES = [
+  ...pagePaths(
+    files('src/pages')
+      .filter((file) => file.endsWith('.astro'))
+      .map((f) => `./${f}`),
+  ),
+  ...slugs('products', products),
+  ...slugs('collections', collections),
+  ...slugs('bundles', bundles),
+  ...slugs('policies', POLICIES),
+  ...slugs(
+    'journal',
+    files('src/content/journal').map((f) => ({ slug: f.replace(/\.md$/, '') })),
+  ),
+].filter((path) => path !== '/500/'); // only shown when something is broken
 
 /** Go to a page and wait until its client:load React islands are interactive. */
 export async function open(page: Page, url: string) {
-  await page.goto(url);
+  const response = await page.goto(url);
   await page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
+  return response!;
 }
 
 export async function addVelvetOxblood(page: Page) {

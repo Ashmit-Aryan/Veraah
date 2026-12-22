@@ -1,11 +1,11 @@
 // @ts-check
 import { existsSync } from 'node:fs';
 import { defineConfig, fontProviders } from 'astro/config';
+import node from '@astrojs/node';
 import react from '@astrojs/react';
-import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import { backendUrl } from './src/lib/backend-url.mjs';
 import { JS_FLAG_SCRIPT, REVEAL_SCRIPT, scriptHash } from './src/lib/inline-scripts.mjs';
-import { isPrivatePath } from './src/lib/private-paths.mjs';
 
 // PUBLIC_* values come from the environment or a local .env file.
 // Defaults: placeholder production domain and indexing disabled until launch.
@@ -13,12 +13,18 @@ if (existsSync('.env')) {
   process.loadEnvFile('.env');
 }
 const site = process.env.PUBLIC_SITE_URL || 'https://veraah.in';
-const allowIndexing = process.env.PUBLIC_ALLOW_INDEXING === 'true';
+if (process.env.PUBLIC_ALLOW_INDEXING === 'true' && !process.env.PUBLIC_API_URL) {
+  throw new Error('A public shop needs its backend: set PUBLIC_API_URL (see .env.example).');
+}
+const backend = new URL(backendUrl(process.env.PUBLIC_API_URL));
 
 // https://astro.build/config
 export default defineConfig({
   site,
-  output: 'static',
+  // Pages are made when they are asked for, so they always show what the backend has now.
+  output: 'server',
+  adapter: node({ mode: 'standalone' }),
+  redirects: { '/guide': '/guide/apply-and-remove/' },
   trailingSlash: 'always',
   build: {
     format: 'directory',
@@ -74,20 +80,15 @@ export default defineConfig({
       },
     },
   ],
-  integrations: [
-    react(),
-    sitemap({
-      // When indexing is disabled, keep the sitemap empty as well.
-      filter: (page) => allowIndexing && !isPrivatePath(new URL(page).pathname),
-    }),
-  ],
+  integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
   },
-  // Content Security Policy as a <meta> tag on every page. Astro hashes the scripts and styles it
-  // bundles; the two layout scripts are hashed from src/lib/inline-scripts.mjs. Everything else may only come from this site. `style` attributes (star ratings,
-  // progress bars) are allowed because they cannot run code. frame-ancestors and HSTS can't be
-  // set from a <meta> tag; they are in public/_headers.
+  // Content Security Policy, sent as a header with every page. Astro hashes the scripts and styles it
+  // bundles; the two layout scripts are hashed from src/lib/inline-scripts.mjs. Everything else may
+  // only come from this site, and the browser may only call this site and the backend. `style`
+  // attributes (star ratings, progress bars) are allowed because they cannot run code. The other
+  // security headers, and frame-ancestors, are in src/middleware.ts.
   // No Markdown code blocks are used; Shiki's inline styles would clash with the CSP below.
   markdown: { syntaxHighlight: false },
   security: {
@@ -96,11 +97,14 @@ export default defineConfig({
         "default-src 'self'",
         "img-src 'self' data: blob:",
         "font-src 'self'",
-        "connect-src 'self'",
+        `connect-src 'self' ${backend.origin}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-        'upgrade-insecure-requests',
+        // Not with a backend on this computer: some browsers would call it over https.
+        ...(backend.protocol === 'https:'
+          ? /** @type {const} */ (['upgrade-insecure-requests'])
+          : []),
       ],
       scriptDirective: {
         hashes: [scriptHash(JS_FLAG_SCRIPT), scriptHash(REVEAL_SCRIPT)],
@@ -115,6 +119,6 @@ export default defineConfig({
   },
   prefetch: {
     prefetchAll: true,
-    defaultStrategy: 'viewport',
+    defaultStrategy: 'hover', // every page is made on request, so only fetch likely ones,
   },
 });

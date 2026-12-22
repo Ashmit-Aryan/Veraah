@@ -1,12 +1,9 @@
-import { readdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, settled } from './helpers';
+import { open, PAGES as ALL, settled } from './helpers';
 
-// Every built page (run `npm run build` first). Styleguide is a developer page, not for shoppers.
-const PAGES = readdirSync('dist', { recursive: true, encoding: 'utf8' })
-  .filter((file) => file.endsWith('index.html') && !file.startsWith('styleguide'))
-  .map((file) => `/${file.replace(/index\.html$/, '')}`);
+// Styleguide is a developer page, not for shoppers.
+const PAGES = ALL.filter((path) => path !== '/styleguide/');
 
 test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best practice)', async ({
   page,

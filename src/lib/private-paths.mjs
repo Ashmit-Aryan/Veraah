@@ -15,6 +15,7 @@ export const PRIVATE_PATHS = [
   '/maintenance',
   '/styleguide',
   '/404',
+  '/500',
 ];
 
 /** @param {string} pathname */

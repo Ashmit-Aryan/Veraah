@@ -6,6 +6,8 @@ export * from './forms';
 export * from './catalog';
 export * from './content';
 export * from './cart';
+export * from './http';
+export * from './settings';
 export * from './orders';
 export * from './auth';
 export * from './reviews';
