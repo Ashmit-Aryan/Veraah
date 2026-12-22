@@ -4,9 +4,10 @@ The server behind the shop: products, stock, bundles, promo codes, settings, ord
 everything the admin changes. It runs on Node and keeps its data in one SQLite file. There is no build
 step.
 
-**The pages don't use it fully yet.** On the `standin-backend` branch the shop can read from it; checkout,
-sign-in and the admin still save in the browser. What is missing, and what it needs from you, is in
-[NEEDED-FROM-YOU.md](NEEDED-FROM-YOU.md). Every address it answers is in [API.md](API.md).
+**The pages don't use it yet.** The shop shows its own files, and checkout, sign-in and the admin still save
+in the browser. [STANDIN_BACKEND.md](../STANDIN_BACKEND.md) is the plan for connecting them. What is missing,
+and what the backend needs from you, is in [NEEDED-FROM-YOU.md](NEEDED-FROM-YOU.md). Every address it answers
+is in [API.md](API.md).
 
 ## Run it
 
@@ -22,23 +23,6 @@ npm start
 
 Open <http://localhost:4500/products>. The first start fills the database from `../src/data`. After that the
 database is what counts: editing those files changes nothing here.
-
-To see the shop read from it: the pages that can do that are on another branch, `standin-backend`, so give
-them a folder of their own next to this one. With the backend running, from the main folder:
-
-```sh
-git worktree add ../Veraah-shop standin-backend
-cd ../Veraah-shop
-npm ci
-PUBLIC_API_URL=http://localhost:4500 npm run dev
-```
-
-Then open <http://localhost:4321>. A product or bundle page shows a new price when you reload it. A shop made
-with `npm run build` shows it after the next build. Return days and contact details don't come from the
-backend yet.
-
-Use `localhost` for both, not `127.0.0.1`: to a browser they are different sites, and the sign-in cookie
-stays behind.
 
 ## Tasks
 
@@ -85,4 +69,6 @@ it holds customers' names and addresses, and this project is public.
 3. Put a proxy with HTTPS in front (Caddy or nginx) and set `TRUST_PROXY=true`. Without that setting
    everyone counts as one visitor, and the whole shop shares one limit of 30 orders per 15 minutes. Only
    set it behind your own proxy, which must add the visitor's address to `X-Forwarded-For`.
-4. Keep it running with systemd or similar, and run `npm run task backup` every day, to another place.
+4. If the log says every email was turned away, check `EMAIL_FROM`: the mail server must allow that address.
+   Correct it and start the backend again. Emails less than a day old are then tried again.
+5. Keep it running with systemd or similar, and run `npm run task backup` every day, to another place.

@@ -174,6 +174,14 @@ describe('orders', () => {
     expect(statusError(cod, 'cancelled', '')).toBeNull();
   });
 
+  it('a delivered order can no longer be cancelled; one sent out still can', () => {
+    const delivered = { status: 'delivered', paymentStatus: 'paid' } as const;
+    expect(statusError(delivered, 'cancelled', '1234')).toMatchObject({ field: 'status' });
+    expect(statusError(delivered, 'refunded', '1234')).toBeNull();
+    const sent = { status: 'shipped', paymentStatus: 'pending' } as const;
+    expect(statusError(sent, 'cancelled', '1234')).toBeNull(); // refused at the door
+  });
+
   it('filters by status, every search word and earliest date together', async () => {
     const orders = await demo();
     expect(statusCounts(orders).all).toBe(orders.length);

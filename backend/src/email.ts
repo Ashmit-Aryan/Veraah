@@ -13,6 +13,8 @@ const SHOP = '{shop}';
 
 export function queueEmail(db: Db, to: string, subject: string, lines: Line[]): void {
   const body = lines.map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`));
+  // Those too old to send may hold a reset link or an address, so their text isn't kept either.
+  run(db, "UPDATE outbox SET body = '' WHERE created_at <= ?", oldest(new Date()));
   run(
     db,
     'INSERT INTO outbox (created_at, recipient, subject, body) VALUES (?, ?, ?, ?)',
@@ -34,6 +36,7 @@ interface Waiting {
 const MAX_ATTEMPTS = 8;
 /** Older than this is out of date: without it, setting up email later would send months of post. */
 const TOO_OLD_MS = 24 * 3_600_000;
+const oldest = (now: Date) => new Date(now.getTime() - TOO_OLD_MS).toISOString();
 
 export const waitingEmails = (db: Db, now = new Date()) =>
   all<Waiting>(
@@ -41,7 +44,7 @@ export const waitingEmails = (db: Db, now = new Date()) =>
     `SELECT id, recipient, subject, body, attempts FROM outbox
      WHERE sent_at IS NULL AND attempts < ? AND created_at > ? ORDER BY id`,
     MAX_ATTEMPTS,
-    new Date(now.getTime() - TOO_OLD_MS).toISOString(),
+    oldest(now),
   );
 
 export const withShopLinks = (body: string, shop: string) => body.replaceAll(SHOP, shop);
@@ -62,6 +65,8 @@ export function startPost(
 ): Post {
   if (!smtpUrl) return { flush: async () => {}, stop: () => {} };
   const transport = createTransport(smtpUrl);
+  // A wrong EMAIL_FROM gets every email turned away. Correcting it takes a restart, so try them again.
+  run(db, 'UPDATE outbox SET attempts = 0 WHERE sent_at IS NULL');
   let sending = false;
   let again = false;
 

@@ -116,6 +116,23 @@ export const eveningDuo = (patch: Partial<CartItem> = {}): CartItem => ({
   ...patch,
 });
 
+/** A ₹1,000 gift card as the shop's bag holds it. */
+export const giftCard = (details: Partial<CartItem['giftCard']> = {}): CartItem => ({
+  key: 'giftcard:1',
+  kind: 'gift-card',
+  name: 'Veraah gift card',
+  image: '/images/gift-card.svg',
+  unitPrice: 1000,
+  qty: 1,
+  giftCard: {
+    amount: 1000,
+    recipientName: 'Rhea',
+    recipientEmail: 'rhea@example.com',
+    deliveryDate: '2099-01-01',
+    ...details,
+  },
+});
+
 export const checkout = (patch: object = {}) => ({
   email: 'ananya@example.com',
   phone: '9876543210',

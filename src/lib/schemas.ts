@@ -227,7 +227,10 @@ export type Review = z.infer<typeof reviewSchema>;
 
 export const giftCardDetailsSchema = z.object({
   amount: z.number().int().min(500).max(10000),
-  recipientName: z.string().min(2, 'Enter the recipient’s name'),
+  recipientName: z
+    .string()
+    .min(2, 'Enter the recipient’s name')
+    .max(60, 'Keep it to 60 characters'),
   recipientEmail: z.email('Enter a valid email address'),
   note: z.string().max(200).optional(),
   deliveryDate: isoDate,
@@ -273,11 +276,11 @@ export const cartItemSchema = z
 export type CartItem = z.infer<typeof cartItemSchema>;
 
 export const addressSchema = z.object({
-  firstName: z.string().min(2, 'Enter your first name'),
-  lastName: z.string().min(2, 'Enter your last name'),
-  street: z.string().min(4, 'Enter your street address'),
-  city: z.string().min(2, 'Enter your city'),
-  state: z.string().min(2, 'Select your state'),
+  firstName: z.string().min(2, 'Enter your first name').max(60, 'Keep it to 60 characters'),
+  lastName: z.string().min(2, 'Enter your last name').max(60, 'Keep it to 60 characters'),
+  street: z.string().min(4, 'Enter your street address').max(200, 'Keep it to 200 characters'),
+  city: z.string().min(2, 'Enter your city').max(60, 'Keep it to 60 characters'),
+  state: z.string().min(2, 'Select your state').max(60, 'Keep it to 60 characters'),
   pin: pincode,
   phone: indianMobile,
 });

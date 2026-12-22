@@ -375,6 +375,9 @@ export function statusError(
   if (to === 'refunded' && order.status !== 'refunded' && order.paymentStatus !== 'paid') {
     return { field: 'status', message: 'Only a paid order can be refunded' };
   }
+  if (to === 'cancelled' && order.status === 'delivered') {
+    return { field: 'status', message: 'A delivered order can’t be cancelled' };
+  }
   return null;
 }
 

@@ -8,7 +8,6 @@ import {
   keptVariantPrices,
   productFormSchema,
 } from '@/lib/admin';
-import { toIsoDate } from '@/lib/format';
 import { findVariant } from '@/lib/product-options';
 import {
   bundleItemSchema,
@@ -230,19 +229,18 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
 const nextPosition = (db: Db, table: 'products' | 'bundles' | 'discounts') =>
   one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
 
+/** A picture from the shop itself: its pages refuse to load any other. */
+const photoSchema = imageRefSchema.extend({
+  src: z.string().regex(/^\/(?!\/)/, 'Start with /'),
+});
+
 /** The product editor's fields, plus the ones a new set needs before it can go on sale. */
 const productInputSchema = productFormSchema.extend({
   /** Prices of the variants that cost something other than `price`. Left out: they keep theirs. */
   variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
   /** The crossed-out "was" price; null removes it. */
   compareAtPrice: z.number().int().positive().nullable().optional(),
-  images: z
-    .array(
-      imageRefSchema.extend({
-        src: z.string().regex(/^\/(?!\/)|^https:\/\//, 'Start with / or https://'),
-      }),
-    )
-    .optional(),
+  images: z.array(photoSchema).optional(),
   ...productSchema
     .pick({
       eyebrow: true,
@@ -328,6 +326,7 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
         v.compareAtPrice ?? null,
         v.id,
       );
+      tellWaiting(db, v.id); // it may have been restocked while it was off sale
     }
     return productBySlug(db, product.slug);
   });
@@ -528,11 +527,13 @@ function bundlesWithParts(db: Db): { bundle: AdminBundle; parts: Part[] }[] {
 
 export const allBundles = (db: Db): AdminBundle[] => bundlesWithParts(db).map((b) => b.bundle);
 
-/** Bundles on sale. One with a part that isn't on sale is held back: the shop couldn't show it. */
+/** Bundles on sale. Held back: one with a part that isn't, and one that costs no less than its parts. */
 export const shopBundlesWithParts = (db: Db) =>
   bundlesWithParts(db).filter(
     ({ bundle, parts }) =>
-      bundle.status === 'active' && parts.every((p) => p.product.status === 'active'),
+      bundle.status === 'active' &&
+      bundle.savings > 0 &&
+      parts.every((p) => p.product.status === 'active'),
   );
 export const shopBundles = (db: Db) => shopBundlesWithParts(db).map((b) => b.bundle);
 
@@ -588,7 +589,7 @@ const bundleInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter a name').max(80),
   description: z.string().trim().min(10, 'Write at least a sentence').max(1000),
   price: z.number({ error: 'Enter a price' }),
-  image: imageRefSchema.optional(),
+  image: photoSchema.optional(),
   /** The list shown on the page. Left out, it is written from the items. */
   contents: bundleSchema.shape.contents.optional(),
   items: z.array(bundleItemSchema).min(2, 'Choose at least two items').max(12),
@@ -673,17 +674,6 @@ export const allDiscounts = (db: Db) =>
   all<{ data: string }>(db, 'SELECT data FROM discounts ORDER BY position DESC').map(
     (row) => JSON.parse(row.data) as Discount,
   );
-
-/** Codes that work today. The shop is told about no others. */
-export function liveDiscounts(db: Db, now = new Date()): Discount[] {
-  const today = toIsoDate(now);
-  return allDiscounts(db).filter(
-    (d) =>
-      d.status === 'active' &&
-      (!d.startsAt || d.startsAt <= today) &&
-      (!d.endsAt || d.endsAt >= today),
-  );
-}
 
 export function insertDiscount(db: Db, discount: Discount): void {
   run(

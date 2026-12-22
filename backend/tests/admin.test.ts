@@ -72,6 +72,30 @@ test('a new price shows in the shop, in the bundle and at checkout', async (t) =
   assert.equal((await place({ items: [oxblood({ unitPrice: 1500 })] })).status, 201);
 });
 
+test('a bundle that no longer saves anything leaves the shop until it does again', async (t) => {
+  const { call, admin, place } = await start(t);
+  const as = await admin();
+  const duo = (await call('GET', '/bundles/evening-duo')).body;
+  const products: (Product & { status: string })[] = (await as('GET', '/admin/products')).body;
+  const reprice = async (price: number) => {
+    for (const { productSlug } of duo.items) {
+      const product = products.find((p) => p.slug === productSlug)!;
+      if (product.category !== 'sets') continue;
+      await as('PUT', `/admin/products/${product.slug}`, form(product, { price }));
+    }
+  };
+  await reprice(799); // the parts now cost ₹1,747, the bundle ₹2,149
+  assert.equal((await call('GET', '/bundles/evening-duo')).status, 404);
+  assert.equal((await place({ items: [eveningDuo()] })).body.code, 'unavailable');
+  const listed = (await as('GET', '/admin/bundles')).body;
+  assert.ok(
+    listed.some((b: { slug: string }) => b.slug === 'evening-duo'),
+    'the admin still sees it',
+  );
+  await reprice(1299);
+  assert.equal((await call('GET', '/bundles/evening-duo')).status, 200);
+});
+
 test('variant prices and the crossed-out price', async (t) => {
   const { call, admin } = await start(t);
   const as = await admin();
@@ -118,6 +142,9 @@ test('a new product stays out of the shop until it is complete, then sells', asy
   const save = (patch: object) =>
     as('PUT', `/admin/products/${draft.slug}`, form(draft, { ...text, ...patch }));
   assert.equal((await save({ images: evil })).status, 400);
+  // The shop's pages only show pictures from the shop itself.
+  const outside = [{ src: 'https://cdn.example.com/a.jpg', alt: 'x' }];
+  assert.equal((await save({ images: outside })).status, 400);
   assert.equal((await save({ images })).status, 200);
 
   const shown = productSchema.parse((await call('GET', '/products/monsoon-jade')).body);
@@ -161,8 +188,28 @@ test('stock: a sale made meanwhile is not overwritten, and changes are logged', 
   assert.match(log[0].label, /^Velvet Oxblood · /);
 });
 
+test('people waiting for a set hear about it when it is restocked while off sale', async (t) => {
+  const { call, admin, setStock, db } = await start(t);
+  const as = await admin();
+  setStock(OXBLOOD, 0);
+  const alert = { productSlug: 'velvet-oxblood', variantId: OXBLOOD, email: 'rhea@example.com' };
+  await call('POST', '/notify-me', alert);
+  const product = (await as('GET', '/admin/products')).body.find(
+    (p: Product) => p.slug === 'velvet-oxblood',
+  );
+  const save = (status: string) =>
+    as('PUT', '/admin/products/velvet-oxblood', form(product, { status }));
+  const told = () => db.prepare("SELECT 1 FROM outbox WHERE subject LIKE '%back in stock'").all();
+  await save('draft');
+  await as('POST', `/admin/stock/${encodeURIComponent(OXBLOOD)}`, { stock: 9 });
+  assert.equal(told().length, 0, 'not while it can’t be bought');
+  await save('active');
+  await save('active');
+  assert.equal(told().length, 1);
+});
+
 test('promo codes: made, paused and used', async (t) => {
-  const { call, admin, place } = await start(t);
+  const { admin, place } = await start(t);
   const as = await admin();
   const code = { code: 'monsoon15', type: 'percent', value: 15, minOrder: 0, appliesTo: 'all' };
   const made = await as('POST', '/admin/discounts', { ...code, description: '15% off' });
@@ -175,8 +222,6 @@ test('promo codes: made, paused and used', async (t) => {
 
   await as('PATCH', '/admin/discounts/MONSOON15', { status: 'paused' });
   assert.equal((await place({ promoCode: 'MONSOON15' })).body.code, 'promo');
-  const live = (await call('GET', '/pricing-rules')).body.discounts;
-  assert.ok(!live.some((d: { code: string }) => d.code === 'MONSOON15'));
   assert.equal((await as('PATCH', '/admin/discounts/NOPE', { status: 'paused' })).status, 404);
 });
 
@@ -186,7 +231,7 @@ test('settings change what the shop says and charges, and nonsense is refused', 
   const settings = (await call('GET', '/settings')).body;
   const shipping = { ...settings.shipping, standardFee: 120, freeShippingThreshold: 5000 };
   assert.equal((await as('PUT', '/admin/settings', { ...settings, shipping })).status, 200);
-  assert.equal((await call('GET', '/pricing-rules')).body.shipping.standardFee, 120);
+  assert.equal((await call('GET', '/settings')).body.shipping.standardFee, 120);
   assert.equal((await place()).body.shipping, 120);
   const refused = async (patch: object, field: string) => {
     const { status, body } = await as('PUT', '/admin/settings', { ...settings, ...patch });
@@ -253,6 +298,7 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
   };
   await refused({ slug: 'wedding-guest' }, 'slug', 409);
   await refused({ price: worth }, 'price');
+  await refused({ image: { src: 'https://cdn.example.com/a.jpg', alt: 'x' } }, 'image.src');
   await refused({ items: [pearl.item] }, 'items');
   await refused({ items: [pearl.item, pearl.item] }, 'items');
   await refused({ items: [pearl.item, { ...silk.item, productSlug: 'nope' }] }, 'items.1');
@@ -289,6 +335,27 @@ test('an order goes from new to delivered; what the shopper sees follows', async
   );
   assert.equal((await as('PATCH', '/admin/orders/VRH-9999', {})).status, 404);
   assert.equal((await as('GET', '/admin/orders/nope')).status, 404);
+});
+
+test('a delivered order can’t be cancelled, and cash counts as paid only while it is delivered', async (t) => {
+  const { admin, place, db } = await start(t);
+  const as = await admin();
+  const { body: order } = await place({ paymentMethod: 'cod' });
+  const patch = (status: string) =>
+    as('PATCH', `/admin/orders/${order.id}`, { status, courier: 'Delhivery', awb: 'DL1' });
+  await patch('shipped');
+  assert.equal((await patch('delivered')).body.paymentStatus, 'paid');
+  const refused = await patch('cancelled');
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.fields.status, /delivered/);
+
+  // Marked delivered by mistake: the courier never got the cash, so there is nothing to refund.
+  assert.equal((await patch('shipped')).body.paymentStatus, 'pending');
+  assert.ok((await patch('refunded')).body.fields.status);
+  assert.equal((await patch('cancelled')).status, 200, 'refused at the door');
+  const { body } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string };
+  assert.match(body, /has been cancelled/);
+  assert.doesNotMatch(body, /won’t be sent/, 'it was sent');
 });
 
 test('cancelling and refunding give the money and the stock back, once', async (t) => {
@@ -462,10 +529,11 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   assert.equal(quoted.body.status, 'quoted');
   assert.equal(quoted.body.quote, 2800);
   assert.equal((await as('PATCH', path, { status: 'accepted' })).body.quote, 2800);
-  assert.match(
-    (db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string }).body,
-    /₹2,800/,
-  );
+  const { body: quote } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as {
+    body: string;
+  };
+  assert.match(quote, /₹2,800/);
+  assert.doesNotMatch(quote, /Ananya/, 'a name typed by a stranger stays out of our emails');
 
   await call('POST', '/newsletter', { email });
   assert.equal((await call('POST', '/newsletter', { email })).status, 201);

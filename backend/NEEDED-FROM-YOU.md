@@ -11,7 +11,8 @@ thing. Never put passwords or keys in this file or in git: they go in `backend/.
 - [ ] **Email sending.** A mailbox or email service for `care@veraah.in` (or the address you choose), and
       its SMTP address, user name and password. They go in `SMTP_URL` and `EMAIL_FROM`.
   - _Until then:_ order confirmations, password resets and replies to you are written to the database but
-    not sent. `npm run task emails` shows them. Any older than a day are never sent.
+    not sent. `npm run task emails` shows them. Any older than a day are never sent, and their text is
+    wiped.
 - [ ] **A payment provider account** (Razorpay, Cashfree or another). Only you can open it: they check your
       business papers and bank account. Tell me which one you choose and get its **test** keys.
   - _Until then:_ only cash on delivery works. On your own computer, `PAYMENTS=demo` pretends to charge.
@@ -39,17 +40,18 @@ Tell me if you want any of these to be different.
 4. **A new shop starts without demo orders and reviews.** `npm run task demo` adds them, for trying things.
 5. **Return requests need the right order number and email**, so strangers can't send them in.
 6. **There is one kind of admin**, who can do everything.
+7. **One order holds up to 10 items**, gift cards not counted. Cash orders take their stock before anyone
+   pays, so without a limit one person could empty the shop with a few fake orders. Someone patient still
+   can: phone the buyer before you pack a cash order you don't trust, and cancel it if it is fake.
+8. **A bundle leaves the shop by itself** when a price cut makes its parts cost no more than the bundle. It
+   comes back when you lower its price.
 
 ## Not built yet
 
 Work for me, not for you. In the order I would do it:
 
-1. **Connect the shop and the admin pages.** The `standin-backend` branch can already read products,
-   bundles, reviews, codes and fees from this backend, but a finished build shows a new price only after the
-   next build. Checkout, sign-in, the forms and the whole admin still save in the browser. These are steps 3
-   to 5 in [STANDIN_BACKEND.md](../STANDIN_BACKEND.md). That plan was written before this backend: where the
-   two differ (admin sign-in, tracking, bundle prices, customer notes), [API.md](API.md) is right, and the
-   routes it describes are done.
+1. **Connect the shop and the admin pages.** Today they don't use this backend at all. The steps are in
+   [STANDIN_BACKEND.md](../STANDIN_BACKEND.md).
 2. **A page for choosing a new password.** The reset email links to it.
 3. **Real payments**, once you have test keys. That includes finding out what happened when a payment or
    refund gets no answer in time. Today you would look it up at the provider.

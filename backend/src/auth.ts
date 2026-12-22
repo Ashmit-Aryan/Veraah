@@ -165,6 +165,7 @@ export function requestPasswordReset(db: Db, input: unknown): { message: string 
   if (user) {
     const token = newToken();
     tx(db, () => {
+      run(db, 'DELETE FROM password_resets WHERE expires_at <= ?', new Date().toISOString());
       run(
         db,
         'INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)',

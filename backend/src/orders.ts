@@ -2,6 +2,7 @@
  * Quotes and orders. The server decides every amount: prices, codes and fees come from the database,
  * and what the browser sends is only compared with them, never charged.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { findOrder } from '@/lib/account';
 import { customersFrom, statusError, timelineFor } from '@/lib/admin';
@@ -93,7 +94,22 @@ function priceItems(db: Db, items: CartItem[], now: Date): CartItem[] {
   });
 }
 
-const bagSchema = z.array(cartItemSchema).min(1, 'Your bag is empty').max(50);
+/**
+ * Cash orders take their stock before anyone pays, so one order can't take much of it.
+ * shortcut: this slows down someone emptying the shop with fake orders but doesn't stop them; if it
+ * happens, confirm cash orders with a code sent to the phone.
+ */
+const MAX_ITEMS = 10;
+
+const bagSchema = z
+  .array(cartItemSchema)
+  .min(1, 'Your bag is empty')
+  .max(50)
+  .refine(
+    (items) =>
+      items.reduce((n, item) => n + (item.kind === 'gift-card' ? 0 : item.qty), 0) <= MAX_ITEMS,
+    `One order can hold up to ${MAX_ITEMS} items. Write to us if you need more`,
+  );
 
 const quoteInputSchema = z.object({
   items: bagSchema,
@@ -220,21 +236,30 @@ const saveOrder = (db: Db, order: Order) =>
     numberOf(order.id),
   );
 
+/** Nothing the shopper typed: anyone can place an order with someone else's email address. */
 function emailConfirmation(db: Db, order: Order): void {
+  const nameOf = (item: CartItem) => (item.kind === 'gift-card' ? item.name : labelOf(item));
   queueEmail(db, order.customer.email, `Your Veraah order ${order.id}`, [
-    `Thank you, ${order.shippingAddress.firstName}. We have your order ${order.id}.`,
+    `Thank you. We have your order ${order.id}.`,
     order.items
-      .map((item) => `${item.qty} × ${labelOf(item)}: ${formatINR(item.unitPrice * item.qty)}`)
+      .map((item) => `${item.qty} × ${nameOf(item)}: ${formatINR(item.unitPrice * item.qty)}`)
       .join('\n'),
-    `Total: ${formatINR(order.total)} (${order.paymentLabel})`,
+    `Total: ${formatINR(order.total)} (${order.paymentLabel.split(' (')[0]})`,
     `Arrives ${order.etaLabel}.`,
     'Follow it here, with your order number and this email address:',
     { link: '/track-order/' },
   ]);
 }
 
+const choicesIn = (items: CartItem[]) =>
+  items.map(({ kind, key, variantId, qty }) => ({ kind, key, variantId, qty }));
+
 /** The order an earlier try with the same key made, so a double click or a retry buys once. */
-function earlierOrder(db: Db, key: string | undefined, email: string): Order | null {
+function earlierOrder(
+  db: Db,
+  key: string | undefined,
+  { email, items }: Pick<CheckoutInput, 'email' | 'items'>,
+): Order | null {
   if (key === undefined) return null;
   const row = one<OrderRow>(db, 'SELECT * FROM orders WHERE idempotency_key = ?', key);
   if (!row) return null;
@@ -244,6 +269,13 @@ function earlierOrder(db: Db, key: string | undefined, email: string): Order | n
     throw new HttpError(409, 'Your payment is still going through. Please wait a moment.', {
       code: 'in-progress',
     });
+  }
+  if (!isDeepStrictEqual(choicesIn(items), choicesIn(order.items))) {
+    throw new HttpError(
+      409,
+      `You already placed order ${order.id} from this checkout, with a different bag. Check your email before you order again.`,
+      { code: 'already-ordered', orderId: order.id },
+    );
   }
   return order;
 }
@@ -277,7 +309,7 @@ export async function placeOrder(
 
   // 1. Price it, take the stock and save the order, all or nothing.
   const { order, repeated } = tx(db, () => {
-    const earlier = earlierOrder(db, key, input.email);
+    const earlier = earlierOrder(db, key, input);
     if (earlier) return { order: earlier, repeated: true };
 
     const { items, changes, totals } = price(db, input, now);
@@ -406,13 +438,26 @@ export async function placeOrder(
 
 /* Reading orders ----------------------------------------------------------------------------- */
 
-export function trackOrder(db: Db, input: unknown): Order {
+/**
+ * How far an order is. Order numbers can be guessed, so this leaves out everything about the person:
+ * no address, phone or amounts, and no gift card details.
+ */
+export function trackOrder(db: Db, input: unknown) {
   const { orderNumber, email } = trackOrderInputSchema.parse(input);
   const rows = all<OrderRow>(db, 'SELECT * FROM orders WHERE email = ?', email.toLowerCase());
   const order = findOrder(rows.map(orderIn), orderNumber, email);
   // The same answer for a wrong number and a wrong email, so neither can be guessed.
   if (!order) throw new HttpError(404, 'We couldn’t find that order. Check the number and email.');
-  return order;
+  const { id, createdAt, status, etaLabel, tracking, timeline, items } = order;
+  return {
+    id,
+    createdAt,
+    status,
+    etaLabel,
+    tracking,
+    timeline,
+    items: items.map(({ key, name, image, qty }) => ({ key, name, image, qty })),
+  };
 }
 
 /**
@@ -483,9 +528,11 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
     paymentStatus:
       to === 'refunded'
         ? 'refunded'
-        : to === 'delivered' && row.payment_method === 'cod'
-          ? 'paid' // the courier collected the cash
-          : order.paymentStatus,
+        : row.payment_method !== 'cod'
+          ? order.paymentStatus
+          : to === 'delivered' // the courier collected the cash
+            ? 'paid'
+            : 'pending',
     tracking: courier && awb ? { courier, awb } : undefined,
     timeline:
       to === order.status
@@ -506,7 +553,7 @@ function emailStatus(db: Db, order: Order, paidOnline: boolean): void {
     ]);
   } else if (status === 'cancelled') {
     queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
-      `Order ${id} has been cancelled and won’t be sent.`,
+      `Order ${id} has been cancelled.`,
       'If you didn’t expect this, reply to this email.',
     ]);
   } else if (status === 'refunded') {

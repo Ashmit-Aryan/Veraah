@@ -21,7 +21,6 @@ import {
   createBundle,
   createDiscount,
   createProduct,
-  liveDiscounts,
   lowStock,
   patchBundle,
   patchDiscount,
@@ -108,9 +107,6 @@ export function routesFor({
       handle: ({ params }) => found(shopBundles(db).find((b) => b.slug === params.slug)),
     },
     'GET /settings': { handle: () => getSettings(db) },
-    'GET /pricing-rules': {
-      handle: () => ({ discounts: liveDiscounts(db), shipping: getSettings(db).shipping }),
-    },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
     'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
     'POST /orders': {

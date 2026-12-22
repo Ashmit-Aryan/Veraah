@@ -193,9 +193,9 @@ export function patchCustomRequest(db: Db, id: string, input: unknown) {
         patch.message,
         id,
       );
-      const { name, email } = toCustomRequest(before);
+      const { email } = toCustomRequest(before);
       queueEmail(db, email, `Your quote for custom set ${id}`, [
-        `Hello ${name.split(' ')[0]},`,
+        'Hello,',
         patch.message,
         `Your price: ${formatINR(patch.quote)}. Reply to this email to accept it or to change something.`,
       ]);

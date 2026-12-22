@@ -26,25 +26,26 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 
 ## The shop
 
-| Address                  | Gives                                                                     |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `GET /products`          | Products on sale (`productSchema`)                                        |
-| `GET /products/:slug`    | One of them                                                               |
-| `GET /collections`       | Collections (`collectionSchema`)                                          |
-| `GET /collections/:slug` | One of them                                                               |
-| `GET /bundles`           | Bundles on sale (`bundleSchema`). One with a part not on sale is left out |
-| `GET /bundles/:slug`     | One of them                                                               |
-| `GET /settings`          | `{ shipping, returns, taxes, contact }`                                   |
-| `GET /pricing-rules`     | `{ discounts, shipping }`: codes that work today, and the fees            |
-| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                 |
-| `GET /health`            | `{ ok: true }`, for the host's checks                                     |
+| Address                  | Gives                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `GET /products`          | Products on sale (`productSchema`)                                                             |
+| `GET /products/:slug`    | One of them                                                                                    |
+| `GET /collections`       | Collections (`collectionSchema`)                                                               |
+| `GET /collections/:slug` | One of them                                                                                    |
+| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
+| `GET /bundles/:slug`     | One of them                                                                                    |
+| `GET /settings`          | `{ shipping, returns, taxes, contact }`. `shipping` holds the fees                             |
+| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                      |
+| `GET /health`            | `{ ok: true }`, for the host's checks                                                          |
 
 ## Placing an order
+
+An order holds up to 10 items, gift cards not counted. A bigger bag answers 400 to both requests.
 
 1. `POST /quote` with `{ items, promoCode?, shippingMethod?, paymentMethod? }`. `items` are the bag's
    lines. It answers `{ items, changes, totals }`: the lines at today's prices, what changed
    (`[{ label, from, to }]`), and the totals. A code that doesn't apply is explained in
-   `totals.promoError`.
+   `totals.promoError`. This is the only way to check a code: the shop can't ask for a list of them.
 2. Show `totals.total`.
 3. `POST /orders` with the checkout form (`checkoutInputSchema`) and `expectedTotal`, the total that was
    shown. It answers 201 and the order (`orderSchema`).
@@ -55,17 +56,19 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 Prices, names and fees in the request are never trusted. If anything differs, nothing is bought and the
 answer is 409, with a `code`:
 
-| `code`          | What to do                                                           |
-| --------------- | -------------------------------------------------------------------- |
-| `price-changed` | Put `items` in the bag, show `changes` and `totals`                  |
-| `total-changed` | A fee changed. Show `totals` and let the shopper order again         |
-| `promo`         | The code doesn't apply. Show `error` and `totals` (without the code) |
-| `sold-out`      | Show `error`. `key` is the line it is about                          |
-| `unavailable`   | The line `key` can't be bought any more                              |
-| `in-progress`   | An earlier try with this key is still being paid                     |
+| `code`            | What to do                                                                     |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `price-changed`   | Put `items` in the bag, show `changes` and `totals`                            |
+| `total-changed`   | A fee changed. Show `totals` and let the shopper order again                   |
+| `promo`           | The code doesn't apply. Show `error` and `totals` (without the code)           |
+| `sold-out`        | Show `error`. `key` is the line it is about                                    |
+| `unavailable`     | The line `key` can't be bought any more                                        |
+| `in-progress`     | An earlier try with this key is still being paid                               |
+| `already-ordered` | This key already bought a different bag. Show `error`; `orderId` is that order |
 
-`POST /orders/track` with `{ orderNumber, email }` gives the order. A wrong number and a wrong email get
-the same 404.
+`POST /orders/track` with `{ orderNumber, email }` gives `{ id, createdAt, status, etaLabel, tracking?,
+timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
+is nothing about the person in it. A wrong number and a wrong email get the same 404.
 
 ## Forms
 
@@ -136,13 +139,17 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
 removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `tags`, `details`. It can
-go on sale once it is complete and has a photo.
+go on sale once it is complete and has a photo. A photo's `src` starts with `/`: the pages only show pictures
+from the shop itself.
 
 **A bundle.** `items` are `{ productSlug, shape, length, sizeSet, qty }`, 2 to 12 of them. The price must
-be below what the parts cost together. That sum and the saving are worked out from today's prices.
+be below what the parts cost together. That sum and the saving are worked out from today's prices, and a
+bundle that stops saving anything leaves the shop until it does again. `GET /admin/bundles` still lists it,
+with `savings` 0.
 
 **An order.** `shipped` needs `courier` and `awb`. Cancelling or refunding an order that hasn't left puts
-its items back in stock; one that has left doesn't. Refunding an online payment sends the money back first
-and only then says so. Cash on delivery counts as paid once delivered, and **you pay a cash refund back
-yourself**: the backend only marks it and tells the shopper you will write. The shopper is emailed when the order is
-shipped, cancelled or refunded.
+its items back in stock; one that has left doesn't. A delivered order can't be cancelled, only refunded.
+Refunding an online payment sends the money back first and only then says so. Cash on delivery counts as
+paid only while the order is delivered, and **you pay a cash refund back yourself**: the backend only marks
+it and tells the shopper you will write. The shopper is emailed when the order is shipped, cancelled or
+refunded.

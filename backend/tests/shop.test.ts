@@ -9,13 +9,9 @@ import { z } from 'zod';
 import { bundles } from '@/data/bundles';
 import { collections } from '@/data/collections';
 import { products } from '@/data/products';
-import {
-  bundleSchema,
-  collectionSchema,
-  discountSchema,
-  productSchema,
-  reviewSchema,
-} from '@/lib/schemas';
+import { bundleSchema, collectionSchema, productSchema, reviewSchema } from '@/lib/schemas';
+import { routesFor } from '../src/app.ts';
+import { loadConfig } from '../src/config.ts';
 import { openDb, run, tx } from '../src/db.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
 import { SHOP, start } from './helpers.ts';
@@ -42,19 +38,10 @@ test('the catalogue arrives exactly as the shop knows it', async (t) => {
   assert.equal((await call('GET', '/collections/french-atelier')).status, 200);
 });
 
-test('settings and pricing rules have what the shop needs, and only codes that work today', async (t) => {
+test('settings have what the shop needs', async (t) => {
   const { call } = await start(t);
-  const { body } = await call('GET', '/pricing-rules');
-  assert.deepEqual(
-    z
-      .array(discountSchema)
-      .parse(body.discounts)
-      .map((d) => d.code),
-    ['VERAAH10', 'VELVET250'], // BRIDAL20 is paused
-  );
-  assert.equal(body.shipping.freeShippingThreshold, 1499);
   const settings = (await call('GET', '/settings')).body;
-  assert.deepEqual(settings.shipping, body.shipping);
+  assert.equal(settings.shipping.freeShippingThreshold, 1499);
   assert.equal(settings.contact.supportEmail, 'care@veraah.in');
   assert.equal('wordmark' in settings.contact, false);
 });
@@ -86,6 +73,17 @@ test('a product off sale leaves the shop, and takes the bundles that need it alo
   assert.equal((await call('GET', '/products/velvet-oxblood')).status, 404);
   assert.equal((await call('GET', '/products')).body.length, products.length - 1);
   assert.equal((await call('GET', '/bundles/evening-duo')).status, 404);
+});
+
+test('no open address gives away the promo codes', async (t) => {
+  const { call, db } = await start(t);
+  const open = Object.keys(routesFor({ db, config: loadConfig({}) }))
+    .map((key) => key.split(' '))
+    .filter(([method, path]) => method === 'GET' && !path!.startsWith('/admin'));
+  assert.ok(open.length > 8);
+  for (const [, path] of [...open, ['GET', '/pricing-rules']]) {
+    assert.doesNotMatch(JSON.stringify((await call('GET', path!)).body), /VERAAH10/, path);
+  }
 });
 
 test('what does not exist, and what is not allowed, is said clearly', async (t) => {

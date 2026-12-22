@@ -113,6 +113,9 @@ test('a forgotten password: one link, once, for an hour, and everyone is signed 
   await call('POST', '/auth/forgot-password', { email });
   run(db, "UPDATE password_resets SET expires_at = '2026-01-01T00:00:00.000Z'");
   assert.equal((await reset({ token: resetToken(db), password: 'too late now' })).status, 400);
+  await call('POST', '/auth/forgot-password', { email: 'ananya@example.com' });
+  const kept = db.prepare('SELECT expires_at FROM password_resets').all();
+  assert.equal(kept.length, 1, 'expired links are cleared away');
 });
 
 test('signing up with the admin’s email first does not make anyone an admin', async (t) => {

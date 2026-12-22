@@ -91,6 +91,40 @@ test('one that is turned away is left for the timer, then given up', async (t) =
   assert.equal(waitingEmails(db).length, 0);
 });
 
+test('a wrong sender address loses no emails: they get new tries after a restart', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  t.mock.method(console, 'error', () => {});
+  const db = openDb(':memory:');
+  const settings = { smtpUrl, shop: 'https://veraah.test' };
+  const wrong = startPost(db, { ...settings, from: 'wrong@veraah.test' });
+  queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
+  state.refuse = true;
+  for (let i = 0; i < 20; i += 1) await wrong.flush();
+  wrong.stop();
+  state.refuse = false;
+  const right = startPost(db, { ...settings, from: 'care@veraah.test' });
+  t.after(() => right.stop());
+  await right.flush();
+  assert.equal(state.received.length, 1);
+});
+
+test('the text of an email too old to send is not kept', () => {
+  const db = openDb(':memory:');
+  const texts = () =>
+    db
+      .prepare('SELECT body FROM outbox ORDER BY id')
+      .all()
+      .map((row) => row.body);
+  queueEmail(db, 'a@example.com', 'Your order', ['A home address']);
+  queueEmail(db, 'b@example.com', 'Your order', ['Still waiting']);
+  run(db, "UPDATE outbox SET created_at = '2026-01-01T00:00:00.000Z' WHERE id = 1");
+  queueEmail(db, 'c@example.com', 'Your order', ['New']);
+  const [old, waiting, fresh] = texts();
+  assert.equal(old, '');
+  assert.match(String(waiting), /Still waiting/);
+  assert.match(String(fresh), /New/);
+});
+
 test('old emails are not sent when email is set up later', () => {
   const db = openDb(':memory:');
   queueEmail(db, 'a@example.com', 'Your order', ['Hi']);

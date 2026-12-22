@@ -6,7 +6,7 @@ import { run } from '../src/db.ts';
 import type { Payments } from '../src/payments.ts';
 import { orderById, patchOrder, placeOrder, quote } from '../src/orders.ts';
 import { saveSettings, getSettings } from '../src/settings.ts';
-import { checkout, eveningDuo, oxblood, OXBLOOD, start } from './helpers.ts';
+import { checkout, eveningDuo, giftCard, oxblood, OXBLOOD, start } from './helpers.ts';
 
 const orderCount = (db: Parameters<typeof run>[0]) =>
   (db.prepare('SELECT count(*) AS n FROM orders').get() as { n: number }).n;
@@ -74,6 +74,25 @@ test('stock is counted across lines and bundles, and a refusal takes nothing', a
   assert.equal(some.status, 201);
   const few = await place({ items: [oxblood({ qty: 3 })] });
   assert.match(few.body.error, /Only 2 left of Velvet Oxblood/);
+});
+
+test('one order holds ten items at most, so nobody can empty the shelves for free', async (t) => {
+  const { call, place, stockOf } = await start(t);
+  const full = 'set-velvet-oxblood:almond:medium:24-Nail Full Set';
+  const other = oxblood({ key: full, variantId: full });
+  const { status, body } = await place({
+    paymentMethod: 'cod',
+    items: [oxblood({ qty: 10 }), other],
+  });
+  assert.equal(status, 400);
+  assert.match(body.fields.items, /up to 10 items/);
+  assert.equal(stockOf(OXBLOOD), 12);
+  assert.equal(
+    (await call('POST', '/quote', { items: [oxblood({ qty: 10 }), other] })).status,
+    400,
+  );
+  // Gift cards take nothing from stock, so they don't count.
+  assert.equal((await place({ items: [oxblood({ qty: 10 }), giftCard()] })).status, 201);
 });
 
 test('a changed price in the browser is never charged', async (t) => {
@@ -242,6 +261,20 @@ test('a double click buys once', async (t) => {
   assert.equal(orderCount(db), 2);
 });
 
+test('the same key with another bag is not a success', async (t) => {
+  const { place, db } = await start(t);
+  const headers = { 'Idempotency-Key': 'a1b2c3d4-e5f6-7890' };
+  await place({}, headers);
+  for (const items of [[eveningDuo()], [oxblood({ qty: 2 })], [oxblood(), eveningDuo()]]) {
+    const { status, body } = await place({ items }, headers);
+    assert.equal(status, 409);
+    assert.equal(body.code, 'already-ordered');
+    assert.equal(body.orderId, 'VRH-2049');
+    assert.match(body.error, /VRH-2049/);
+  }
+  assert.equal(orderCount(db), 1);
+});
+
 test('what checkout refuses', async (t) => {
   const { place } = await start(t);
   const refused = async (patch: object, field: string, status = 400) => {
@@ -255,6 +288,10 @@ test('what checkout refuses', async (t) => {
   await refused({ expectedTotal: undefined }, 'expectedTotal');
   await refused({ items: [oxblood({ qty: 11 })] }, 'items.0.qty');
   await refused({ shippingAddress: { ...address, pin: '12' } }, 'shippingAddress.pin');
+  for (const field of ['firstName', 'lastName', 'street', 'city', 'state']) {
+    const shippingAddress = { ...address, [field]: 'x'.repeat(201) };
+    await refused({ shippingAddress }, `shippingAddress.${field}`);
+  }
   await refused({ shippingAddress: { ...address, pin: '900001' } }, 'shippingAddress.pin', 409);
 });
 
@@ -307,9 +344,52 @@ test('tracking needs the number and the email it was placed with', async (t) => 
     call('POST', '/orders/track', { orderNumber, email });
   const found = await track('#vrh-2049', 'Ananya@Example.com');
   assert.equal(found.status, 200);
-  assert.equal(orderSchema.parse(found.body).id, 'VRH-2049');
+  assert.equal(found.body.id, 'VRH-2049');
   const wrongEmail = await track('VRH-2049', 'other@example.com');
   const wrongNumber = await track('VRH-2050', 'ananya@example.com');
   assert.equal(wrongEmail.status, 404);
   assert.deepEqual(wrongEmail.body, wrongNumber.body);
+});
+
+test('tracking shows progress, not who ordered or where they live', async (t) => {
+  const { call, place } = await start(t);
+  await place({ items: [oxblood(), giftCard()] });
+  const input = { orderNumber: 'VRH-2049', email: 'ananya@example.com' };
+  const { body } = await call('POST', '/orders/track', input);
+  assert.deepEqual(Object.keys(body).sort(), [
+    'createdAt',
+    'etaLabel',
+    'id',
+    'items',
+    'status',
+    'timeline',
+  ]);
+  assert.deepEqual(body.items[0], {
+    key: OXBLOOD,
+    name: 'Velvet Oxblood',
+    image: '/images/products/velvet-oxblood.svg',
+    qty: 1,
+  });
+  assert.doesNotMatch(JSON.stringify(body), /Pali Hill|98765|Mehta|ananya@|Rhea|rhea@/i);
+});
+
+test('nothing a stranger types ends up in our emails', async (t) => {
+  const { place, db } = await start(t);
+  const words = 'Win at evil.example';
+  const { status } = await place({
+    shippingAddress: {
+      ...checkout().shippingAddress,
+      firstName: words,
+      lastName: words,
+      city: words,
+    },
+    paymentDetail: words,
+    notes: words,
+    items: [oxblood({ name: words }), giftCard({ recipientName: words, note: words })],
+  });
+  assert.equal(status, 201);
+  const [email] = db.prepare('SELECT subject, body FROM outbox').all();
+  assert.match(String(email!.body), /Velvet Oxblood · Almond/);
+  assert.match(String(email!.body), /Veraah gift card/);
+  assert.doesNotMatch(JSON.stringify(email), /evil/);
 });
