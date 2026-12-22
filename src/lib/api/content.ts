@@ -1,8 +1,9 @@
 /** Editorial content services: the Home Instagram grid and the lookbook. */
 import { instagramTiles, type InstagramTile } from '@/data/instagram';
 import { looks, type Look } from '@/data/lookbook';
+import { findProduct } from '@/lib/product-options';
 import type { Product } from '@/lib/schemas';
-import { getProduct } from './catalog';
+import { getProducts } from './catalog';
 
 export type { InstagramTile, Look };
 
@@ -10,13 +11,11 @@ export async function getInstagramTiles(): Promise<InstagramTile[]> {
   return instagramTiles;
 }
 
-/** Each look with the set it wears (throws at build time if a look names a missing set). */
+/** Each look with the set it wears. A look whose set is not on sale is left out. */
 export async function getLooks(): Promise<{ look: Look; product: Product }[]> {
-  return Promise.all(
-    looks.map(async (look) => {
-      const product = await getProduct(look.productSlug);
-      if (!product) throw new Error(`Lookbook: ${look.productSlug} is not in the catalogue`);
-      return { look, product };
-    }),
-  );
+  const products = await getProducts();
+  return looks.flatMap((look) => {
+    const product = findProduct(products, look.productSlug);
+    return product ? [{ look, product }] : [];
+  });
 }

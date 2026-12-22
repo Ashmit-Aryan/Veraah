@@ -3,6 +3,9 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import GiftCardForm from '@/components/islands/GiftCardForm';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
+
+// Not on sale yet: shows the 404 page.
+if (!Astro.locals.settings.payments.giftCards) return new Response(null, { status: 404 });
 ---
 
 <StorefrontLayout

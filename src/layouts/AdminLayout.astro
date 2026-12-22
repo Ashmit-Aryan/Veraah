@@ -2,10 +2,10 @@
 /**
  * AdminLayout — Oxblood sidebar on desktop (≥1024px), Oxblood top bar +
  * bottom navigation on mobile, Parchment content canvas. Always noindex and
- * nofollow. Each screen is a React island behind the demo passphrase gate.
+ * nofollow. Each screen is a React island that asks for the admin's sign-in (AdminGate) and loads
+ * its data in the browser: nothing private is ever in the page itself.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { allowIndexing } from '@/lib/config';
 import {
   ArrowUpRight,
   BadgePercent,
@@ -16,6 +16,7 @@ import {
   Gift,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   Package,
   Settings,
   Sparkles,
@@ -29,7 +30,7 @@ interface Props {
   active: string;
 }
 
-const { title, description = 'Veraah demo admin.', active } = Astro.props;
+const { title, description = 'Veraah admin.', active } = Astro.props;
 
 const primaryNav = [
   { id: 'dashboard', label: 'Dashboard', href: '/admin/', Icon: LayoutDashboard },
@@ -64,7 +65,10 @@ const groups = [
   },
   {
     label: 'Customers',
-    items: [{ id: 'customers', label: 'Customers', href: '/admin/customers/', Icon: Users }],
+    items: [
+      { id: 'customers', label: 'Customers', href: '/admin/customers/', Icon: Users },
+      { id: 'messages', label: 'Messages', href: '/admin/messages/', Icon: MessageCircle },
+    ],
   },
   {
     label: 'Content',
@@ -173,22 +177,7 @@ const moreActive = moreNav.some((item) => item.id === active);
         tabindex="-1"
         class="flex-1 px-base py-lg pb-24 focus:outline-none lg:px-2xl lg:py-xl lg:pb-xl"
       >
-        {allowIndexing ? (
-          // The live site (indexing on) leaves out the demo: its passphrase is public and its
-          // orders and customers are made up. The real admin needs a backend.
-          <p class="font-body text-body text-charcoal-muted">
-            The admin is not part of the live site yet.
-          </p>
-        ) : (
-          <>
-            <p class="mb-lg rounded-sm border border-champagne-gold/60 bg-ivory px-md py-sm font-body text-small text-charcoal-muted">
-              <strong class="font-medium text-burgundy">Demo admin.</strong> Changes are saved in
-              this browser only. Shoppers never see them, and orders placed on other devices never
-              arrive here.
-            </p>
-            <slot />
-          </>
-        )}
+        <slot />
       </main>
     </div>
 

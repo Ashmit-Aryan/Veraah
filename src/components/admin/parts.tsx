@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import type { Order } from '@/lib/schemas';
+import { LoadFailed, type useLoad } from '../islands/useLoad';
 
 export const card = 'rounded-md border border-blush-mauve bg-ivory p-base sm:p-lg';
 export const cardTitle = 'font-display text-h3-mobile text-burgundy';
@@ -40,3 +41,25 @@ export const Metric = ({
     {note && <p className="mt-xs font-body text-small text-charcoal-muted">{note}</p>}
   </div>
 );
+
+/** What was loaded, or a loading line, or why it failed with a "Try again" button. */
+export function Loaded<T>({
+  from: { data, error, reload },
+  children,
+}: {
+  from: ReturnType<typeof useLoad<T>>;
+  children: (data: T) => ReactNode;
+}) {
+  return (
+    <>
+      {error && <LoadFailed error={error} onRetry={reload} />}
+      {data !== undefined
+        ? children(data)
+        : !error && (
+            <p role="status" className="font-body text-body">
+              Loading…
+            </p>
+          )}
+    </>
+  );
+}

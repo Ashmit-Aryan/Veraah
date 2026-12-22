@@ -4,6 +4,7 @@
  * return and tracking forms.
  */
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Check, CircleAlert } from '@/lib/icons';
 
 /** The first message for each field, from Zod issues. */
@@ -15,8 +16,12 @@ export function firstIssues<F extends string>(
   return errors;
 }
 
-/** After the error attributes render, move focus to the first invalid field. */
-export function focusFirstInvalid(): void {
+/**
+ * After the error attributes render, move focus to the first invalid field. When the errors come
+ * from the backend, pass what shows them as `show`: after a wait React may draw them too late.
+ */
+export function focusFirstInvalid(show?: () => void): void {
+  if (show) flushSync(show);
   requestAnimationFrame(() =>
     document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
   );

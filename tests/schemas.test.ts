@@ -7,6 +7,7 @@ import {
   giftCardDetailsSchema,
   orderSchema,
   productSchema,
+  newsletterInputSchema,
   reviewInputSchema,
   reviewSchema,
   trackOrderInputSchema,
@@ -236,6 +237,12 @@ describe('form schemas', () => {
     };
     expect(reviewInputSchema.safeParse(input).success).toBe(true);
     expect(reviewInputSchema.safeParse({ ...input, rating: 6 }).success).toBe(false);
+    for (const field of ['author', 'city']) {
+      const long = { ...input, [field]: 'x'.repeat(81) };
+      expect(reviewInputSchema.safeParse(long).success, field).toBe(false);
+    }
+    const email = `${'a'.repeat(250)}@example.com`;
+    expect(newsletterInputSchema.safeParse({ email }).success).toBe(false);
 
     const stored = reviewSchema.parse({
       id: 'rv-1',

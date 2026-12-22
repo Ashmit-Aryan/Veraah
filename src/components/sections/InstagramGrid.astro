@@ -2,7 +2,6 @@
 /** Home Instagram grid: six tiles linking to the brand profile. */
 import { Image } from 'astro:assets';
 import type { InstagramTile } from '@/lib/api';
-import { brand } from '@/lib/config';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 
@@ -11,6 +10,7 @@ interface Props {
 }
 
 const { tiles } = Astro.props;
+const { instagramHandle, instagramUrl } = Astro.locals.settings.contact;
 const imageClass =
   'aspect-square h-full w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100';
 ---
@@ -18,20 +18,16 @@ const imageClass =
 <section class="section-y" aria-labelledby="instagram-title">
   <div class="container-page reveal">
     <div class="flex flex-wrap items-end justify-between gap-md">
-      <SectionHeading
-        id="instagram-title"
-        eyebrow={brand.instagramHandle}
-        title="From our atelier"
-      />
-      <Button href={brand.instagramUrl} variant="secondary" target="_blank">
-        Follow {brand.instagramHandle}
+      <SectionHeading id="instagram-title" eyebrow={instagramHandle} title="From our atelier" />
+      <Button href={instagramUrl} variant="secondary" target="_blank">
+        Follow {instagramHandle}
       </Button>
     </div>
     <ul class="mt-xl grid grid-cols-2 gap-sm sm:grid-cols-3 lg:grid-cols-6">
       {tiles.map((tile) => (
         <li>
           <a
-            href={brand.instagramUrl}
+            href={instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             class="group block overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"

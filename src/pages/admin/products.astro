@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminProducts from '@/components/admin/AdminProducts';
-import { getProducts } from '@/lib/api';
-
-const catalogue = await getProducts();
 ---
 
 <AdminLayout title="Admin · Products" active="products">
@@ -14,5 +11,5 @@ const catalogue = await getProducts();
       Edit sets and tools, set prices per variant, and start new sets as drafts.
     </p>
   </header>
-  <AdminProducts client:load catalogue={catalogue} />
+  <AdminProducts client:load />
 </AdminLayout>

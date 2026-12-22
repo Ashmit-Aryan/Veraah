@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminCustomOrders from '@/components/admin/AdminCustomOrders';
-import { getAdminCustomRequests } from '@/lib/api';
-
-const requests = await getAdminCustomRequests();
 ---
 
 <AdminLayout title="Admin · Custom orders" active="custom-orders">
@@ -14,5 +11,5 @@ const requests = await getAdminCustomRequests();
       Read requests for made-to-measure sets and send quotes.
     </p>
   </header>
-  <AdminCustomOrders client:load requests={requests} />
+  <AdminCustomOrders client:load />
 </AdminLayout>

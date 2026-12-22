@@ -1,24 +1,20 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { isPrivatePath } from '../src/lib/config';
-
-/** Reads the built site (run `npm run build` first). */
-const pages = readdirSync('dist', { recursive: true, encoding: 'utf8' })
-  .filter((file) => file.endsWith('index.html'))
-  .map((file) => ({
-    path: `/${file.replace(/index\.html$/, '')}`,
-    html: readFileSync(join('dist', file), 'utf8'),
-  }));
+import { PAGES } from './helpers';
 
 const attr = (html: string, pattern: RegExp) => pattern.exec(html)?.[1];
 
-test('every page has a title, description, canonical and share image, and valid JSON-LD', () => {
-  test.skip(test.info().project.name !== 'desktop', 'reads files only; once is enough');
+test('every page has a title, description, canonical and share image, and valid JSON-LD', async ({
+  request,
+}) => {
+  test.skip(test.info().project.name !== 'desktop', 'the same on every screen size');
   const problems: string[] = [];
   const titles = new Map<string, string>();
 
-  for (const { path, html } of pages) {
+  for (const path of PAGES) {
+    const html = await (await request.get(path)).text();
     const title = attr(html, /<title>([^<]+)<\/title>/);
     const description = attr(html, /<meta name="description" content="([^"]*)"/);
     const canonical = attr(html, /<link rel="canonical" href="([^"]+)"/);
@@ -35,7 +31,7 @@ test('every page has a title, description, canonical and share image, and valid 
       problems.push(`${path}: description is ${description?.length ?? 0} characters (want 50–170)`);
     if (!canonical || new URL(canonical).pathname !== path)
       problems.push(`${path}: canonical is ${canonical}`);
-    if (!image || !existsSync(join('dist', new URL(image).pathname)))
+    if (!image || !existsSync(join('public', new URL(image).pathname)))
       problems.push(`${path}: share image ${image} is missing`);
     for (const [, json] of html.matchAll(
       /<script type="application\/ld\+json">([^<]*)<\/script>/g,
@@ -50,17 +46,17 @@ test('every page has a title, description, canonical and share image, and valid 
   expect(problems).toEqual([]);
 });
 
-test('the right pages carry the right structured data', () => {
-  test.skip(test.info().project.name !== 'desktop', 'reads files only; once is enough');
-  const types = (path: string) =>
-    [...pages.find((p) => p.path === path)!.html.matchAll(/"@type":"(\w+)"/g)].map(([, t]) => t);
-  expect(types('/')).toEqual(expect.arrayContaining(['Organization', 'WebSite']));
-  expect(types('/faq/')).toEqual(expect.arrayContaining(['FAQPage', 'BreadcrumbList']));
-  expect(types('/products/velvet-oxblood/')).toEqual(
+test('the right pages carry the right structured data', async ({ request }) => {
+  test.skip(test.info().project.name !== 'desktop', 'the same on every screen size');
+  const types = async (path: string) =>
+    [...(await (await request.get(path)).text()).matchAll(/"@type":"(\w+)"/g)].map(([, t]) => t);
+  expect(await types('/')).toEqual(expect.arrayContaining(['Organization', 'WebSite']));
+  expect(await types('/faq/')).toEqual(expect.arrayContaining(['FAQPage', 'BreadcrumbList']));
+  expect(await types('/products/velvet-oxblood/')).toEqual(
     expect.arrayContaining(['Product', 'BreadcrumbList']),
   );
-  expect(types('/sizing-guide/')).toContain('BreadcrumbList');
-  expect(types('/journal/lasting-two-weeks/')).toEqual(
+  expect(await types('/sizing-guide/')).toContain('BreadcrumbList');
+  expect(await types('/journal/lasting-two-weeks/')).toEqual(
     expect.arrayContaining(['Article', 'BreadcrumbList']),
   );
 });

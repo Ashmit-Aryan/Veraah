@@ -4,15 +4,17 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import { FAQ_ENTRIES } from '@/lib/faq';
+import { faqEntries } from '@/lib/faq';
 import { faqJsonLd, jsonLdHtml } from '@/lib/seo';
+
+const entries = faqEntries(Astro.locals.settings);
 ---
 
 <StorefrontLayout
   title="Press-on nails FAQ: sizing, application and care"
   description="Answers about Veraah reusable press-on nails: finding your size, applying and removing them, shipping across India, returns and everyday care."
 >
-  <script slot="head" type="application/ld+json" set:html={jsonLdHtml(faqJsonLd(FAQ_ENTRIES))} />
+  <script slot="head" type="application/ld+json" set:html={jsonLdHtml(faqJsonLd(entries))} />
   <div class="container-page pt-lg">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'FAQ' }]} />
   </div>
@@ -29,7 +31,7 @@ import { faqJsonLd, jsonLdHtml } from '@/lib/seo';
     </div>
 
     <div class="mt-xl">
-      <FaqExplorer client:load entries={FAQ_ENTRIES} />
+      <FaqExplorer client:load entries={entries} />
     </div>
 
     <div class="mt-2xl max-w-[48rem] rounded-md border border-champagne-gold/60 bg-ivory p-lg">

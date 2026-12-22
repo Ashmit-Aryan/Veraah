@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundleLine, getBundle, getProduct, getProducts } from '../src/lib/api';
-import { FAQ_ENTRIES } from '../src/lib/faq';
+import { faqEntries } from '../src/lib/faq';
 import {
   breadcrumbJsonLd,
   bundleJsonLd,
@@ -11,8 +11,10 @@ import {
   productMetaDescription,
   websiteJsonLd,
 } from '../src/lib/seo';
+import { settings } from './setup';
 
 const site = new URL('https://veraah.in');
+const FAQ_ENTRIES = faqEntries(settings);
 
 describe('structured data', () => {
   it('cannot be broken out of its <script> tag', () => {
@@ -86,16 +88,19 @@ describe('structured data', () => {
 
   it('gives every product a search snippet of a useful length', async () => {
     const { getProducts } = await import('../src/lib/api');
-    for (const product of await getProducts()) {
+    const catalogue = await getProducts();
+    for (const product of catalogue) {
       const text = productMetaDescription(product);
       expect(text.length, product.slug).toBeGreaterThanOrEqual(50);
       expect(text.length, product.slug).toBeLessThanOrEqual(170);
       expect(text).toContain(product.shortDescription);
     }
+    const own = { ...catalogue[0]!, metaDescription: 'Written in the admin.' };
+    expect(productMetaDescription(own)).toBe('Written in the admin.');
   });
 
   it('names the shop and its search box', () => {
-    expect(organizationJsonLd(site)).toMatchObject({
+    expect(organizationJsonLd(site, settings.contact)).toMatchObject({
       url: 'https://veraah.in/',
       logo: 'https://veraah.in/icon-512.png',
     });

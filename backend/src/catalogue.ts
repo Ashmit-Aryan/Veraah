@@ -1,0 +1,711 @@
+/** Products, stock, collections, bundles and promo codes: what the shop reads and the admin edits. */
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { storeConfig } from '@/data/store-config';
+import {
+  bundlePriceError,
+  discountFormSchema,
+  keptVariantPrices,
+  productFormSchema,
+} from '@/lib/admin';
+import { findProduct, findVariant } from '@/lib/product-options';
+import {
+  bundleItemSchema,
+  bundleSchema,
+  discountSchema,
+  imageRefSchema,
+  lengthSchema,
+  LENGTHS,
+  productSchema,
+  shapeSchema,
+  SHAPES,
+  type Bundle,
+  type BundleItem,
+  type Collection,
+  type Discount,
+  type Product,
+  type SizeSet,
+  type Variant,
+} from '@/lib/schemas';
+import { all, one, run, tx, type Db } from './db.ts';
+import { queueEmail } from './email.ts';
+import { fieldError, HttpError } from './http.ts';
+
+export type Status = 'active' | 'draft';
+
+/** A product as the admin sees it: the shop's record plus what only the admin needs. */
+export interface AdminProduct extends Product {
+  status: Status;
+  metaTitle: string;
+  metaDescription: string;
+}
+
+/* Products ----------------------------------------------------------------------------------- */
+
+interface ProductRow {
+  id: string;
+  slug: string;
+  status: Status;
+  price: number;
+  compare_at_price: number | null;
+  meta_title: string;
+  meta_description: string;
+  data: string;
+}
+interface VariantRow {
+  id: string;
+  product_id: string;
+  sku: string;
+  shape: Variant['shape'];
+  length: Variant['length'];
+  size_set: SizeSet;
+  price: number;
+  compare_at_price: number | null;
+  stock: number;
+}
+
+/** Product fields with a column (or table) of their own. The rest is kept together in `data`. */
+const COLUMNS = [
+  'id',
+  'slug',
+  'price',
+  'compareAtPrice',
+  'currency',
+  'variants',
+  'status',
+  'metaTitle',
+  'metaDescription',
+] as const;
+type ProductData = Omit<AdminProduct, (typeof COLUMNS)[number]>;
+
+const productData = (product: AdminProduct) =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(product).filter(([key]) => !(COLUMNS as readonly string[]).includes(key)),
+    ),
+  );
+
+export function allProducts(db: Db): AdminProduct[] {
+  const variants = Map.groupBy(
+    all<VariantRow>(db, 'SELECT * FROM variants ORDER BY position'),
+    (row) => row.product_id,
+  );
+  return all<ProductRow>(db, 'SELECT * FROM products ORDER BY position').map((row) => ({
+    ...(JSON.parse(row.data) as ProductData),
+    id: row.id,
+    slug: row.slug,
+    price: row.price,
+    compareAtPrice: row.compare_at_price ?? undefined,
+    currency: 'INR',
+    variants: (variants.get(row.id) ?? []).map((v) => ({
+      id: v.id,
+      sku: v.sku,
+      shape: v.shape,
+      length: v.length,
+      sizeSet: v.size_set,
+      price: v.price,
+      compareAtPrice: v.compare_at_price ?? undefined,
+      stock: v.stock,
+    })),
+    status: row.status,
+    metaTitle: row.meta_title,
+    metaDescription: row.meta_description,
+  }));
+}
+
+/** What is on sale. */
+export const shopProducts = (db: Db) => allProducts(db).filter((p) => p.status === 'active');
+
+function productBySlug(db: Db, slug: string): AdminProduct {
+  const product = allProducts(db).find((p) => p.slug === slug);
+  if (!product) throw new HttpError(404, 'No such product.');
+  return product;
+}
+
+export function insertProduct(db: Db, product: AdminProduct, position: number): void {
+  const { id, variants } = product;
+  run(
+    db,
+    `INSERT INTO products (id, slug, position, status, price, compare_at_price, meta_title, meta_description, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    product.slug,
+    position,
+    product.status,
+    product.price,
+    product.compareAtPrice ?? null,
+    product.metaTitle,
+    product.metaDescription,
+    productData(product),
+  );
+  variants.forEach((v, i) =>
+    run(
+      db,
+      `INSERT INTO variants (id, product_id, position, sku, shape, length, size_set, price, compare_at_price, stock)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.id,
+      id,
+      i,
+      v.sku,
+      v.shape,
+      v.length,
+      v.sizeSet,
+      v.price,
+      v.compareAtPrice ?? null,
+      v.stock,
+    ),
+  );
+}
+
+const newProductSchema = z.object({
+  shapes: z
+    .array(shapeSchema)
+    .min(1, 'Choose a shape')
+    .default([...SHAPES.slice(0, 2)]),
+  lengths: z
+    .array(lengthSchema)
+    .min(1, 'Choose a length')
+    .default([...LENGTHS.slice(0, 2)]),
+});
+const NEW_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
+
+/** An empty nail set to fill in. It stays a draft, out of the shop, until the admin makes it active. */
+export function createProduct(db: Db, input: unknown): AdminProduct {
+  const { shapes, lengths } = newProductSchema.parse(input ?? {});
+  return tx(db, () => {
+    const products = allProducts(db);
+    let n = 1;
+    while (findProduct(products, `new-set-${n}`)) n += 1;
+    const code = randomUUID().slice(0, 6);
+    const id = `set-${code}`; // the slug can change later; this never does
+    const price = 1499;
+    const product: AdminProduct = {
+      id,
+      slug: `new-set-${n}`,
+      name: 'Untitled set',
+      category: 'sets',
+      collectionSlugs: [],
+      shortDescription: '',
+      description: '',
+      price,
+      currency: 'INR',
+      colorFamily: 'assorted',
+      finish: 'glossy',
+      shapes: [...new Set(shapes)],
+      lengths: [...new Set(lengths)],
+      sizeSets: NEW_SIZES,
+      images: [],
+      tags: ['new'],
+      // What is in the box and how to apply it is the same for every set so far.
+      details: products.find((p) => p.category === 'sets')?.details ?? {
+        inTheBox: '',
+        howToApply: '',
+        howToRemove: '',
+      },
+      variants: [],
+      status: 'draft',
+      metaTitle: '',
+      metaDescription: '',
+    };
+    product.variants = product.shapes.flatMap((shape) =>
+      product.lengths.flatMap((length) =>
+        NEW_SIZES.map((sizeSet) => ({
+          id: `${id}:${shape}:${length}:${sizeSet}`,
+          sku: `VRH-${code}-${shape}-${length}-${sizeSet}`.toUpperCase(),
+          shape,
+          length,
+          sizeSet,
+          price,
+          stock: 0,
+        })),
+      ),
+    );
+    insertProduct(db, product, nextPosition(db, 'products'));
+    return product;
+  });
+}
+
+const nextPosition = (db: Db, table: 'products' | 'bundles' | 'discounts') =>
+  one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
+
+/** A picture from the shop itself: its pages refuse to load any other. */
+const photoSchema = imageRefSchema.extend({
+  src: z.string().regex(/^\/(?!\/)/, 'Start with /'),
+});
+
+/** The product editor's fields, plus the ones a new set needs before it can go on sale. */
+const productInputSchema = productFormSchema.extend({
+  /** Prices of the variants that cost something other than `price`. Left out: they keep theirs. */
+  variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
+  /** The crossed-out "was" price; null removes it. */
+  compareAtPrice: z.number().int().positive().nullable().optional(),
+  images: z.array(photoSchema).optional(),
+  ...productSchema
+    .pick({
+      eyebrow: true,
+      shortDescription: true,
+      colorFamily: true,
+      finish: true,
+      tags: true,
+      details: true,
+    })
+    .partial().shape,
+});
+
+export function updateProduct(db: Db, slug: string, input: unknown): AdminProduct {
+  const { variantPrices, compareAtPrice, collection, ...form } = productInputSchema.parse(input);
+  return tx(db, () => {
+    const before = productBySlug(db, slug);
+    const rest = allProducts(db).filter((p) => p.id !== before.id);
+    if (form.slug !== slug && findProduct(rest, form.slug)) {
+      throw fieldError('slug', 'Another product has this address, or had it before', 409);
+    }
+    const unknown = Object.keys(variantPrices ?? {}).find(
+      (id) => !before.variants.some((v) => v.id === id),
+    );
+    if (unknown) throw fieldError('variantPrices', `${unknown} is not part of this product`);
+
+    // The same rule as the editor: a variant follows the base price unless it was priced apart.
+    const apart =
+      variantPrices ??
+      keptVariantPrices(
+        before.variants.map((v) => [v.id, v.price] as const),
+        before.price,
+        form.price,
+      );
+    const was =
+      compareAtPrice === undefined ? before.compareAtPrice : (compareAtPrice ?? undefined);
+    const wasFor = (price: number) => (was !== undefined && was > price ? was : undefined);
+
+    const [primary, ...others] = before.collectionSlugs;
+    const collectionSlugs =
+      collection === ''
+        ? []
+        : collection === primary
+          ? before.collectionSlugs
+          : [collection, ...others.filter((c) => c !== collection)];
+
+    const product: AdminProduct = {
+      ...before,
+      ...form,
+      formerSlugs: [...new Set([...(before.formerSlugs ?? []), slug])].filter(
+        (s) => s !== form.slug,
+      ),
+      shortDescription:
+        form.shortDescription ??
+        (before.shortDescription || form.description.split(/(?<=[.!?])\s/)[0]!),
+      collectionSlugs,
+      compareAtPrice: wasFor(form.price),
+      variants: before.variants.map((v) => {
+        const price = apart[v.id] ?? form.price;
+        return { ...v, price, compareAtPrice: wasFor(price) };
+      }),
+    };
+    if (product.status === 'active') {
+      if (product.images.length === 0) {
+        throw fieldError('images', 'Add a photo before putting it on sale');
+      }
+      productSchema.parse(product); // the shop refuses a product that doesn't fit
+    }
+
+    run(
+      db,
+      `UPDATE products SET slug = ?, status = ?, price = ?, compare_at_price = ?, meta_title = ?,
+         meta_description = ?, data = ? WHERE id = ?`,
+      product.slug,
+      product.status,
+      product.price,
+      product.compareAtPrice ?? null,
+      product.metaTitle,
+      product.metaDescription,
+      productData(product),
+      product.id,
+    );
+    for (const v of product.variants) {
+      run(
+        db,
+        'UPDATE variants SET price = ?, compare_at_price = ? WHERE id = ?',
+        v.price,
+        v.compareAtPrice ?? null,
+        v.id,
+      );
+      tellWaiting(db, v.id); // it may have been restocked while it was off sale
+    }
+    return productBySlug(db, product.slug);
+  });
+}
+
+/* Stock -------------------------------------------------------------------------------------- */
+
+/** Take units off the shelf. False, and nothing taken, when fewer are left. */
+export const takeStock = (db: Db, variantId: string, qty: number) =>
+  run(
+    db,
+    'UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?',
+    qty,
+    variantId,
+    qty,
+  ) === 1;
+
+export function returnStock(db: Db, variantId: string, qty: number): void {
+  run(db, 'UPDATE variants SET stock = stock + ? WHERE id = ?', qty, variantId);
+  tellWaiting(db, variantId);
+}
+
+/** Email everyone who asked to hear when a sold-out variant is back, once. */
+function tellWaiting(db: Db, variantId: string): void {
+  const back = one<{ slug: string; data: string }>(
+    db,
+    `SELECT p.slug, p.data FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE v.id = ? AND v.stock > 0 AND p.status = 'active'`,
+    variantId,
+  );
+  if (!back) return;
+  const { name } = JSON.parse(back.data) as ProductData;
+  const waiting = all<{ email: string }>(
+    db,
+    'DELETE FROM stock_alerts WHERE variant_id = ? RETURNING email',
+    variantId,
+  );
+  for (const { email } of waiting) {
+    queueEmail(db, email, `${name} is back in stock`, [
+      `You asked us to tell you when ${name} was back. It is, in the size you wanted.`,
+      { link: `/products/${back.slug}/` },
+      'Sets are made in small batches, so it may not last long.',
+    ]);
+  }
+}
+
+const stockInputSchema = z.object({
+  stock: z
+    .number({ error: 'Enter a count' })
+    .int('Whole numbers only')
+    .nonnegative('Enter 0 or more')
+    .max(100_000),
+  /** The count the admin was looking at. If a sale has changed it since, nothing is saved. */
+  from: z.number().int().optional(),
+});
+
+export function setStock(db: Db, variantId: string, input: unknown, now = new Date()): Variant {
+  const { stock, from } = stockInputSchema.parse(input);
+  return tx(db, () => {
+    const product = allProducts(db).find((p) => p.variants.some((v) => v.id === variantId));
+    const variant = product?.variants.find((v) => v.id === variantId);
+    if (!product || !variant) throw new HttpError(404, 'No such variant.');
+    if (from !== undefined && from !== variant.stock) {
+      throw new HttpError(409, `The count is now ${variant.stock}. Check it and save again.`, {
+        code: 'stock-changed',
+        stock: variant.stock,
+      });
+    }
+    if (stock !== variant.stock) {
+      run(db, 'UPDATE variants SET stock = ? WHERE id = ?', stock, variantId);
+      run(
+        db,
+        'INSERT INTO stock_log (at, variant_id, label, from_stock, to_stock) VALUES (?, ?, ?, ?, ?)',
+        now.toISOString(),
+        variantId,
+        `${product.name} · ${variant.sku}`,
+        variant.stock,
+        stock,
+      );
+      tellWaiting(db, variantId);
+    }
+    return { ...variant, stock };
+  });
+}
+
+export const stockLog = (db: Db) =>
+  all<{ at: string; variantId: string; label: string; from: number; to: number }>(
+    db,
+    `SELECT at, variant_id AS variantId, label, from_stock AS "from", to_stock AS "to"
+     FROM stock_log ORDER BY id DESC LIMIT 100`,
+  );
+
+/** What will soon be sold out, emptiest first. */
+export const lowStock = (db: Db) =>
+  all<{ variantId: string; sku: string; name: string; productSlug: string; stock: number }>(
+    db,
+    `SELECT v.id AS variantId, v.sku, json_extract(p.data, '$.name') AS name, p.slug AS productSlug, v.stock
+     FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE p.status = 'active' AND v.stock <= ? ORDER BY v.stock, p.position, v.position`,
+    storeConfig.admin.lowStockThreshold,
+  );
+
+export function addStockAlert(db: Db, variantId: string, email: string, now = new Date()): void {
+  if (!one(db, 'SELECT 1 FROM variants WHERE id = ?', variantId)) {
+    throw new HttpError(404, 'That set is no longer available.');
+  }
+  run(
+    db,
+    'INSERT INTO stock_alerts (variant_id, email, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    variantId,
+    email.toLowerCase(),
+    now.toISOString(),
+  );
+}
+
+/* Collections -------------------------------------------------------------------------------- */
+
+export const allCollections = (db: Db) =>
+  all<{ data: string }>(db, 'SELECT data FROM collections ORDER BY position').map(
+    (row) => JSON.parse(row.data) as Collection,
+  );
+
+/* Bundles ------------------------------------------------------------------------------------ */
+
+export interface AdminBundle extends Bundle {
+  status: Status;
+}
+
+/** What `bundles.data` holds. `contents` is only there when the admin wrote their own list. */
+interface BundleData {
+  name: string;
+  description: string;
+  image: Bundle['image'];
+  contents?: string[];
+}
+
+interface Part {
+  product: AdminProduct;
+  variant: Variant;
+  qty: number;
+}
+
+const contentsOf = (parts: Part[]) =>
+  parts.map(({ product, variant, qty }) => {
+    const what =
+      product.category === 'sets'
+        ? `${product.name}, ${variant.sizeSet === '24-Nail Full Set' ? '24-nail full set' : `size ${variant.sizeSet}`}`
+        : product.name;
+    return qty > 1 ? `${what} × ${qty}` : what;
+  });
+
+const worthOf = (parts: Part[]) => parts.reduce((sum, p) => sum + p.variant.price * p.qty, 0);
+
+function bundlesWithParts(db: Db): { bundle: AdminBundle; parts: Part[] }[] {
+  const byVariant = new Map(
+    allProducts(db).flatMap((product) =>
+      product.variants.map((variant) => [variant.id, { product, variant }] as const),
+    ),
+  );
+  const items = Map.groupBy(
+    all<{ bundle_slug: string; variant_id: string; qty: number }>(
+      db,
+      'SELECT * FROM bundle_items ORDER BY position',
+    ),
+    (row) => row.bundle_slug,
+  );
+  return all<{ slug: string; status: Status; price: number; data: string }>(
+    db,
+    'SELECT * FROM bundles ORDER BY position',
+  ).map(({ slug, status, price, data }) => {
+    const parts = (items.get(slug) ?? []).map((i) => ({
+      ...byVariant.get(i.variant_id)!,
+      qty: i.qty,
+    }));
+    const { contents, ...rest } = JSON.parse(data) as BundleData;
+    const worth = worthOf(parts); // from today's prices, so it can't go stale
+    return {
+      parts,
+      bundle: {
+        ...rest,
+        slug,
+        status,
+        price,
+        compareAtPrice: worth > price ? worth : undefined,
+        savings: Math.max(0, worth - price),
+        contents: contents ?? contentsOf(parts),
+        items: parts.map(({ product, variant, qty }) => ({
+          productSlug: product.slug,
+          shape: variant.shape,
+          length: variant.length,
+          sizeSet: variant.sizeSet,
+          qty,
+        })),
+      },
+    };
+  });
+}
+
+export const allBundles = (db: Db): AdminBundle[] => bundlesWithParts(db).map((b) => b.bundle);
+
+/** Bundles on sale. Held back: one with a part that isn't, and one that costs no less than its parts. */
+export const shopBundlesWithParts = (db: Db) =>
+  bundlesWithParts(db).filter(
+    ({ bundle, parts }) =>
+      bundle.status === 'active' &&
+      bundle.savings > 0 &&
+      parts.every((p) => p.product.status === 'active'),
+  );
+export const shopBundles = (db: Db) => shopBundlesWithParts(db).map((b) => b.bundle);
+
+export function insertBundle(
+  db: Db,
+  bundle: { slug: string; status: Status; price: number; data: BundleData },
+  items: BundleItem[],
+  position: number,
+): void {
+  run(
+    db,
+    'INSERT INTO bundles (slug, position, status, price, data) VALUES (?, ?, ?, ?, ?)',
+    bundle.slug,
+    position,
+    bundle.status,
+    bundle.price,
+    JSON.stringify(bundle.data),
+  );
+  insertBundleItems(db, bundle.slug, partsFor(db, items));
+}
+
+function insertBundleItems(db: Db, slug: string, parts: Part[]): void {
+  parts.forEach(({ variant, qty }, i) =>
+    run(
+      db,
+      'INSERT INTO bundle_items (bundle_slug, variant_id, position, qty) VALUES (?, ?, ?, ?)',
+      slug,
+      variant.id,
+      i,
+      qty,
+    ),
+  );
+}
+
+function partsFor(db: Db, items: BundleItem[]): Part[] {
+  const products = allProducts(db);
+  const parts = items.map((item, i) => {
+    const product = products.find((p) => p.slug === item.productSlug);
+    const variant = product && findVariant(product, item);
+    if (!product || !variant) {
+      throw fieldError(`items.${i}`, `${item.productSlug} doesn’t come in that shape and size`);
+    }
+    return { product, variant, qty: item.qty };
+  });
+  if (new Set(parts.map((p) => p.variant.id)).size !== parts.length) {
+    throw fieldError('items', 'The same item is listed twice; raise its quantity instead');
+  }
+  return parts;
+}
+
+const bundleInputSchema = z.object({
+  slug: bundleSchema.shape.slug.max(60),
+  name: z.string().trim().min(2, 'Enter a name').max(80),
+  description: z.string().trim().min(10, 'Write at least a sentence').max(1000),
+  price: z.number({ error: 'Enter a price' }),
+  image: photoSchema.optional(),
+  /** The list shown on the page. Left out, it is written from the items. */
+  contents: bundleSchema.shape.contents.optional(),
+  items: z.array(bundleItemSchema).min(2, 'Choose at least two items').max(12),
+  status: z.enum(['active', 'draft']).default('draft'),
+});
+
+/** The checks every saved bundle passes, whether it is new, edited or only re-priced. */
+function checkBundle(price: number, status: Status, parts: Part[]): void {
+  const problem = bundlePriceError(price, worthOf(parts));
+  if (problem) throw fieldError('price', problem);
+  const draft = status === 'active' && parts.find((p) => p.product.status !== 'active');
+  if (draft) throw fieldError('status', `${draft.product.name} isn’t on sale yet`);
+}
+
+const bundleBySlug = (db: Db, slug: string) => {
+  const found = bundlesWithParts(db).find((b) => b.bundle.slug === slug);
+  if (!found) throw new HttpError(404, 'No such bundle.');
+  return found;
+};
+
+export function createBundle(db: Db, input: unknown): AdminBundle {
+  const { slug, status, price, items, image, ...text } = bundleInputSchema.parse(input);
+  return tx(db, () => {
+    if (one(db, 'SELECT 1 FROM bundles WHERE slug = ?', slug)) {
+      throw fieldError('slug', 'Another bundle already has this address', 409);
+    }
+    const parts = partsFor(db, items);
+    checkBundle(price, status, parts);
+    const picture = image ?? parts.find((p) => p.product.images[0])?.product.images[0];
+    if (!picture) throw fieldError('image', 'Add a photo');
+    const data = { ...text, image: picture };
+    insertBundle(db, { slug, status, price, data }, items, nextPosition(db, 'bundles'));
+    return bundleBySlug(db, slug).bundle;
+  });
+}
+
+/** Replace a bundle's details. Its address stays: bags and links already point at it. */
+export function updateBundle(db: Db, slug: string, input: unknown): AdminBundle {
+  const { status, price, items, image, ...text } = bundleInputSchema
+    .omit({ slug: true })
+    .parse(input);
+  return tx(db, () => {
+    const { bundle } = bundleBySlug(db, slug);
+    const parts = partsFor(db, items);
+    checkBundle(price, status, parts);
+    const data = { ...text, image: image ?? bundle.image } satisfies BundleData;
+    run(
+      db,
+      'UPDATE bundles SET status = ?, price = ?, data = ? WHERE slug = ?',
+      status,
+      price,
+      JSON.stringify(data),
+      slug,
+    );
+    run(db, 'DELETE FROM bundle_items WHERE bundle_slug = ?', slug);
+    insertBundleItems(db, slug, parts);
+    return bundleBySlug(db, slug).bundle;
+  });
+}
+
+const bundlePatchSchema = bundleInputSchema
+  .pick({ price: true })
+  .partial()
+  .extend({ status: z.enum(['active', 'draft']).optional() });
+
+/** Change only the price, or put a bundle on or off sale. */
+export function patchBundle(db: Db, slug: string, input: unknown): AdminBundle {
+  const patch = bundlePatchSchema.parse(input);
+  return tx(db, () => {
+    const { bundle, parts } = bundleBySlug(db, slug);
+    const { price, status } = { ...bundle, ...patch };
+    // Taking a bundle off sale must always work, even when a price cut made it poor value.
+    if (patch.price !== undefined || status === 'active') checkBundle(price, status, parts);
+    run(db, 'UPDATE bundles SET price = ?, status = ? WHERE slug = ?', price, status, slug);
+    return bundleBySlug(db, slug).bundle;
+  });
+}
+
+/* Promo codes -------------------------------------------------------------------------------- */
+
+export const allDiscounts = (db: Db) =>
+  all<{ data: string }>(db, 'SELECT data FROM discounts ORDER BY position DESC').map(
+    (row) => JSON.parse(row.data) as Discount,
+  );
+
+export function insertDiscount(db: Db, discount: Discount): void {
+  run(
+    db,
+    'INSERT INTO discounts (code, position, data) VALUES (?, ?, ?)',
+    discount.code,
+    nextPosition(db, 'discounts'),
+    JSON.stringify(discount),
+  );
+}
+
+export function createDiscount(db: Db, input: unknown): Discount {
+  const discount = discountFormSchema.parse(input);
+  return tx(db, () => {
+    if (one(db, 'SELECT 1 FROM discounts WHERE code = ?', discount.code)) {
+      throw fieldError('code', 'This code already exists', 409);
+    }
+    insertDiscount(db, discount);
+    return discount;
+  });
+}
+
+export function patchDiscount(db: Db, code: string, input: unknown): Discount {
+  const { status } = z.object({ status: discountSchema.shape.status.unwrap() }).parse(input);
+  return tx(db, () => {
+    const discount = allDiscounts(db).find((d) => d.code === code.toUpperCase());
+    if (!discount) throw new HttpError(404, 'No such code.');
+    const next = { ...discount, status };
+    run(db, 'UPDATE discounts SET data = ? WHERE code = ?', JSON.stringify(next), discount.code);
+    return next;
+  });
+}

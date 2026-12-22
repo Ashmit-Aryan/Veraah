@@ -18,6 +18,7 @@ import NewsletterBand from '@/components/sections/NewsletterBand.astro';
 import { getCollections, getInstagramTiles, getProducts, getReviews } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { ArrowRight } from '@/lib/icons';
+import { findProduct } from '@/lib/product-options';
 
 const [collections, bestsellers, tools, reviews, tiles] = await Promise.all([
   getCollections(),
@@ -27,7 +28,7 @@ const [collections, bestsellers, tools, reviews, tiles] = await Promise.all([
   getInstagramTiles(),
 ]);
 const lovedBy = reviews.filter((review) => review.rating === 5).slice(0, 3);
-const sizingKit = tools.find((tool) => tool.slug === 'sizing-kit');
+const sizingKit = findProduct(tools, 'sizing-kit');
 // One missing product should not take the whole Home page down, but it must not go unnoticed: warn in the build log.
 if (!sizingKit) console.warn('[home] sizing-kit product not found: the sizing teaser is hidden.');
 const site = Astro.site ?? new URL(storeConfig.site.url);
@@ -37,7 +38,11 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   title={storeConfig.site.defaultTitle}
   description={storeConfig.site.defaultDescription}
 >
-  <script slot="head" type="application/ld+json" set:html={jsonLdHtml(organizationJsonLd(site))} />
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={jsonLdHtml(organizationJsonLd(site, Astro.locals.settings.contact))}
+  />
   <script slot="head" type="application/ld+json" set:html={jsonLdHtml(websiteJsonLd(site))} />
   <Hero />
   <CollectionsRow collections={collections} />
@@ -65,7 +70,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
 
   <BrandStoryBand />
   <ApplyStrip />
-  {sizingKit && <SizingTeaser kitPrice={sizingKit.price} />}
+  {sizingKit && <SizingTeaser kit={sizingKit} />}
   {lovedBy.length > 0 && <Testimonials reviews={lovedBy} />}
   <InstagramGrid tiles={tiles} />
   <NewsletterBand />

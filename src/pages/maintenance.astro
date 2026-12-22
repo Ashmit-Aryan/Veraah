@@ -1,7 +1,10 @@
 ---
+/** Made at build time, so it also works while the backend is down. */
 import FocusedLayout from '@/layouts/FocusedLayout.astro';
 import NewsletterForm from '@/components/islands/NewsletterForm';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
+
+export const prerender = true;
 ---
 
 <FocusedLayout

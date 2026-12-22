@@ -1,18 +1,17 @@
 /**
  * Admin discounts (PLAN C-46): every code with a pause / resume toggle, and a form to create one.
- * shortcut: codes made or paused here do not change checkout, which reads src/data/discounts.ts;
- * that waits for a backend.
+ * Checkout asks the backend about a code, so a change here counts at once.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { useStore } from '@nanostores/react';
-import { discountFormSchema, discountList } from '@/lib/admin';
+import { createDiscount, getAdminDiscounts, patchDiscount } from '@/lib/api';
+import { discountFormSchema } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Discount } from '@/lib/schemas';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from '../islands/formKit';
+import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
-import { card, cardTitle, td, th } from './parts';
+import { card, cardTitle, Loaded, td, th } from './parts';
+import { useSave } from './useSave';
 
 type Field = 'code' | 'type' | 'value' | 'minOrder' | 'appliesTo' | 'startsAt' | 'endsAt';
 const EMPTY: Record<Field, string> = {
@@ -28,8 +27,17 @@ const EMPTY: Record<Field, string> = {
 const amount = (d: Discount) =>
   d.type === 'percent' ? `${d.value}% off` : `${formatINR(d.value)} off`;
 
-export default function AdminDiscounts({ discounts }: { discounts: Discount[] }) {
-  const state = useStore(adminStore);
+export default function AdminDiscounts() {
+  return (
+    <AdminGate>
+      <Discounts />
+    </AdminGate>
+  );
+}
+
+function Discounts() {
+  const loaded = useLoad('discounts', getAdminDiscounts);
+  const { save, saving } = useSave();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [created, setCreated] = useState('');
@@ -46,13 +54,12 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
   const error = (name: Field) => <ErrorText id={`discount-${name}-error`} message={errors[name]} />;
   const number = (value: string) => (value.trim() === '' ? undefined : Number(value));
 
-  const toggle = (d: Discount) => {
+  const toggle = async (d: Discount) => {
     const next = d.status === 'active' ? 'paused' : 'active';
-    updateAdmin((s) => ({ ...s, discountStatus: { ...s.discountStatus, [d.code]: next } }));
-    showToast(`${d.code} ${next === 'active' ? 'is active' : 'is paused'}`);
+    if (!(await save(() => patchDiscount(d.code, next), `${d.code} is ${next}`))) loaded.reload();
   };
 
-  const create = (event: SyntheticEvent<HTMLFormElement>) => {
+  const create = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = discountFormSchema.safeParse({
       ...form,
@@ -62,28 +69,22 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
       endsAt: form.endsAt || undefined,
       status: 'active',
     });
-    const taken =
-      parsed.success &&
-      discountList(discounts, adminStore.get()).some((d) => d.code === parsed.data.code);
-    if (!parsed.success || taken) {
-      setErrors(
-        parsed.success
-          ? { code: 'That code already exists' }
-          : firstIssues<Field>(parsed.error.issues),
-      );
-      focusFirstInvalid();
+    const problems = parsed.success
+      ? await save(() => createDiscount(parsed.data), `${parsed.data.code} created`)
+      : firstIssues<Field>(parsed.error.issues);
+    if (!parsed.success || problems) {
+      focusFirstInvalid(() => setErrors(problems ?? {}));
       return;
     }
-    updateAdmin((s) => ({ ...s, newDiscounts: [parsed.data, ...s.newDiscounts] }));
     setErrors({});
+    loaded.reload();
     setForm(EMPTY);
     setCreated(parsed.data.code);
   };
 
   return (
-    <AdminGate>
-      {() => {
-        const list = discountList(discounts, state);
+    <Loaded from={loaded}>
+      {(list) => {
         return (
           <div className="grid gap-lg xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
             <section className={`${card} min-w-0`} aria-labelledby="codes-title">
@@ -127,7 +128,8 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
                               type="button"
                               className="btn btn-text"
                               aria-label={`${d.status === 'active' ? 'Pause' : 'Resume'} ${d.code}`}
-                              onClick={() => toggle(d)}
+                              disabled={saving}
+                              onClick={() => void toggle(d)}
                             >
                               {d.status === 'active' ? 'Pause' : 'Resume'}
                             </button>
@@ -138,9 +140,6 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
                   </tbody>
                 </table>
               </div>
-              <p className="mt-sm font-body text-small text-charcoal-muted">
-                Demo: checkout still uses the shop&rsquo;s own codes.
-              </p>
             </section>
 
             <section className={`${card} h-fit`} aria-labelledby="new-code-title">
@@ -157,7 +156,11 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
                 </div>
               )}
               {!created && (
-                <form noValidate onSubmit={create} className="mt-sm flex flex-col gap-md">
+                <form
+                  noValidate
+                  onSubmit={(event) => void create(event)}
+                  className="mt-sm flex flex-col gap-md"
+                >
                   <div>
                     <label htmlFor="discount-code" className="field-label">
                       Code
@@ -220,7 +223,7 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
                       {error('endsAt')}
                     </div>
                   </div>
-                  <button type="submit" className="btn btn-primary self-start">
+                  <button type="submit" className="btn btn-primary self-start" disabled={saving}>
                     Create code
                   </button>
                 </form>
@@ -229,6 +232,6 @@ export default function AdminDiscounts({ discounts }: { discounts: Discount[] })
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }

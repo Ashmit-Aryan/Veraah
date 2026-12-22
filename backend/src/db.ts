@@ -1,0 +1,219 @@
+/**
+ * The database: one SQLite file, using the SQLite built into Node.
+ *
+ * shortcut: one server on one persistent disk. That suits a shop this size (one write at a time is
+ * exactly what stops two people buying the last set); move to Postgres when you need more servers.
+ */
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type Db = DatabaseSync;
+type Value = string | number | null;
+
+/** Each entry moves the database up one version. Never edit one that has run; add another. */
+const MIGRATIONS = [
+  `
+  CREATE TABLE products (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    position INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'draft')),
+    price INTEGER NOT NULL CHECK (price > 0),
+    compare_at_price INTEGER,
+    meta_title TEXT NOT NULL DEFAULT '',
+    meta_description TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE variants (
+    id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    sku TEXT NOT NULL UNIQUE,
+    shape TEXT NOT NULL,
+    length TEXT NOT NULL,
+    size_set TEXT NOT NULL,
+    price INTEGER NOT NULL CHECK (price > 0),
+    compare_at_price INTEGER,
+    stock INTEGER NOT NULL CHECK (stock >= 0)
+  ) STRICT;
+  CREATE INDEX variants_product ON variants (product_id);
+
+  CREATE TABLE stock_log (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    variant_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    from_stock INTEGER NOT NULL,
+    to_stock INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE stock_alerts (
+    variant_id TEXT NOT NULL REFERENCES variants (id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (variant_id, email)
+  ) STRICT;
+
+  CREATE TABLE collections (
+    slug TEXT PRIMARY KEY,
+    position INTEGER NOT NULL,
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE bundles (
+    slug TEXT PRIMARY KEY,
+    position INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'draft')),
+    price INTEGER NOT NULL CHECK (price > 0),
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE bundle_items (
+    bundle_slug TEXT NOT NULL REFERENCES bundles (slug) ON DELETE CASCADE,
+    variant_id TEXT NOT NULL REFERENCES variants (id),
+    position INTEGER NOT NULL,
+    qty INTEGER NOT NULL CHECK (qty > 0),
+    PRIMARY KEY (bundle_slug, variant_id)
+  ) STRICT;
+
+  CREATE TABLE discounts (
+    code TEXT PRIMARY KEY,
+    position INTEGER NOT NULL,
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('shopper', 'admin')),
+    profile TEXT,
+    created_at TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE password_resets (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
+  ) STRICT;
+
+  -- "data" is the order exactly as the shop shows it. The other columns are what only the backend
+  -- needs to know: who placed it, whether its stock is still set aside, and the payment's reference.
+  CREATE TABLE orders (
+    number INTEGER PRIMARY KEY,
+    email TEXT NOT NULL,
+    user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    payment_method TEXT NOT NULL,
+    payment_id TEXT,
+    holds_stock INTEGER NOT NULL DEFAULT 1,
+    refunding INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT UNIQUE,
+    notes TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX orders_email ON orders (email);
+  CREATE INDEX orders_user ON orders (user_id);
+
+  CREATE TABLE customer_notes (
+    email TEXT PRIMARY KEY,
+    note TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE reviews (
+    id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('published', 'pending', 'hidden')),
+    reply TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE custom_requests (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('new', 'quoted', 'accepted', 'declined')),
+    quote INTEGER,
+    message TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE messages (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('contact', 'return')),
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+    data TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE newsletter (
+    email TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_at TEXT
+  ) STRICT;
+  `,
+];
+
+export function openDb(file: string): Db {
+  if (file !== ':memory:' && mkdirSync(dirname(file), { recursive: true, mode: 0o700 })) {
+    // A new folder: keep customers' details out of git, whichever branch is checked out.
+    writeFileSync(join(dirname(file), '.gitignore'), '*\n');
+  }
+  const db = new DatabaseSync(file);
+  if (file !== ':memory:') chmodSync(file, 0o600); // customers' details: this user only
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  const version = Number(one<{ user_version: number }>(db, 'PRAGMA user_version')!.user_version);
+  if (version > MIGRATIONS.length) {
+    db.close();
+    throw new Error(`${file} was made by a newer version of this backend.`);
+  }
+  MIGRATIONS.slice(version).forEach((sql, i) =>
+    tx(db, () => db.exec(`${sql}; PRAGMA user_version = ${version + i + 1};`)),
+  );
+  return db;
+}
+
+/** All of `work` is saved, or none of it. Nothing inside may wait (no `await`). */
+export function tx<T>(db: Db, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    if (result instanceof Promise) throw new Error('A transaction cannot wait for a promise.');
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export const all = <T>(db: Db, sql: string, ...values: Value[]) =>
+  db.prepare(sql).all(...values) as T[];
+export const one = <T>(db: Db, sql: string, ...values: Value[]) =>
+  db.prepare(sql).get(...values) as T | undefined;
+/** Runs a write and says how many rows it changed. */
+export const run = (db: Db, sql: string, ...values: Value[]) =>
+  Number(db.prepare(sql).run(...values).changes);

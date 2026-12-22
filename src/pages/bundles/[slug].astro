@@ -1,24 +1,18 @@
 ---
-import type { GetStaticPaths } from 'astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import AddBundleButton from '@/components/islands/AddBundleButton';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Price from '@/components/ui/Price.astro';
 import TrustLine from '@/components/ui/TrustLine.astro';
-import { bundleLine, bundleVariants, getBundle, getBundles, getProducts } from '@/lib/api';
+import { bundleLine, bundleVariants, getBundle, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getVariantAddData } from '@/lib/product-card';
 import { storeConfig } from '@/lib/config';
 import { bundleJsonLd, jsonLdHtml } from '@/lib/seo';
 
-export const getStaticPaths = (async () =>
-  (await getBundles()).map((bundle) => ({
-    params: { slug: bundle.slug },
-    props: { slug: bundle.slug },
-  }))) satisfies GetStaticPaths;
-
-const bundle = (await getBundle(Astro.props.slug))!;
+const bundle = await getBundle(Astro.params.slug!);
+if (!bundle) return new Response(null, { status: 404 }); // shows the 404 page
 const catalogue = await getProducts();
 const line = bundleLine(bundle, catalogue);
 const parts = bundleVariants(bundle, catalogue).map(({ product, variant }) => ({

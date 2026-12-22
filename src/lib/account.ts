@@ -1,7 +1,7 @@
 /** Small pure helpers for the account pages. */
 import type { Order, ReturnRequestInput } from '@/lib/schemas';
 
-/** Orders placed with this email, newest first. Orders on this device from other emails stay hidden. */
+/** Orders placed with this email, newest first. Other people's orders stay out. */
 export function ordersForEmail(orders: Order[], email: string): Order[] {
   const wanted = email.trim().toLowerCase();
   return orders
@@ -36,9 +36,14 @@ export const ORDER_STATUS_LABELS: Record<Order['status'], string> = {
   refunded: 'Refunded',
 };
 
-/** "Ananya" from "ananya.mehta@example.com": a friendly name when none was given. */
-export function nameFromEmail(email: string): string {
-  const local = email.split('@')[0] ?? '';
-  const word = local.split(/[._+-]/)[0] ?? '';
-  return word ? word.charAt(0).toUpperCase() + word.slice(1) : 'Friend';
+/** Cash is due at the door; anything else unpaid is a payment the provider hasn't confirmed. */
+export function paymentText({
+  status,
+  paymentStatus,
+  paymentLabel,
+}: Pick<Order, 'status' | 'paymentStatus' | 'paymentLabel'>): string {
+  if (paymentStatus === 'paid') return 'Paid';
+  if (paymentStatus === 'refunded') return 'Refunded';
+  if (status === 'cancelled') return 'Not paid';
+  return /^cash/i.test(paymentLabel) ? 'Payment due on delivery' : 'Payment not confirmed';
 }

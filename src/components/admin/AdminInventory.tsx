@@ -1,44 +1,49 @@
-/** Admin inventory (PLAN C-44): every variant, All / Low stock filter, search, − / + stock and history. */
-import { useState } from 'react';
-import { useStore } from '@nanostores/react';
-import { lowStock, setStock, stockRows, type StockRow } from '@/lib/admin';
+/** Admin inventory (PLAN C-44): every variant, All / Low stock filter, search, its count and the history. */
+import { useRef, useState } from 'react';
+import { getAdminProducts, getStockLog, saveStock } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate } from '@/lib/format';
 import { Minus, Plus } from '@/lib/icons';
-import type { Product } from '@/lib/schemas';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
 import { formatVariantOptions } from '@/lib/product-card';
+import type { Variant } from '@/lib/schemas';
+import { useLoad } from '../islands/useLoad';
 import { useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
-import { card, cardTitle, td, th } from './parts';
-import { useAdminProducts } from './useAdmin';
+import { card, cardTitle, Loaded, td, th } from './parts';
+import { useSave } from './useSave';
 
 const PAGE = 50;
 const threshold = storeConfig.admin.lowStockThreshold;
 
-export default function AdminInventory({ catalogue }: { catalogue: Product[] }) {
-  const products = useAdminProducts(catalogue);
-  const { stockLog } = useStore(adminStore);
+export default function AdminInventory() {
+  return (
+    <AdminGate>
+      <Inventory />
+    </AdminGate>
+  );
+}
+
+function Inventory() {
+  const loaded = useLoad('inventory', () => Promise.all([getAdminProducts(), getStockLog()]));
   const lowFirst = new URLSearchParams(useUrlSearch()).get('show') === 'low';
   const [onlyLow, setOnlyLow] = useState<boolean | null>(null);
   const [query, setQueryText] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const showLow = onlyLow ?? lowFirst;
 
-  const adjust = ({ product, variant }: StockRow, next: number) => {
-    const label = `${product.name} · ${variant.sku}`;
-    updateAdmin((state) => setStock(state, variant, label, next));
-    showToast(`${variant.sku}: ${Math.max(0, next)} left`);
-  };
-
   return (
-    <AdminGate>
-      {() => {
-        if (!products) return <p className="font-body text-body">Loading…</p>;
-        const low = lowStock(products, threshold);
+    <Loaded from={loaded}>
+      {([products, stockLog]) => {
+        const all = products.flatMap((product) =>
+          product.variants.map((variant) => ({ product, variant })),
+        );
+        const low = all
+          .filter(
+            ({ product, variant }) => product.status === 'active' && variant.stock <= threshold,
+          )
+          .sort((a, b) => a.variant.stock - b.variant.stock);
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const rows = (showLow ? low : stockRows(products)).filter((row) => {
+        const rows = (showLow ? low : all).filter((row) => {
           const text = `${row.product.name} ${row.variant.sku}`.toLowerCase();
           return words.every((word) => text.includes(word));
         });
@@ -116,38 +121,7 @@ export default function AdminInventory({ catalogue }: { catalogue: Product[] }) 
                           {variant.sku}
                         </td>
                         <td className={`${td} w-px whitespace-nowrap`}>
-                          <div className="flex items-center justify-center gap-xs">
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              aria-label={`One fewer ${variant.sku}`}
-                              disabled={variant.stock === 0}
-                              onClick={() => adjust(row, variant.stock - 1)}
-                            >
-                              <Minus
-                                size={18}
-                                strokeWidth={1.5}
-                                aria-hidden="true"
-                                focusable="false"
-                              />
-                            </button>
-                            <span className="w-8 text-center font-medium tabular-nums">
-                              {variant.stock}
-                            </span>
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              aria-label={`One more ${variant.sku}`}
-                              onClick={() => adjust(row, variant.stock + 1)}
-                            >
-                              <Plus
-                                size={18}
-                                strokeWidth={1.5}
-                                aria-hidden="true"
-                                focusable="false"
-                              />
-                            </button>
-                          </div>
+                          <StockCell variant={variant} onSaved={loaded.reload} />
                         </td>
                       </tr>
                     );
@@ -188,6 +162,72 @@ export default function AdminInventory({ catalogue }: { catalogue: Product[] }) 
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
+  );
+}
+
+/** The count of one variant. − and + only change the number; "Save" stores it, as one change. */
+function StockCell({ variant, onSaved }: { variant: Variant; onSaved: () => void }) {
+  const { save: send, saving } = useSave();
+  const [typed, setTyped] = useState<string | null>(null); // null: follows the stock
+  const input = useRef<HTMLInputElement>(null);
+  const value = typed ?? String(variant.stock);
+  const count = /^\d+$/.test(value.trim()) ? Number(value) : null;
+  const change = (next: number) => setTyped(next === variant.stock ? null : String(next));
+
+  const save = async () => {
+    if (count === null) return;
+    const failed = await send(
+      () => saveStock(variant.id, count, variant.stock),
+      `${variant.sku}: ${count} left`,
+    );
+    if (!failed) {
+      setTyped(null);
+      input.current?.focus(); // the Save button goes away
+    }
+    onSaved(); // after a refusal too: a sale may have changed the count
+  };
+
+  return (
+    <form
+      noValidate
+      className="flex items-center justify-center gap-xs"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <button
+        type="button"
+        className="btn-icon"
+        aria-label={`One fewer ${variant.sku}`}
+        disabled={!count}
+        onClick={() => change((count ?? variant.stock) - 1)}
+      >
+        <Minus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+      </button>
+      <input
+        ref={input}
+        aria-label={`Stock of ${variant.sku}`}
+        aria-invalid={count === null ? true : undefined}
+        inputMode="numeric"
+        className="field-input w-16 px-xs text-center tabular-nums"
+        value={value}
+        onChange={(event) => setTyped(event.target.value)}
+      />
+      <button
+        type="button"
+        className="btn-icon"
+        aria-label={`One more ${variant.sku}`}
+        onClick={() => change((count ?? variant.stock) + 1)}
+      >
+        <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+      </button>
+      {typed !== null && count !== variant.stock && (
+        <button type="submit" className="btn btn-primary" disabled={saving || count === null}>
+          Save<span className="sr-only"> {variant.sku}</span>
+        </button>
+      )}
+    </form>
   );
 }

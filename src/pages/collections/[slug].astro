@@ -1,26 +1,23 @@
 ---
-import type { GetStaticPaths } from 'astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CatalogExplorer from '@/components/islands/CatalogExplorer';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { getCollections, getProducts } from '@/lib/api';
+import { getCollection, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 
-export const getStaticPaths = (async () =>
-  (await getCollections()).map((collection) => ({
-    params: { slug: collection.slug },
-    props: { collection },
-  }))) satisfies GetStaticPaths;
-
-const { collection } = Astro.props;
+const collection = await getCollection(Astro.params.slug!);
+if (!collection) return new Response(null, { status: 404 }); // shows the 404 page
 const products = await getProducts({ collection: collection.slug, category: 'sets' });
+const sets = products.length
+  ? ` ${products.length} reusable press-on nail set${products.length === 1 ? '' : 's'} from ${formatINR(Math.min(...products.map((p) => p.price)))}, delivered across India.`
+  : '';
 ---
 
 <StorefrontLayout
   title={`${collection.title} press-on nail collection`}
-  description={`${collection.description} ${products.length} reusable press-on nail set${products.length === 1 ? '' : 's'} from ${formatINR(Math.min(...products.map((p) => p.price)))}, delivered across India.`}
+  description={collection.description + sets}
 >
   <section class="bg-parchment">
     <div class="container-page pt-xl pb-2xl">

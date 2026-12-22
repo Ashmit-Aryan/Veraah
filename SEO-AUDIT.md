@@ -2,6 +2,8 @@
 
 Audited 2026-12-18 against the `seo-audit-and-fix` checklist, and re-checked on 2026-12-20 after moving onto main at `298f57f` (milestones h and i had landed since). Stack: Astro 7 static site, React islands, `@astrojs/sitemap`. Evidence comes from the source and from a build with `PUBLIC_ALLOW_INDEXING=true` (64 pages, 43 in the sitemap). No live URL was available, so network checks are MANUAL.
 
+**Since then (2026-12-22)** the shop runs as a Node server instead of static files. What this report says about `dist/*.html`, `public/_headers`, `public/_redirects` and `@astrojs/sitemap` is now done by the server: `src/middleware.ts` sends the headers, `astro.config.mjs` holds the redirect, and `src/pages/sitemap-index.xml.ts` makes the sitemap. `e2e/seo.spec.ts` and `e2e/security.spec.ts` still check every page. A launch build also needs `PUBLIC_API_URL`.
+
 **Result after fixes:** 25 PASS, 1 FAIL (needs real photos), 8 MANUAL.
 
 ## Launch blockers (read first)

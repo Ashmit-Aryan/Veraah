@@ -1,10 +1,9 @@
 ---
 /**
- * Reassurance line pulled from store-config policy numbers (never hard-coded).
+ * Reassurance line, with the numbers from the settings.
  */
 import { RotateCcw, Sparkles, Truck } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
-import { freeShippingThreshold, policies } from '@/lib/config';
 import { cn } from '@/lib/format';
 
 interface Props {
@@ -13,9 +12,10 @@ interface Props {
 }
 
 const { tone = 'light', class: className } = Astro.props;
+const { shipping, returns } = Astro.locals.settings;
 const items = [
-  `Complimentary shipping above ${formatINR(freeShippingThreshold)}`,
-  `${policies.returns.windowDays}-day returns on unopened sets`,
+  `Complimentary shipping above ${formatINR(shipping.freeShippingThreshold)}`,
+  `${returns.windowDays}-day returns on unopened sets`,
   'Reusable, hand-finished sets',
 ];
 const iconClass = tone === 'dark' ? 'text-champagne-gold' : 'text-burgundy';

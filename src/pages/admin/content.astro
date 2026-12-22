@@ -5,12 +5,14 @@
  */
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
-import { freeShippingThreshold } from '@/lib/config';
-import { FAQ_CATEGORY_LABELS, FAQ_ENTRIES } from '@/lib/faq';
+import { FAQ_CATEGORY_LABELS, faqEntries } from '@/lib/faq';
 import { formatDate, formatINR } from '@/lib/format';
 import { getPosts } from '@/lib/journal';
 import { FAQ_CATEGORIES } from '@/lib/schemas';
 
+const { settings } = Astro.locals;
+const { freeShippingThreshold } = settings.shipping;
+const answers = faqEntries(settings);
 const posts = await getPosts();
 const link =
   'inline-flex min-h-[44px] items-center font-body text-small font-medium text-burgundy underline-offset-4 hover:underline';
@@ -50,11 +52,11 @@ const link =
     </section>
 
     <ReadOnlyCard
-      title={`FAQ answers (${FAQ_ENTRIES.length})`}
+      title={`FAQ answers (${answers.length})`}
       file="src/lib/faq.ts"
       rows={FAQ_CATEGORIES.map((category) => [
         FAQ_CATEGORY_LABELS[category],
-        `${FAQ_ENTRIES.filter((entry) => entry.category === category).length} answers`,
+        `${answers.filter((entry) => entry.category === category).length} answers`,
       ])}
     >
       <a class={link} href="/faq/">

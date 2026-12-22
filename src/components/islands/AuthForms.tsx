@@ -1,18 +1,26 @@
 /**
  * AuthForms — sign in, create account and reset password on one page (`?mode=signin|signup|reset`).
- * Mock only: any valid email with a password of 8+ characters works and no password is stored.
  * After signing in, the shopper goes to `?redirect=` (a plain path on this site) or /account/.
+ * With `newPassword` it is the page the reset email links to (/account/reset/#<token>).
  */
 import { useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react';
 import { CircleAlert, Check, Eye, EyeOff } from '@/lib/icons';
-import { requestPasswordReset, signIn, signUp } from '@/lib/api';
+import {
+  ApiError,
+  getMe,
+  messageOf,
+  requestPasswordReset,
+  resetPassword,
+  signIn,
+  signUp,
+} from '@/lib/api';
 import { safeRedirect } from '@/lib/redirect';
 import { resetPasswordInputSchema, signInInputSchema, signUpInputSchema } from '@/lib/schemas';
-import { startSession } from '@/stores/auth';
-import { useAccountUserReady } from './useAccountReady';
+import { focusFirstInvalid } from './formKit';
+import { useHydrated } from './useHydrated';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 
-type Mode = 'signin' | 'signup' | 'reset';
+type Mode = 'signin' | 'signup' | 'reset' | 'new';
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'confirm', string>>;
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -21,16 +29,20 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'reset', label: 'Reset password' },
 ];
 
-export default function AuthForms() {
+const textLink = 'underline decoration-champagne-gold underline-offset-4 hover:text-burgundy';
+
+export default function AuthForms({ newPassword = false }: { newPassword?: boolean }) {
   const search = useUrlSearch();
   const { mode, redirect } = useMemo(() => {
     const params = new URLSearchParams(search);
     const raw = params.get('mode');
     return {
-      mode: (MODES.find((m) => m.mode === raw)?.mode ?? 'signin') as Mode,
+      mode: newPassword ? 'new' : (MODES.find((m) => m.mode === raw)?.mode ?? 'signin'),
       redirect: safeRedirect(params.get('redirect')),
     };
-  }, [search]);
+  }, [search, newPassword]);
+  // After "#", so it never reaches a server's log.
+  const token = useHydrated() && newPassword ? window.location.hash.slice(1) : null;
 
   const id = useId();
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
@@ -38,10 +50,18 @@ export default function AuthForms() {
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
 
   // Signed in (already, or just now): leave the form for where the shopper was headed.
-  const signedIn = useAccountUserReady();
+  useEffect(() => {
+    if (newPassword) return;
+    // If this fails, the form shows and says so when it is sent.
+    void getMe().then(
+      (user) => user && setSignedIn(true),
+      () => undefined,
+    );
+  }, [newPassword]);
   useEffect(() => {
     if (signedIn) window.location.replace(redirect);
   }, [signedIn, redirect]);
@@ -55,7 +75,7 @@ export default function AuthForms() {
     setQuery(params);
     setErrors({});
     setFailure('');
-    setResetMessage(null);
+    setDone(null);
   }
 
   function change(field: keyof typeof values, value: string) {
@@ -84,19 +104,22 @@ export default function AuthForms() {
         password: values.password,
       });
       if (!parsed.success) collect(parsed.error.issues);
-      if (!next.password && values.confirm !== values.password)
-        next.confirm = 'Passwords do not match';
+    } else if (mode === 'new') {
+      const parsed = signUpInputSchema.pick({ password: true }).safeParse(values);
+      if (!parsed.success) collect(parsed.error.issues);
     } else {
       const parsed = resetPasswordInputSchema.safeParse({ email });
       if (!parsed.success) collect(parsed.error.issues);
     }
 
+    if ((mode === 'signup' || mode === 'new') && !next.password) {
+      if (values.confirm !== values.password) next.confirm = 'Passwords do not match';
+    }
+
     if (Object.keys(next).length > 0) {
       setErrors(next);
       setFailure('');
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
+      focusFirstInvalid();
       return;
     }
 
@@ -105,17 +128,23 @@ export default function AuthForms() {
     setBusy(true);
     try {
       if (mode === 'reset') {
-        setResetMessage((await requestPasswordReset(email)).message);
+        setDone((await requestPasswordReset(email)).message);
+      } else if (mode === 'new') {
+        setDone((await resetPassword(token ?? '', values.password)).message);
       } else {
-        const user =
-          mode === 'signin'
-            ? await signIn({ email, password: values.password })
-            : await signUp({ name: values.name, email, password: values.password });
-        startSession(user);
+        if (mode === 'signin') await signIn({ email, password: values.password });
+        else await signUp({ name: values.name, email, password: values.password });
+        setSignedIn(true);
         return; // the effect above sends the shopper on; keep the button disabled
       }
-    } catch {
-      setFailure('Something went wrong. Please try again.');
+    } catch (error) {
+      const refused: Errors = error instanceof ApiError ? error.fields : {};
+      if (refused.name || refused.email || refused.password) {
+        focusFirstInvalid(() => {
+          setErrors(refused);
+          setBusy(false); // a locked field can't take focus
+        });
+      } else setFailure(messageOf(error));
     }
     setBusy(false);
   }
@@ -176,36 +205,47 @@ export default function AuthForms() {
     signin: 'Welcome back.',
     signup: 'Create your account.',
     reset: 'Reset your password.',
+    new: 'Choose a new password.',
   }[mode];
   const submitLabel = {
     signin: busy ? 'Signing in…' : 'Sign in',
     signup: busy ? 'Creating account…' : 'Create account',
     reset: busy ? 'Sending…' : 'Send reset link',
+    new: busy ? 'Saving…' : 'Save password',
   }[mode];
 
   return (
     <div className="mx-auto max-w-[28rem] rounded-md border border-blush-mauve bg-ivory p-lg">
-      <div className="flex flex-wrap gap-xs" role="group" aria-label="Account options">
-        {MODES.map((m) => (
-          <button
-            key={m.mode}
-            type="button"
-            aria-pressed={mode === m.mode}
-            onClick={() => choose(m.mode)}
-            className={`inline-flex min-h-[44px] items-center rounded-full border px-md font-body text-small transition-colors duration-200 ease-brand ${
-              mode === m.mode
-                ? 'border-burgundy bg-burgundy text-parchment'
-                : 'border-blush-mauve bg-parchment text-charcoal hover:border-burgundy'
-            }`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+      {!newPassword && (
+        <div className="mb-lg flex flex-wrap gap-xs" role="group" aria-label="Account options">
+          {MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              aria-pressed={mode === m.mode}
+              onClick={() => choose(m.mode)}
+              className={`inline-flex min-h-[44px] items-center rounded-full border px-md font-body text-small transition-colors duration-200 ease-brand ${
+                mode === m.mode
+                  ? 'border-burgundy bg-burgundy text-parchment'
+                  : 'border-blush-mauve bg-parchment text-charcoal hover:border-burgundy'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <h1 className="mt-lg font-display text-h2-mobile text-burgundy sm:text-h2">{title}</h1>
+      <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">{title}</h1>
 
-      {resetMessage ? (
+      {token === '' ? (
+        <p className="mt-md font-body text-body text-charcoal-muted">
+          This link isn’t complete.{' '}
+          <a href="/account/login/?mode=reset" className={textLink}>
+            Ask for a new link
+          </a>
+        </p>
+      ) : done ? (
         <div
           role="status"
           className="mt-md flex items-start gap-xs font-body text-body text-charcoal-muted"
@@ -218,8 +258,15 @@ export default function AuthForms() {
             className="mt-0.5 shrink-0 text-success"
           />
           <div>
-            <p className="font-medium text-charcoal">Check your inbox</p>
-            <p>{resetMessage}</p>
+            <p className="font-medium text-charcoal">
+              {mode === 'new' ? 'Password changed' : 'Check your inbox'}
+            </p>
+            <p>{done}</p>
+            {mode === 'new' && (
+              <a href="/account/login/" className={textLink}>
+                Sign in
+              </a>
+            )}
           </div>
         </div>
       ) : (
@@ -240,28 +287,31 @@ export default function AuthForms() {
               {err('name')}
             </div>
           )}
-          <div>
-            <label htmlFor={`${id}-email`} className="field-label">
-              Email
-            </label>
-            <input
-              {...attrs('email')}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={values.email}
-              onChange={(event) => change('email', event.target.value)}
-              className="field-input"
-            />
-            {err('email')}
-          </div>
+          {mode !== 'new' && (
+            <div>
+              <label htmlFor={`${id}-email`} className="field-label">
+                Email
+              </label>
+              <input
+                {...attrs('email')}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={values.email}
+                onChange={(event) => change('email', event.target.value)}
+                className="field-input"
+              />
+              {err('email')}
+            </div>
+          )}
           {mode !== 'reset' &&
             passwordField(
               'password',
-              'Password',
-              mode === 'signup' ? 'new-password' : 'current-password',
+              mode === 'new' ? 'New password' : 'Password',
+              mode === 'signin' ? 'current-password' : 'new-password',
             )}
-          {mode === 'signup' && passwordField('confirm', 'Confirm password', 'new-password')}
+          {(mode === 'signup' || mode === 'new') &&
+            passwordField('confirm', 'Confirm password', 'new-password')}
 
           {failure && (
             <p role="alert" className="field-error">
@@ -276,14 +326,10 @@ export default function AuthForms() {
 
       <p className="mt-lg font-body text-small text-charcoal-muted">
         Just browsing?{' '}
-        <a
-          href="/checkout/"
-          className="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
-        >
+        <a href="/checkout/" className={textLink}>
           Continue as a guest
         </a>
-        . This is a demo: any email with a password of 8 or more characters signs in, and nothing
-        leaves your browser.
+        .
       </p>
     </div>
   );

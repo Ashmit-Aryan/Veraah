@@ -3,13 +3,14 @@ import ContactForm from '@/components/islands/ContactForm';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import { brand } from '@/lib/config';
 
 const quickLinks = [
   { label: 'Read the FAQ', href: '/faq/' },
   { label: 'Sizing guide', href: '/sizing-guide/' },
   { label: 'Shipping policy', href: '/policies/shipping-policy/' },
 ];
+
+const { contact } = Astro.locals.settings;
 ---
 
 <StorefrontLayout
@@ -43,17 +44,17 @@ const quickLinks = [
           <p class="mt-sm font-body text-body text-charcoal-muted">
             Write to{' '}
             <a
-              href={`mailto:${brand.supportEmail}`}
+              href={`mailto:${contact.supportEmail}`}
               class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
             >
-              {brand.supportEmail}
+              {contact.supportEmail}
             </a>{' '}
             or message us on Instagram at{' '}
             <a
-              href={brand.instagramUrl}
+              href={contact.instagramUrl}
               class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
             >
-              {brand.instagramHandle}
+              {contact.instagramHandle}
             </a>
             .
           </p>

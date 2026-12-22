@@ -84,6 +84,41 @@ describe('cart store skeleton', () => {
     expect(cartStore.get().items[0]).toMatchObject({ qty: 2, stock: 2, unitPrice: 1599 });
   });
 
+  it('holds 10 items in all, like one order; gift cards come on top, one each', () => {
+    const giftCard = {
+      ...setItem,
+      key: 'giftcard:1',
+      kind: 'gift-card' as const,
+      stock: undefined,
+      giftCard: {
+        amount: 1000,
+        recipientName: 'Riya',
+        recipientEmail: 'riya@example.com',
+        deliveryDate: '2099-01-01',
+      },
+    };
+    addItem({ ...setItem, key: 'a', stock: 50, qty: 6 });
+    addItem(giftCard);
+    expect(addItem({ ...setItem, key: 'b', stock: 50, qty: 6 })).toBe(true); // 4 more fit
+    expect(addItem({ ...setItem, key: 'c', stock: 50 })).toBe(false);
+    setQty('a', 9);
+    setQty('giftcard:1', 2);
+    expect(cartStore.get().items.map((i) => i.qty)).toEqual([6, 1, 4]);
+  });
+
+  it('lets a bag from before the limit shrink one at a time', () => {
+    const line = { ...setItem, stock: 50 };
+    cartStore.set({
+      ...cartStore.get(),
+      items: [
+        { ...line, key: 'a', qty: 10 },
+        { ...line, key: 'b', qty: 5 },
+      ],
+    });
+    setQty('b', 4);
+    expect(cartStore.get().items[1]!.qty).toBe(4);
+  });
+
   it('updates quantities and removes lines', () => {
     addItem({ ...setItem, qty: 1 });
     setQty(setItem.key, 3);

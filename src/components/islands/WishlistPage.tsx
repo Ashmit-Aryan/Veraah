@@ -5,6 +5,7 @@
 import { useStore } from '@nanostores/react';
 import { useEffect, useRef } from 'react';
 import { pluralize } from '@/lib/format';
+import { findProduct } from '@/lib/product-options';
 import type { Product } from '@/lib/schemas';
 import { wishlistStore } from '@/stores/wishlist';
 import ProductCard from './ProductCard';
@@ -15,6 +16,12 @@ export default function WishlistPage({ products }: { products: Product[] }) {
   const hydrated = useHydrated();
   // Saved order, newest last; slugs no longer in the catalogue are skipped.
   const saved = slugs.flatMap((slug) => products.find((product) => product.slug === slug) ?? []);
+
+  // A saved set whose address changed is saved under the new one, so its heart still works.
+  useEffect(() => {
+    const now = [...new Set(slugs.map((slug) => findProduct(products, slug)?.slug ?? slug))];
+    if (now.join() !== slugs.join()) wishlistStore.set(now);
+  }, [slugs, products]);
 
   // Removing a set removes its focused heart too: move focus to the count (or empty state).
   const status = useRef<HTMLElement>(null);

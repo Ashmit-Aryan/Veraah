@@ -1,0 +1,161 @@
+# API
+
+What the shop and the admin can ask the backend. A test keeps this list the same as the code.
+
+- Everything is JSON. Send `Content-Type: application/json` with a body (100 KB at most).
+- Money is in whole rupees. Times are ISO strings in UTC.
+- From a browser, only the addresses in `SHOP_ORIGINS` may use it. Send `credentials: 'include'`, so
+  the sign-in cookie travels along.
+- "Shapes" below are the shop's own, from `src/lib/schemas.ts`.
+
+## Errors
+
+`{ "error": "a sentence for the person", ... }`, with:
+
+| Status | Means                                                                              |
+| ------ | ---------------------------------------------------------------------------------- |
+| 400    | Something is filled in wrong. `fields` has a message per field (`items.0.qty`)     |
+| 401    | Not signed in                                                                      |
+| 402    | The card was declined (`code: "payment-failed"`). There is no order                |
+| 403    | Signed in, but not an admin; or the page is not from `SHOP_ORIGINS`                |
+| 404    | No such record                                                                     |
+| 409    | It changed meanwhile. See "Placing an order"; for stock, `stock` has the count now |
+| 429    | Too many tries from this address in 15 minutes                                     |
+| 502    | The payment service failed. For an order: `code: "payment-unconfirmed"`, `orderId` |
+| 503    | Online payment is off (`code: "payment-unavailable"`)                              |
+
+## The shop
+
+| Address                  | Gives                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `GET /products`          | Products on sale (`productSchema`)                                                             |
+| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on      |
+| `GET /collections`       | Collections (`collectionSchema`)                                                               |
+| `GET /collections/:slug` | One of them                                                                                    |
+| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
+| `GET /bundles/:slug`     | One of them                                                                                    |
+| `GET /settings`          | `{ shipping, returns, taxes, contact, payments }`. `shipping` holds the fees                   |
+| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                      |
+| `GET /health`            | `{ ok: true }`, for the host's checks                                                          |
+
+`payments` is `{ methods, demo, giftCards }`: the ways to pay that are open, whether online payment is
+pretend, and whether gift cards are on sale (only while it is, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
+
+## Placing an order
+
+An order holds up to 10 items, gift cards not counted. A bigger bag answers 400 to both requests.
+
+1. `POST /quote` with `{ items, promoCode?, shippingMethod?, paymentMethod? }`. `items` are the bag's
+   lines. It answers `{ items, changes, totals }`: the lines at today's prices, what changed
+   (`[{ label, from, to }]`), and the totals. A code that doesn't apply is explained in
+   `totals.promoError`. This is the only way to check a code: the shop can't ask for a list of them.
+2. Show `totals.total`.
+3. `POST /orders` with the checkout form (`checkoutInputSchema`) and `expectedTotal`, the total that was
+   shown. It answers 201 and the order (`orderSchema`).
+   - Send an `Idempotency-Key` header: a random id, new for each checkout (`crypto.randomUUID()`), the
+     same when trying again. A double click then buys once.
+   - A card sends only its last four digits, in `paymentDetail`.
+
+Prices, names and fees in the request are never trusted. If anything differs, nothing is bought and the
+answer is 409, with a `code`:
+
+| `code`            | What to do                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `price-changed`   | Put `items` in the bag, show `changes` and `totals`                                                                          |
+| `total-changed`   | A fee changed. Show `totals` and let the shopper order again                                                                 |
+| `promo`           | The code doesn't apply. Show `error` and `totals` (without the code)                                                         |
+| `sold-out`        | Show `error`. `key` is the line it is about                                                                                  |
+| `unavailable`     | The line `key` can't be bought any more                                                                                      |
+| `in-progress`     | An earlier try with this key is still being paid                                                                             |
+| `already-ordered` | This key already bought a different bag. Show `error`. `orderId` is that order, left out if it was placed with another email |
+
+`POST /orders/track` with `{ orderNumber, email }` gives `{ id, createdAt, status, etaLabel, tracking?,
+timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
+is nothing about the person in it. A wrong number and a wrong email get the same 404.
+
+## Forms
+
+All answer 201 and `{ message }` to show.
+
+| Address               | Takes                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `POST /reviews`       | `reviewInputSchema`. Waits for the admin                                             |
+| `POST /contact`       | `contactInputSchema`                                                                 |
+| `POST /returns`       | `returnRequestInputSchema`. Also gives `reference`. 409 until the order is delivered |
+| `POST /custom-orders` | `customOrderInputSchema`. Also gives `reference`                                     |
+| `POST /newsletter`    | `{ email }`                                                                          |
+| `POST /notify-me`     | `notifyMeInputSchema`: one email when a sold-out variant is back                     |
+
+## Accounts
+
+Signing in sets a cookie that scripts can't read. A shopper stays signed in for 30 days, an admin for 12
+hours. A user is `{ name, email, role }`; `role` is `shopper` or `admin`.
+
+| Address                      | Takes and gives                                                          |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `POST /auth/sign-up`         | `{ name, email, password }` → 201, the user, signed in                   |
+| `POST /auth/sign-in`         | `{ email, password }` → the user. The admin signs in here too            |
+| `POST /auth/sign-out`        | `{ ok: true }`                                                           |
+| `GET /auth/me`               | `{ user }`, null when nobody is signed in                                |
+| `POST /auth/forgot-password` | `{ email }` → `{ message }`, the same whether or not there is an account |
+| `POST /auth/reset-password`  | `{ token, password }` → `{ message }`. Signs the account out everywhere  |
+| `GET /account/orders`        | Orders placed while signed in, newest first                              |
+| `GET /account/profile`       | Hand sizes and addresses (`savedProfileSchema`), or null                 |
+| `PUT /account/profile`       | The same                                                                 |
+
+The reset email links to `/account/reset/#<token>` on the shop. That page takes the token from after the `#`,
+so it never reaches a server log, and sends it with the new password.
+
+## Admin
+
+Every address here needs an admin's cookie. Changes show in the shop's addresses above at once.
+
+| Address                              | Takes and gives                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `GET /admin/summary?days=`           | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out |
+| `GET /admin/products`                | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`     |
+| `POST /admin/products`               | `{ shapes?, lengths? }` → 201, an empty draft with its variants                              |
+| `PUT /admin/products/:slug`          | The editor's form (`productFormSchema`), see below                                           |
+| `POST /admin/stock/:variantId`       | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409        |
+| `GET /admin/stock-log`               | The last 100 changes: `{ at, variantId, label, from, to }`                                   |
+| `GET /admin/bundles`                 | All bundles, with `status`                                                                   |
+| `POST /admin/bundles`                | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                |
+| `PUT /admin/bundles/:slug`           | The same without `slug`: a bundle's address can't change                                     |
+| `PATCH /admin/bundles/:slug`         | `{ price?, status? }`                                                                        |
+| `GET /admin/discounts`               | All promo codes, newest first                                                                |
+| `POST /admin/discounts`              | `discountFormSchema` → 201                                                                   |
+| `PATCH /admin/discounts/:code`       | `{ status }`: `active` or `paused`                                                           |
+| `PUT /admin/settings`                | The whole of `GET /settings`, changed                                                        |
+| `GET /admin/orders?status=&q=&from=` | Orders, newest first, with `notes`. `q` searches number, name, email and city                |
+| `GET /admin/orders/:id`              | One order                                                                                    |
+| `PATCH /admin/orders/:id`            | `{ status?, courier?, awb?, notes? }`, see below                                             |
+| `GET /admin/customers`               | One per email: orders, spend, sizes, `note`                                                  |
+| `PUT /admin/customers/note`          | `{ email, note }`                                                                            |
+| `GET /admin/reviews`                 | All reviews, with `reply`                                                                    |
+| `PATCH /admin/reviews/:id`           | `{ status?, reply? }`: `published`, `pending` or `hidden`                                    |
+| `GET /admin/custom-requests`         | Custom order requests                                                                        |
+| `PATCH /admin/custom-requests/:id`   | `{ quote, message }` emails the customer a price; or `{ status }`                            |
+| `GET /admin/messages`                | Contact messages and return requests (`kind`)                                                |
+| `PATCH /admin/messages/:id`          | `{ status }`: `open` or `done`                                                               |
+| `GET /admin/newsletter`              | `[{ email, createdAt }]`                                                                     |
+
+**A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
+`variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
+removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `tags`, `details`. It can
+go on sale once it is complete and has a photo. A photo's `src` starts with `/`: the pages only show pictures
+from the shop itself.
+
+A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.
+
+**A bundle.** `items` are `{ productSlug, shape, length, sizeSet, qty }`, 2 to 12 of them. The price must
+be below what the parts cost together. That sum and the saving are worked out from today's prices, and a
+bundle that stops saving anything leaves the shop until it does again. `GET /admin/bundles` still lists it,
+with `savings` 0.
+
+**An order.** `shipped` needs `courier` and `awb`. Cancelling or refunding an order that hasn't left puts
+its items back in stock; one that was ever marked shipped or delivered doesn't, even if its status is moved
+back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
+would keep the money. Refunding an online payment sends the money back
+first and only then says so. Cash on delivery counts as paid only while the order is delivered, and **you
+pay a cash refund back yourself**: the backend only marks it and tells the shopper you will write. The
+shopper is emailed when the order is shipped, cancelled or refunded.

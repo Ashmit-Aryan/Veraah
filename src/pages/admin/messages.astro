@@ -1,0 +1,16 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminMessages from '@/components/admin/AdminMessages';
+---
+
+<AdminLayout title="Admin · Messages" active="messages">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Customers</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Messages</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Notes from the contact form, return requests and newsletter sign-ups. Answer by email, then
+      mark them as done.
+    </p>
+  </header>
+  <AdminMessages client:load />
+</AdminLayout>

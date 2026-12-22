@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { discounts } from '../src/data/discounts';
-import { policies } from '../src/lib/config';
+import { storeConfig } from '../src/data/store-config';
 import {
   addBusinessDays,
   calculateTotals,
@@ -10,7 +10,7 @@ import {
 } from '../src/lib/pricing';
 import type { CartItem, Discount } from '../src/lib/schemas';
 
-const { shipping } = policies;
+const { shipping } = storeConfig.policies;
 const rules = { discounts, shipping };
 
 const line = (price: number, qty = 1, kind: CartItem['kind'] = 'variant'): CartItem => ({

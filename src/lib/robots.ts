@@ -20,7 +20,7 @@ export function renderRobotsTxt({ allowIndexing, sitemapUrl }: RobotsOptions): s
     'User-agent: *',
     'Allow: /',
     '',
-    '# Private, transactional and utility routes (kept in sync with astro.config.mjs)',
+    '# Private, transactional and utility routes',
     ...PRIVATE_PATHS.map((path) => `Disallow: ${path}/`),
     '',
     '# Update PUBLIC_SITE_URL if the production host changes.',

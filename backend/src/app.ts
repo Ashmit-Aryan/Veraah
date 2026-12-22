@@ -1,0 +1,271 @@
+/** Every address the backend answers, in one list. What each one takes and gives is in API.md. */
+import { z } from 'zod';
+import { filterOrders, salesSummary, statusCounts, topProducts } from '@/lib/admin';
+import { findProduct } from '@/lib/product-options';
+import { ORDER_STATUSES, PAYMENT_METHODS } from '@/lib/schemas';
+import {
+  getProfile,
+  requestPasswordReset,
+  resetPassword,
+  saveProfile,
+  signIn,
+  signOut,
+  signUp,
+  userFor,
+  type SignedIn,
+} from './auth.ts';
+import {
+  allBundles,
+  allCollections,
+  allDiscounts,
+  allProducts,
+  createBundle,
+  createDiscount,
+  createProduct,
+  lowStock,
+  patchBundle,
+  patchDiscount,
+  setStock,
+  shopBundles,
+  shopProducts,
+  stockLog,
+  updateBundle,
+  updateProduct,
+} from './catalogue.ts';
+import type { Config } from './config.ts';
+import type { Db } from './db.ts';
+import {
+  allCustomRequests,
+  allMessages,
+  allSubscribers,
+  notifyMe,
+  patchCustomRequest,
+  patchMessage,
+  submitContact,
+  submitCustomOrder,
+  submitReturn,
+  subscribe,
+} from './forms.ts';
+import { createHttpServer, HttpError, type Context, type Routes, type User } from './http.ts';
+import {
+  allCustomers,
+  allOrders,
+  orderById,
+  ordersOf,
+  patchOrder,
+  placeOrder,
+  quote,
+  saveCustomerNote,
+  trackOrder,
+} from './orders.ts';
+import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
+import { allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
+import { getSettings, saveSettings } from './settings.ts';
+
+export interface AppOptions {
+  db: Db;
+  config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'>;
+  onWrite?(): void;
+  log?(line: string): void;
+  /** For tests. */
+  payments?: Payments;
+}
+
+function found<T>(record: T | undefined): T {
+  if (record === undefined) throw new HttpError(404, 'Not found.');
+  return record;
+}
+
+/** What the browser may know about who is signed in. */
+const publicUser = ({ name, email, role }: User) => ({ name, email, role });
+
+const orderFilterSchema = z.object({
+  status: z.enum(['all', ...ORDER_STATUSES]).default('all'),
+  q: z.string().max(100).default(''),
+  from: z.iso.date().optional(),
+});
+const summarySchema = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
+
+export function routesFor({
+  db,
+  config,
+  payments: given,
+}: Pick<AppOptions, 'db' | 'config' | 'payments'>): Routes {
+  const payments = given ?? (config.payments === 'demo' ? demoPayments : null);
+
+  const shop: Routes = {
+    'GET /health': { handle: () => ({ ok: getSettings(db) !== undefined }) },
+    'GET /products': { handle: () => shopProducts(db) },
+    'GET /products/:slug': {
+      handle: ({ params }) => found(findProduct(shopProducts(db), params.slug!)),
+    },
+    'GET /collections': { handle: () => allCollections(db) },
+    'GET /collections/:slug': {
+      handle: ({ params }) => found(allCollections(db).find((c) => c.slug === params.slug)),
+    },
+    'GET /bundles': { handle: () => shopBundles(db) },
+    'GET /bundles/:slug': {
+      handle: ({ params }) => found(shopBundles(db).find((b) => b.slug === params.slug)),
+    },
+    'GET /settings': {
+      handle: () => ({
+        ...getSettings(db),
+        payments: {
+          methods: payments ? PAYMENT_METHODS : ['cod'],
+          demo: payments === demoPayments,
+          giftCards: giftCardsOpen(payments),
+        },
+      }),
+    },
+    'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
+    'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
+    'POST /orders': {
+      status: 201,
+      limit: 30,
+      handle: ({ body, user, header }) =>
+        placeOrder(db, payments, body, { user, idempotencyKey: header('idempotency-key') }),
+    },
+    'POST /reviews': {
+      status: 201,
+      limit: 10,
+      handle: ({ body, user }) => {
+        submitReview(db, body, user);
+        return { message: 'Thank you. Your review shows once we have read it.' };
+      },
+    },
+    'POST /contact': { status: 201, limit: 10, handle: ({ body }) => submitContact(db, body) },
+    'POST /returns': { status: 201, limit: 10, handle: ({ body }) => submitReturn(db, body) },
+    'POST /custom-orders': {
+      status: 201,
+      limit: 10,
+      handle: ({ body }) => submitCustomOrder(db, body),
+    },
+    'POST /newsletter': { status: 201, limit: 10, handle: ({ body }) => subscribe(db, body) },
+    'POST /notify-me': { status: 201, limit: 20, handle: ({ body }) => notifyMe(db, body) },
+    'POST /orders/track': { limit: 30, handle: ({ body }) => trackOrder(db, body) },
+  };
+
+  const secure = config.secureCookies;
+  const welcome = ({ setCookie }: Context, { user, cookie }: SignedIn) => {
+    setCookie(cookie);
+    return publicUser(user);
+  };
+  const account: Routes = {
+    'POST /auth/sign-up': {
+      status: 201,
+      limit: 10,
+      handle: async (context) => welcome(context, await signUp(db, context.body, secure)),
+    },
+    'POST /auth/sign-in': {
+      limit: 20,
+      handle: async (context) => welcome(context, await signIn(db, context.body, secure)),
+    },
+    'POST /auth/sign-out': {
+      handle: ({ cookie, setCookie }) => {
+        setCookie(signOut(db, cookie, secure));
+        return { ok: true };
+      },
+    },
+    'GET /auth/me': { handle: ({ user }) => ({ user: user && publicUser(user) }) },
+    'POST /auth/forgot-password': {
+      limit: 5,
+      handle: ({ body }) => requestPasswordReset(db, body),
+    },
+    'POST /auth/reset-password': { limit: 10, handle: ({ body }) => resetPassword(db, body) },
+
+    // Only reached signed in: http.ts checks every address under /account.
+    'GET /account/orders': { handle: ({ user }) => ordersOf(db, user!) },
+    'GET /account/profile': { handle: ({ user }) => getProfile(db, user!) },
+    'PUT /account/profile': { handle: ({ user, body }) => saveProfile(db, user!, body) },
+  };
+
+  // Only reached by an admin: http.ts checks every address under /admin.
+  const admin: Routes = {
+    'GET /admin/summary': {
+      handle: ({ query }) => {
+        const { days } = summarySchema.parse({ days: query.get('days') ?? undefined });
+        const orders = allOrders(db);
+        return {
+          ...salesSummary(orders, new Date(), days),
+          topProducts: topProducts(orders),
+          statusCounts: statusCounts(orders),
+          lowStock: lowStock(db),
+          pendingReviews: allReviews(db).filter((r) => r.status === 'pending').length,
+          newCustomRequests: allCustomRequests(db).filter((r) => r.status === 'new').length,
+          openMessages: allMessages(db).filter((m) => m.status === 'open').length,
+        };
+      },
+    },
+
+    'GET /admin/products': { handle: () => allProducts(db) },
+    'POST /admin/products': { status: 201, handle: ({ body }) => createProduct(db, body) },
+    'PUT /admin/products/:slug': {
+      handle: ({ params, body }) => updateProduct(db, params.slug!, body),
+    },
+    'POST /admin/stock/:variantId': {
+      handle: ({ params, body }) => setStock(db, params.variantId!, body),
+    },
+    'GET /admin/stock-log': { handle: () => stockLog(db) },
+
+    'GET /admin/bundles': { handle: () => allBundles(db) },
+    'POST /admin/bundles': { status: 201, handle: ({ body }) => createBundle(db, body) },
+    'PUT /admin/bundles/:slug': {
+      handle: ({ params, body }) => updateBundle(db, params.slug!, body),
+    },
+    'PATCH /admin/bundles/:slug': {
+      handle: ({ params, body }) => patchBundle(db, params.slug!, body),
+    },
+
+    'GET /admin/discounts': { handle: () => allDiscounts(db) },
+    'POST /admin/discounts': { status: 201, handle: ({ body }) => createDiscount(db, body) },
+    'PATCH /admin/discounts/:code': {
+      handle: ({ params, body }) => patchDiscount(db, params.code!, body),
+    },
+
+    'PUT /admin/settings': { handle: ({ body }) => saveSettings(db, body) },
+
+    'GET /admin/orders': {
+      handle: ({ query }) => {
+        const { status, q, from } = orderFilterSchema.parse(Object.fromEntries(query));
+        return filterOrders(allOrders(db), { status, query: q, from });
+      },
+    },
+    'GET /admin/orders/:id': { handle: ({ params }) => orderById(db, params.id!) },
+    'PATCH /admin/orders/:id': {
+      handle: ({ params, body }) => patchOrder(db, payments, params.id!, body),
+    },
+
+    'GET /admin/customers': { handle: () => allCustomers(db) },
+    // The email is in the body, not the address: addresses end up in logs.
+    'PUT /admin/customers/note': { handle: ({ body }) => saveCustomerNote(db, body) },
+
+    'GET /admin/reviews': { handle: () => allReviews(db) },
+    'PATCH /admin/reviews/:id': {
+      handle: ({ params, body }) => patchReview(db, params.id!, body),
+    },
+
+    'GET /admin/custom-requests': { handle: () => allCustomRequests(db) },
+    'PATCH /admin/custom-requests/:id': {
+      handle: ({ params, body }) => patchCustomRequest(db, params.id!, body),
+    },
+
+    'GET /admin/messages': { handle: () => allMessages(db) },
+    'PATCH /admin/messages/:id': {
+      handle: ({ params, body }) => patchMessage(db, params.id!, body),
+    },
+    'GET /admin/newsletter': { handle: () => allSubscribers(db) },
+  };
+
+  return { ...shop, ...account, ...admin };
+}
+
+export function createApp(options: AppOptions) {
+  const { db, config, onWrite, log } = options;
+  return createHttpServer({
+    config,
+    routes: routesFor(options),
+    userFor: (cookie) => userFor(db, cookie, config.secureCookies),
+    onWrite,
+    log,
+  });
+}

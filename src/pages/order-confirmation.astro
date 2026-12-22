@@ -3,6 +3,7 @@ import FocusedLayout from '@/layouts/FocusedLayout.astro';
 import OrderConfirmation from '@/components/islands/OrderConfirmation';
 import { getProducts } from '@/lib/api';
 
+const { shipping, contact } = Astro.locals.settings;
 const suggestions = (await getProducts()).filter((p) => p.category === 'sets').slice(0, 2);
 ---
 
@@ -13,6 +14,11 @@ const suggestions = (await getProducts()).filter((p) => p.category === 'sets').s
   linkHome={false}
 >
   <section class="container-page py-xl lg:py-2xl">
-    <OrderConfirmation client:load suggestions={suggestions} />
+    <OrderConfirmation
+      client:load
+      suggestions={suggestions}
+      dispatchHours={shipping.dispatchWindowHours}
+      instagramHandle={contact.instagramHandle}
+    />
   </section>
 </FocusedLayout>

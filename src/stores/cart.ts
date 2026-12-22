@@ -1,12 +1,10 @@
 /**
- * Cart store (milestone b skeleton).
- *
- * Persisted shape, derived counts/progress and pure client actions used by the
- * bag badge and CartDrawer. Pricing/discounts arrive with `lib/pricing.ts` in
- * milestone (e); until then subtotal is the simple sum of `unitPrice × qty`.
+ * The bag. It lives in this browser; what it costs comes from the backend (see useQuote), which
+ * also corrects its prices and stock.
  */
 import { computed } from 'nanostores';
 import { z } from 'zod';
+import { itemsInOrder, MAX_ITEMS_PER_ORDER } from '@/lib/pricing';
 import { cartItemSchema, type CartItem } from '@/lib/schemas';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { persistedAtom } from './persist';
@@ -39,11 +37,12 @@ export const cartSubtotal = computed(cartStore, (cart) =>
 
 export type CartItemInput = Omit<CartItem, 'qty'> & { qty?: number };
 
-const MAX_QTY_PER_LINE = 10;
-
-/** Highest quantity allowed on a line: 10, or less when stock is lower. */
-export function maxQty(item: { stock?: number }): number {
-  return Math.min(MAX_QTY_PER_LINE, item.stock ?? MAX_QTY_PER_LINE);
+/** Highest quantity a line can have: what the rest of the bag leaves of one order, or its stock. */
+export function maxQty(item: Partial<Pick<CartItem, 'key' | 'kind' | 'stock'>>): number {
+  if (item.kind === 'gift-card') return 1; // one card per person
+  const others = cartStore.get().items.filter((line) => line.key !== item.key);
+  const room = MAX_ITEMS_PER_ORDER - itemsInOrder(others);
+  return Math.min(room, item.stock ?? room);
 }
 
 function clampQty(qty: number, max: number): number {
@@ -60,7 +59,7 @@ export function addItem(input: CartItemInput): boolean {
   const current = cartStore.get();
   const existing = current.items.find((item) => item.key === input.key);
   const stock = input.stock ?? existing?.stock;
-  const max = maxQty({ stock });
+  const max = maxQty({ ...input, stock });
   if (max < 1 || (existing && existing.qty >= max)) {
     // Nothing is added, but keep the line's stock current and never hold more than is in stock.
     if (existing && (stock !== existing.stock || existing.qty > Math.max(1, max))) {
@@ -85,6 +84,12 @@ export function addItem(input: CartItemInput): boolean {
   return true;
 }
 
+/** Why `addItem` added nothing. */
+export const limitMessage = (name: string): string =>
+  itemsInOrder(cartStore.get().items) >= MAX_ITEMS_PER_ORDER
+    ? `Your bag is full: one order can hold up to ${MAX_ITEMS_PER_ORDER} items`
+    : `You've reached the limit for ${name}`;
+
 /** Set a line's quantity (1 to its limit); values <= 0 remove the line. */
 export function setQty(key: string, qty: number): void {
   const current = cartStore.get();
@@ -94,9 +99,12 @@ export function setQty(key: string, qty: number): void {
   }
   cartStore.set({
     ...current,
-    items: current.items.map((item) =>
-      item.key === key ? { ...item, qty: clampQty(qty, Math.max(1, maxQty(item))) } : item,
-    ),
+    items: current.items.map((item) => {
+      if (item.key !== key) return item;
+      // A bag from before the limit may hold more; it can still shrink one at a time.
+      const max = Math.max(1, maxQty(item), Math.min(item.qty, item.stock ?? item.qty));
+      return { ...item, qty: clampQty(qty, max) };
+    }),
     updatedAt: new Date().toISOString(),
   });
 }
@@ -114,7 +122,7 @@ export function removeItem(key: string): void {
 export function replaceItems(items: CartItem[]): void {
   const trimmed = items.map((item) => ({
     ...item,
-    qty: clampQty(item.qty, Math.max(1, maxQty(item))),
+    qty: clampQty(item.qty, Math.max(1, item.stock ?? item.qty)),
   }));
   cartStore.set({ ...cartStore.get(), items: trimmed, updatedAt: new Date().toISOString() });
 }

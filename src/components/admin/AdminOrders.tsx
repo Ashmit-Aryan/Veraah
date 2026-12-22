@@ -3,37 +3,31 @@
  * change status, add tracking, refund and keep notes.
  */
 import { useState } from 'react';
-import { ORDER_STATUS_LABELS } from '@/lib/account';
-import type { AdminDemoOrder } from '@/lib/api';
-import {
-  filterOrders,
-  statusCounts,
-  statusError,
-  type AdminOrder,
-  type OrderEdit,
-  type StatusFilter,
-} from '@/lib/admin';
+import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
+import { getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
+import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
-import { updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
+import { focusFirstInvalid } from '../islands/formKit';
 import Modal from '../islands/Modal';
+import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
-import { card, cardTitle, StatusChip } from './parts';
-import { useAdminOrders } from './useAdmin';
+import { card, cardTitle, Loaded, StatusChip } from './parts';
+import { useSave } from './useSave';
 
 const COURIERS = ['Delhivery', 'BlueDart', 'India Post', 'Shiprocket'];
-const PAYMENT_LABELS = { paid: 'Paid', pending: 'Payment due on delivery', refunded: 'Refunded' };
 
-const saveEdit = (id: string, edit: OrderEdit) =>
-  updateAdmin((state) => ({
-    ...state,
-    orders: { ...state.orders, [id]: { ...state.orders[id], ...edit } },
-  }));
+export default function AdminOrders() {
+  return (
+    <AdminGate>
+      <Orders />
+    </AdminGate>
+  );
+}
 
-export default function AdminOrders({ demoOrders }: { demoOrders: AdminDemoOrder[] }) {
-  const orders = useAdminOrders(demoOrders);
+function Orders() {
+  const loaded = useLoad('orders', getAdminOrders);
   const search = useUrlSearch();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [query, setQueryText] = useState('');
@@ -49,9 +43,8 @@ export default function AdminOrders({ demoOrders }: { demoOrders: AdminDemoOrder
   };
 
   return (
-    <AdminGate>
-      {() => {
-        if (!orders) return <p className="font-body text-body">Loading…</p>;
+    <Loaded from={loaded}>
+      {(orders) => {
         const counts = statusCounts(orders);
         const shown = filterOrders(orders, { status, query, from });
         const selected = orders.find((order) => order.id === selectedId);
@@ -129,7 +122,12 @@ export default function AdminOrders({ demoOrders }: { demoOrders: AdminDemoOrder
               </ul>
             </div>
             {selected ? (
-              <OrderDetail key={selected.id} order={selected} onClose={() => select(null)} />
+              <OrderDetail
+                key={selected.id}
+                order={selected}
+                onClose={() => select(null)}
+                onSaved={loaded.reload}
+              />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
                 Choose an order to see its details.
@@ -138,12 +136,22 @@ export default function AdminOrders({ demoOrders }: { demoOrders: AdminDemoOrder
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }
 
-function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
-  const [status, setStatus] = useState(order.status);
+function OrderDetail({
+  order,
+  onClose,
+  onSaved,
+}: {
+  order: AdminOrder;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { save: send, saving } = useSave();
+  const [picked, setPicked] = useState<AdminOrder['status'] | null>(null); // null: as it is saved
+  const status = picked ?? order.status;
   const [courier, setCourier] = useState(order.tracking?.courier ?? COURIERS[0]!);
   const [awb, setAwb] = useState(order.tracking?.awb ?? '');
   const [notes, setNotes] = useState(order.notes);
@@ -161,29 +169,41 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
     if (problem) document.getElementById(`order-${problem.field}`)?.focus();
     return problem !== null;
   };
+  const store = async (edit: OrderEdit, message: string) => {
+    const problems = await send(() => patchOrder(order.id, edit), message);
+    if (problems) {
+      focusFirstInvalid(() => {
+        setTrackingError(problems.awb ?? '');
+        setStatusMessage(problems.status ?? '');
+      });
+      return;
+    }
+    setPicked(null);
+    onSaved();
+  };
+  const tracking = { courier, awb: awb.trim() };
+  // Only what was changed here is sent: this page may be older than a change made somewhere else.
+  const typed: OrderEdit = {
+    ...(notes !== order.notes && { notes }),
+    ...(tracking.awb &&
+      (tracking.awb !== order.tracking?.awb || courier !== order.tracking.courier) &&
+      tracking),
+  };
   const save = () => {
     if (blocked(status)) return;
-    saveEdit(order.id, { status, courier, awb: awb.trim(), notes });
-    showToast(`${order.id} saved`, 'success');
+    // Refunding sends money back, so it is always asked twice.
+    if (status === 'refunded' && order.status !== 'refunded') setRefunding(true);
+    else void store({ ...typed, ...(picked && { status: picked }) }, `${order.id} saved`);
   };
   const markShipped = () => {
     if (blocked('shipped')) return;
-    setStatus('shipped');
-    saveEdit(order.id, { status: 'shipped', courier, awb: awb.trim() });
-    showToast(`${order.id} marked as shipped`, 'success');
-  };
-  const generateLabel = () => {
-    const number = `${Date.now()}`.slice(-10).replace(/(\d{4})(\d{4})(\d{2})/, '$1 $2 $3');
-    setAwb(number);
-    setTrackingError('');
-    showToast(`Demo label made: ${courier} ${number}`);
+    void store({ ...typed, status: 'shipped' }, `${order.id} marked as shipped`);
   };
   const refund = () => {
     setRefunding(false);
-    setStatus('refunded');
-    saveEdit(order.id, { status: 'refunded' });
-    showToast(`Refund of ${formatINR(order.total)} recorded (demo: no money moves)`, 'success');
+    void store({ ...typed, status: 'refunded' }, `${order.id} refunded`);
   };
+  const cash = /^cash/i.test(order.paymentLabel);
 
   return (
     <section
@@ -198,10 +218,7 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
             {order.id}
           </h2>
           <p className="font-body text-small text-charcoal-muted">
-            {formatDate(order.createdAt)} · {order.paymentLabel} ·{' '}
-            {order.status === 'cancelled' && order.paymentStatus === 'pending'
-              ? 'Not paid'
-              : PAYMENT_LABELS[order.paymentStatus]}
+            {formatDate(order.createdAt)} · {order.paymentLabel} · {paymentText(order)}
           </p>
         </div>
         <button type="button" className="btn btn-text" onClick={onClose}>
@@ -219,7 +236,10 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
           value={status}
           aria-invalid={statusMessage ? true : undefined}
           aria-describedby={statusMessage ? 'order-status-error' : undefined}
-          onChange={(event) => setStatus(event.target.value as AdminOrder['status'])}
+          onChange={(event) => {
+            const next = event.target.value as AdminOrder['status'];
+            setPicked(next === order.status ? null : next);
+          }}
         >
           {ORDER_STATUSES.map((value) => (
             <option key={value} value={value}>
@@ -304,16 +324,8 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={generateLabel}
-            disabled={closed}
-          >
-            Generate label
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
             onClick={markShipped}
-            disabled={closed}
+            disabled={closed || saving}
           >
             Mark as shipped
           </button>
@@ -335,7 +347,7 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
       </div>
 
       <div className="flex flex-wrap gap-sm">
-        <button type="button" className="btn btn-primary" onClick={save}>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
           Save changes
         </button>
         {order.paymentStatus === 'paid' && (
@@ -360,8 +372,10 @@ function OrderDetail({ order, onClose }: { order: AdminOrder; onClose: () => voi
           </>
         }
       >
-        This marks the order refunded. In this demo no money moves; with a payment provider it would
-        return {formatINR(order.total)} to {order.customer.name}.
+        {cash
+          ? `This order was paid in cash, so you return ${formatINR(order.total)} to ${order.customer.name} yourself. They are emailed that you will write to arrange it.`
+          : `This sends ${formatINR(order.total)} back to ${order.customer.name} and emails them.`}{' '}
+        It can’t be undone.
       </Modal>
     </section>
   );

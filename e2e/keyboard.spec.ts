@@ -1,11 +1,8 @@
-import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { open, smallTargets } from './helpers';
+import { open, PAGES as ALL, signInAdmin, smallTargets } from './helpers';
 
-/** Every built shopper page (run `npm run build` first); account pages redirect when signed out. */
-const PAGES = readdirSync('dist', { recursive: true, encoding: 'utf8' })
-  .filter((f) => f.endsWith('index.html') && !/^(styleguide|account)/.test(f))
-  .map((f) => `/${f.replace(/index\.html$/, '')}`);
+/** Every shopper page; account pages redirect when signed out. */
+const PAGES = ALL.filter((path) => !/^\/(account|404)\//.test(path));
 
 const focused = (page: Page) =>
   page.evaluate(() => {
@@ -19,8 +16,7 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
   page,
 }) => {
   test.setTimeout(180_000);
-  // Admin screens sit behind the demo passphrase; check the screens, not only the gate.
-  await page.addInitScript(() => sessionStorage.setItem('veraah:admin-gate', 'open'));
+  await signInAdmin(page); // check the admin's screens, not only the sign-in form
   const problems: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);
@@ -30,7 +26,12 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
 
   for (const url of PAGES) {
     await open(page, url);
-    if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
+    if (url.startsWith('/admin/')) {
+      // The screen itself, not the sign-in form. Content has none: it lists what the shop publishes.
+      if (url !== '/admin/content/')
+        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      await expect(page.locator('main')).not.toContainText('Loading');
+    }
     if (mobile) {
       const small = await smallTargets(page);
       for (const s of small) problems.push(`${url} small target ${s}`);

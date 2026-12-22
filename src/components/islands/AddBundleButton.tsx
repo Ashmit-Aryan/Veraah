@@ -4,7 +4,7 @@
  */
 import { ShoppingBag } from '@/lib/icons';
 import type { CartItem } from '@/lib/schemas';
-import { addItem } from '@/stores/cart';
+import { addItem, limitMessage } from '@/stores/cart';
 import { openCartDrawer, showToast } from '@/stores/ui';
 import StickyAddToBag from './StickyAddToBag';
 import { useCtaVisible } from './useCtaVisible';
@@ -22,7 +22,7 @@ export default function AddBundleButton({ line, sticky = false }: Props) {
     const added = addItem({ ...line, qty: 1 });
     openCartDrawer();
     showToast(
-      added ? `${line.name} added to your bag` : `You've reached the limit for ${line.name}`,
+      added ? `${line.name} added to your bag` : limitMessage(line.name),
       added ? 'success' : 'default',
     );
   }

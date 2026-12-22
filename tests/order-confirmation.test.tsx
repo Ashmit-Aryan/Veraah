@@ -8,6 +8,7 @@ import { hydrateStores } from '../src/stores/persist';
 
 const PLACED_AT = new Date('2026-12-14T09:00:00.000Z');
 const MINUTE = 60_000;
+const props = { suggestions: [], dispatchHours: 48, instagramHandle: '@veraahh' };
 
 const order: Order = {
   id: 'VRH-2049',
@@ -65,12 +66,12 @@ describe('OrderConfirmation expiry', () => {
   });
 
   it('shows a recent order', () => {
-    const { queryByText } = render(<OrderConfirmation suggestions={[]} />);
+    const { queryByText } = render(<OrderConfirmation {...props} />);
     expect(queryByText('Thank you, Ananya')).not.toBeNull();
   });
 
   it('hides an expired order as soon as the page is visible again, without waiting for the timer', () => {
-    const { queryByText } = render(<OrderConfirmation suggestions={[]} />);
+    const { queryByText } = render(<OrderConfirmation {...props} />);
     expect(queryByText('Thank you, Ananya')).not.toBeNull();
 
     // The tab sat in the background for two hours: the clock moved but no timer ran.
@@ -85,7 +86,7 @@ describe('OrderConfirmation expiry', () => {
   });
 
   it('hides the order when its hour runs out while the page stays open', () => {
-    const { queryByText } = render(<OrderConfirmation suggestions={[]} />);
+    const { queryByText } = render(<OrderConfirmation {...props} />);
     act(() => {
       vi.advanceTimersByTime(56 * MINUTE); // 5 minutes in + 56 = past the hour
     });

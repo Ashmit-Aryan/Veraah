@@ -1,5 +1,4 @@
 ---
-import type { GetStaticPaths } from 'astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import ProductPurchasePanel from '@/components/islands/ProductPurchasePanel';
@@ -14,21 +13,19 @@ import {
   getCollection,
   getCompleteTheLook,
   getProduct,
-  getProducts,
   getRelatedProducts,
   getReviews,
   summarizeReviews,
 } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
+import { formatINR } from '@/lib/format';
 import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
 
-export const getStaticPaths = (async () =>
-  (await getProducts()).map((product) => ({
-    params: { slug: product.slug },
-    props: { slug: product.slug },
-  }))) satisfies GetStaticPaths;
-
-const product = (await getProduct(Astro.props.slug))!;
+const product = await getProduct(Astro.params.slug!);
+if (!product) return new Response(null, { status: 404 }); // shows the 404 page
+if (product.slug !== Astro.params.slug) {
+  return Astro.redirect(`/products/${product.slug}/${Astro.url.search}`, 301); // an old address
+}
 const [related, completeTheLook, collection, reviews] = await Promise.all([
   getRelatedProducts(product.slug),
   getCompleteTheLook(product.slug),
@@ -36,6 +33,7 @@ const [related, completeTheLook, collection, reviews] = await Promise.all([
   getReviews(product.slug),
 ]);
 const rating = summarizeReviews(reviews);
+const { shipping, returns } = Astro.locals.settings;
 
 const image = product.images[0];
 const site = Astro.site ?? new URL(storeConfig.site.url);
@@ -49,12 +47,18 @@ const accordions = [
   { question: "What's in the box", body: product.details.inTheBox },
   { question: 'How to apply', body: product.details.howToApply },
   { question: 'How to remove', body: product.details.howToRemove },
-  { question: 'Shipping & returns', body: product.details.shipping },
+  {
+    question: 'Shipping & returns',
+    body: `${product.details.shipping ?? `Dispatched within ${shipping.dispatchWindowHours} hours.`} Complimentary standard shipping above ${formatINR(shipping.freeShippingThreshold)}. Returns within ${returns.windowDays} days, for unopened sets.`,
+  },
 ];
 ---
 
 <StorefrontLayout
-  title={product.category === 'sets' ? `${product.name} press-on nails` : product.name}
+  title={
+    product.metaTitle ||
+    (product.category === 'sets' ? `${product.name} press-on nails` : product.name)
+  }
   description={productMetaDescription(product)}
   ogType="product"
 >

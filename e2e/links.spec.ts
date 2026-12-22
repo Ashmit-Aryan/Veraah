@@ -1,27 +1,34 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { PAGES } from './helpers';
 
-/** Run `npm run build` first: this reads the built site in dist/. */
-test('every internal link and image in the built pages points at something that exists', () => {
-  test.skip(test.info().project.name !== 'desktop', 'reads files only; once is enough');
-
-  const pages = readdirSync('dist', { recursive: true, encoding: 'utf8' }).filter((f) =>
-    f.endsWith('.html'),
-  );
-  expect(pages.length).toBeGreaterThan(20);
-
-  const dead: string[] = [];
-  for (const page of pages) {
-    const html = readFileSync(join('dist', page), 'utf8');
+test('every internal link and image on every page points at something that exists', async ({
+  request,
+}) => {
+  test.skip(test.info().project.name !== 'desktop', 'the same on every screen size');
+  test.setTimeout(120_000);
+  const usedOn = new Map<string, string>();
+  for (const page of PAGES) {
+    const html = await (await request.get(page)).text();
     for (const [, url] of html.matchAll(/\b(?:href|src)="(\/[^"]*)"/g)) {
       if (url.startsWith('//')) continue;
-      const path = decodeURIComponent(url.split(/[?#]/)[0]);
-      const found = path.endsWith('/')
-        ? existsSync(join('dist', path, 'index.html'))
-        : existsSync(join('dist', path)) || existsSync(join('dist', path, 'index.html'));
-      if (!found) dead.push(`${page} -> ${url}`);
+      const address = url.replaceAll('&amp;', '&').split('#')[0];
+      if (!usedOn.has(address)) usedOn.set(address, page);
     }
   }
-  expect([...new Set(dead)]).toEqual([]);
+  expect(usedOn.size).toBeGreaterThan(40);
+  const dead: string[] = [];
+  for (const [url, page] of usedOn) {
+    if (url !== '/404/' && !(await request.get(url)).ok()) dead.push(`${page} -> ${url}`);
+  }
+  expect(dead).toEqual([]);
+});
+
+test('a product, collection, bundle, article or policy that does not exist answers 404', async ({
+  page,
+}) => {
+  for (const folder of ['products', 'collections', 'bundles', 'journal', 'policies']) {
+    const response = await page.goto(`/${folder}/no-such-thing/`);
+    expect(response?.status(), folder).toBe(404);
+    await expect(page.getByRole('heading', { name: /slipped away/i })).toBeVisible();
+  }
 });

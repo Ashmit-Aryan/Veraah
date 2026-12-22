@@ -17,7 +17,6 @@ describe('robots.txt rendering', () => {
     expect(txt).toContain('Disallow: /account/');
     expect(txt).toContain('Disallow: /admin/');
     expect(txt).toContain('Disallow: /search/');
-    expect(txt).toContain('Disallow: /styleguide/');
     expect(txt).toContain('Sitemap: https://veraah.in/sitemap-index.xml');
   });
 });
@@ -28,7 +27,6 @@ describe('route helpers', () => {
     expect(isPrivatePath('/checkout')).toBe(true);
     expect(isPrivatePath('/account/orders/')).toBe(true);
     expect(isPrivatePath('/admin/products/')).toBe(true);
-    expect(isPrivatePath('/styleguide/')).toBe(true);
     expect(isPrivatePath('/shop/')).toBe(false);
     expect(isPrivatePath('/collections/evening-oxblood/')).toBe(false);
   });

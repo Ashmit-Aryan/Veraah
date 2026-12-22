@@ -1,43 +1,44 @@
 /**
- * CartPage — /cart/. Line items, promo code, PIN delivery estimate and the
- * summary. Every figure comes from `calculateTotals` so it matches the drawer,
- * checkout and confirmation exactly.
+ * CartPage — /cart/. Line items, promo code, PIN delivery estimate and the summary. The figures
+ * come from `useQuote`, like the checkout's.
  */
-import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { Check, CircleAlert } from '@/lib/icons';
-import { calculateTotals, estimateDelivery, validateDiscount } from '@/lib/api';
-import type { DeliveryEstimate, PricingRules } from '@/lib/api';
+import { messageOf, validateDiscount } from '@/lib/api';
 import { formatINR } from '@/lib/format';
+import {
+  estimateDeliveryForPin,
+  itemsInOrder,
+  MAX_ITEMS_PER_ORDER,
+  type DeliveryEstimate,
+  type ShippingSettings,
+} from '@/lib/pricing';
 import type { Product } from '@/lib/schemas';
 import { cartStore, lineHref, removeItem, removePromo, setPromo } from '@/stores/cart';
 import ProductCard from './ProductCard';
 import QuantityStepper from './QuantityStepper';
 import { useHydrated } from './useHydrated';
+import { PriceChanges, useQuote } from './useQuote';
 
 export default function CartPage({
   suggestions,
-  rules,
+  shipping,
 }: {
   suggestions: Product[];
-  rules: PricingRules;
+  shipping: ShippingSettings;
 }) {
-  const { freeShippingThreshold } = rules.shipping;
+  const { freeShippingThreshold } = shipping;
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
-  const totals = useMemo(
-    () => calculateTotals({ items: cart.items, promoCode: cart.promoCode, rules }),
-    [cart.items, cart.promoCode, rules],
-  );
+  const { totals, changes, error } = useQuote(shipping);
   const promoId = useId();
   const pinId = useId();
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
   const [applying, setApplying] = useState(false);
   const [pin, setPin] = useState('');
-  const pinRef = useRef(''); // latest PIN, so a slow check for an old PIN is ignored
   const [estimate, setEstimate] = useState<DeliveryEstimate | null>(null);
-  const [checking, setChecking] = useState(false);
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
 
@@ -80,32 +81,21 @@ export default function CartPage({
       } else {
         setPromoError(result.error);
       }
-    } catch {
-      setPromoError('We couldn’t check that code. Please try again.');
+    } catch (failure) {
+      setPromoError(messageOf(failure));
     } finally {
       setApplying(false);
     }
   }
 
-  async function checkPin(event: SyntheticEvent<HTMLFormElement>) {
+  function checkPin(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const requested = pin.trim();
-    setChecking(true);
-    try {
-      const result = await estimateDelivery(requested);
-      if (pinRef.current === requested) setEstimate(result);
-    } catch {
-      if (pinRef.current === requested) {
-        setEstimate({ ok: false, error: 'We couldn’t check that PIN. Please try again.' });
-      }
-    } finally {
-      // A newer PIN has its own check; don't touch the button on its behalf.
-      if (pinRef.current === requested) setChecking(false);
-    }
+    setEstimate(estimateDeliveryForPin(pin, shipping));
   }
 
   const appliedError = cart.promoCode ? totals.promoError : null;
-  const progress = Math.min(100, (totals.subtotal / freeShippingThreshold) * 100);
+  const reached = freeShippingThreshold - totals.freeShippingRemaining;
+  const progress = totals.freeShippingRemaining > 0 ? (reached / freeShippingThreshold) * 100 : 100;
 
   return (
     <div>
@@ -134,7 +124,7 @@ export default function CartPage({
               aria-label="Free shipping progress"
               aria-valuemin={0}
               aria-valuemax={freeShippingThreshold}
-              aria-valuenow={Math.min(totals.subtotal, freeShippingThreshold)}
+              aria-valuenow={reached}
               className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
             >
               <div
@@ -143,6 +133,15 @@ export default function CartPage({
               />
             </div>
           </div>
+
+          {(error || changes.length > 0) && (
+            <div role="alert" className="mt-md rounded-md border border-error bg-ivory p-md">
+              <p className="font-body text-small text-error">
+                {error || 'Some prices in your bag have changed.'}
+              </p>
+              <PriceChanges changes={changes} />
+            </div>
+          )}
 
           <ul className="mt-md divide-y divide-blush-mauve">
             {cart.items.map((item) => (
@@ -171,6 +170,13 @@ export default function CartPage({
                       <p className="mt-xs font-body text-small text-charcoal-muted tabular-nums">
                         {formatINR(item.unitPrice)} each
                       </p>
+                      {item.stock !== undefined && item.stock <= item.qty && (
+                        <p className="mt-xs font-body text-small text-error">
+                          {item.stock <= 0
+                            ? 'Sold out. Remove it to check out.'
+                            : `Only ${item.stock} left.`}
+                        </p>
+                      )}
                     </div>
                     <span className="shrink-0 font-body text-body font-medium text-burgundy tabular-nums">
                       {formatINR(item.unitPrice * item.qty)}
@@ -191,6 +197,11 @@ export default function CartPage({
               </li>
             ))}
           </ul>
+          {itemsInOrder(cart.items) >= MAX_ITEMS_PER_ORDER && (
+            <p className="font-body text-small text-charcoal-muted">
+              One order can hold up to {MAX_ITEMS_PER_ORDER} items. Write to us if you need more.
+            </p>
+          )}
           <a href="/shop/" className="btn btn-text mt-sm">
             Continue shopping
           </a>
@@ -293,14 +304,11 @@ export default function CartPage({
                 onChange={(event) => {
                   const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
                   setPin(digits);
-                  if (digits === pinRef.current) return; // only a non-digit was typed: keep the result
-                  pinRef.current = digits;
-                  setEstimate(null);
-                  setChecking(false); // an old check no longer matters
+                  if (digits !== pin) setEstimate(null);
                 }}
               />
-              <button type="submit" className="btn btn-secondary shrink-0" disabled={checking}>
-                {checking ? 'Checking…' : 'Check'}
+              <button type="submit" className="btn btn-secondary shrink-0">
+                Check
               </button>
             </div>
             <p

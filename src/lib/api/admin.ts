@@ -1,83 +1,209 @@
-/** Demo admin data (milestone i): demo orders (priced from the catalogue), requests, reviews, codes. */
-import { demoCustomRequests, demoOrderSeeds, demoPendingReviews } from '@/data/admin';
-import { discounts } from '@/data/discounts';
-import { reviews } from '@/data/reviews';
-import { timelineFor } from '@/lib/admin';
-import { getAddToBagData } from '@/lib/product-card';
-import { calculateTotals } from '@/lib/pricing';
-import type { CartItem, Order } from '@/lib/schemas';
-import { getPricingRules } from './cart';
-import { getProduct } from './catalog';
+/** The admin's side of the backend. Every call needs an admin's sign-in cookie, so only the browser makes them. */
+import { z } from 'zod';
+import type { DiscountForm, ProductForm } from '@/lib/admin';
+import {
+  bundleSchema,
+  contactInputSchema,
+  customOrderInputSchema,
+  discountSchema,
+  imageRefSchema,
+  ORDER_STATUSES,
+  orderSchema,
+  productSchema,
+  returnRequestInputSchema,
+  reviewSchema,
+  settingsSchema,
+  type BundleItem,
+  type ImageRef,
+  type Product,
+  type Settings,
+} from '@/lib/schemas';
+import { ApiError, request, type RequestOptions } from './http';
 
-/** A demo order whose date is set in the browser: `createdAt` becomes "now minus daysAgo". */
-export type AdminDemoOrder = Order & { daysAgo: number };
+/** Told when the sign-in has ended, so the gate can ask for it again. */
+export const signedOut = new EventTarget();
 
-export async function getAdminDemoOrders(): Promise<AdminDemoOrder[]> {
-  return Promise.all(
-    demoOrderSeeds.map(async (seed) => {
-      const items: CartItem[] = await Promise.all(
-        seed.items.map(async ({ productSlug, qty }) => {
-          const product = await getProduct(productSlug);
-          if (!product) throw new Error(`Admin demo order ${seed.id}: no product ${productSlug}`);
-          const { variantId, name, image, optionsLabel, unitPrice } = getAddToBagData(product);
-          return {
-            key: variantId,
-            kind: 'variant' as const,
-            productSlug,
-            variantId,
-            name,
-            optionsLabel,
-            image,
-            unitPrice,
-            qty,
-          };
-        }),
-      );
-      const totals = calculateTotals({
-        items,
-        promoCode: null,
-        shippingMethod: seed.shippingMethod,
-        paymentMethod: seed.paymentMethod,
-        rules: await getPricingRules(),
-      });
-      const { firstName, lastName, email, phone } = seed.customer;
-      const paymentStatus =
-        seed.status === 'refunded'
-          ? ('refunded' as const)
-          : seed.paymentMethod === 'cod' && seed.status !== 'delivered'
-            ? ('pending' as const)
-            : ('paid' as const);
-      return {
-        id: seed.id,
-        daysAgo: seed.daysAgo,
-        createdAt: new Date(0).toISOString(), // replaced in the browser
-        status: seed.status,
-        paymentStatus,
-        paymentLabel: seed.paymentLabel,
-        customer: { name: `${firstName} ${lastName}`, email, phone, city: seed.address.city },
-        shippingAddress: { firstName, lastName, phone, ...seed.address },
-        shippingMethod: seed.shippingMethod,
-        items,
-        subtotal: totals.subtotal,
-        discount: totals.discount,
-        shipping: totals.shipping,
-        codFee: totals.codFee,
-        total: totals.total,
-        etaLabel: seed.shippingMethod === 'express' ? 'Express delivery' : 'Standard delivery',
-        tracking: seed.tracking,
-        timeline: timelineFor(seed.status),
-        invoiceNumber: `INV-${seed.id.slice(4)}`,
-      };
-    }),
-  );
+async function admin<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T> {
+  try {
+    return await request(`admin/${path}`, schema, options);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      signedOut.dispatchEvent(new Event('change'));
+    }
+    throw error;
+  }
 }
 
-export type { DemoCustomRequest } from '@/data/admin';
+/** For saves whose answer isn't used: the screen reads its list again. */
+const saved = z.unknown();
+const part = encodeURIComponent;
 
-export const getAdminCustomRequests = async () => demoCustomRequests;
+const status = z.enum(['active', 'draft']);
 
-/** Every review, whatever its status, plus the demo ones waiting for moderation; newest first. */
-export const getAdminReviews = async () =>
-  [...demoPendingReviews, ...reviews].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/* Dashboard ---------------------------------------------------------------------------------- */
 
-export const getAdminDiscounts = async () => discounts;
+/** The figures come from the orders themselves (`salesSummary`), for the period on the screen. */
+const summarySchema = z.object({
+  statusCounts: z.record(z.enum(['all', ...ORDER_STATUSES]), z.number()),
+  lowStock: z.array(
+    z.object({ variantId: z.string(), sku: z.string(), name: z.string(), stock: z.number() }),
+  ),
+  pendingReviews: z.number(),
+  newCustomRequests: z.number(),
+  openMessages: z.number(),
+});
+
+export const getAdminSummary = () => admin('summary', summarySchema);
+
+/* Products and stock ------------------------------------------------------------------------- */
+
+/** Looser than the shop's product: a draft may still miss its texts and photo. */
+const adminProductSchema = productSchema.omit({ details: true }).extend({
+  shortDescription: z.string(),
+  description: z.string(),
+  images: z.array(imageRefSchema),
+  status,
+  metaTitle: z.string(),
+  metaDescription: z.string(),
+});
+export type AdminProduct = z.infer<typeof adminProductSchema>;
+
+export const getAdminProducts = () => admin('products', z.array(adminProductSchema));
+
+export const createAdminProduct = (input: Pick<Product, 'shapes' | 'lengths'>) =>
+  admin('products', adminProductSchema, { method: 'POST', body: input });
+
+export type ProductEdit = ProductForm &
+  Pick<Product, 'colorFamily' | 'finish'> & {
+    variantPrices: Record<string, number>;
+    images?: ImageRef[];
+    shortDescription?: string;
+  };
+export const saveAdminProduct = (slug: string, body: ProductEdit) =>
+  admin(`products/${part(slug)}`, adminProductSchema, { method: 'PUT', body });
+
+/** `from` is the count on the screen: a sale made meanwhile refuses the change. */
+export const saveStock = (variantId: string, stock: number, from: number) =>
+  admin(`stock/${part(variantId)}`, saved, { method: 'POST', body: { stock, from } });
+
+export const getStockLog = () =>
+  admin(
+    'stock-log',
+    z.array(
+      z.object({
+        at: z.string(),
+        variantId: z.string(),
+        label: z.string(),
+        from: z.number(),
+        to: z.number(),
+      }),
+    ),
+  );
+
+/* Bundles and codes -------------------------------------------------------------------------- */
+
+const adminBundleSchema = bundleSchema.extend({ status });
+export type AdminBundle = z.infer<typeof adminBundleSchema>;
+
+export const getAdminBundles = () => admin('bundles', z.array(adminBundleSchema));
+
+export interface BundleForm {
+  slug: string;
+  name: string;
+  description: string;
+  price: number;
+  items: BundleItem[];
+}
+/** A new bundle starts as a draft. */
+export const createBundle = (body: BundleForm) =>
+  admin('bundles', adminBundleSchema, { method: 'POST', body });
+export const updateBundle = (slug: string, body: BundleForm & Pick<AdminBundle, 'status'>) =>
+  admin(`bundles/${part(slug)}`, adminBundleSchema, { method: 'PUT', body });
+export const patchBundle = (slug: string, body: Partial<Pick<AdminBundle, 'price' | 'status'>>) =>
+  admin(`bundles/${part(slug)}`, adminBundleSchema, { method: 'PATCH', body });
+
+export const getAdminDiscounts = () => admin('discounts', z.array(discountSchema));
+export const createDiscount = (body: DiscountForm) =>
+  admin('discounts', saved, { method: 'POST', body });
+export const patchDiscount = (code: string, next: 'active' | 'paused') =>
+  admin(`discounts/${part(code)}`, saved, { method: 'PATCH', body: { status: next } });
+
+/* Orders and customers ----------------------------------------------------------------------- */
+
+const adminOrderSchema = orderSchema.extend({ notes: z.string() });
+export type AdminOrder = z.infer<typeof adminOrderSchema>;
+
+export const getAdminOrders = () => admin('orders', z.array(adminOrderSchema));
+
+export interface OrderEdit {
+  status?: AdminOrder['status'];
+  courier?: string;
+  awb?: string;
+  notes?: string;
+}
+export const patchOrder = (id: string, body: OrderEdit) =>
+  admin(`orders/${part(id)}`, saved, { method: 'PATCH', body });
+
+const customerSchema = z.object({
+  email: z.string(),
+  name: z.string(),
+  phone: z.string(),
+  city: z.string(),
+  orders: z.array(orderSchema),
+  spend: z.number(),
+  sizes: z.array(z.string()),
+  note: z.string(),
+});
+export type AdminCustomer = z.infer<typeof customerSchema>;
+
+export const getAdminCustomers = () => admin('customers', z.array(customerSchema));
+export const saveCustomerNote = (email: string, note: string) =>
+  admin('customers/note', saved, { method: 'PUT', body: { email, note } });
+
+/* Reviews, requests and messages ------------------------------------------------------------- */
+
+const adminReviewSchema = reviewSchema.extend({ reply: z.string() });
+export type AdminReview = z.infer<typeof adminReviewSchema>;
+
+export const getAdminReviews = () => admin('reviews', z.array(adminReviewSchema));
+export const patchReview = (id: string, body: { status?: AdminReview['status']; reply?: string }) =>
+  admin(`reviews/${part(id)}`, saved, { method: 'PATCH', body });
+
+const customRequestSchema = customOrderInputSchema.extend({
+  id: z.string(),
+  createdAt: z.string(),
+  status: z.enum(['new', 'quoted', 'accepted', 'declined']),
+  quote: z.number().optional(),
+  message: z.string(),
+});
+export type AdminCustomRequest = z.infer<typeof customRequestSchema>;
+
+export const getAdminCustomRequests = () => admin('custom-requests', z.array(customRequestSchema));
+/** A price and a note (emailed to the customer), or only a new status. */
+export const patchCustomRequest = (
+  id: string,
+  body: { quote: number; message: string } | { status: AdminCustomRequest['status'] },
+) => admin(`custom-requests/${part(id)}`, saved, { method: 'PATCH', body });
+
+const messageFields = {
+  id: z.string(),
+  createdAt: z.string(),
+  status: z.enum(['open', 'done']),
+};
+const messageSchema = z.discriminatedUnion('kind', [
+  contactInputSchema.extend({ ...messageFields, kind: z.literal('contact') }),
+  returnRequestInputSchema.extend({ ...messageFields, kind: z.literal('return') }),
+]);
+export type AdminMessage = z.infer<typeof messageSchema>;
+
+export const getAdminMessages = () => admin('messages', z.array(messageSchema));
+export const patchMessage = (id: string, next: AdminMessage['status']) =>
+  admin(`messages/${part(id)}`, saved, { method: 'PATCH', body: { status: next } });
+
+export const getSubscribers = () =>
+  admin('newsletter', z.array(z.object({ email: z.string(), createdAt: z.string() })));
+
+/* Settings ----------------------------------------------------------------------------------- */
+
+export const saveSettings = (body: Settings) =>
+  admin('settings', settingsSchema, { method: 'PUT', body });

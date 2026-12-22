@@ -1,10 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminReviews from '@/components/admin/AdminReviews';
-import { getAdminReviews, getProducts } from '@/lib/api';
-
-const reviews = await getAdminReviews();
-const products = (await getProducts()).map(({ slug, name }) => ({ slug, name }));
 ---
 
 <AdminLayout title="Admin · Reviews" active="reviews">
@@ -12,8 +8,9 @@ const products = (await getProducts()).map(({ slug, name }) => ({ slug, name }))
     <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
     <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Reviews</h1>
     <p class="mt-sm font-body text-body text-charcoal-muted">
-      Publish or hide reviews, and reply to customers.
+      New reviews wait here. Publish one and it shows on its product&rsquo;s page; hide it and it
+      goes away again.
     </p>
   </header>
-  <AdminReviews client:load reviews={reviews} products={products} />
+  <AdminReviews client:load />
 </AdminLayout>

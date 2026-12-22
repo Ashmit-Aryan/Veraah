@@ -1,10 +1,15 @@
 node_modules/
 dist/
+dist-e2e/
 .astro/
 .env
 .env.*
 !.env.example
 coverage/
+
+# Left by the old stand-in backend
+.data/
+
 .DS_Store
 *.log
 .idea/

@@ -1,17 +1,19 @@
 /**
- * AccountOrders — order history and detail for the signed-in shopper (mock sign-in). `?order=`
+ * AccountOrders — order history and detail for the signed-in shopper `?order=`
  * picks the order shown. Detail has a downloadable receipt, Reorder (current prices and stock) and
  * a way to ask for a return.
  */
 import { useMemo } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
+import { getMyOrders, messageOf } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
 import { buildReceiptHtml, receiptFileName } from '@/lib/receipt';
 import type { Order } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
 import { setQuery, useUrlSearch } from './useUrlQuery';
-import { useAccountOrders, useAccountUser } from './useAccount';
+import { useAccountUser } from './useAccount';
+import { LoadFailed, useLoad } from './useLoad';
 import OrderTimeline from './OrderTimeline';
 
 function downloadReceipt(order: Order) {
@@ -27,22 +29,28 @@ function downloadReceipt(order: Order) {
 }
 
 async function reorder(order: Order) {
-  const result = await reorderItems(order.items);
-  if (result.added + result.inBag > 0) openCartDrawer();
-  const { text, tone } = reorderMessage(result);
-  showToast(text, tone);
+  try {
+    const result = await reorderItems(order.items);
+    if (result.added + result.inBag > 0) openCartDrawer();
+    const { text, tone } = reorderMessage(result);
+    showToast(text, tone);
+  } catch (error) {
+    showToast(messageOf(error), 'error');
+  }
 }
 
 const chip =
   'inline-flex items-center rounded-full border border-blush-mauve bg-parchment px-sm py-xs font-body text-small text-charcoal';
 
 export default function AccountOrders() {
-  const user = useAccountUser();
-  const orders = useAccountOrders(user?.email);
+  const me = useAccountUser();
+  const { data: orders, error, reload } = useLoad(me.data ? 'orders' : null, getMyOrders);
   const search = useUrlSearch();
   const selectedId = useMemo(() => new URLSearchParams(search).get('order'), [search]);
 
-  if (!user || orders === null) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (me.error) return <LoadFailed error={me.error} onRetry={me.reload} />;
+  if (error) return <LoadFailed error={error} onRetry={reload} />;
+  if (!orders) return <div className="min-h-[24rem]" aria-busy="true" />;
 
   const heading = (
     <h1 className="font-display text-display-mobile text-burgundy sm:text-display">Your orders.</h1>
@@ -55,8 +63,14 @@ export default function AccountOrders() {
         <div className="mt-xl max-w-[32rem] rounded-md border border-blush-mauve bg-ivory p-lg">
           <h2 className="font-display text-h3-mobile text-burgundy sm:text-h3">No orders yet</h2>
           <p className="mt-sm font-body text-body text-charcoal-muted">
-            We can’t find an order for {user.email} on this device. Orders placed with another email
-            are not shown here.
+            The orders you place while signed in are shown here. You can{' '}
+            <a
+              href="/track-order/"
+              className="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+            >
+              track any other order
+            </a>{' '}
+            with its number and your email.
           </p>
           <a href="/shop/" className="btn btn-primary mt-lg">
             Shop all sets
@@ -205,9 +219,11 @@ export default function AccountOrders() {
             >
               Reorder
             </button>
-            <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
-              Request a return
-            </a>
+            {order.status === 'delivered' && (
+              <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
+                Request a return
+              </a>
+            )}
           </div>
         </article>
       </div>

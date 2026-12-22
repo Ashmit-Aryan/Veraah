@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminInventory from '@/components/admin/AdminInventory';
-import { getProducts } from '@/lib/api';
-
-const catalogue = await getProducts();
 ---
 
 <AdminLayout title="Admin · Inventory" active="inventory">
@@ -14,5 +11,5 @@ const catalogue = await getProducts();
       Stock for every variant. Adjust counts and see what changed.
     </p>
   </header>
-  <AdminInventory client:load catalogue={catalogue} />
+  <AdminInventory client:load />
 </AdminLayout>

@@ -324,14 +324,6 @@
     }
   }
 
-  .hairline-top-gold {
-    border-top: 1px solid var(--color-champagne-gold);
-  }
-
-  .hairline-bottom-gold {
-    border-bottom: 1px solid var(--color-champagne-gold);
-  }
-
   .hairline-horizontal-gold {
     height: 1px;
     width: 100%;
@@ -573,12 +565,6 @@
 
   .chip[aria-pressed='true'],
   .chip[aria-current='page'],
-  .chip-selected {
-    background-color: var(--color-burgundy);
-    border-color: var(--color-burgundy);
-    color: var(--color-parchment);
-  }
-
   .chip:disabled,
   .chip[aria-disabled='true'] {
     background-color: color-mix(in srgb, var(--color-blush-mauve) 45%, var(--color-ivory));
@@ -645,10 +631,6 @@
     letter-spacing: 0.3em;
     text-transform: uppercase;
     color: var(--color-burgundy);
-  }
-
-  .eyebrow-on-dark {
-    color: var(--color-champagne-gold);
   }
 }
 

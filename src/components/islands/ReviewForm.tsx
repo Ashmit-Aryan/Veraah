@@ -1,9 +1,9 @@
 /**
- * ReviewForm — write a review (mock: nothing is stored or published). Same pattern as ContactForm:
+ * ReviewForm — write a review ; it waits until the team publishes it. Same pattern as ContactForm:
  * errors next to each field, focus on the first invalid one, a status card on success.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { submitReview } from '@/lib/api';
+import { messageOf, submitReview } from '@/lib/api';
 import { reviewInputSchema } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
@@ -55,8 +55,8 @@ export default function ReviewForm({ products }: { products: { slug: string; nam
     try {
       setSent((await submitReview(parsed.data)).message);
       setValues(empty);
-    } catch {
-      setFailure('Something went wrong sending your review. Please try again.');
+    } catch (error) {
+      setFailure(messageOf(error));
     } finally {
       setSending(false);
     }

@@ -1,8 +1,8 @@
 /**
- * Veraah store configuration — the single place to edit brand placeholders,
- * contact details and policy numbers (shipping fees, thresholds, windows, taxes).
+ * The brand and the site's address, read by the code, and the starting values for the settings.
  *
- * Everything transactional is a front-end mock: no real payments, email or auth.
+ * Contact details, `policies.shipping`, `policies.returns` and `taxes` only fill a new database.
+ * After that the admin changes them, and editing them here does nothing.
  */
 
 const DEFAULT_SITE_URL = 'https://veraah.in';
@@ -29,10 +29,9 @@ export const storeConfig = {
     twitterCard: 'summary_large_image',
   },
 
-  /** Policy numbers and wording inputs. Edit here, then update policy Markdown copy if needed. */
   policies: {
-    /** Shown as "Last updated" on the four policy pages. */
-    lastUpdated: '2026-12-01',
+    /** Shown as "Last updated" on the four policy pages. Read from here: change it with their text. */
+    lastUpdated: '2026-12-22',
     shipping: {
       freeShippingThreshold: 1499, // ₹ — standard shipping is complimentary at/above this merchandise subtotal
       standardFee: 79, // ₹ — flat standard shipping below the threshold

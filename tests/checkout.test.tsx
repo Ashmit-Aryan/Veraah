@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CheckoutForm from '../src/components/islands/CheckoutForm';
+import type { CartItem, PaymentMethod } from '../src/lib/schemas';
+import { cartStore, clearCart } from '../src/stores/cart';
+import { hydrateStores } from '../src/stores/persist';
+import { quoteFor, settings } from './setup';
+
+const { shipping } = settings;
+const set: CartItem = {
+  key: 'velvet-oxblood:v1',
+  kind: 'variant',
+  productSlug: 'velvet-oxblood',
+  variantId: 'v1',
+  name: 'Velvet Oxblood',
+  image: '/x.svg',
+  unitPrice: 1299,
+  qty: 1,
+};
+const giftCard: CartItem = {
+  key: 'giftcard:1',
+  kind: 'gift-card',
+  name: 'Gift card',
+  image: '/x.svg',
+  unitPrice: 1000,
+  qty: 1,
+  giftCard: {
+    amount: 1000,
+    recipientName: 'Riya',
+    recipientEmail: 'riya@example.com',
+    deliveryDate: '2099-01-01',
+  },
+};
+
+type Call = { path: string; body: Record<string, unknown>; key: string | null };
+let orders: Call[];
+/** What the backend answers to POST /orders, one after the other. */
+let answers: (Response | Error)[];
+
+function show(items: CartItem[], methods: PaymentMethod[] = ['upi', 'card', 'wallet', 'cod']) {
+  cartStore.set({ ...cartStore.get(), items });
+  return render(
+    <CheckoutForm
+      shipping={shipping}
+      payments={{ methods, demo: methods.length > 1, giftCards: methods.length > 1 }}
+    />,
+  );
+}
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function fillAddress() {
+  type('Email', 'ananya@example.com');
+  type('Mobile number', '9876543210');
+  type('First name', 'Ananya');
+  type('Last name', 'Mehta');
+  type('Street address & apartment', '14B Pali Hill');
+  type('City', 'Mumbai');
+  type('State', 'Maharashtra');
+  type('PIN code', '400050');
+}
+const placeOrder = () =>
+  act(async () => {
+    fireEvent.submit(document.querySelector('#checkout-form')!);
+  });
+
+hydrateStores();
+
+beforeEach(() => {
+  sessionStorage.clear();
+  orders = [];
+  answers = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    const body = JSON.parse(String(init.body));
+    if (path === '/quote') return Response.json(quoteFor(body));
+    orders.push({ path, body, key: new Headers(init.headers).get('Idempotency-Key') });
+    const answer = answers.shift();
+    if (answer instanceof Error || !answer) throw answer ?? new Error('no answer');
+    return answer;
+  });
+});
+afterEach(() => {
+  cleanup();
+  clearCart();
+});
+
+describe('ways to pay', () => {
+  it('offers only the ones that are open, and picks the first', () => {
+    show([set], ['cod']);
+    expect(screen.getAllByRole('radio', { name: /UPI|card|Wallet|Cash/ })).toHaveLength(1);
+    expect((screen.getByRole('radio', { name: /Cash/ }) as HTMLInputElement).checked).toBe(true);
+    expect(document.body.textContent).not.toContain('Demo checkout');
+  });
+
+  it('has no cash on delivery with a gift card, and says so when nothing else is open', () => {
+    show([set, giftCard]);
+    expect(screen.queryByRole('radio', { name: /Cash/ })).toBeNull();
+    cleanup();
+
+    show([set, giftCard], ['cod']);
+    expect(document.body.textContent).toContain('Gift cards need online payment');
+    for (const button of screen.getAllByRole('button', { name: /Place order/ })) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+});
+
+describe('placing an order', () => {
+  it('sends the total on screen, and the same key when trying again after a lost connection', async () => {
+    show([set], ['cod']);
+    fillAddress();
+    await waitFor(() => expect(screen.getAllByText('₹1,428').length).toBeGreaterThan(0));
+    answers = [
+      new Error('offline'),
+      Response.json({ error: 'Sold out.', code: 'sold-out' }, { status: 409 }),
+    ];
+    await placeOrder();
+    expect(screen.getByRole('alert').textContent).toContain('couldn’t reach the shop');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    await placeOrder();
+    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1428, 1428]); // 1,299 + 79 + 50
+    expect(orders[0]!.key).toMatch(/^[\w-]{16,100}$/);
+    expect(orders[1]!.key).toBe(orders[0]!.key);
+    expect(screen.getByRole('link', { name: 'Review your bag' })).toBeTruthy();
+  });
+
+  it('does not invite a second payment when the first may have gone through', async () => {
+    show([set]);
+    fillAddress();
+    answers = [
+      Response.json(
+        { error: 'Please don’t pay again.', code: 'payment-unconfirmed', orderId: 'VRH-2049' },
+        { status: 502 },
+      ),
+    ];
+    await placeOrder();
+    expect(screen.getByRole('alert').textContent).toContain('don’t pay again');
+    expect(screen.queryByRole('button', { name: /again|Retry/ })).toBeNull();
+  });
+
+  it('shows a price that changed at the last moment, and asks before buying', async () => {
+    show([set]);
+    fillAddress();
+    const items = [{ ...set, unitPrice: 1399 }];
+    const answer = {
+      error: 'Some prices in your bag have changed.',
+      code: 'price-changed',
+      ...quoteFor({ items, paymentMethod: 'upi' }),
+      changes: [{ label: 'Velvet Oxblood', from: 1299, to: 1399 }],
+    };
+    answers = [Response.json(answer, { status: 409 }), new Error('offline')];
+    await placeOrder();
+    expect(screen.getByRole('alert').textContent).toContain('₹1,299 → ₹1,399');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Accept new prices and place order' }));
+    });
+    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1378, 1478]);
+  });
+
+  it('a code that stopped working can be taken off', async () => {
+    cartStore.set({ ...cartStore.get(), promoCode: 'VERAAH10', discountLabel: '10% off' });
+    show([set]);
+    fillAddress();
+    const totals = quoteFor({ items: [set], paymentMethod: 'upi' }).totals;
+    const answer = { error: 'VERAAH10 isn’t active right now.', code: 'promo', totals };
+    answers = [Response.json(answer, { status: 409 })];
+    await placeOrder();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the code' }));
+    expect(cartStore.get().promoCode).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows what the backend says about a field next to that field', async () => {
+    show([set]);
+    fillAddress();
+    const fields = { 'shippingAddress.pin': 'We don’t deliver to this PIN code yet.' };
+    answers = [Response.json({ error: 'No.', fields }, { status: 409 })];
+    await placeOrder();
+    const pin = screen.getByLabelText('PIN code');
+    expect(pin.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(pin.getAttribute('aria-describedby')!)?.textContent).toContain(
+      'don’t deliver',
+    );
+  });
+});
+
+it('shows new prices from the backend, and ignores an answer that comes too late', async () => {
+  const waiting: { body: { items: CartItem[] }; answer(price: number): void }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    (_url: string, init: RequestInit) =>
+      new Promise((resolve) => {
+        const body = JSON.parse(String(init.body));
+        const answer = (price: number) => {
+          const items = body.items.map((i: CartItem) => ({ ...i, unitPrice: price }));
+          const changes = body.items.flatMap((i: CartItem) =>
+            i.unitPrice === price ? [] : [{ label: i.name, from: i.unitPrice, to: price }],
+          );
+          resolve(Response.json({ ...quoteFor({ ...body, items }), changes }));
+        };
+        waiting.push({ body, answer });
+      }),
+  );
+  show([set]);
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  fireEvent.click(screen.getByRole('radio', { name: /Express/ })); // asks again
+  await waitFor(() => expect(waiting).toHaveLength(2));
+  await act(async () => waiting[1]!.answer(1299));
+  expect(screen.getAllByText('₹1,448').length).toBeGreaterThan(0); // 1,299 + 149
+  await act(async () => waiting[0]!.answer(999)); // the old question
+  expect(cartStore.get().items[0]!.unitPrice).toBe(1299);
+
+  fireEvent.click(screen.getByRole('radio', { name: /Standard/ }));
+  await waitFor(() => expect(waiting).toHaveLength(3));
+  await act(async () => waiting[2]!.answer(1399));
+  expect(cartStore.get().items[0]!.unitPrice).toBe(1399);
+  expect(document.body.textContent).toContain('Velvet Oxblood: ₹1,299 → ₹1,399');
+});

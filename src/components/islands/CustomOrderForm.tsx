@@ -1,9 +1,9 @@
 /**
- * CustomOrderForm — one-page request for a made-to-order set (mock: nothing is sent). Photos are
+ * CustomOrderForm — one-page request for a made-to-order set. Photos are
  * not uploaded here: the confirmation asks the customer to reply to our email with them.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { submitCustomOrder } from '@/lib/api';
+import { messageOf, submitCustomOrder } from '@/lib/api';
 import {
   parseCustomOrder,
   type CustomOrderErrors,
@@ -53,8 +53,8 @@ export default function CustomOrderForm() {
     try {
       setSent(await submitCustomOrder(result.data));
       setValues(empty);
-    } catch {
-      setFailure('Something went wrong sending your request. Please try again.');
+    } catch (error) {
+      setFailure(messageOf(error));
     } finally {
       setSending(false);
     }

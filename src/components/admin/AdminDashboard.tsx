@@ -1,13 +1,12 @@
-/** Admin dashboard (PLAN C-42): takings, a 7/30-day chart, low stock, recent orders, best sellers. */
-import { useMemo, useState } from 'react';
-import type { AdminDemoOrder } from '@/lib/api';
-import { lowStock, salesSummary, topProducts } from '@/lib/admin';
+/** Admin dashboard (PLAN C-42): what is waiting, takings, a 7/30-day chart, low stock, recent orders, best sellers. */
+import { useState } from 'react';
+import { getAdminOrders, getAdminSummary } from '@/lib/api';
+import { salesSummary, topProducts } from '@/lib/admin';
 import { storeConfig } from '@/lib/config';
 import { formatDate, formatINR } from '@/lib/format';
-import type { Product } from '@/lib/schemas';
+import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
-import { card, cardTitle, link, Metric, StatusChip, td, th } from './parts';
-import { useAdminOrders, useAdminProducts } from './useAdmin';
+import { card, cardTitle, link, Loaded, Metric, StatusChip, td, th } from './parts';
 
 const RANGES = [7, 30] as const;
 const dayLabel = new Intl.DateTimeFormat('en-IN', {
@@ -16,29 +15,40 @@ const dayLabel = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
 });
 
-export default function AdminDashboard({
-  demoOrders,
-  catalogue,
-}: {
-  demoOrders: AdminDemoOrder[];
-  catalogue: Product[];
-}) {
-  const orders = useAdminOrders(demoOrders);
-  const products = useAdminProducts(catalogue);
-  const [days, setDays] = useState<(typeof RANGES)[number]>(7);
-  const summary = useMemo(
-    () => (orders ? salesSummary(orders, new Date(), days) : null),
-    [orders, days],
-  );
-
+export default function AdminDashboard() {
   return (
     <AdminGate>
-      {() => {
-        if (!orders || !products || !summary)
-          return <p className="font-body text-body">Loading…</p>;
-        const low = lowStock(products, storeConfig.admin.lowStockThreshold);
-        const peak = Math.max(1, ...summary.series.map((day) => day.total));
+      <Dashboard />
+    </AdminGate>
+  );
+}
+
+function Dashboard() {
+  const [days, setDays] = useState<(typeof RANGES)[number]>(7);
+  const loaded = useLoad('dashboard', () => Promise.all([getAdminSummary(), getAdminOrders()]));
+
+  return (
+    <Loaded from={loaded}>
+      {([summary, orders]) => {
+        const low = summary.lowStock;
         const best = topProducts(orders);
+        const sales = salesSummary(orders, new Date(), days);
+        const waiting = [
+          { count: summary.statusCounts.new, one: 'new order', href: '/admin/orders/' },
+          {
+            count: summary.pendingReviews,
+            one: 'review to read',
+            many: 'reviews to read',
+            href: '/admin/reviews/',
+          },
+          {
+            count: summary.newCustomRequests,
+            one: 'custom request',
+            href: '/admin/custom-orders/',
+          },
+          { count: summary.openMessages, one: 'open message', href: '/admin/messages/' },
+        ].filter(({ count }) => count > 0);
+        const peak = Math.max(1, ...sales.series.map((day) => day.total));
         return (
           <div className="flex flex-col gap-lg">
             <div className="flex flex-wrap items-center justify-between gap-sm">
@@ -58,18 +68,33 @@ export default function AdminDashboard({
               </div>
             </div>
 
+            <section className={card} aria-labelledby="waiting-title">
+              <h2 id="waiting-title" className={cardTitle}>
+                Waiting for you
+              </h2>
+              {waiting.length === 0 ? (
+                <p className="mt-sm font-body text-body text-charcoal-muted">Nothing right now.</p>
+              ) : (
+                <ul className="mt-xs flex flex-wrap gap-x-lg">
+                  {waiting.map(({ count, one, many = `${one}s`, href }) => (
+                    <li key={href}>
+                      <a className={link} href={href}>
+                        {count} {count === 1 ? one : many}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <div className="grid grid-cols-2 gap-sm sm:gap-md xl:grid-cols-4">
-              <Metric
-                label="Takings"
-                value={formatINR(summary.revenue)}
-                note={`Last ${days} days`}
-              />
+              <Metric label="Takings" value={formatINR(sales.revenue)} note={`Last ${days} days`} />
               <Metric
                 label="Orders"
-                value={summary.orders}
+                value={sales.orders}
                 note="Not counting cancelled or refunded"
               />
-              <Metric label="Average order" value={formatINR(summary.average)} />
+              <Metric label="Average order" value={formatINR(sales.average)} />
               <Metric
                 label="Low stock"
                 value={low.length}
@@ -82,7 +107,7 @@ export default function AdminDashboard({
                 Takings per day
               </h2>
               <ol className="mt-md flex h-40 items-end gap-[2px]">
-                {summary.series.map((day) => (
+                {sales.series.map((day) => (
                   <li key={day.date} className="flex h-full flex-1 flex-col justify-end">
                     <span className="sr-only">
                       {dayLabel.format(new Date(day.date))}: {formatINR(day.total)}
@@ -100,7 +125,7 @@ export default function AdminDashboard({
                 className="mt-xs flex justify-between font-body text-small text-charcoal-muted"
                 aria-hidden="true"
               >
-                <span>{dayLabel.format(new Date(summary.series[0]!.date))}</span>
+                <span>{dayLabel.format(new Date(sales.series[0]!.date))}</span>
                 <span>Today</span>
               </div>
             </section>
@@ -153,13 +178,13 @@ export default function AdminDashboard({
                   </p>
                 ) : (
                   <ul className="mt-sm divide-y divide-blush-mauve/60">
-                    {low.slice(0, 5).map(({ product, variant }) => (
+                    {low.slice(0, 5).map((variant) => (
                       <li
-                        key={variant.id}
+                        key={variant.variantId}
                         className="flex items-center justify-between gap-sm py-sm font-body text-small"
                       >
                         <span>
-                          {product.name}
+                          {variant.name}
                           <span className="block text-charcoal-muted">{variant.sku}</span>
                         </span>
                         <span
@@ -198,6 +223,6 @@ export default function AdminDashboard({
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }

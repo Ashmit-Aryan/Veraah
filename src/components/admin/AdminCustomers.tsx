@@ -1,18 +1,23 @@
 /** Admin customers (PLAN C-46): search, a list built from orders, and a profile with notes. */
 import { useState } from 'react';
-import { useStore } from '@nanostores/react';
-import type { AdminDemoOrder } from '@/lib/api';
-import { customersFrom, type Customer } from '@/lib/admin';
+import { getAdminCustomers, saveCustomerNote, type AdminCustomer } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
+import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
-import { card, cardTitle, link, StatusChip } from './parts';
-import { useAdminOrders } from './useAdmin';
+import { card, cardTitle, link, Loaded, StatusChip } from './parts';
+import { useSave } from './useSave';
 
-export default function AdminCustomers({ demoOrders }: { demoOrders: AdminDemoOrder[] }) {
-  const orders = useAdminOrders(demoOrders);
+export default function AdminCustomers() {
+  return (
+    <AdminGate>
+      <Customers />
+    </AdminGate>
+  );
+}
+
+function Customers() {
+  const loaded = useLoad('customers', getAdminCustomers);
   const selected = new URLSearchParams(useUrlSearch()).get('customer');
   const [query, setQueryText] = useState('');
 
@@ -22,10 +27,8 @@ export default function AdminCustomers({ demoOrders }: { demoOrders: AdminDemoOr
   };
 
   return (
-    <AdminGate>
-      {() => {
-        if (!orders) return <p className="font-body text-body">Loading…</p>;
-        const customers = customersFrom(orders);
+    <Loaded from={loaded}>
+      {(customers) => {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const shown = customers.filter((c) =>
           words.every((w) => `${c.name} ${c.email} ${c.city} ${c.phone}`.toLowerCase().includes(w)),
@@ -78,7 +81,12 @@ export default function AdminCustomers({ demoOrders }: { demoOrders: AdminDemoOr
               </ul>
             </div>
             {customer ? (
-              <Profile key={customer.email} customer={customer} onClose={() => select(null)} />
+              <Profile
+                key={customer.email}
+                customer={customer}
+                onClose={() => select(null)}
+                onSaved={loaded.reload}
+              />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
                 Choose a customer to see their orders, sizes and notes.
@@ -87,19 +95,24 @@ export default function AdminCustomers({ demoOrders }: { demoOrders: AdminDemoOr
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }
 
-function Profile({ customer, onClose }: { customer: Customer; onClose: () => void }) {
-  const saved = useStore(adminStore).customerNotes[customer.email] ?? '';
-  const [notes, setNotes] = useState(saved);
-  const save = () => {
-    updateAdmin((state) => ({
-      ...state,
-      customerNotes: { ...state.customerNotes, [customer.email]: notes },
-    }));
-    showToast(`Notes saved for ${customer.name}`, 'success');
+function Profile({
+  customer,
+  onClose,
+  onSaved,
+}: {
+  customer: AdminCustomer;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [notes, setNotes] = useState(customer.note);
+  const { save: send, saving } = useSave();
+  const save = async () => {
+    const done = `Notes saved for ${customer.name}`;
+    if (!(await send(() => saveCustomerNote(customer.email, notes), done))) onSaved();
   };
   return (
     <section
@@ -167,7 +180,12 @@ function Profile({ customer, onClose }: { customer: Customer; onClose: () => voi
           onChange={(event) => setNotes(event.target.value)}
         />
       </div>
-      <button type="button" className="btn btn-primary self-start" onClick={save}>
+      <button
+        type="button"
+        className="btn btn-primary self-start"
+        disabled={saving}
+        onClick={() => void save()}
+      >
         Save notes
       </button>
     </section>
