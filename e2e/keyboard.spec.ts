@@ -26,7 +26,10 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
 
   for (const url of PAGES) {
     await open(page, url);
-    if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
+    if (url.startsWith('/admin/')) {
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible(); // the screen itself
+      await expect(page.locator('main')).not.toContainText('Loading');
+    }
     if (mobile) {
       const small = await smallTargets(page);
       for (const s of small) problems.push(`${url} small target ${s}`);

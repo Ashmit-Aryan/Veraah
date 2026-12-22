@@ -17,8 +17,12 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
     else if (url.startsWith('/account/')) await signUp(page.request);
     else if (url.startsWith('/admin/')) await signInAdmin(page);
     await open(page, url);
-    if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
+    if (url.startsWith('/admin/')) {
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible(); // the screen itself
+      await expect(page.locator('main')).not.toContainText('Loading');
+    }
     await settled(page);
+    if (url.startsWith('/account/')) await expect(page).toHaveURL(url); // not sent to sign in
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .analyze();

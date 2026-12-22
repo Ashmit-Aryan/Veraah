@@ -49,6 +49,7 @@ test('a shopper’s account can’t open the admin, and pages hold no private da
   expect(signUp.ok()).toBe(true);
   await open(page, '/admin/orders/');
   await expect(page.getByRole('alert')).toContainText('can’t open the admin');
+  await expect(page).toHaveURL('/admin/orders/'); // told so here, not sent to sign in and back
   await expect(page.getByText('VRH-2045')).toHaveCount(0);
   expect((await page.request.get(`${BACKEND}/admin/orders`)).status()).toBe(403);
 
