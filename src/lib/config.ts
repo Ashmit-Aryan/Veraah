@@ -97,27 +97,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   },
 ] as const;
 
-/** Routes that must never be indexed or appear in the sitemap. */
-export const PRIVATE_PATHS = [
-  '/admin',
-  '/account',
-  '/checkout',
-  '/cart',
-  '/order-confirmation',
-  '/wishlist',
-  '/search',
-  '/track-order',
-  '/returns',
-  '/maintenance',
-  '/styleguide',
-  '/404',
-] as const;
-
-export function isPrivatePath(pathname: string): boolean {
-  return PRIVATE_PATHS.some(
-    (path) => pathname === path || pathname === `${path}/` || pathname.startsWith(`${path}/`),
-  );
-}
+export { isPrivatePath, PRIVATE_PATHS } from './private-paths.mjs';
 
 /** True when a primary nav link should show its active underline for `pathname`. */
 export function isNavActive(pathname: string, href: string): boolean {

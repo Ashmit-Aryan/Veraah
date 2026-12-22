@@ -105,7 +105,8 @@ export default function CartPage({
   }
 
   const appliedError = cart.promoCode ? totals.promoError : null;
-  const progress = Math.min(100, (totals.subtotal / freeShippingThreshold) * 100);
+  const reached = freeShippingThreshold - totals.freeShippingRemaining;
+  const progress = totals.freeShippingRemaining > 0 ? (reached / freeShippingThreshold) * 100 : 100;
 
   return (
     <div>
@@ -134,7 +135,7 @@ export default function CartPage({
               aria-label="Free shipping progress"
               aria-valuemin={0}
               aria-valuemax={freeShippingThreshold}
-              aria-valuenow={Math.min(totals.subtotal, freeShippingThreshold)}
+              aria-valuenow={reached}
               className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
             >
               <div
