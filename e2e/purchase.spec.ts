@@ -11,6 +11,12 @@ import {
   placeOrder,
 } from './helpers';
 
+test('a chosen option doesn’t look sold out', async ({ page }) => {
+  await open(page, '/products/velvet-oxblood/');
+  const chosen = page.getByRole('main').getByRole('button', { name: 'Almond', pressed: true });
+  await expect(chosen).toHaveCSS('text-decoration-line', 'none');
+});
+
 test('buy a set: product → bag → cart → promo → checkout (UPI) → confirmation', async ({
   page,
 }) => {
