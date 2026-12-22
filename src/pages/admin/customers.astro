@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminCustomers from '@/components/admin/AdminCustomers';
-import { getAdminDemoOrders } from '@/lib/api';
-
-const demoOrders = await getAdminDemoOrders();
 ---
 
 <AdminLayout title="Admin · Customers" active="customers">
@@ -14,5 +11,5 @@ const demoOrders = await getAdminDemoOrders();
       Everyone who has ordered, what they spent, the sizes they wear, and the team's notes.
     </p>
   </header>
-  <AdminCustomers client:load demoOrders={demoOrders} />
+  <AdminCustomers client:load />
 </AdminLayout>

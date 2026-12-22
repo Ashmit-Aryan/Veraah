@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminDiscounts from '@/components/admin/AdminDiscounts';
-import { getAdminDiscounts } from '@/lib/api';
-
-const discounts = await getAdminDiscounts();
 ---
 
 <AdminLayout title="Admin · Discounts" active="discounts">
@@ -14,5 +11,5 @@ const discounts = await getAdminDiscounts();
       Pause or resume codes, and create new ones.
     </p>
   </header>
-  <AdminDiscounts client:load discounts={discounts} />
+  <AdminDiscounts client:load />
 </AdminLayout>

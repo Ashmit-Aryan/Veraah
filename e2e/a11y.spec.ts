@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, PAGES as ALL, settled } from './helpers';
+import { open, PAGES as ALL, settled, signInAdmin } from './helpers';
 
 // Styleguide is a developer page, not for shoppers.
 const PAGES = ALL.filter((path) => path !== '/styleguide/');
@@ -13,7 +13,6 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
   // Scan each in the state where it shows its own content.
   await page.addInitScript(() => {
     const { pathname } = location;
-    if (pathname.startsWith('/admin/')) sessionStorage.setItem('veraah:admin-gate', 'open'); // scan the screens
     if (pathname.startsWith('/account/login')) localStorage.removeItem('veraah:auth:v1');
     else if (pathname.startsWith('/account/')) {
       const user = { name: 'Ananya Mehta', email: 'ananya@example.com' };
@@ -22,6 +21,7 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
   });
   const problems: string[] = [];
   for (const url of PAGES) {
+    if (url === '/admin/') await signInAdmin(page); // scan the screens, not the sign-in form
     await open(page, url);
     if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
     await settled(page);

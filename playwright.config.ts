@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test';
 const SHOP = 'http://localhost:4399';
 export const BACKEND = 'http://localhost:4599';
 export const ADMIN = { email: 'owner@example.com', password: 'browser test password' };
+const CHANGES = 'admin-changes.spec.ts';
 
 /**
  * Browser tests run the built shop with a real backend that starts fresh on every run
@@ -22,10 +23,24 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: 'desktop',
+      testIgnore: CHANGES,
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     {
       name: 'mobile',
+      testIgnore: CHANGES,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+    {
+      // These change records the other tests read, so they run last and one at a time.
+      name: 'admin-changes',
+      testMatch: CHANGES,
+      dependencies: ['desktop', 'mobile'],
+      workers: 1,
+      fullyParallel: false,
+      use: { viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: [

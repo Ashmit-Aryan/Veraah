@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { open, PAGES as ALL, smallTargets } from './helpers';
+import { open, PAGES as ALL, signInAdmin, smallTargets } from './helpers';
 
 /** Every shopper page; account pages redirect when signed out. */
 const PAGES = ALL.filter((path) => !/^\/(styleguide|account|404)\//.test(path));
@@ -16,8 +16,7 @@ test('every page: no console errors, a visible focus ring on each Tab stop, 44 p
   page,
 }) => {
   test.setTimeout(180_000);
-  // Admin screens sit behind the demo passphrase; check the screens, not only the gate.
-  await page.addInitScript(() => sessionStorage.setItem('veraah:admin-gate', 'open'));
+  await signInAdmin(page); // check the admin's screens, not only the sign-in form
   const problems: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`);

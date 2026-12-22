@@ -86,12 +86,15 @@ describe('structured data', () => {
 
   it('gives every product a search snippet of a useful length', async () => {
     const { getProducts } = await import('../src/lib/api');
-    for (const product of await getProducts()) {
+    const catalogue = await getProducts();
+    for (const product of catalogue) {
       const text = productMetaDescription(product);
       expect(text.length, product.slug).toBeGreaterThanOrEqual(50);
       expect(text.length, product.slug).toBeLessThanOrEqual(170);
       expect(text).toContain(product.shortDescription);
     }
+    const own = { ...catalogue[0]!, metaDescription: 'Written in the admin.' };
+    expect(productMetaDescription(own)).toBe('Written in the admin.');
   });
 
   it('names the shop and its search box', () => {

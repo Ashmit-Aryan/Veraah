@@ -1,38 +1,37 @@
 /**
- * Admin reviews (PLAN C-46): filter by status, rating and product; publish, hide or reply.
- * shortcut: moderation is saved in this browser and does not change the shop's reviews, which
- * come from src/data/reviews.ts; the shop's review form stores nothing until a backend exists.
+ * Admin reviews (PLAN C-46): filter by status, rating and product; publish, hide or reply. A review
+ * a shopper sends waits here, and shows in the shop only while it is published.
  */
 import { useState } from 'react';
-import { useStore } from '@nanostores/react';
-import { filterReviews, reviewView, type AdminReview } from '@/lib/admin';
+import { getAdminProducts, getAdminReviews, patchReview, type AdminReview } from '@/lib/api';
+import { filterReviews } from '@/lib/admin';
 import { formatDate } from '@/lib/format';
-import type { Review } from '@/lib/schemas';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
+import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
-import { card } from './parts';
+import { card, Loaded } from './parts';
+import { useSave } from './useSave';
 
 const STATUSES = ['all', 'pending', 'published', 'hidden'] as const;
 const LABELS = { all: 'All', pending: 'Waiting', published: 'Published', hidden: 'Hidden' };
 
-export default function AdminReviews({
-  reviews,
-  products,
-}: {
-  reviews: Review[];
-  products: { slug: string; name: string }[];
-}) {
-  const state = useStore(adminStore);
+export default function AdminReviews() {
+  return (
+    <AdminGate>
+      <Reviews />
+    </AdminGate>
+  );
+}
+
+function Reviews() {
+  const loaded = useLoad('reviews', () => Promise.all([getAdminReviews(), getAdminProducts()]));
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('pending');
   const [rating, setRating] = useState(0);
   const [product, setProduct] = useState('');
-  const nameOf = (slug: string) => products.find((p) => p.slug === slug)?.name ?? slug;
 
   return (
-    <AdminGate>
-      {() => {
-        const list = reviews.map((r) => reviewView(r, state));
+    <Loaded from={loaded}>
+      {([list, products]) => {
+        const nameOf = (slug: string) => products.find((p) => p.slug === slug)?.name ?? slug;
         const shown = filterReviews(list, { status, rating, product });
         return (
           <div className="flex flex-col gap-md">
@@ -93,25 +92,34 @@ export default function AdminReviews({
             <ul className="grid gap-md lg:grid-cols-2">
               {shown.map((review) => (
                 <li key={review.id}>
-                  <ReviewCard review={review} productName={nameOf(review.productSlug)} />
+                  <ReviewCard
+                    review={review}
+                    productName={nameOf(review.productSlug)}
+                    onSaved={loaded.reload}
+                  />
                 </li>
               ))}
             </ul>
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }
 
-function ReviewCard({ review, productName }: { review: AdminReview; productName: string }) {
+function ReviewCard({
+  review,
+  productName,
+  onSaved,
+}: {
+  review: AdminReview;
+  productName: string;
+  onSaved: () => void;
+}) {
+  const { save: send, saving } = useSave();
   const [reply, setReply] = useState(review.reply);
-  const save = (edit: { status?: Review['status']; reply?: string }, message: string) => {
-    updateAdmin((s) => ({
-      ...s,
-      reviews: { ...s.reviews, [review.id]: { ...s.reviews[review.id], ...edit } },
-    }));
-    showToast(message, 'success');
+  const save = async (edit: Parameters<typeof patchReview>[1], message: string) => {
+    if (!(await send(() => patchReview(review.id, edit), message))) onSaved();
   };
   const replyId = `reply-${review.id}`;
   return (
@@ -142,7 +150,7 @@ function ReviewCard({ review, productName }: { review: AdminReview; productName:
       <p className="font-body text-body">{review.body}</p>
       <div>
         <label htmlFor={replyId} className="field-label">
-          Reply from Veraah
+          Reply from Veraah (shown under the review)
         </label>
         <textarea
           id={replyId}
@@ -158,7 +166,10 @@ function ReviewCard({ review, productName }: { review: AdminReview; productName:
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => save({ status: 'published' }, `Published ${review.author}'s review`)}
+            disabled={saving}
+            onClick={() =>
+              void save({ status: 'published', reply }, `Published ${review.author}'s review`)
+            }
           >
             Publish
           </button>
@@ -167,7 +178,8 @@ function ReviewCard({ review, productName }: { review: AdminReview; productName:
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => save({ status: 'hidden' }, `Hid ${review.author}'s review`)}
+            disabled={saving}
+            onClick={() => void save({ status: 'hidden' }, `Hid ${review.author}'s review`)}
           >
             Hide
           </button>
@@ -175,7 +187,8 @@ function ReviewCard({ review, productName }: { review: AdminReview; productName:
         <button
           type="button"
           className="btn btn-text"
-          onClick={() => save({ reply: reply.trim() }, 'Reply saved')}
+          disabled={saving}
+          onClick={() => void save({ reply }, 'Reply saved')}
         >
           Save reply
         </button>

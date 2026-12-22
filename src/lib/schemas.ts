@@ -137,6 +137,9 @@ export const productSchema = z.object({
   tags: z.array(z.enum(PRODUCT_TAGS)),
   details: productDetailsSchema,
   variants: z.array(variantSchema).min(1),
+  /** The admin's own title and text for search results; empty or absent: the shop writes them. */
+  metaTitle: z.string().optional(),
+  metaDescription: z.string().optional(),
 });
 
 export type Product = z.infer<typeof productSchema>;
@@ -217,6 +220,8 @@ export const reviewSchema = z.object({
   /** Seeded preview content, never shown once the site launches (src/lib/api/reviews.ts). */
   demo: z.boolean().default(false),
   createdAt: isoDate,
+  /** Veraah's answer, shown under the review. */
+  reply: z.string().optional(),
 });
 
 export type Review = z.infer<typeof reviewSchema>;

@@ -1,10 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminDashboard from '@/components/admin/AdminDashboard';
-import { getAdminDemoOrders, getProducts } from '@/lib/api';
-
-const catalogue = await getProducts();
-const demoOrders = await getAdminDemoOrders();
 ---
 
 <AdminLayout title="Admin · Dashboard" active="dashboard">
@@ -15,5 +11,5 @@ const demoOrders = await getAdminDemoOrders();
       How the shop is doing: takings, stock running low and the latest orders.
     </p>
   </header>
-  <AdminDashboard client:load demoOrders={demoOrders} catalogue={catalogue} />
+  <AdminDashboard client:load />
 </AdminLayout>

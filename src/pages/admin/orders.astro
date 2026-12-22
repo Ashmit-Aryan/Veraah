@@ -1,9 +1,6 @@
 ---
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import AdminOrders from '@/components/admin/AdminOrders';
-import { getAdminDemoOrders } from '@/lib/api';
-
-const demoOrders = await getAdminDemoOrders();
 ---
 
 <AdminLayout title="Admin · Orders" active="orders">
@@ -14,5 +11,5 @@ const demoOrders = await getAdminDemoOrders();
       Find orders, update their status and tracking, refund and keep notes.
     </p>
   </header>
-  <AdminOrders client:load demoOrders={demoOrders} />
+  <AdminOrders client:load />
 </AdminLayout>

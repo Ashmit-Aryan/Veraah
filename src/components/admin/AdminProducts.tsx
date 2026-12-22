@@ -1,62 +1,71 @@
 /**
  * Admin products (PLAN C-43): searchable list, "New set" drafts, and an editor for the details,
- * collection, publishing, SEO and per-variant prices (and, for a draft, its shapes and lengths).
- * shortcut: no image upload or reorder; every catalogue product has one image until photos exist.
+ * collection, publishing, SEO, photo and per-variant prices.
+ * shortcut: a photo is a file in public/images, so a new one needs a new build; add uploads when the
+ * team adds sets often.
  */
 import { useState, type SyntheticEvent } from 'react';
 import {
-  addDraft,
-  keptVariantPrices,
-  productFormSchema,
+  createAdminProduct,
+  getAdminProducts,
+  saveAdminProduct,
   type AdminProduct,
-  type ProductForm,
-} from '@/lib/admin';
+} from '@/lib/api';
+import { keptVariantPrices, productFormSchema, type ProductForm } from '@/lib/admin';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
-import { COLLECTION_SLUGS, LENGTHS, SHAPES, type Product } from '@/lib/schemas';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
+import {
+  COLLECTION_SLUGS,
+  COLOR_FAMILIES,
+  FINISHES,
+  LENGTHS,
+  SHAPES,
+  type Product,
+} from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
+import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
-import { card, cardTitle, td, th } from './parts';
-import { useAdminProducts } from './useAdmin';
+import { card, cardTitle, Loaded, td, th } from './parts';
+import { useSave } from './useSave';
 
 const titleCase = (slug: string) =>
   slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default function AdminProducts({ catalogue }: { catalogue: Product[] }) {
-  const products = useAdminProducts(catalogue);
-  const selectedKey = new URLSearchParams(useUrlSearch()).get('product');
+export default function AdminProducts() {
+  return (
+    <AdminGate>
+      <Products />
+    </AdminGate>
+  );
+}
+
+function Products() {
+  const loaded = useLoad('products', getAdminProducts);
+  const selectedId = new URLSearchParams(useUrlSearch()).get('product');
   const [query, setQueryText] = useState('');
 
-  const select = (key: string) => {
-    setQuery(new URLSearchParams({ product: key }));
+  const select = (id: string) => {
+    setQuery(new URLSearchParams({ product: id }));
     requestAnimationFrame(() => document.getElementById('product-editor')?.focus());
-  };
-  const newSet = () => {
-    const taken = (products ?? []).map((p) => p.slug);
-    const { state, slug } = addDraft(adminStore.get(), taken);
-    adminStore.set(state);
-    showToast('Draft set added', 'success');
-    select(slug);
   };
 
   return (
-    <AdminGate>
-      {() => {
-        if (!products) return <p className="font-body text-body">Loading…</p>;
+    <Loaded from={loaded}>
+      {(products) => {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const shown = products.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
-        const selected = products.find((p) => p.key === selectedKey);
+        const selected = products.find((p) => p.id === selectedId);
         return (
           <div className="grid gap-lg lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-md">
-              <button type="button" className="btn btn-primary self-start" onClick={newSet}>
-                <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-                New set
-              </button>
+              <NewSet
+                onCreated={(id) => {
+                  loaded.reload();
+                  select(id);
+                }}
+              />
               <div>
                 <label htmlFor="products-search" className="field-label">
                   Search products
@@ -71,16 +80,16 @@ export default function AdminProducts({ catalogue }: { catalogue: Product[] }) {
               </div>
               <ul className="flex flex-col gap-sm">
                 {shown.map((product) => (
-                  <li key={product.key}>
+                  <li key={product.id}>
                     <button
                       type="button"
-                      onClick={() => select(product.key)}
-                      aria-current={product.key === selectedKey ? 'true' : undefined}
+                      onClick={() => select(product.id)}
+                      aria-current={product.id === selectedId ? 'true' : undefined}
                       className="flex w-full items-center gap-sm rounded-md border border-blush-mauve bg-ivory p-sm text-left hover:border-burgundy aria-[current=true]:border-burgundy"
                     >
-                      {product.image ? (
+                      {product.images[0] ? (
                         <img
-                          src={product.image.src}
+                          src={product.images[0].src}
                           alt=""
                           width={48}
                           height={48}
@@ -109,11 +118,7 @@ export default function AdminProducts({ catalogue }: { catalogue: Product[] }) {
               </ul>
             </div>
             {selected ? (
-              <ProductEditor
-                key={selected.key}
-                product={selected}
-                takenSlugs={products.filter((p) => p !== selected).map((p) => p.slug)}
-              />
+              <ProductEditor key={selected.id} product={selected} onSaved={loaded.reload} />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
                 Choose a product to edit, or start a new set.
@@ -122,27 +127,116 @@ export default function AdminProducts({ catalogue }: { catalogue: Product[] }) {
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }
 
-type Field = keyof ProductForm;
+/** Chips to switch options on and off; at least one stays on. */
+function Options<T extends string>({
+  label,
+  all,
+  chosen,
+  onChange,
+}: {
+  label: string;
+  all: readonly T[];
+  chosen: T[];
+  onChange: (next: T[]) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="field-label">{label}</legend>
+      <div className="flex flex-wrap gap-xs">
+        {all.map((value) => (
+          <button
+            key={value}
+            type="button"
+            className="chip"
+            aria-pressed={chosen.includes(value)}
+            onClick={() => {
+              const next = all.filter((v) => (v === value) !== chosen.includes(v));
+              if (next.length > 0) onChange(next);
+            }}
+          >
+            {titleCase(value)}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
-function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSlugs: string[] }) {
+/** Starts a draft. Its shapes and lengths are chosen here, because they can't change afterwards. */
+function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [shapes, setShapes] = useState<Product['shapes']>([...SHAPES.slice(0, 2)]);
+  const [lengths, setLengths] = useState<Product['lengths']>([...LENGTHS.slice(0, 2)]);
+  const { save, saving } = useSave();
+  const create = async () => {
+    let id = '';
+    const failed = await save(async () => {
+      ({ id } = await createAdminProduct({ shapes, lengths }));
+    }, 'Draft set added');
+    if (failed) return;
+    setOpen(false);
+    onCreated(id);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-primary self-start"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+        New set
+      </button>
+      {open && (
+        <div className={`${card} flex flex-col gap-md`}>
+          <Options label="Shapes" all={SHAPES} chosen={shapes} onChange={setShapes} />
+          <Options label="Lengths" all={LENGTHS} chosen={lengths} onChange={setLengths} />
+          <p className="font-body text-small text-charcoal-muted">
+            Each comes in sizes XS to L. Shapes and lengths can’t be changed later.
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary self-start"
+            disabled={saving}
+            onClick={() => void create()}
+          >
+            Create draft
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+type Field =
+  keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'photo' | 'photoAlt';
+
+function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: () => void }) {
+  const [photo, ...otherPhotos] = product.images;
+  const { save: send, saving } = useSave();
   const [form, setForm] = useState<Record<Field, string>>({
     name: product.name,
     description: product.description,
     price: String(product.price),
-    collection: product.collection,
+    collection: product.collectionSlugs[0] ?? '',
     status: product.status,
     slug: product.slug,
     metaTitle: product.metaTitle,
     metaDescription: product.metaDescription,
+    colorFamily: product.colorFamily,
+    finish: product.finish,
+    shortDescription: product.shortDescription,
+    photo: photo?.src ?? '',
+    photoAlt: photo?.alt ?? '',
   });
-  const [prices, setPrices] = useState<Record<string, string>>(() =>
-    Object.fromEntries(product.variants.map((v) => [v.id, String(v.price)])),
-  );
-  const draft = adminStore.get().drafts.find((d) => d.slug === product.key);
+  const [prices, setPrices] = useState<Record<string, string>>({}); // only those typed since the last save
+  const priceOf = (variant: Product['variants'][number]) =>
+    prices[variant.id] ?? String(variant.price);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [priceError, setPriceError] = useState('');
 
@@ -158,26 +252,13 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
   });
   const error = (name: Field) => <ErrorText id={`product-${name}-error`} message={errors[name]} />;
 
-  const toggleOption = (key: 'shapes' | 'lengths', value: string) =>
-    updateAdmin((state) => ({
-      ...state,
-      drafts: state.drafts.map((d) => {
-        if (d.slug !== product.key) return d;
-        const list = d[key] as string[];
-        const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-        return next.length ? { ...d, [key]: next } : d; // keep at least one
-      }),
-    }));
-
-  const save = (event: SyntheticEvent<HTMLFormElement>) => {
+  const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = productFormSchema.safeParse({
       ...form,
       price: form.price.trim() === '' ? undefined : Number(form.price),
     });
-    const variantNumbers = Object.entries(prices).map(
-      ([id, value]) => [id, Number(value)] as const,
-    );
+    const variantNumbers = product.variants.map((v) => [v.id, Number(priceOf(v))] as const);
     const badPrice = variantNumbers.some(([, n]) => !Number.isInteger(n) || n <= 0);
     setPriceError(badPrice ? 'Every variant needs a whole-rupee price above ₹0' : '');
     if (!parsed.success) {
@@ -187,17 +268,31 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
     }
     setErrors({});
     if (badPrice) return;
-    if (takenSlugs.includes(parsed.data.slug)) {
-      setErrors({ slug: 'Another product uses this slug' });
+    const newPhoto = { src: form.photo.trim(), alt: form.photoAlt.trim() };
+    const photoChanged = newPhoto.src !== (photo?.src ?? '') || newPhoto.alt !== (photo?.alt ?? '');
+    const problems = await send(
+      () =>
+        saveAdminProduct(product.slug, {
+          ...parsed.data,
+          // Left empty, the backend takes the description's first sentence.
+          shortDescription: form.shortDescription.trim() || undefined,
+          colorFamily: form.colorFamily as Product['colorFamily'],
+          finish: form.finish as Product['finish'],
+          variantPrices: keptVariantPrices(variantNumbers, product.price, parsed.data.price),
+          ...(photoChanged && {
+            images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
+          }),
+        }),
+      `Saved ${parsed.data.name}`,
+    );
+    if (problems) {
+      const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
+      setErrors({ ...others, photo: src ?? images, photoAlt: alt });
       focusFirstInvalid();
       return;
     }
-    const variantPrices = keptVariantPrices(variantNumbers, product.price, parsed.data.price);
-    updateAdmin((state) => ({
-      ...state,
-      products: { ...state.products, [product.key]: { ...parsed.data, variantPrices } },
-    }));
-    showToast(`Saved ${parsed.data.name}`, 'success');
+    setPrices({});
+    onSaved();
   };
 
   return (
@@ -205,12 +300,12 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
       id="product-editor"
       tabIndex={-1}
       noValidate
-      onSubmit={save}
+      onSubmit={(event) => void save(event)}
       aria-labelledby="product-editor-title"
       className={`${card} flex h-fit min-w-0 flex-col gap-md focus:outline-none`}
     >
       <h2 id="product-editor-title" className={cardTitle}>
-        {product.isNew ? 'New set (draft)' : product.name}
+        {product.name}
       </h2>
       <div>
         <label htmlFor="product-name" className="field-label">
@@ -218,6 +313,13 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
         </label>
         <input {...field('name')} className="field-input" />
         {error('name')}
+      </div>
+      <div>
+        <label htmlFor="product-shortDescription" className="field-label">
+          Short line (under the name, and in search results)
+        </label>
+        <input {...field('shortDescription')} className="field-input" />
+        {error('shortDescription')}
       </div>
       <div>
         <label htmlFor="product-description" className="field-label">
@@ -248,6 +350,46 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
           </select>
         </div>
       </div>
+      <div className="grid gap-md sm:grid-cols-2">
+        <div>
+          <label htmlFor="product-colorFamily" className="field-label">
+            Colour
+          </label>
+          <select {...field('colorFamily')} className="field-input">
+            {COLOR_FAMILIES.map((value) => (
+              <option key={value} value={value}>
+                {titleCase(value)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="product-finish" className="field-label">
+            Finish
+          </label>
+          <select {...field('finish')} className="field-input">
+            {FINISHES.map((value) => (
+              <option key={value} value={value}>
+                {titleCase(value)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="product-photo" className="field-label">
+            Photo (a file in public/images)
+          </label>
+          <input {...field('photo')} className="field-input" placeholder="/images/products/…" />
+          {error('photo')}
+        </div>
+        <div>
+          <label htmlFor="product-photoAlt" className="field-label">
+            What the photo shows
+          </label>
+          <input {...field('photoAlt')} className="field-input" />
+          {error('photoAlt')}
+        </div>
+      </div>
       <fieldset>
         <legend className="field-label">In the shop</legend>
         <div className="flex flex-wrap gap-xs">
@@ -257,15 +399,14 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
               type="button"
               className="chip"
               aria-pressed={form.status === value}
-              disabled={product.isNew && value === 'active'}
               onClick={() => setForm((f) => ({ ...f, status: value }))}
             >
               {value === 'active' ? 'Published' : 'Draft'}
             </button>
           ))}
         </div>
-        {product.isNew && (
-          <p className="field-hint">A new set is published once it has photos and stock.</p>
+        {!photo && (
+          <p className="field-hint">Add a photo and stock before you put this in the shop.</p>
         )}
       </fieldset>
 
@@ -296,40 +437,6 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
         </div>
       </fieldset>
 
-      {draft && (
-        <fieldset className="flex flex-col gap-sm">
-          <legend className="mb-xs font-body text-small font-medium text-burgundy">
-            Variants: shapes and lengths
-          </legend>
-          <div className="flex flex-wrap gap-xs">
-            {SHAPES.map((shape) => (
-              <button
-                key={shape}
-                type="button"
-                className="chip"
-                aria-pressed={draft.shapes.includes(shape)}
-                onClick={() => toggleOption('shapes', shape)}
-              >
-                {titleCase(shape)}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-xs">
-            {LENGTHS.map((length) => (
-              <button
-                key={length}
-                type="button"
-                className="chip"
-                aria-pressed={draft.lengths.includes(length)}
-                onClick={() => toggleOption('lengths', length)}
-              >
-                {titleCase(length)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
       <div>
         <h3 className="font-body text-small font-medium text-burgundy">
           Variant prices ({product.variants.length})
@@ -357,7 +464,7 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
                       aria-label={`Price for ${variant.sku}`}
                       inputMode="numeric"
                       className="field-input w-24"
-                      value={prices[variant.id] ?? String(variant.price)}
+                      value={priceOf(variant)}
                       onChange={(event) =>
                         setPrices((p) => ({ ...p, [variant.id]: event.target.value }))
                       }
@@ -378,7 +485,7 @@ function ProductEditor({ product, takenSlugs }: { product: AdminProduct; takenSl
         </p>
       </div>
 
-      <button type="submit" className="btn btn-primary self-start">
+      <button type="submit" className="btn btn-primary self-start" disabled={saving}>
         Save changes
       </button>
     </form>

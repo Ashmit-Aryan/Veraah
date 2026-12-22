@@ -43,4 +43,10 @@ const fit = [
       {fit && `Wore ${fit}`}
     </p>
   )}
+  {review.reply && (
+    <div class="border-l-2 border-champagne-gold pl-md font-body text-small text-charcoal">
+      <p class="font-medium text-burgundy">Veraah replied</p>
+      <p class="whitespace-pre-line">{review.reply}</p>
+    </div>
+  )}
 </article>

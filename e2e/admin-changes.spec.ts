@@ -1,0 +1,288 @@
+/**
+ * What the admin saves reaches the shop. These tests change records every test shares, so they run
+ * last and one at a time (the `admin-changes` project in playwright.config.ts). `page` is the admin;
+ * the shop is read by a visitor of its own, who shares no cookies or storage with the admin.
+ */
+import { expect, test as base, type Page } from '@playwright/test';
+import { BACKEND } from '../playwright.config';
+import { open, signInAdmin } from './helpers';
+
+const test = base.extend<{ visitor: Page }>({
+  page: async ({ page }, use) => {
+    await signInAdmin(page);
+    await use(page);
+  },
+  visitor: async ({ browser, baseURL }, use) => {
+    const context = await browser.newContext({ baseURL });
+    await use(await context.newPage());
+    await context.close();
+  },
+});
+/** The message at the foot of the page. */
+const says = (page: Page, text: string | RegExp) =>
+  expect(page.locator('[aria-live="polite"]').filter({ hasText: text })).toBeVisible();
+
+test('a review waits for the admin, shows once published with its reply, and hides again', async ({
+  page,
+  visitor,
+}) => {
+  const words = 'The gloss still looks wet after nine days of typing.';
+  const sent = await visitor.request.post(`${BACKEND}/reviews`, {
+    data: {
+      productSlug: 'lavender-mist',
+      author: 'Meera Joshi',
+      city: 'Pune',
+      rating: 5,
+      body: words,
+    },
+  });
+  expect(sent.ok()).toBe(true);
+  await open(visitor, '/products/lavender-mist/');
+  await expect(visitor.getByText(words)).toHaveCount(0);
+
+  await open(page, '/admin/reviews/');
+  await expect(page.getByRole('button', { name: /^Waiting/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const card = page.getByRole('article').filter({ hasText: words });
+  await card.getByLabel(/Reply from Veraah/).fill('Thank you, Meera!');
+  await card.getByRole('button', { name: 'Publish' }).click();
+  await says(page, 'Published Meera Joshi');
+  await expect(card).toHaveCount(0); // no longer waiting
+
+  await visitor.reload();
+  const review = visitor.getByRole('article').filter({ hasText: words });
+  await expect(review).toContainText('Meera Joshi');
+  await expect(review).toContainText('Thank you, Meera!');
+
+  await page.getByRole('button', { name: /^Published/ }).click();
+  await card.getByRole('button', { name: 'Hide' }).click();
+  await says(page, 'Hid Meera Joshi');
+  await visitor.reload();
+  await expect(visitor.getByText(words)).toHaveCount(0);
+});
+
+test('a product’s name, price and search title change in the shop', async ({ page, visitor }) => {
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: /Champagne Silk/ }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Champagne Satin');
+  await page.getByLabel('Base price (₹)').fill('1777');
+  await page.getByLabel('Page title').fill('Champagne Satin nails by Veraah');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Champagne Satin');
+
+  await open(visitor, '/products/champagne-silk/');
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Champagne Satin');
+  await expect(visitor.getByText('₹1,777').first()).toBeVisible();
+  await expect(visitor).toHaveTitle('Champagne Satin nails by Veraah');
+
+  await page
+    .getByRole('group', { name: 'In the shop' })
+    .getByRole('button', { name: 'Draft' })
+    .click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(async () => (await visitor.reload())!.status()).toBe(404);
+});
+
+test('a new set starts as a draft that can’t go on sale without a photo', async ({ page }) => {
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: 'New set' }).click();
+  await page.getByRole('button', { name: 'Coffin' }).click(); // 2 shapes → 1
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Variant prices (8)' })).toBeVisible();
+  await page.getByLabel('Description', { exact: true }).fill('A new set for spring evenings.');
+  await page
+    .getByRole('group', { name: 'In the shop' })
+    .getByRole('button', { name: 'Published' })
+    .click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#product-photo-error')).toHaveText(
+    'Add a photo before putting it on sale',
+  );
+});
+
+test('stock: typed or stepped, saved once, logged, and refused when a sale came between', async ({
+  page,
+  visitor,
+}) => {
+  const sku = 'VRH-VO-AMXS';
+  await open(page, '/admin/inventory/');
+  await page.getByLabel('Search by product or SKU').fill(sku);
+  const count = page.getByLabel(`Stock of ${sku}`);
+  const save = page.getByRole('button', { name: `Save ${sku}` });
+  const before = Number(await count.inputValue());
+  await page.getByRole('button', { name: `One more ${sku}` }).click();
+  await save.click();
+  await expect(page.getByText(new RegExp(`${sku}: ${before} → ${before + 1}`))).toBeVisible();
+
+  // Someone else changes it after this page was loaded.
+  const id = 'set-velvet-oxblood:almond:medium:XS';
+  const other = await page.request.post(`${BACKEND}/admin/stock/${encodeURIComponent(id)}`, {
+    data: { stock: 3 },
+  });
+  expect(other.ok()).toBe(true);
+  await count.fill('50');
+  await save.click();
+  await says(page, 'The count is now 3. Check it and save again.');
+  await count.fill('0');
+  await save.click();
+  await expect(page.getByText(new RegExp(`${sku}: 3 → 0`))).toBeVisible();
+  await expect(page.getByRole('button', { name: `One fewer ${sku}` })).toBeDisabled();
+
+  const { variants } = await (
+    await visitor.request.get(`${BACKEND}/products/velvet-oxblood`)
+  ).json();
+  expect(variants.find((v: { id: string }) => v.id === id).stock).toBe(0);
+});
+
+test('orders: ship with tracking, refund after confirming, and the customer is told', async ({
+  page,
+}) => {
+  await open(page, '/admin/orders/');
+  await page.getByLabel('Search orders').fill('tara delhi');
+  await page.getByRole('button', { name: /VRH-2046/ }).click();
+  await expect(page).toHaveURL(/order=VRH-2046/);
+  // Cash on delivery, not yet paid: the status menu can't record a refund.
+  const status = page.getByLabel('Status', { exact: true });
+  await status.selectOption('refunded');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#order-status-error')).toHaveText('Only a paid order can be refunded');
+  await expect(status).toBeFocused();
+  await page.getByRole('button', { name: 'Mark as shipped' }).click();
+  await expect(page.locator('#order-awb-error')).toHaveText('Add the tracking number first');
+  await page.locator('#order-awb').fill('1490 7788 1122');
+  await page.getByRole('button', { name: 'Mark as shipped' }).click();
+  await says(page, 'VRH-2046 marked as shipped');
+  await expect(status).toHaveValue('shipped');
+
+  await page.getByLabel('Search orders').fill('');
+  await page.getByRole('button', { name: /VRH-2047/ }).click();
+  await page.getByRole('button', { name: 'Issue refund' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep the order' }).click();
+  await expect(status).toHaveValue('new');
+  await page.getByRole('button', { name: 'Issue refund' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Refund ₹/ })
+    .click();
+  await says(page, 'VRH-2047 refunded');
+  await expect(status).toHaveValue('refunded');
+
+  await page.reload();
+  await page.getByRole('button', { name: /Shipped \(\d+\)/ }).click();
+  await expect(page.getByRole('button', { name: /VRH-2046/ })).toBeVisible();
+  const emails: { recipient: string; body: string }[] = await (
+    await page.request.get(`${BACKEND}/test/emails`)
+  ).json();
+  expect(emails.some((e) => /^tara/.test(e.recipient) && e.body.includes('1490 7788 1122'))).toBe(
+    true,
+  );
+  expect(emails.some((e) => /^rhea/.test(e.recipient))).toBe(true);
+});
+
+test('customers: a repeat buyer shows both orders, sizes, and keeps notes', async ({ page }) => {
+  await open(page, '/admin/customers/');
+  await page.getByLabel('Search customers').fill('bengaluru');
+  await page.getByRole('button', { name: /Rhea Shah/ }).click();
+  const profile = page.locator('#customer-profile');
+  await expect(profile.getByRole('link', { name: 'VRH-2047' })).toBeVisible();
+  await expect(profile.getByRole('link', { name: 'VRH-2040' })).toBeVisible();
+  await profile.getByLabel(/Notes/).fill('Prefers WhatsApp');
+  await profile.getByRole('button', { name: 'Save notes' }).click();
+  await says(page, 'Notes saved');
+  await page.reload();
+  await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
+});
+
+test('bundles: build one from products, put it on sale, change its price, take it off', async ({
+  page,
+  visitor,
+}) => {
+  await open(page, '/admin/bundles/');
+  await page.getByRole('button', { name: 'New bundle' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Rose Starter');
+  await page.getByLabel('Description').fill('A first set with everything to put it on.');
+  await page.getByLabel('Item 1', { exact: true }).selectOption({ index: 1 });
+  const second = page.getByLabel('Item 2', { exact: true });
+  const pusher = second.locator('option', { hasText: 'Cuticle Pusher' }).first();
+  await second.selectOption((await pusher.getAttribute('value'))!);
+  await page.getByLabel('Bundle price (₹)').fill('99999');
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.locator('#bundle-price-error')).toHaveText(/Keep it under ₹/);
+  await expect(page.getByLabel('Bundle price (₹)')).toBeFocused();
+  await page.getByLabel('Bundle price (₹)').fill('799');
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  const mine = page.getByRole('region', { name: 'Rose Starter' });
+  await expect(mine).toContainText('Draft');
+  expect((await visitor.goto('/bundles/rose-starter/'))!.status()).toBe(404);
+
+  await mine.getByRole('button', { name: /Put on sale/ }).click();
+  await expect(mine).toContainText('On sale');
+  expect((await visitor.goto('/bundles/rose-starter/'))!.status()).toBe(200);
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Rose Starter');
+  await expect(visitor.getByText('₹799').first()).toBeVisible();
+
+  await mine.getByRole('button', { name: /^Edit/ }).click();
+  await page.getByLabel('Bundle price (₹)').fill('749');
+  await page.getByRole('button', { name: 'Save bundle' }).click();
+  await expect(mine).toContainText('₹749');
+  await visitor.reload();
+  await expect(visitor.getByText('₹749').first()).toBeVisible();
+
+  await mine.getByRole('button', { name: /Take off sale/ }).click();
+  await expect(mine).toContainText('Draft');
+  expect((await visitor.reload())!.status()).toBe(404);
+});
+
+test('discounts: create a code and pause one', async ({ page }) => {
+  await open(page, '/admin/discounts/');
+  await page.getByLabel('Code', { exact: true }).fill('diwali15');
+  await page.getByLabel('Percent off').fill('15');
+  await page.getByRole('button', { name: 'Create code' }).click();
+  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('15% off');
+  await page.getByRole('button', { name: 'Pause DIWALI15' }).click();
+  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('Paused');
+});
+
+test('custom orders: a quote is checked, sent, and sets the status', async ({ page }) => {
+  await open(page, '/admin/custom-orders/');
+  await page.getByRole('button', { name: /Nisha Verma/ }).click();
+  await page.getByRole('button', { name: 'Send quote' }).click();
+  await expect(page.locator('#quote-quote-error')).toHaveText('Enter a price');
+  await page.getByLabel('Price (₹)').fill('4200');
+  await page.getByLabel('Note for Nisha').fill('We can paint the paisley by hand in 10 days.');
+  await page.getByRole('button', { name: 'Send quote' }).click();
+  await expect(page.getByLabel('Status')).toHaveValue('quoted');
+  await expect(page.getByRole('button', { name: /Nisha Verma/ })).toContainText('Quote sent');
+});
+
+test('messages: a contact note arrives, and is marked done', async ({ page, visitor }) => {
+  const words = 'Do you ship to Leh in the winter months?';
+  const sent = await visitor.request.post(`${BACKEND}/contact`, {
+    data: { name: 'Stanzin D', email: 'stanzin@example.com', message: words },
+  });
+  expect(sent.ok()).toBe(true);
+  await open(page, '/admin/messages/');
+  const note = page.getByRole('article').filter({ hasText: words });
+  await note.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole('button', { name: /^Done/ }).click();
+  await expect(note).toBeVisible();
+});
+
+test('settings: a new fee is saved and is what the shop reads', async ({ page, visitor }) => {
+  await open(page, '/admin/settings/');
+  const fee = page.getByLabel('Express fee (₹)');
+  const before = await fee.inputValue();
+  await fee.fill('321');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await says(page, 'Settings saved');
+  const { shipping } = await (await visitor.request.get(`${BACKEND}/settings`)).json();
+  expect(shipping.expressFee).toBe(321);
+  await page.reload();
+  await expect(fee).toHaveValue('321');
+  await fee.fill(before);
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await says(page, 'Settings saved');
+});

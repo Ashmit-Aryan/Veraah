@@ -1,28 +1,13 @@
-/**
- * Demo admin (milestone i): what the admin has changed, and the pure rules for showing the
- * catalogue and orders with those changes applied.
- * shortcut: edits are saved in this browser only and never reach the shop or shoppers; replace
- * with the backend's admin API when one exists.
- */
+/** The admin's rules, shared by its screens and the backend: what may be saved, and the figures. */
 import { z } from 'zod';
 import { formatINR, toIsoDate } from '@/lib/format';
 import {
-  LENGTHS,
-  discountSchema,
-  type Bundle,
-  type Discount,
-  type Review,
   ORDER_STATUSES,
-  SHAPES,
   collectionSlugSchema,
-  lengthSchema,
-  shapeSchema,
-  type Length,
+  discountSchema,
   type Order,
   type OrderTimelineStep,
-  type Product,
-  type Shape,
-  type SizeSet,
+  type Review,
 } from '@/lib/schemas';
 
 const slug = z
@@ -46,119 +31,7 @@ export const productFormSchema = z.object({
 });
 export type ProductForm = z.infer<typeof productFormSchema>;
 
-const productEditSchema = productFormSchema.partial().extend({
-  variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
-});
-
-/** A set made with "New set": not in the catalogue, so it is always a draft here. */
-const draftSchema = z.object({
-  slug,
-  shapes: z.array(shapeSchema).min(1),
-  lengths: z.array(lengthSchema).min(1),
-});
-
-const orderEditSchema = z.object({
-  status: z.enum(ORDER_STATUSES).optional(),
-  courier: z.string().optional(),
-  awb: z.string().optional(),
-  notes: z.string().max(1000).optional(),
-});
-export type OrderEdit = z.infer<typeof orderEditSchema>;
-
-const stockLogSchema = z.object({
-  at: z.string(),
-  variantId: z.string(),
-  label: z.string(),
-  from: z.number().int(),
-  to: z.number().int(),
-});
-
-export const adminStateSchema = z.object({
-  products: z.record(z.string(), productEditSchema).default({}),
-  drafts: z.array(draftSchema).default([]),
-  // Units the admin added (+) or removed (-), so sales made after the change still count.
-  // (Renamed from `stock`, which held a fixed count: an old count is dropped, not misread.)
-  stockAdjust: z.record(z.string(), z.number().int()).default({}),
-  stockLog: z.array(stockLogSchema).default([]),
-  orders: z.record(z.string(), orderEditSchema).default({}),
-  customerNotes: z.record(z.string(), z.string().max(1000)).default({}),
-  discountStatus: z.record(z.string(), z.enum(['active', 'paused'])).default({}),
-  newDiscounts: z.array(discountSchema).default([]),
-  customRequests: z
-    .record(
-      z.string(),
-      z.object({
-        status: z.enum(['new', 'quoted', 'accepted', 'declined']),
-        quote: z.number().int().positive().optional(),
-        message: z.string().max(1000).optional(),
-      }),
-    )
-    .default({}),
-  reviews: z
-    .record(
-      z.string(),
-      z.object({
-        status: z.enum(['published', 'pending', 'hidden']).optional(),
-        reply: z.string().max(600).optional(),
-      }),
-    )
-    .default({}),
-  // Bundle prices the admin set, by bundle slug. A bundle without one sells at its shop price.
-  bundlePrices: z.record(z.string(), z.number().int().positive()).default({}),
-});
-export type AdminState = z.infer<typeof adminStateSchema>;
-export const emptyAdminState: AdminState = {
-  products: {},
-  drafts: [],
-  stockAdjust: {},
-  stockLog: [],
-  orders: {},
-  customerNotes: {},
-  discountStatus: {},
-  newDiscounts: [],
-  customRequests: {},
-  reviews: {},
-  bundlePrices: {},
-};
-
-/**
- * shortcut: the passphrase is printed on the gate and checked in the browser, so it keeps out
- * nobody; real sign-in arrives with the backend's admin.
- */
-export const DEMO_PASSPHRASE = 'veraah-demo';
-
 /* Catalogue ---------------------------------------------------------------------------------- */
-
-export interface AdminVariant {
-  id: string;
-  sku: string;
-  shape: Shape;
-  length: Length;
-  sizeSet: SizeSet;
-  price: number;
-  stock: number;
-  /** Catalogue stock less units sold, before the admin's changes. Below 0 if oversold. */
-  stockBase: number;
-}
-
-/** A product as the admin sees it: the catalogue record (or a draft) with the admin's edits. */
-export interface AdminProduct extends ProductForm {
-  key: string; // the catalogue slug, which edits are saved under (the slug field can change)
-  category: Product['category'];
-  image?: { src: string; alt: string };
-  isNew: boolean;
-  variants: AdminVariant[];
-}
-
-const stockBaseOf = (variant: { id: string; stock: number }, sold: Map<string, number>) =>
-  variant.stock - (sold.get(variant.id) ?? 0);
-
-/** Stock left: catalogue stock, less units sold in this browser, plus the admin's adjustments. */
-export const stockOf = (
-  variant: { id: string; stock: number },
-  state: AdminState,
-  sold: Map<string, number>,
-): number => Math.max(0, stockBaseOf(variant, sold) + (state.stockAdjust[variant.id] ?? 0));
 
 /**
  * Variant prices to save: only those set apart from the base price (old or new). The rest follow
@@ -171,143 +44,7 @@ export const keptVariantPrices = (
 ): Record<string, number> =>
   Object.fromEntries(prices.filter(([, n]) => n !== oldBase && n !== newBase));
 
-const DRAFT_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
-
-/** The catalogue plus drafts, with the admin's edits, prices and stock applied. */
-export function adminProducts(
-  catalogue: Product[],
-  state: AdminState,
-  sold: Map<string, number>,
-): AdminProduct[] {
-  const fromCatalogue = catalogue.map((product) => {
-    const edit = state.products[product.slug] ?? {};
-    return {
-      key: product.slug,
-      category: product.category,
-      image: product.images[0],
-      isNew: false,
-      name: edit.name ?? product.name,
-      description: edit.description ?? product.description,
-      price: edit.price ?? product.price,
-      collection: edit.collection ?? product.collectionSlugs[0] ?? '',
-      status: edit.status ?? 'active',
-      slug: edit.slug ?? product.slug,
-      metaTitle: edit.metaTitle ?? '',
-      metaDescription: edit.metaDescription ?? '',
-      variants: product.variants.map((variant) => ({
-        id: variant.id,
-        sku: variant.sku,
-        shape: variant.shape,
-        length: variant.length,
-        sizeSet: variant.sizeSet,
-        price: edit.variantPrices?.[variant.id] ?? edit.price ?? variant.price, // follows the base price unless set
-        stock: stockOf(variant, state, sold),
-        stockBase: stockBaseOf(variant, sold),
-      })),
-    };
-  });
-  const drafts = state.drafts.map((draft) => {
-    const edit = state.products[draft.slug] ?? {};
-    const price = edit.price ?? 1499;
-    const code = draft.slug.slice(0, 3).toUpperCase();
-    return {
-      key: draft.slug,
-      category: 'sets' as const,
-      isNew: true,
-      name: edit.name ?? 'Untitled set',
-      description: edit.description ?? '',
-      price,
-      collection: edit.collection ?? '',
-      status: 'draft' as const,
-      slug: edit.slug ?? draft.slug,
-      metaTitle: edit.metaTitle ?? '',
-      metaDescription: edit.metaDescription ?? '',
-      variants: draft.shapes.flatMap((shape) =>
-        draft.lengths.flatMap((length) =>
-          DRAFT_SIZES.map((sizeSet) => {
-            const id = `draft-${draft.slug}:${shape}:${length}:${sizeSet}`;
-            return {
-              id,
-              sku: `VRH-${code}-${shape[0]}${length[0]}${sizeSet}`.toUpperCase(),
-              shape,
-              length,
-              sizeSet,
-              price: edit.variantPrices?.[id] ?? price,
-              stock: stockOf({ id, stock: 0 }, state, sold),
-              stockBase: stockBaseOf({ id, stock: 0 }, sold),
-            };
-          }),
-        ),
-      ),
-    };
-  });
-  return [...drafts, ...fromCatalogue];
-}
-
-/** Add an empty draft set with a slug no other product uses. */
-export function addDraft(state: AdminState, taken: string[]): { state: AdminState; slug: string } {
-  let n = state.drafts.length + 1;
-  while (taken.includes(`new-set-${n}`)) n += 1;
-  const draftSlug = `new-set-${n}`;
-  return {
-    slug: draftSlug,
-    state: {
-      ...state,
-      drafts: [
-        ...state.drafts,
-        { slug: draftSlug, shapes: [...SHAPES.slice(0, 2)], lengths: [...LENGTHS.slice(0, 2)] },
-      ],
-    },
-  };
-}
-
-const LOG_LIMIT = 50;
-
-/**
- * Set a variant's stock (never below 0) and note the change at the top of the history.
- * Saved as an adjustment from `stockBase`, so sales made later still come off it.
- */
-export function setStock(
-  state: AdminState,
-  variant: { id: string; stock: number; stockBase: number },
-  label: string,
-  next: number,
-  at = new Date(),
-): AdminState {
-  const to = Math.max(0, Math.round(next));
-  if (!Number.isFinite(to) || to === variant.stock) return state;
-  return {
-    ...state,
-    stockAdjust: { ...state.stockAdjust, [variant.id]: to - variant.stockBase },
-    stockLog: [
-      { at: at.toISOString(), variantId: variant.id, label, from: variant.stock, to },
-      ...state.stockLog,
-    ].slice(0, LOG_LIMIT),
-  };
-}
-
-export interface StockRow {
-  product: AdminProduct;
-  variant: AdminVariant;
-}
-
-export const stockRows = (products: AdminProduct[]): StockRow[] =>
-  products.flatMap((product) => product.variants.map((variant) => ({ product, variant })));
-
-/** Variants at or below the threshold, emptiest first. Drafts are left out: they are not on sale. */
-export const lowStock = (products: AdminProduct[], threshold: number): StockRow[] =>
-  stockRows(products)
-    .filter((row) => !row.product.isNew && row.variant.stock <= threshold)
-    .sort((a, b) => a.variant.stock - b.variant.stock);
-
 /* Bundles ------------------------------------------------------------------------------------ */
-
-/** A bundle with the admin's price applied; the saving is worked out again from it. */
-export function bundleView(bundle: Bundle, state: AdminState) {
-  const price = state.bundlePrices[bundle.slug] ?? bundle.price;
-  const worth = bundle.compareAtPrice ?? price;
-  return { ...bundle, price, savings: worth - price, edited: bundle.slug in state.bundlePrices };
-}
 
 /** Why a bundle price can't be saved, or null. A bundle has to cost less than its parts. */
 export function bundlePriceError(price: number, worth: number): string | null {
@@ -315,13 +52,6 @@ export function bundlePriceError(price: number, worth: number): string | null {
   if (price >= worth)
     return `Keep it under ${formatINR(worth)}, the price of its parts bought alone`;
   return null;
-}
-
-/** Save a bundle price. The shop's own price is not stored, so the bundle simply follows it. */
-export function setBundlePrice(state: AdminState, bundle: Bundle, price: number): AdminState {
-  const bundlePrices = { ...state.bundlePrices, [bundle.slug]: price };
-  if (price === bundle.price) delete bundlePrices[bundle.slug];
-  return { ...state, bundlePrices };
 }
 
 /* Orders ------------------------------------------------------------------------------------- */
@@ -341,24 +71,6 @@ export const timelineFor = (status: Order['status']): OrderTimelineStep[] =>
     label,
     done: step === 'placed' || reachedAt.includes(status),
   }));
-
-export type AdminOrder = Order & { notes: string };
-
-/** The order with the admin's changes (status, payment, tracking, notes) applied. */
-export function orderView(order: Order, state: AdminState): AdminOrder {
-  const edit = state.orders[order.id] ?? {};
-  const status = edit.status ?? order.status;
-  const courier = edit.courier ?? order.tracking?.courier;
-  const awb = edit.awb ?? order.tracking?.awb;
-  return {
-    ...order,
-    status,
-    paymentStatus: status === 'refunded' ? 'refunded' : order.paymentStatus,
-    tracking: courier && awb ? { courier, awb } : undefined,
-    timeline: edit.status ? timelineFor(status) : order.timeline,
-    notes: edit.notes ?? '',
-  };
-}
 
 /**
  * Why a status can't be saved, or null: the same checks as the Mark as shipped and Issue refund
@@ -396,14 +108,14 @@ export function statusCounts(orders: Order[]): Record<StatusFilter, number> {
 }
 
 /** Orders matching a status tab, a search (number, name, email or city) and an earliest date. */
-export function filterOrders(
-  orders: Order[],
+export function filterOrders<T extends Order>(
+  orders: T[],
   {
     status = 'all',
     query = '',
     from = '',
   }: { status?: StatusFilter; query?: string; from?: string },
-): Order[] {
+): T[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return orders.filter((order) => {
     if (status !== 'all' && order.status !== status) return false;
@@ -465,7 +177,7 @@ export function topProducts(orders: Order[], limit = 5): { name: string; units: 
     .slice(0, limit);
 }
 
-/** Demo orders are dated in days before now; give each a time today minus that many days. */
+/** Demo orders (`npm run task demo` in the backend) are dated in days before now. */
 export const datedDemoOrder = <T extends Order & { daysAgo: number }>(
   order: T,
   now: Date,
@@ -551,22 +263,17 @@ export const discountFormSchema = discountSchema
     message: 'End on or after the start date',
   });
 
-/** The shop's codes and the admin's new ones, with the admin's pauses applied. */
-export const discountList = (base: Discount[], state: AdminState): Discount[] =>
-  [...state.newDiscounts, ...base].map((d) => ({
-    ...d,
-    status: state.discountStatus[d.code] ?? d.status,
-  }));
+export type DiscountForm = z.infer<typeof discountFormSchema>;
 
 /* Custom orders ------------------------------------------------------------------------------- */
 
-export type CustomStatus = AdminState['customRequests'][string]['status'];
-export const CUSTOM_STATUS_LABELS: Record<CustomStatus, string> = {
+export const CUSTOM_STATUS_LABELS = {
   new: 'New',
   quoted: 'Quote sent',
   accepted: 'Accepted',
   declined: 'Declined',
-};
+} as const;
+export type CustomStatus = keyof typeof CUSTOM_STATUS_LABELS;
 
 /** A quote: whole rupees within reason, and a note for the customer. */
 export const quoteSchema = z.object({
@@ -580,22 +287,14 @@ export const quoteSchema = z.object({
 
 /* Reviews ------------------------------------------------------------------------------------ */
 
-export type AdminReview = Review & { reply: string };
-
-export const reviewView = (review: Review, state: AdminState): AdminReview => ({
-  ...review,
-  status: state.reviews[review.id]?.status ?? review.status,
-  reply: state.reviews[review.id]?.reply ?? '',
-});
-
-export function filterReviews(
-  list: AdminReview[],
+export function filterReviews<T extends Review>(
+  list: T[],
   {
     status = 'all',
     rating = 0,
     product = '',
   }: { status?: Review['status'] | 'all'; rating?: number; product?: string },
-): AdminReview[] {
+): T[] {
   return list.filter(
     (r) =>
       (status === 'all' || r.status === status) &&

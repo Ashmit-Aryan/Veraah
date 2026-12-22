@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { ADMIN, BACKEND } from '../playwright.config';
 import { bundles } from '../src/data/bundles';
 import { collections } from '../src/data/collections';
 import { products } from '../src/data/products';
@@ -32,6 +33,11 @@ export async function open(page: Page, url: string) {
   const response = await page.goto(url);
   await page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
   return response!;
+}
+
+/** Signs this browser in as the admin, without the form. */
+export async function signInAdmin(page: Page) {
+  expect((await page.request.post(`${BACKEND}/auth/sign-in`, { data: ADMIN })).ok()).toBe(true);
 }
 
 export async function addVelvetOxblood(page: Page) {

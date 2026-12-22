@@ -1,22 +1,18 @@
 /**
  * Admin custom orders (PLAN C-46): requests with their status, and a panel with the measurements,
- * design notes and a quote form. "Send quote" sets the status to Quote sent.
- * shortcut: the shop's request form stores nothing, so only demo requests appear, and no email is
- * sent; both wait for a backend.
+ * design notes and a quote form. "Send quote" emails the customer the price and the note.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { useStore } from '@nanostores/react';
-import type { DemoCustomRequest } from '@/lib/api';
+import { getAdminCustomRequests, patchCustomRequest, type AdminCustomRequest } from '@/lib/api';
 import { CUSTOM_STATUS_LABELS, quoteSchema, type CustomStatus } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
-import { adminStore, updateAdmin } from '@/stores/admin';
-import { showToast } from '@/stores/ui';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
+import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
-import { card, cardTitle } from './parts';
+import { card, cardTitle, Loaded } from './parts';
+import { useSave } from './useSave';
 
-const DAY = 24 * 60 * 60 * 1000;
 const STATUS_TONE: Record<CustomStatus, string> = {
   new: 'badge-new',
   quoted: 'badge-soft',
@@ -24,19 +20,28 @@ const STATUS_TONE: Record<CustomStatus, string> = {
   declined: 'badge-error',
 };
 
-export default function AdminCustomOrders({ requests }: { requests: DemoCustomRequest[] }) {
-  const state = useStore(adminStore);
+export default function AdminCustomOrders() {
+  return (
+    <AdminGate>
+      <Requests />
+    </AdminGate>
+  );
+}
+
+function Requests() {
+  const loaded = useLoad('custom-requests', getAdminCustomRequests);
   const selected = new URLSearchParams(useUrlSearch()).get('request');
-  const [now] = useState(() => Date.now()); // only shown after the gate, so build-time value never renders
   const select = (id: string | null) => {
     setQuery(new URLSearchParams(id ? { request: id } : {}));
     if (id) requestAnimationFrame(() => document.getElementById('request-detail')?.focus());
   };
 
   return (
-    <AdminGate>
-      {() => {
-        const status = (r: DemoCustomRequest) => state.customRequests[r.id]?.status ?? 'new';
+    <Loaded from={loaded}>
+      {(requests) => {
+        if (requests.length === 0) {
+          return <p className="font-body text-body text-charcoal-muted">No requests yet.</p>;
+        }
         const request = requests.find((r) => r.id === selected);
         return (
           <div className="grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
@@ -52,18 +57,23 @@ export default function AdminCustomOrders({ requests }: { requests: DemoCustomRe
                     <span className="font-body text-small">
                       <span className="font-medium text-burgundy">{r.name}</span> · {r.budget}
                       <span className="block text-charcoal-muted">
-                        {r.id} · received {formatDate(new Date(now - r.daysAgo * DAY))}
+                        {r.id} · received {formatDate(r.createdAt)}
                       </span>
                     </span>
-                    <span className={`badge ${STATUS_TONE[status(r)]}`}>
-                      {CUSTOM_STATUS_LABELS[status(r)]}
+                    <span className={`badge ${STATUS_TONE[r.status]}`}>
+                      {CUSTOM_STATUS_LABELS[r.status]}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
             {request ? (
-              <Detail key={request.id} request={request} now={now} onClose={() => select(null)} />
+              <Detail
+                key={request.id}
+                request={request}
+                onClose={() => select(null)}
+                onSaved={loaded.reload}
+              />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
                 Choose a request to read it and send a quote.
@@ -72,7 +82,7 @@ export default function AdminCustomOrders({ requests }: { requests: DemoCustomRe
           </div>
         );
       }}
-    </AdminGate>
+    </Loaded>
   );
 }
 
@@ -80,29 +90,25 @@ type Field = 'quote' | 'message';
 
 function Detail({
   request: r,
-  now,
   onClose,
+  onSaved,
 }: {
-  request: DemoCustomRequest;
-  now: number;
+  request: AdminCustomRequest;
   onClose: () => void;
+  onSaved: () => void;
 }) {
-  const saved = useStore(adminStore).customRequests[r.id];
-  const status = saved?.status ?? 'new';
+  const { save, saving } = useSave();
   const [form, setForm] = useState({
-    quote: saved?.quote ? String(saved.quote) : '',
-    message: saved?.message ?? '',
+    quote: r.quote ? String(r.quote) : '',
+    message: r.message,
   });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
 
-  const setStatus = (next: CustomStatus) => {
-    updateAdmin((s) => ({
-      ...s,
-      customRequests: { ...s.customRequests, [r.id]: { ...s.customRequests[r.id], status: next } },
-    }));
-    showToast(`${r.id}: ${CUSTOM_STATUS_LABELS[next]}`);
+  const setStatus = async (next: CustomStatus) => {
+    const done = `${r.id}: ${CUSTOM_STATUS_LABELS[next]}`;
+    if (!(await save(() => patchCustomRequest(r.id, { status: next }), done))) onSaved();
   };
-  const send = (event: SyntheticEvent<HTMLFormElement>) => {
+  const send = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = quoteSchema.safeParse({
       quote: form.quote.trim() ? Number(form.quote) : undefined,
@@ -114,14 +120,10 @@ function Detail({
       return;
     }
     setErrors({});
-    updateAdmin((s) => ({
-      ...s,
-      customRequests: { ...s.customRequests, [r.id]: { status: 'quoted', ...parsed.data } },
-    }));
-    showToast(
-      `Quote of ${formatINR(parsed.data.quote)} sent to ${r.name} (demo: no email)`,
-      'success',
-    );
+    const done = `Quote of ${formatINR(parsed.data.quote)} sent to ${r.name}`;
+    const problems = await save(() => patchCustomRequest(r.id, parsed.data), done);
+    if (problems) setErrors(problems);
+    else onSaved();
   };
   const field = (name: Field) => ({
     id: `quote-${name}`,
@@ -158,7 +160,7 @@ function Detail({
         <dt className="font-medium text-burgundy">Budget</dt>
         <dd>{r.budget}</dd>
         <dt className="font-medium text-burgundy">Needed by</dt>
-        <dd>{r.eventInDays ? formatDate(new Date(now + r.eventInDays * DAY)) : 'No date given'}</dd>
+        <dd>{r.eventDate ? formatDate(r.eventDate) : 'No date given'}</dd>
         <dt className="font-medium text-burgundy">Measurements</dt>
         <dd>{r.measurements}</dd>
         <dt className="font-medium text-burgundy">Design</dt>
@@ -174,17 +176,19 @@ function Detail({
         <select
           id="request-status"
           className="field-input"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as CustomStatus)}
+          value={r.status}
+          disabled={saving}
+          onChange={(event) => void setStatus(event.target.value as CustomStatus)}
         >
           {Object.entries(CUSTOM_STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
+            // Only sending a quote makes it "Quote sent".
+            <option key={value} value={value} disabled={value === 'quoted'}>
               {label}
             </option>
           ))}
         </select>
       </div>
-      <form noValidate onSubmit={send} className="flex flex-col gap-md">
+      <form noValidate onSubmit={(event) => void send(event)} className="flex flex-col gap-md">
         <h3 className="font-body text-small font-medium text-burgundy">Quote</h3>
         <div>
           <label htmlFor="quote-quote" className="field-label">
@@ -200,8 +204,8 @@ function Detail({
           <textarea {...field('message')} rows={3} maxLength={1000} className="field-input" />
           <ErrorText id="quote-message-error" message={errors.message} />
         </div>
-        <button type="submit" className="btn btn-primary self-start">
-          {status === 'quoted' ? 'Send again' : 'Send quote'}
+        <button type="submit" className="btn btn-primary self-start" disabled={saving}>
+          {r.status === 'quoted' ? 'Send again' : 'Send quote'}
         </button>
       </form>
     </section>

@@ -22,7 +22,11 @@ test('the catalogue arrives exactly as the shop knows it', async (t) => {
 
   const list = await call('GET', '/products');
   assert.equal(list.status, 200);
-  assert.deepEqual(z.array(productSchema).parse(list.body), plain(products));
+  const noSearchText = { metaTitle: '', metaDescription: '' }; // the admin writes these
+  assert.deepEqual(
+    z.array(productSchema).parse(list.body),
+    plain(products.map((product) => ({ ...product, ...noSearchText }))),
+  );
   assert.deepEqual(
     z.array(collectionSchema).parse((await call('GET', '/collections')).body),
     plain(collections),

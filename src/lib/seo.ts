@@ -78,8 +78,9 @@ export function faqJsonLd(entries: FaqEntry[]): JsonLd {
   };
 }
 
-/** A search-result snippet for a product: its own line plus what it is and what it costs. */
+/** A search-result snippet for a product: the admin's, or its own line plus what it is and what it costs. */
 export function productMetaDescription(product: Product): string {
+  if (product.metaDescription) return product.metaDescription;
   const kind =
     product.category === 'tools' ? 'Press-on nail essential' : 'Reusable press-on nail set';
   return `${product.shortDescription} ${kind}, ${formatINR(product.price)}, delivered across India.`;
