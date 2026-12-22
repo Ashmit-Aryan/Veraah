@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { buyOneSet, newEmail, open } from './helpers';
+import { buyOneSet, deliver, newEmail, open } from './helpers';
 
 test('track an order from its confirmation, but only with the right email', async ({ page }) => {
   const email = newEmail();
@@ -54,6 +54,9 @@ test('return request: plain errors, then a reference', async ({ page }) => {
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('alert')).toContainText('couldn’t find that order');
   await page.getByLabel('Email used for the order').fill(email);
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('alert')).toContainText('once it is delivered');
+  await deliver(number);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('status')).toContainText(/Your reference is #RET-[0-9A-Z]+\./);
   await expect(page.getByRole('status')).toContainText('pickup within 48 hours');

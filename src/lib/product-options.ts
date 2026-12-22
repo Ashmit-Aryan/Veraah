@@ -1,6 +1,6 @@
 /**
- * Variant selection helpers for the product page: which variant a
- * shape/length/size choice points at, and which chips are still selectable.
+ * Finding a product and its variants: by address, by a shape/length/size choice, and which chips are
+ * still selectable.
  */
 import type { Length, Product, Shape, SizeSet, Variant } from '@/lib/schemas';
 
@@ -11,6 +11,13 @@ export interface Selection {
 }
 
 export type OptionKey = keyof Selection;
+
+/** The product at this address, or the one that had it before its address was changed. */
+export const findProduct = <T extends Pick<Product, 'slug' | 'formerSlugs'>>(
+  products: T[],
+  slug: string,
+): T | undefined =>
+  products.find((p) => p.slug === slug) ?? products.find((p) => p.formerSlugs?.includes(slug));
 
 export function findVariant(product: Product, selection: Selection): Variant | undefined {
   return product.variants.find(

@@ -5,12 +5,13 @@ import kitImage from '@/assets/brand/instruction-card.png';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { formatINR } from '@/lib/format';
+import type { Product } from '@/lib/schemas';
 
 interface Props {
-  kitPrice: number;
+  kit: Pick<Product, 'slug' | 'price'>;
 }
 
-const { kitPrice } = Astro.props;
+const { kit } = Astro.props;
 ---
 
 <section id="sizing" class="section-y" aria-labelledby="sizing-title">
@@ -23,13 +24,13 @@ const { kitPrice } = Astro.props;
       >
         {/* The "credited back on your first set" offer is left out until the business confirms it. */}
         Every Veraah set includes 24 nails or custom-tailored sizing. Measure at home in two minutes
-        or order our {formatINR(kitPrice)} Sizing Kit.
+        or order our {formatINR(kit.price)} Sizing Kit.
       </SectionHeading>
       <div class="mt-xl flex flex-col gap-sm sm:flex-row sm:gap-md">
         <Button href="/sizing-guide/" class="w-full sm:w-auto">
           Find your size
         </Button>
-        <Button href="/products/sizing-kit/" variant="secondary" class="w-full sm:w-auto">
+        <Button href={`/products/${kit.slug}/`} variant="secondary" class="w-full sm:w-auto">
           Get the sizing kit
         </Button>
       </div>

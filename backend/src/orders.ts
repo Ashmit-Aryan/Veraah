@@ -39,7 +39,7 @@ import {
 import { all, one, run, tx, type Db } from './db.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
-import type { Payments } from './payments.ts';
+import { giftCardsOpen, type Payments } from './payments.ts';
 import { getSettings } from './settings.ts';
 
 const FIRST_ORDER_NUMBER = 2049; // the demo orders stop at VRH-2047, and VRH-2048 is an example
@@ -298,12 +298,13 @@ export async function placeOrder(
   const key = idempotencyKeySchema.optional().parse(idempotencyKey);
   const { paymentMethod, paymentDetail } = input;
   const ships = input.items.some((item) => item.kind !== 'gift-card');
+  const hasGiftCard = input.items.some((item) => item.kind === 'gift-card');
 
   if (paymentMethod === 'card' && !/^\d{4}$/.test(paymentDetail ?? '')) {
     throw fieldError('paymentDetail', 'Card payments need the last four digits only.');
   }
   // Also not beside a set: the card would be emailed before the cash is collected.
-  if (paymentMethod === 'cod' && input.items.some((item) => item.kind === 'gift-card')) {
+  if (paymentMethod === 'cod' && hasGiftCard) {
     throw fieldError(
       'paymentMethod',
       'Gift cards are emailed, so they cannot be paid cash on delivery.',
@@ -312,6 +313,11 @@ export async function placeOrder(
   if (paymentMethod !== 'cod' && !payments) {
     throw new HttpError(503, 'Online payment isn’t open yet. Please choose cash on delivery.', {
       code: 'payment-unavailable',
+    });
+  }
+  if (hasGiftCard && !giftCardsOpen(payments)) {
+    throw new HttpError(409, 'Gift cards aren’t on sale yet. Please take it out of your bag.', {
+      code: 'unavailable',
     });
   }
 

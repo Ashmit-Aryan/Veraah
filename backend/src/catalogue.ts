@@ -8,7 +8,7 @@ import {
   keptVariantPrices,
   productFormSchema,
 } from '@/lib/admin';
-import { findVariant } from '@/lib/product-options';
+import { findProduct, findVariant } from '@/lib/product-options';
 import {
   bundleItemSchema,
   bundleSchema,
@@ -175,7 +175,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
   return tx(db, () => {
     const products = allProducts(db);
     let n = 1;
-    while (products.some((p) => p.slug === `new-set-${n}`)) n += 1;
+    while (findProduct(products, `new-set-${n}`)) n += 1;
     const code = randomUUID().slice(0, 6);
     const id = `set-${code}`; // the slug can change later; this never does
     const price = 1499;
@@ -256,8 +256,9 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
   const { variantPrices, compareAtPrice, collection, ...form } = productInputSchema.parse(input);
   return tx(db, () => {
     const before = productBySlug(db, slug);
-    if (form.slug !== slug && one(db, 'SELECT 1 FROM products WHERE slug = ?', form.slug)) {
-      throw fieldError('slug', 'Another product already has this address', 409);
+    const rest = allProducts(db).filter((p) => p.id !== before.id);
+    if (form.slug !== slug && findProduct(rest, form.slug)) {
+      throw fieldError('slug', 'Another product has this address, or had it before', 409);
     }
     const unknown = Object.keys(variantPrices ?? {}).find(
       (id) => !before.variants.some((v) => v.id === id),
@@ -287,6 +288,9 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
     const product: AdminProduct = {
       ...before,
       ...form,
+      formerSlugs: [...new Set([...(before.formerSlugs ?? []), slug])].filter(
+        (s) => s !== form.slug,
+      ),
       shortDescription:
         form.shortDescription ??
         (before.shortDescription || form.description.split(/(?<=[.!?])\s/)[0]!),

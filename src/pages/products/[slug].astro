@@ -23,6 +23,9 @@ import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
 
 const product = await getProduct(Astro.params.slug!);
 if (!product) return new Response(null, { status: 404 }); // shows the 404 page
+if (product.slug !== Astro.params.slug) {
+  return Astro.redirect(`/products/${product.slug}/${Astro.url.search}`, 301); // an old address
+}
 const [related, completeTheLook, collection, reviews] = await Promise.all([
   getRelatedProducts(product.slug),
   getCompleteTheLook(product.slug),

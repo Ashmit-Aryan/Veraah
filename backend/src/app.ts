@@ -1,6 +1,7 @@
 /** Every address the backend answers, in one list. What each one takes and gives is in API.md. */
 import { z } from 'zod';
 import { filterOrders, salesSummary, statusCounts, topProducts } from '@/lib/admin';
+import { findProduct } from '@/lib/product-options';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '@/lib/schemas';
 import {
   getProfile,
@@ -57,7 +58,7 @@ import {
   saveCustomerNote,
   trackOrder,
 } from './orders.ts';
-import { demoPayments, type Payments } from './payments.ts';
+import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
 import { allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { getSettings, saveSettings } from './settings.ts';
 
@@ -96,7 +97,7 @@ export function routesFor({
     'GET /health': { handle: () => ({ ok: getSettings(db) !== undefined }) },
     'GET /products': { handle: () => shopProducts(db) },
     'GET /products/:slug': {
-      handle: ({ params }) => found(shopProducts(db).find((p) => p.slug === params.slug)),
+      handle: ({ params }) => found(findProduct(shopProducts(db), params.slug!)),
     },
     'GET /collections': { handle: () => allCollections(db) },
     'GET /collections/:slug': {
@@ -112,6 +113,7 @@ export function routesFor({
         payments: {
           methods: payments ? PAYMENT_METHODS : ['cod'],
           demo: payments === demoPayments,
+          giftCards: giftCardsOpen(payments),
         },
       }),
     },

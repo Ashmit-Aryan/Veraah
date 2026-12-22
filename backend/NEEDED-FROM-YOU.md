@@ -53,10 +53,13 @@ Work for me, not for you. In the order I would do it:
 
 1. **Real payments**, once you have test keys. That includes finding out what happened when a payment or
    refund gets no answer in time. Today you would look it up at the provider.
-2. **Gift card codes.** A gift card can be bought, but no code is sent or accepted at checkout. **Keep gift
-   cards hidden when you open**, until this is done.
+2. **Gift card codes.** A paid gift card doesn't send a code yet, and checkout doesn't accept one. So gift
+   cards are hidden in the shop and refused at checkout, except while `PAYMENTS=demo`. They open once this
+   is built.
 3. **More in the admin:** uploading photos (for now a photo is a file in the shop's `public/images`), adding
    tools, changing a set's shapes and sizes after it is made, editing collections, and deleting things. A
    product or bundle can be taken off sale instead.
-4. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
+4. **A code for new subscribers.** The newsletter no longer promises 10% off: no code was sent, and
+   `VERAAH10` works as often as someone likes. If you want that offer, I build a code that works once.
+5. **Confirming email addresses**, and letting shoppers download or delete their account, which India's
    data protection law asks for.

@@ -81,6 +81,8 @@ const orderNumber = z
   .trim()
   .toUpperCase() // phone keyboards type "Vrh-2049"
   .regex(/^#?VRH-\d{4,9}$/, 'Order numbers look like VRH-2048');
+/** 254 is the longest address there is. */
+const emailAddress = (error = 'Enter a valid email address') => z.email(error).max(254, error);
 const money = z.number().int().nonnegative();
 
 export const imageRefSchema = z.object({
@@ -118,6 +120,8 @@ export const productDetailsSchema = z.object({
 export const productSchema = z.object({
   id: z.string().min(1),
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  /** Addresses it had before; they lead to today's (findProduct). */
+  formerSlugs: z.array(z.string()).optional(),
   name: z.string().min(1),
   category: z.enum(PRODUCT_CATEGORIES),
   /** Many-to-many; the first entry is the primary collection (eyebrow/breadcrumb). Empty for tools. */
@@ -237,7 +241,7 @@ export const giftCardDetailsSchema = z.object({
     .string()
     .min(2, 'Enter the recipient’s name')
     .max(60, 'Keep it to 60 characters'),
-  recipientEmail: z.email('Enter a valid email address'),
+  recipientEmail: emailAddress(),
   note: z.string().max(200).optional(),
   deliveryDate: isoDate,
 });
@@ -294,7 +298,7 @@ export const addressSchema = z.object({
 export type Address = z.infer<typeof addressSchema>;
 
 export const checkoutInputSchema = z.object({
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
   phone: indianMobile,
   shippingAddress: addressSchema,
   shippingMethod: shippingMethodSchema,
@@ -370,7 +374,7 @@ export type OrderTimelineStep = z.infer<typeof orderTimelineStepSchema>;
 
 export const contactInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(80),
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
   orderNumber: orderNumber.optional().or(z.literal('')),
   message: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1500),
 });
@@ -378,7 +382,7 @@ export const contactInputSchema = z.object({
 export type ContactInput = z.infer<typeof contactInputSchema>;
 
 export const newsletterInputSchema = z.object({
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
 });
 
 export type NewsletterInput = z.infer<typeof newsletterInputSchema>;
@@ -386,7 +390,7 @@ export type NewsletterInput = z.infer<typeof newsletterInputSchema>;
 export const notifyMeInputSchema = z.object({
   productSlug: z.string().min(1),
   variantId: z.string().min(1),
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
 });
 
 export type NotifyMeInput = z.infer<typeof notifyMeInputSchema>;
@@ -400,8 +404,8 @@ export const customOrderInputSchema = z.object({
   designNotes: z.string().trim().min(10, 'Describe the set you have in mind').max(1200),
   budget: z.enum(CUSTOM_ORDER_BUDGETS, { error: 'Choose a budget' }),
   eventDate: isoDate.optional(),
-  name: z.string().trim().min(2, 'Enter your name'),
-  email: z.email('Enter a valid email address'),
+  name: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
+  email: emailAddress(),
   whatsapp: indianMobile.optional(),
 });
 
@@ -410,7 +414,7 @@ export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
 /** Typed in, not picked from this device's orders, so a return works from any browser. */
 export const returnRequestInputSchema = z.object({
   orderNumber,
-  email: z.email('Enter the email used for the order'),
+  email: emailAddress('Enter the email used for the order'),
   item: z.string().trim().min(2, 'Tell us which set').max(120),
   resolution: z.enum(RETURN_RESOLUTIONS, { error: 'Choose an exchange or a refund' }),
   reason: z.enum(RETURN_REASONS, { error: 'Choose a reason' }),
@@ -421,24 +425,24 @@ export type ReturnRequestInput = z.infer<typeof returnRequestInputSchema>;
 
 export const trackOrderInputSchema = z.object({
   orderNumber,
-  email: z.email('Enter the email used for the order'),
+  email: emailAddress('Enter the email used for the order'),
 });
 
 export type TrackOrderInput = z.infer<typeof trackOrderInputSchema>;
 
 export const signInInputSchema = z.object({
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 export const signUpInputSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your full name'),
-  email: z.email('Enter a valid email address'),
+  name: z.string().trim().min(2, 'Enter your full name').max(80, 'Keep it to 80 characters'),
+  email: emailAddress(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 export const resetPasswordInputSchema = z.object({
-  email: z.email('Enter a valid email address'),
+  email: emailAddress(),
 });
 
 export type SignInInput = z.infer<typeof signInInputSchema>;
@@ -454,12 +458,11 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 
 export const reviewInputSchema = z.object({
   productSlug: z.string().min(1, 'Choose a set'),
-  author: z.string().trim().min(2, 'Enter your name'),
-  city: z.string().trim().min(2, 'Enter your city'),
+  author: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
+  city: z.string().trim().min(2, 'Enter your city').max(80, 'Keep it to 80 characters'),
   rating: z.number({ error: 'Choose a rating' }).int().min(1, 'Choose a rating').max(5),
   title: z.string().trim().max(80).optional(),
   body: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1000),
-  photoName: z.string().optional(),
 });
 
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
@@ -547,6 +550,8 @@ export const shopSettingsSchema = settingsSchema.extend({
     methods: z.array(paymentMethodSchema),
     /** Online payments are pretend: orders are marked paid, but no money moves. */
     demo: z.boolean(),
+    /** Whether gift cards are on sale. */
+    giftCards: z.boolean(),
   }),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;

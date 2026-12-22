@@ -1,6 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { buyOneSet, emailsTo, newEmail, noSidewaysScroll, open, PASSWORD, signUp } from './helpers';
+import {
+  buyOneSet,
+  deliver,
+  emailsTo,
+  newEmail,
+  noSidewaysScroll,
+  open,
+  PASSWORD,
+  signUp,
+} from './helpers';
 
 test.describe('account', () => {
   const signInAs = async (page: Page, email: string, password = PASSWORD) => {
@@ -131,10 +140,11 @@ test.describe('account', () => {
     expect(receipt).toContain(number);
     expect(receipt).toContain('₹1,378');
 
-    await expect(detail.getByRole('link', { name: 'Request a return' })).toHaveAttribute(
-      'href',
-      `/returns/?order=${number}`,
-    );
+    const back = detail.getByRole('link', { name: 'Request a return' });
+    await expect(back).toHaveCount(0); // nothing to send back yet
+    await deliver(number);
+    await open(page, '/account/orders/');
+    await expect(back).toHaveAttribute('href', `/returns/?order=${number}`);
     await detail.getByRole('button', { name: 'Reorder' }).click();
     await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');
 

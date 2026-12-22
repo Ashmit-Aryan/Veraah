@@ -90,6 +90,13 @@ export function statusError(
   if (to === 'cancelled' && order.status === 'delivered') {
     return { field: 'status', message: 'A delivered order can’t be cancelled' };
   }
+  // Cancelling alone would keep the customer's money.
+  if (to === 'cancelled' && order.status !== 'cancelled' && order.paymentStatus === 'paid') {
+    return {
+      field: 'status',
+      message: 'This order is paid. Use Issue refund: it ends the order and returns the money',
+    };
+  }
   return null;
 }
 

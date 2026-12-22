@@ -19,21 +19,20 @@ Milestone (b) is implemented on top:
 
 - **Indexing flag (follow-up 1):** `PUBLIC_ALLOW_INDEXING` defaults to `false`. While it is `false`, **every page** emits `<meta name="robots" content="noindex, nofollow">`, `robots.txt` responds with `User-agent: *` / `Disallow: /` and the sitemap is left empty. Set `PUBLIC_ALLOW_INDEXING=true` to behave as the milestone (a) setup: public pages are indexable, private/utility routes (`PRIVATE_PATHS` in `src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap, and `robots.txt` lists the private disallows plus the sitemap URL. See [Indexing flag](#indexing-flag-public_allow_indexing).
 - **Layouts:** `BaseLayout` (document shell, SEO/canonical/OG, skip link, scroll reveal, robots computation, global `ToastHost`), `StorefrontLayout` (AnnouncementBar + Navbar + `<main id="main">` + Footer + CartDrawer), `FocusedLayout` (MinimalHeader + minimal footer for checkout/confirmation/auth/maintenance), `AdminLayout` (Oxblood desktop sidebar, mobile top bar + bottom nav, noindex).
-- **Shell components:** `AnnouncementBar.astro` (Oxblood, `text-announce`), `Navbar.astro` (sticky Parchment + Gold hairline, exact five links **Shop · Collections · Sizing guide · Journal · About** with active underline), `MinimalHeader.astro`, `Footer.astro` (full Oxblood footer with four link columns, newsletter mini-form, gold Instagram glyph, `@veraahh`, payment marks and legal row; minimal variant for focused flows), `PageStub.astro` and `ProductCard.astro`.
-- **Islands (`src/components/islands/`):** `HeaderActions.tsx` (`client:load`; search/account/wishlist links + bag button with live count badge), `MobileMenu.tsx` (`client:load`; focus-trapped full-height Oxblood dialog, Escape, scroll lock, focus return), `CartDrawer.tsx` (`client:load`; 420px right slide-in / full-width mobile, free-shipping progress, line items with 44px steppers, empty state, subtotal + Checkout/View bag), `ToastHost.tsx` (`client:load`; polite live region, 3.5s auto-dismiss, hydrates persisted stores), `NewsletterForm.tsx` (`client:visible`; validated email, loading/success/error), `Modal.tsx`, `ProductCard.tsx` + `AddToBagButton.tsx` + `WishlistButton.tsx` parity controls, and `StyleguideDemos.tsx`.
+- **Shell components:** `AnnouncementBar.astro` (Oxblood, `text-announce`), `Navbar.astro` (sticky Parchment + Gold hairline, exact five links **Shop · Collections · Sizing guide · Journal · About** with active underline), `MinimalHeader.astro`, `Footer.astro` (full Oxblood footer with four link columns, newsletter mini-form, gold Instagram glyph, `@veraahh`, payment marks and legal row; minimal variant for focused flows) and `ProductCard.astro`.
+- **Islands (`src/components/islands/`):** `HeaderActions.tsx` (`client:load`; search/account/wishlist links + bag button with live count badge), `MobileMenu.tsx` (`client:load`; focus-trapped full-height Oxblood dialog, Escape, scroll lock, focus return), `CartDrawer.tsx` (`client:load`; 420px right slide-in / full-width mobile, free-shipping progress, line items with 44px steppers, empty state, subtotal + Checkout/View bag), `ToastHost.tsx` (`client:load`; polite live region, 3.5s auto-dismiss, hydrates persisted stores), `NewsletterForm.tsx` (`client:visible`; validated email, loading/success/error), `Modal.tsx`, `ProductCard.tsx` + `AddToBagButton.tsx` + `WishlistButton.tsx` parity controls.
 - **Dialog contract (`useDialog.ts`):** focus moved into the panel, Tab trapped, Escape closes, body scroll locked (ref-counted), focus returned to the trigger; shared by MobileMenu, CartDrawer and Modal.
-- **UI primitives (`src/components/ui/`, Astro, zero JS):** `Button`, `IconButton`, `Badge`, `Tag`, `Price`, `RatingStars`, `Eyebrow`, `SectionHeading`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Chip`, `Container`, `Hairline`, `Divider`, `Logo`, `WaxSeal`, `Skeleton`, `EmptyState`, `Breadcrumbs`, `Pagination`, `StepNumber`, `TrustLine`, `AccordionItem`, `Prose`, `InstagramIcon` (custom brand glyph) and `PaymentMarks`.
+- **UI primitives (`src/components/ui/`, Astro, zero JS):** `Button`, `Price`, `RatingStars`, `Eyebrow`, `SectionHeading`, `Hairline`, `Logo`, `WaxSeal`, `Breadcrumbs`, `StepNumber`, `TrustLine`, `AccordionItem`, `Prose`, `InstagramIcon` (custom brand glyph) and `PaymentMarks`.
 - **Stores (`src/stores/`):** `persist.ts` (`persistedAtom` + `hydrateStores`; late-loaded store modules hydrate themselves instead of overwriting persisted data), `cart.ts` (line items, count, subtotal, add/setQty/remove/clear), `wishlist.ts` (persisted slugs, toggle, count), `ui.ts` (drawers, mobile menu, toast).
 - **API boundary (`src/lib/api/`):** the only place that talks to the backend; every answer is checked with its Zod schema. `src/lib/config.ts` holds the brand, navigation, footer columns, private paths and the indexing flag.
 - **Phase 1 routing stubs:** `/shop/`, `/collections/`, `/collections/[slug]/` (3 collections), `/products/[slug]/` (10 catalogue products), `/search/`, `/sizing-guide/`, `/guide/apply-and-remove/`, `/about/`, `/contact/`, `/faq/`, `/cart/`, `/checkout/` (FocusedLayout), `/order-confirmation/`, `/account/login/`, `/account/`, `/account/orders/`, `/policies/`, `/policies/[slug]/` (4 policies), `/wishlist/`, `/track-order/`, `/journal/`, `/bundles/`, `/gift-cards/`, `/lookbook/`, `/maintenance/`, `/404`, `/admin/` + `/admin/products/`, `/admin/inventory/`, `/admin/orders/` (AdminLayout; working demo screens since milestone i).
-- **Styleguide** (`/styleguide/`) extended to specimen the shell, all primitives, Astro + React ProductCard parity, and interactive drawers/toasts/modal.
 - **Tests:** 76 Vitest tests across 13 files (pricing and promo rules, order creation and the declined card, search, format helpers, Zod schemas, robots/route helpers, URL-safe storage, cart/wishlist/UI stores incl. stock caps and persisted-store hydration ordering, product card helpers, catalogue data + `getProducts`, and a jsdom test that dialogs keep focus across re-renders).
 
 Milestone (h) part 4 adds the after-purchase pages:
 
 - **Order tracking** (`/track-order/`): order number plus the email used, then the order's status, expected arrival, progress steps and items. The number alone is not enough. The confirmation page links here with the number filled in; the email is never put in the URL. It works from any device.
 - **Wishlist** (`/wishlist/`): the saved sets at today's catalogue prices and badges, using the same product card as the shop. The heart removes a set, and Add to bag works as everywhere else. Empty state links to the shop.
-- **Returns** (`/returns/`): order number, email, which set, reason, and exchange or refund. It confirms with a `#RET-…` reference and the pickup window from the settings. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page's "Request a return" opens it with the number filled in. Footer Help links: Start a return, Track order.
+- **Returns** (`/returns/`): order number, email, which set, reason, and exchange or refund. It confirms with a `#RET-…` reference and the pickup window from the settings. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page's "Request a return" opens it with the number filled in. Footer Help links: Start a return, Track order. Only a delivered order can be returned.
 - **Not built:** saved sizes and addresses in the account (the backend can keep them already). A separate "Move to bag" button is also left out: Add to bag on the wishlist card does the job, and the set stays saved.
 - Tests: `tests/account.test.ts` (lookup needs the right email; return form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
 
@@ -58,7 +57,7 @@ Milestone (h) part 2 adds the editorial pages:
 Milestone (h) part 1 starts the Phase 2 storefront:
 
 - **`/new-arrivals/`, `/bestsellers/`, `/sale/`:** the shop grid with only that view's sets (filters and sort still work). Chips link the views and Shop together; the current one is marked.
-- **`/gift-cards/`:** `GiftCardForm` with ₹500, ₹1,000, ₹2,000, ₹3,500 or a custom whole amount up to ₹10,000, recipient, a note and a delivery date from today in India, with a live preview. Each card is its own bag line. Gift cards ship free, and promo codes neither discount them nor count them towards a minimum order (before this, VERAAH10 would have taken ₹1,000 off a ₹10,000 card). Rules in `src/lib/gift-card.ts`.
+- **`/gift-cards/`** (hidden until gift card codes are built, except with `PAYMENTS=demo`): `GiftCardForm` with ₹500, ₹1,000, ₹2,000, ₹3,500 or a custom whole amount up to ₹10,000, recipient, a note and a delivery date from today in India, with a live preview. Each card is its own bag line. Gift cards ship free, and promo codes neither discount them nor count them towards a minimum order (before this, VERAAH10 would have taken ₹1,000 off a ₹10,000 card). Rules in `src/lib/gift-card.ts`.
 - **`/bundles/` and `/bundles/[slug]/`:** The Bridal Trio, Evening Duo and Soft Atelier Duo (`src/data/bundles.ts`). Each set comes as a 24-nail full set at its featured fit. The crossed-out price and "You save" are worked out from the current set prices. A bundle is one bag line; checkout prices it from the catalogue and counts every set inside it against the same stock as single sets, so bundles can't oversell a set.
 - Tests: `tests/gift-card.test.ts`, bundle and stock cases in `tests/orders.test.ts`, and `e2e/gifts-bundles.spec.ts` (a custom gift card and a bundle bought end to end, the three catalogue views).
 - **Bundle savings differ from the plan:** at today's set prices The Bridal Trio saves ₹747 (plan: ₹450), Evening Duo ₹398 (plan: ₹250) and Soft Atelier Duo ₹398 (plan: ₹200). Bundle prices are as planned; confirm them or the savings.
@@ -163,8 +162,6 @@ npm start            # serve the production build (HOST and PORT set the address
 
 **Start the backend first** ([how](./backend/README.md)): without it every page shows "Something went wrong". Open the shop on `localhost`, not `127.0.0.1`, or you won't stay signed in.
 
-Open `http://localhost:4321/styleguide/` for the design-system specimen page.
-
 ### Scripts
 
 | Script                 | What it does                                                                                                                                       |
@@ -192,7 +189,7 @@ Open `http://localhost:4321/styleguide/` for the design-system specimen page.
 
 ### Indexing flag (`PUBLIC_ALLOW_INDEXING`)
 
-- **Default (`false` or unset):** every page (including Home, Shop, About, styleguide) emits `<meta name="robots" content="noindex, nofollow">`, the generated `/robots.txt` is exactly `User-agent: *` + `Disallow: /`, and there is no sitemap.
+- **Default (`false` or unset):** every page (including Home, Shop, About) emits `<meta name="robots" content="noindex, nofollow">`, the generated `/robots.txt` is exactly `User-agent: *` + `Disallow: /`, and there is no sitemap.
 - **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap, and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
 - **Where it applies:** `src/pages/sitemap-index.xml.ts`, `src/lib/config.ts` (`allowIndexing`), `src/layouts/BaseLayout.astro` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
 
@@ -204,7 +201,7 @@ Open `http://localhost:4321/styleguide/` for the design-system specimen page.
 - **Tailwind v4 source scoping:** `global.css` uses `@import 'tailwindcss' source(none)` with explicit `@source` entries for `src/pages`, `src/layouts`, `src/components`, `src/lib` and `src/stores`, so `./veraah` is never scanned.
 - **Fonts:** the Fontsource packages only supply the `.woff2` files. Astro's Fonts API (`fonts` in `astro.config.mjs`, `<Font>` in `BaseLayout`) serves them, preloads Jost 400 and Cormorant 500, and generates fallback fonts sized to match, so text doesn't move when the real font arrives.
 - **Icons:** Lucide (`lucide-react@1.93.0`, the current release at setup; newer than the plan's 1.92.0) is imported only through `src/lib/icons.ts`. No Instagram glyph is exported by Lucide — brand glyphs are custom SVG in components.
-- **Colour literals:** raw colours exist only in `src/styles/global.css` (and static assets such as `public/illustrations/*.svg`, `public/favicon.svg`, `public/site.webmanifest`). The styleguide shows token names and utilities, never raw hex values.
+- **Colour literals:** raw colours exist only in `src/styles/global.css` (and static assets such as `public/illustrations/*.svg`, `public/favicon.svg`, `public/site.webmanifest`).
 
 ## Palette & tokens reference
 
@@ -225,7 +222,7 @@ Hex values below mirror `src/styles/global.css` for quick reference; edit tokens
 | `--color-success`        | `#4F6B4A` | In-stock and success states                          |
 | `--color-error`          | `#A3262F` | Invalid fields and failure states                    |
 
-Semantic aliases (`bg`, `surface`, `surface-soft`, `surface-dark`, `text`, `text-muted`, `text-on-dark`, `text-muted-on-dark`, `primary`, `primary-hover`, `on-primary`, `accent-soft`, `hairline`, `border`, `sale`) are also defined in `@theme` and demonstrated on `/styleguide/`.
+Semantic aliases (`bg`, `surface`, `surface-soft`, `surface-dark`, `text`, `text-muted`, `text-on-dark`, `text-muted-on-dark`, `primary`, `primary-hover`, `on-primary`, `accent-soft`, `hairline`, `border`, `sale`) are also defined in `@theme`.
 
 Fonts: **Cormorant Garamond** for display/headings/wordmark, **Jost** for body and labels. Type scale includes mobile base values and `sm:` desktop values for display, h1, h2 and h3.
 

@@ -118,6 +118,25 @@ test('variant prices and the crossed-out price', async (t) => {
   assert.equal((await as('PUT', '/admin/products/nope', form(product))).status, 404);
 });
 
+test('a changed address: the old one still finds the product, and nobody else can take it', async (t) => {
+  const { call, admin } = await start(t);
+  const as = await admin();
+  const find = async (slug: string) =>
+    (await as('GET', '/admin/products')).body.find((p: Product) => p.slug === slug);
+  const move = async (from: string, to: string) =>
+    as('PUT', `/admin/products/${from}`, form(await find(from), { slug: to }));
+
+  assert.equal((await move('velvet-oxblood', 'velvet-red')).status, 200);
+  assert.equal((await move('velvet-red', 'velvet-wine')).status, 200);
+  for (const slug of ['velvet-oxblood', 'velvet-red', 'velvet-wine']) {
+    assert.equal((await call('GET', `/products/${slug}`)).body.slug, 'velvet-wine');
+  }
+  assert.ok((await move('swan-lake-pearl', 'velvet-red')).body.fields.slug);
+
+  const { body: back } = await move('velvet-wine', 'velvet-oxblood');
+  assert.deepEqual(back.formerSlugs, ['velvet-red', 'velvet-wine']);
+});
+
 test('a new product stays out of the shop until it is complete, then sells', async (t) => {
   const { call, admin, place } = await start(t);
   const as = await admin();
@@ -372,15 +391,15 @@ test('cancelling and refunding give the money and the stock back, once', async (
   const as = await admin();
   const { body: order } = await place();
   const patch = (status: string) => as('PATCH', `/admin/orders/${order.id}`, { status });
-  assert.equal((await patch('cancelled')).status, 200);
-  assert.equal(stockOf(OXBLOOD), 12);
-  assert.ok((await patch('new')).body.fields.status, 'its stock may be sold already');
+  assert.match((await patch('cancelled')).body.fields.status, /Issue refund/, 'it is paid');
+  assert.equal(stockOf(OXBLOOD), 11);
 
   const answers = await Promise.all([patch('refunded'), patch('refunded')]);
   assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
   assert.equal((await patch('refunded')).status, 200);
   assert.deepEqual(refunds, [['pay_1', order.total]]);
   assert.equal(stockOf(OXBLOOD), 12);
+  assert.ok((await patch('new')).body.fields.status, 'its stock may be sold already');
 
   const { body: sent } = await place();
   const path = `/admin/orders/${sent.id}`;
@@ -392,11 +411,11 @@ test('cancelling and refunding give the money and the stock back, once', async (
 test('what was sent never goes back into stock by itself, even if the status is moved back', async (t) => {
   const { admin, place, stockOf } = await start(t);
   const as = await admin();
-  for (const [sent, closed, left] of [
-    ['shipped', 'cancelled', 11],
-    ['delivered', 'refunded', 10],
+  for (const [paymentMethod, sent, closed, left] of [
+    ['cod', 'shipped', 'cancelled', 11],
+    ['upi', 'delivered', 'refunded', 10],
   ] as const) {
-    const { body: order } = await place();
+    const { body: order } = await place({ paymentMethod });
     for (const status of [sent, 'packed', closed]) {
       const change = { status, courier: 'Delhivery', awb: 'DL1' };
       assert.equal((await as('PATCH', `/admin/orders/${order.id}`, change)).status, 200);
@@ -519,6 +538,10 @@ test('messages, returns, custom orders and the newsletter reach the team', async
     resolution: 'refund',
     reason: 'wrong-size',
   };
+  const early = await call('POST', '/returns', wanted);
+  assert.equal(early.status, 409, 'not before it is delivered');
+  assert.match(early.body.error, /once it is delivered/);
+  await as('PATCH', `/admin/orders/${order.id}`, { status: 'delivered' });
   const back = await call('POST', '/returns', wanted);
   assert.equal(back.status, 201, JSON.stringify(back.body));
   assert.match(back.body.reference, /^RET-[0-9A-Z]{7}$/);

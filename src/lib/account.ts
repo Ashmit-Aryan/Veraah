@@ -35,3 +35,15 @@ export const ORDER_STATUS_LABELS: Record<Order['status'], string> = {
   cancelled: 'Cancelled',
   refunded: 'Refunded',
 };
+
+/** Cash is due at the door; anything else unpaid is a payment the provider hasn't confirmed. */
+export function paymentText({
+  status,
+  paymentStatus,
+  paymentLabel,
+}: Pick<Order, 'status' | 'paymentStatus' | 'paymentLabel'>): string {
+  if (paymentStatus === 'paid') return 'Paid';
+  if (paymentStatus === 'refunded') return 'Refunded';
+  if (status === 'cancelled') return 'Not paid';
+  return /^cash/i.test(paymentLabel) ? 'Payment due on delivery' : 'Payment not confirmed';
+}

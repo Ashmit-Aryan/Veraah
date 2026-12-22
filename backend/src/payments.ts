@@ -24,6 +24,12 @@ export interface Payments {
   refund(paymentId: string, amount: number): Promise<void>;
 }
 
+/**
+ * shortcut: a gift card can be paid for, but no code is sent or accepted yet, so they are only for
+ * trying out with pretend payments. Open them for real payments once codes are built.
+ */
+export const giftCardsOpen = (payments: Payments | null) => payments === demoPayments;
+
 /** Pretends every payment works, except a card ending 0002, like the shop's demo checkout. */
 export const demoPayments: Payments = {
   charge: async ({ method, detail }) =>

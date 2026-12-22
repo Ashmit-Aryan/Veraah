@@ -65,6 +65,9 @@ describe('orders', () => {
       statusError({ status: 'refunded', paymentStatus: 'refunded' }, 'refunded', ''),
     ).toBeNull();
     expect(statusError(cod, 'cancelled', '')).toBeNull();
+    // Cancelling a paid order would keep the money; notes on one already cancelled can be saved.
+    expect(statusError(paid, 'cancelled', '')?.message).toContain('Issue refund');
+    expect(statusError({ ...paid, status: 'cancelled' }, 'cancelled', '')).toBeNull();
   });
 
   it('a delivered order can no longer be cancelled; one sent out still can', () => {

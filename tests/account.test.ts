@@ -105,6 +105,14 @@ describe('receipt', () => {
     expect(html).not.toMatch(/invoice/i); // it is not a tax invoice
   });
 
+  it('says a cash order is still to be paid until it is delivered', () => {
+    const cash = { paymentStatus: 'pending', paymentLabel: 'Cash on Delivery' } as const;
+    expect(buildReceiptHtml(order(cash))).toContain('Cash on Delivery · Payment due on delivery');
+    expect(buildReceiptHtml(order({ ...cash, paymentStatus: 'paid' }))).toContain(
+      'Delivery · Paid',
+    );
+  });
+
   it('escapes names and addresses typed by shoppers', () => {
     const evil = order({
       shippingAddress: {

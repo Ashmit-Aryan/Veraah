@@ -219,9 +219,11 @@ export default function AccountOrders() {
             >
               Reorder
             </button>
-            <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
-              Request a return
-            </a>
+            {order.status === 'delivered' && (
+              <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
+                Request a return
+              </a>
+            )}
           </div>
         </article>
       </div>

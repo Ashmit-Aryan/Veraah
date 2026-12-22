@@ -26,9 +26,8 @@ Recommended: WebP or JPG, at least 1200 px on the long side, 4:5 for products.
 - [ ] **Set and tool prices** are placeholders (admin, Products: sets ₹1,099 to ₹2,499, tools ₹99 to ₹199)
 - [ ] **Bundle prices:** ₹3,299, ₹2,149 and ₹2,249 save ₹747, ₹398 and ₹398, more than the plan's ₹450, ₹250 and ₹200 (admin, Bundles)
 - [ ] **Promo codes:** VERAAH10 (10% from ₹999), VELVET250 (₹250 from ₹1,999), BRIDAL20 (20% off bundles, paused) (admin, Discounts)
-- [ ] **Newsletter promise:** "10% off your first set" (`src/components/sections/NewsletterBand.astro`)
 - [ ] **Sizing kit credit:** "credited back on your first set" is left out until confirmed (`src/components/sections/SizingTeaser.astro`)
-- [ ] **Gift cards:** amounts ₹500 to ₹10,000; no validity period or terms are stated yet (`src/lib/gift-card.ts`)
+- [ ] **Gift cards:** amounts ₹500 to ₹10,000; no validity period or terms are stated yet (`src/lib/gift-card.ts`). Hidden until their codes are built, so not needed for launch
 - [ ] **Atelier Keepsake lead time:** the made-to-order dispatch time isn't known (`src/data/products.ts`, marked `shortcut:`; fill it in before the first start of the live backend, because the admin can't change this line yet)
 
 ## 3. Shipping, returns and tax

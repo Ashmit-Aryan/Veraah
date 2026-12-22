@@ -68,8 +68,13 @@ describe('policy pages', () => {
 
   it('names only the ways to pay that are open', () => {
     expect(textOf('terms-of-service')).toContain('UPI, card, wallet or cash on delivery');
-    const off: ShopSettings = { ...settings, payments: { methods: ['cod'], demo: false } };
+    const off: ShopSettings = {
+      ...settings,
+      payments: { methods: ['cod'], demo: false, giftCards: false },
+    };
     expect(textOf('terms-of-service', off)).toContain('You can pay by cash on delivery');
+    expect(textOf('shipping-policy')).toContain('Gift cards are');
+    expect(textOf('shipping-policy', off)).not.toContain('Gift cards are');
   });
 
   it('makes the same promise for a damaged set on the shipping and returns pages', () => {

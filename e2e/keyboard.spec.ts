@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { open, PAGES as ALL, signInAdmin, smallTargets } from './helpers';
 
 /** Every shopper page; account pages redirect when signed out. */
-const PAGES = ALL.filter((path) => !/^\/(styleguide|account|404)\//.test(path));
+const PAGES = ALL.filter((path) => !/^\/(account|404)\//.test(path));
 
 const focused = (page: Page) =>
   page.evaluate(() => {

@@ -13,7 +13,6 @@ export const PRIVATE_PATHS = [
   '/track-order',
   '/returns',
   '/maintenance',
-  '/styleguide',
   '/404',
   '/500',
 ];

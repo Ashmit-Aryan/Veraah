@@ -25,7 +25,7 @@ export interface Policy {
 export const DAMAGED_REMEDY = 'replace it or refund you';
 const days = (range: { min: number; max: number }) => `${range.min} to ${range.max} business days`;
 
-const shippingPolicy = ({ shipping, returns }: ShopSettings): Policy => ({
+const shippingPolicy = ({ shipping, returns, payments }: ShopSettings): Policy => ({
   slug: 'shipping-policy',
   title: 'Shipping policy',
   lead: 'How Veraah sets are packed, dispatched and delivered across India.',
@@ -52,7 +52,11 @@ const shippingPolicy = ({ shipping, returns }: ShopSettings): Policy => ({
         `Standard shipping is ${formatINR(shipping.standardFee)}, and free when your sets and tools come to ${formatINR(shipping.freeShippingThreshold)} or more.`,
         `Express shipping is ${formatINR(shipping.expressFee)}.`,
         `Cash on Delivery adds ${formatINR(shipping.codFee)}.`,
-        'Gift cards are delivered by email, so they cost nothing to ship and do not count towards free shipping.',
+        ...(payments.giftCards
+          ? [
+              'Gift cards are delivered by email, so they cost nothing to ship and do not count towards free shipping.',
+            ]
+          : []),
       ],
     },
     {

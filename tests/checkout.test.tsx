@@ -41,7 +41,10 @@ let answers: (Response | Error)[];
 function show(items: CartItem[], methods: PaymentMethod[] = ['upi', 'card', 'wallet', 'cod']) {
   cartStore.set({ ...cartStore.get(), items });
   return render(
-    <CheckoutForm shipping={shipping} payments={{ methods, demo: methods.length > 1 }} />,
+    <CheckoutForm
+      shipping={shipping}
+      payments={{ methods, demo: methods.length > 1, giftCards: methods.length > 1 }}
+    />,
   );
 }
 const type = (label: string, value: string) =>

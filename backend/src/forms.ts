@@ -60,6 +60,12 @@ export function submitReturn(db: Db, input: unknown) {
   const request = returnRequestInputSchema.parse(input);
   return tx(db, () => {
     const order = trackOrder(db, request); // the number and the email must belong together
+    if (order.status !== 'delivered') {
+      throw new HttpError(
+        409,
+        `You can return an order once it is delivered. If ${order.id} has already reached you, write to us on the contact page.`,
+      );
+    }
     const id = reference('RET');
     saveMessage(db, 'return', id, { ...request, orderNumber: order.id });
     tellTeam(db, `Return ${id} for order ${order.id}`, [

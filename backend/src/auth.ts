@@ -98,7 +98,6 @@ export function signOut(db: Db, cookie: string, secure: boolean): string {
 
 const password = signUpInputSchema.shape.password.max(200, 'Keep it to 200 characters');
 const signUpSchema = signUpInputSchema.extend({
-  name: signUpInputSchema.shape.name.max(80),
   email: signUpInputSchema.shape.email.toLowerCase(),
   password,
 });

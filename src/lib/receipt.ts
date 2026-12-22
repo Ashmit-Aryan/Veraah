@@ -3,6 +3,7 @@
  * tax invoice (no seller GSTIN or tax breakup); add those before calling it an invoice. Names and addresses are
  * typed by shoppers, so every value is escaped before it goes into the markup.
  */
+import { paymentText } from '@/lib/account';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Order } from '@/lib/schemas';
 
@@ -49,8 +50,8 @@ small{color:GrayText}
 <h1>Veraah Atelier</h1>
 <p><strong>Receipt for order ${e(order.id)}</strong><br>
 ${e(formatDate(order.createdAt))}<br>
-Paid with ${e(order.paymentLabel)}</p>
-<p><strong>Delivered to</strong><br>
+${e(order.paymentLabel)} · ${paymentText(order)}</p>
+<p><strong>Delivery address</strong><br>
 ${e(a.firstName)} ${e(a.lastName)}<br>${e(a.street)}<br>${e(a.city)}, ${e(a.state)} ${e(a.pin)}</p>
 <table>
 <thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { orderSchema, type Order } from '@/lib/schemas';
 import { run } from '../src/db.ts';
-import type { Payments } from '../src/payments.ts';
+import { demoPayments, type Payments } from '../src/payments.ts';
 import { orderById, patchOrder, placeOrder, quote } from '../src/orders.ts';
 import { saveSettings, getSettings } from '../src/settings.ts';
 import { checkout, eveningDuo, giftCard, oxblood, OXBLOOD, start } from './helpers.ts';
@@ -208,6 +208,9 @@ test('cancelling an order while it is being paid returns the stock once', async 
   assert.equal(body.status, 'cancelled');
   assert.equal(body.paymentStatus, 'paid', 'so the team can see it has to be refunded');
   assert.equal(server.stockOf(OXBLOOD), 12);
+  const refunded = await patchOrder(server.db, payments, body.id, { status: 'refunded' });
+  assert.equal(refunded.paymentStatus, 'refunded');
+  assert.equal(server.stockOf(OXBLOOD), 12);
 });
 
 test('the shopper pays only after the stock is set aside', async (t) => {
@@ -300,6 +303,21 @@ test('what checkout refuses', async (t) => {
   await refused({ shippingAddress: { ...address, pin: '900001' } }, 'shippingAddress.pin', 409);
 });
 
+test('gift cards are only sold with pretend payments, until their codes are built', async (t) => {
+  const order = { items: [giftCard()] };
+  const demo = await start(t);
+  assert.equal((await demo.call('GET', '/settings')).body.payments.giftCards, true);
+  assert.equal((await demo.place(order)).status, 201);
+
+  const real = await start(t, {
+    payments: { charge: async () => assert.fail('nobody is charged'), refund: async () => {} },
+  });
+  assert.equal((await real.call('GET', '/settings')).body.payments.giftCards, false);
+  const { status, body } = await real.place(order);
+  assert.equal(status, 409);
+  assert.equal(body.code, 'unavailable');
+});
+
 test('gift cards: their own price, never cash on delivery, never dated in the past', async (t) => {
   const { db } = await start(t);
   const now = new Date('2026-12-22T06:00:00Z');
@@ -322,7 +340,7 @@ test('gift cards: their own price, never cash on delivery, never dated in the pa
   const place = (patch: object) =>
     placeOrder(
       db,
-      { charge: async () => 'pay_1', refund: async () => {} },
+      demoPayments,
       {
         ...checkout({ items: [{ ...card('2026-12-24'), unitPrice: 2000 }], ...patch }),
         expectedTotal: 2000,

@@ -1,9 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, PAGES as ALL, settled, signInAdmin, signUp } from './helpers';
-
-// Styleguide is a developer page, not for shoppers.
-const PAGES = ALL.filter((path) => path !== '/styleguide/');
+import { open, PAGES, settled, signInAdmin, signUp } from './helpers';
 
 test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best practice)', async ({
   page,

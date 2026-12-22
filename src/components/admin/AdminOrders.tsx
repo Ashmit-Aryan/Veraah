@@ -3,7 +3,7 @@
  * change status, add tracking, refund and keep notes.
  */
 import { useState } from 'react';
-import { ORDER_STATUS_LABELS } from '@/lib/account';
+import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import { getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
 import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
@@ -17,14 +17,6 @@ import { card, cardTitle, Loaded, StatusChip } from './parts';
 import { useSave } from './useSave';
 
 const COURIERS = ['Delhivery', 'BlueDart', 'India Post', 'Shiprocket'];
-
-/** Cash is due at the door; anything else unpaid is a payment the provider hasn't confirmed. */
-function paymentText({ status, paymentStatus, paymentLabel }: AdminOrder): string {
-  if (paymentStatus === 'paid') return 'Paid';
-  if (paymentStatus === 'refunded') return 'Refunded';
-  if (status === 'cancelled') return 'Not paid';
-  return /^cash/i.test(paymentLabel) ? 'Payment due on delivery' : 'Payment not confirmed';
-}
 
 export default function AdminOrders() {
   return (

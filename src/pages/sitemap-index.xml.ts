@@ -7,7 +7,7 @@ import { pagePaths, renderSitemap } from '@/lib/sitemap';
 
 const PAGES = pagePaths(Object.keys(import.meta.glob('./**/*.astro'))); // the names; nothing is loaded
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
   if (!allowIndexing) return new Response(null, { status: 404 });
   const [products, collections, bundles, posts] = await Promise.all([
     getProducts(),
@@ -16,7 +16,7 @@ export const GET: APIRoute = async () => {
     getPosts(),
   ]);
   const body = renderSitemap(siteUrl, [
-    ...PAGES,
+    ...PAGES.filter((path) => path !== '/gift-cards/' || locals.settings.payments.giftCards),
     ...products.map((p) => `/products/${p.slug}/`),
     ...collections.map((c) => `/collections/${c.slug}/`),
     ...bundles.map((b) => `/bundles/${b.slug}/`),

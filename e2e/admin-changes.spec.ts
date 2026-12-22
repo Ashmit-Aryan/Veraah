@@ -100,6 +100,39 @@ test('a product’s name, price and search title change in the shop', async ({ p
   await expect.poll(async () => (await visitor.reload())!.status()).toBe(404);
 });
 
+test('a changed address: old links, saved sets and the lookbook lead to the new one', async ({
+  page,
+  visitor,
+}) => {
+  await open(visitor, '/products/rose-wax-french/');
+  await visitor
+    .getByRole('button', { name: /^Save Rose Wax French/ })
+    .first()
+    .click();
+  const move = async (slug: string) => {
+    await page.getByLabel('URL slug').fill(slug);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect
+      .poll(async () => (await page.request.get(`${BACKEND}/products/${slug}`)).json())
+      .toMatchObject({ slug });
+  };
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: /Rose Wax French/ }).click();
+  await move('rose-wax-classic');
+
+  await open(visitor, '/products/rose-wax-french/?from=instagram');
+  await expect(visitor).toHaveURL('/products/rose-wax-classic/?from=instagram');
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Rose Wax French');
+  await open(visitor, '/lookbook/');
+  await expect(visitor.locator('main a[href="/products/rose-wax-classic/"]')).toHaveCount(1);
+  await open(visitor, '/wishlist/');
+  await expect(visitor.getByText('1 saved item')).toBeVisible();
+  await visitor.getByRole('button', { name: 'Remove Rose Wax French from wishlist' }).click();
+  await expect(visitor.getByText('Nothing saved yet')).toBeVisible();
+
+  await move('rose-wax-french');
+});
+
 test('a new set starts as a draft that can’t go on sale without a photo', async ({ page }) => {
   await open(page, '/admin/products/');
   await page.getByRole('button', { name: 'New set' }).click();
@@ -196,6 +229,11 @@ test('orders: ship with tracking, refund after confirming, and the customer is t
 
   await page.getByLabel('Search orders').fill('');
   await page.getByRole('button', { name: /VRH-2047/ }).click();
+  // Paid: cancelling alone would keep the money.
+  await status.selectOption('cancelled');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#order-status-error')).toContainText('Use Issue refund');
+  await status.selectOption('new');
   await page.getByRole('button', { name: 'Issue refund' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Keep the order' }).click();
   await expect(status).toHaveValue('new');

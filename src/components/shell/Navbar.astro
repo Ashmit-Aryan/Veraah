@@ -11,12 +11,7 @@ import HeaderActions from '@/components/islands/HeaderActions';
 import MobileMenu from '@/components/islands/MobileMenu';
 import Logo from '@/components/ui/Logo.astro';
 
-interface Props {
-  /** Defaults to the current page pathname; overridable for the styleguide specimen. */
-  currentPath?: string;
-}
-
-const pathname = Astro.props.currentPath ?? Astro.url.pathname;
+const { pathname } = Astro.url;
 const { contact, shipping } = Astro.locals.settings;
 ---
 

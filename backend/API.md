@@ -29,7 +29,7 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | Address                  | Gives                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `GET /products`          | Products on sale (`productSchema`)                                                             |
-| `GET /products/:slug`    | One of them                                                                                    |
+| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on      |
 | `GET /collections`       | Collections (`collectionSchema`)                                                               |
 | `GET /collections/:slug` | One of them                                                                                    |
 | `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
@@ -38,8 +38,8 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                      |
 | `GET /health`            | `{ ok: true }`, for the host's checks                                                          |
 
-`payments` is `{ methods, demo }`: the ways to pay that are open, and whether online payment is pretend. It
-follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
+`payments` is `{ methods, demo, giftCards }`: the ways to pay that are open, whether online payment is
+pretend, and whether gift cards are on sale (only while it is, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
 
 ## Placing an order
 
@@ -77,14 +77,14 @@ is nothing about the person in it. A wrong number and a wrong email get the same
 
 All answer 201 and `{ message }` to show.
 
-| Address               | Takes                                                            |
-| --------------------- | ---------------------------------------------------------------- |
-| `POST /reviews`       | `reviewInputSchema`. Waits for the admin                         |
-| `POST /contact`       | `contactInputSchema`                                             |
-| `POST /returns`       | `returnRequestInputSchema`. Also gives `reference`               |
-| `POST /custom-orders` | `customOrderInputSchema`. Also gives `reference`                 |
-| `POST /newsletter`    | `{ email }`                                                      |
-| `POST /notify-me`     | `notifyMeInputSchema`: one email when a sold-out variant is back |
+| Address               | Takes                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `POST /reviews`       | `reviewInputSchema`. Waits for the admin                                             |
+| `POST /contact`       | `contactInputSchema`                                                                 |
+| `POST /returns`       | `returnRequestInputSchema`. Also gives `reference`. 409 until the order is delivered |
+| `POST /custom-orders` | `customOrderInputSchema`. Also gives `reference`                                     |
+| `POST /newsletter`    | `{ email }`                                                                          |
+| `POST /notify-me`     | `notifyMeInputSchema`: one email when a sold-out variant is back                     |
 
 ## Accounts
 
@@ -145,6 +145,8 @@ removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `
 go on sale once it is complete and has a photo. A photo's `src` starts with `/`: the pages only show pictures
 from the shop itself.
 
+A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.
+
 **A bundle.** `items` are `{ productSlug, shape, length, sizeSet, qty }`, 2 to 12 of them. The price must
 be below what the parts cost together. That sum and the saving are worked out from today's prices, and a
 bundle that stops saving anything leaves the shop until it does again. `GET /admin/bundles` still lists it,
@@ -152,7 +154,8 @@ with `savings` 0.
 
 **An order.** `shipped` needs `courier` and `awb`. Cancelling or refunding an order that hasn't left puts
 its items back in stock; one that was ever marked shipped or delivered doesn't, even if its status is moved
-back. A delivered order can't be cancelled, only refunded. Refunding an online payment sends the money back
+back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
+would keep the money. Refunding an online payment sends the money back
 first and only then says so. Cash on delivery counts as paid only while the order is delivered, and **you
 pay a cash refund back yourself**: the backend only marks it and tells the shopper you will write. The
 shopper is emailed when the order is shipped, cancelled or refunded.

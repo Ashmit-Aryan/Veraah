@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
 import { bundles } from '../src/data/bundles';
 import { collections } from '../src/data/collections';
@@ -89,6 +89,15 @@ export async function buyOneSet(page: Page, email?: string) {
   await open(page, '/checkout/');
   await fillAddress(page, email);
   return placeOrder(page);
+}
+
+/** Marks an order as delivered, as the team would. */
+export async function deliver(number: string) {
+  const admin = await request.newContext({ baseURL: BACKEND });
+  await admin.post('/auth/sign-in', { data: ADMIN });
+  const answer = await admin.patch(`/admin/orders/${number}`, { data: { status: 'delivered' } });
+  expect(answer.status()).toBe(200);
+  await admin.dispose();
 }
 
 export async function fillAddress(page: Page, email = 'ananya@example.com') {
