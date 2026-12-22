@@ -80,7 +80,7 @@ const orderNumber = z
   .string()
   .trim()
   .toUpperCase() // phone keyboards type "Vrh-2049"
-  .regex(/^#?VRH-\d{4}$/, 'Order numbers look like VRH-2048');
+  .regex(/^#?VRH-\d{4,9}$/, 'Order numbers look like VRH-2048');
 const money = z.number().int().nonnegative();
 
 export const imageRefSchema = z.object({
@@ -309,7 +309,7 @@ export const orderTimelineStepSchema = z.object({
 });
 
 export const orderSchema = z.object({
-  id: z.string().regex(/^VRH-\d{4}$/),
+  id: z.string().regex(/^VRH-\d{4,9}$/),
   createdAt: isoDateTime,
   status: orderStatusSchema,
   paymentStatus: z.enum(['paid', 'pending', 'refunded']),

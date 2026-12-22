@@ -332,9 +332,27 @@ test('gift cards: their own price, never cash on delivery, never dated in the pa
     );
   }
   await assert.rejects(place({ paymentMethod: 'cod' }), /cannot be paid cash on delivery/);
+  // Not beside a set either: the card would be emailed before anyone pays at the door.
+  const mixed = [oxblood(), { ...card('2026-12-24'), unitPrice: 2000 }];
+  await assert.rejects(
+    place({ paymentMethod: 'cod', items: mixed }),
+    /cannot be paid cash on delivery/,
+  );
   const order = await place({});
   assert.equal(order.etaLabel, 'by email on 24 Dec 2026');
   assert.equal(order.shipping, 0);
+});
+
+test('order numbers go on after VRH-9999', async (t) => {
+  const { call, db, place } = await start(t);
+  await place();
+  run(db, 'UPDATE orders SET number = 9999');
+  const { status, body } = await place();
+  assert.equal(status, 201);
+  assert.equal(body.id, 'VRH-10000');
+  assert.equal(orderById(db, 'VRH-10000').id, 'VRH-10000');
+  const input = { orderNumber: '#vrh-10000', email: 'ananya@example.com' };
+  assert.equal((await call('POST', '/orders/track', input)).status, 200);
 });
 
 test('tracking needs the number and the email it was placed with', async (t) => {

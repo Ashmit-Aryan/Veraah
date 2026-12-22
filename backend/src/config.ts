@@ -23,7 +23,13 @@ const schema = z.object({
     )
     .pipe(z.array(z.url().transform((url) => new URL(url).origin)).min(1)),
   ADMIN_EMAIL: optional.pipe(z.email().toLowerCase().optional()),
-  ADMIN_PASSWORD: optional.pipe(z.string().min(12, 'Use at least 12 characters').optional()),
+  ADMIN_PASSWORD: optional.pipe(
+    z
+      .string()
+      .min(12, 'Use at least 12 characters')
+      .max(200, 'Use at most 200 characters') // the most the sign-in form takes
+      .optional(),
+  ),
   PAYMENTS: z.enum(['off', 'demo']).default('off'),
   SMTP_URL: optional,
   EMAIL_FROM: z.string().default('Veraah <care@veraah.in>'),

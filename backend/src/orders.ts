@@ -37,8 +37,6 @@ import type { Payments } from './payments.ts';
 import { getSettings } from './settings.ts';
 
 const FIRST_ORDER_NUMBER = 2049; // the demo orders stop at VRH-2047, and VRH-2048 is an example
-/** shortcut: the shop only accepts four-digit order numbers, so change its schema before VRH-9999. */
-const LAST_ORDER_NUMBER = 9999;
 
 /* Pricing a bag ------------------------------------------------------------------------------ */
 
@@ -295,7 +293,8 @@ export async function placeOrder(
   if (paymentMethod === 'card' && !/^\d{4}$/.test(paymentDetail ?? '')) {
     throw fieldError('paymentDetail', 'Card payments need the last four digits only.');
   }
-  if (paymentMethod === 'cod' && !ships) {
+  // Also not beside a set: the card would be emailed before the cash is collected.
+  if (paymentMethod === 'cod' && input.items.some((item) => item.kind === 'gift-card')) {
     throw fieldError(
       'paymentMethod',
       'Gift cards are emailed, so they cannot be paid cash on delivery.',
@@ -346,7 +345,6 @@ export async function placeOrder(
 
     const last = one<{ n: number | null }>(db, 'SELECT max(number) AS n FROM orders')!.n ?? 0;
     const number = Math.max(FIRST_ORDER_NUMBER, last + 1);
-    if (number > LAST_ORDER_NUMBER) throw new Error('Out of four-digit order numbers.');
     const createdAt = now.toISOString();
     const cardDates = items
       .map((item) => item.giftCard?.deliveryDate)
@@ -481,7 +479,7 @@ export function orderById(db: Db, id: string): AdminOrder {
 }
 
 function rowById(db: Db, id: string): OrderRow {
-  const row = /^VRH-\d{4}$/.test(id)
+  const row = orderSchema.shape.id.safeParse(id).success
     ? one<OrderRow>(db, 'SELECT * FROM orders WHERE number = ?', numberOf(id))
     : undefined;
   if (!row) throw new HttpError(404, 'No such order.');

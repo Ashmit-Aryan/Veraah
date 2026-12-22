@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setAdmin, signIn, userFor } from '../src/auth.ts';
 import { run, type Db } from '../src/db.ts';
-import { cookieOf, start } from './helpers.ts';
+import { visitorOf } from '../src/http.ts';
+import { cookieOf, SHOP, start } from './helpers.ts';
 
 const PASSWORD = 'correct horse';
 const signInAs = (email: string, password = PASSWORD) => ({ email, password });
@@ -158,4 +159,28 @@ test('the saved profile belongs to its account', async (t) => {
   assert.equal(await read(await shopper('stranger@example.com')), null);
   const bad = { ...profile, leftHand: { ...hand, thumb: 12 } };
   assert.equal((await call('PUT', '/account/profile', bad, cookie)).status, 400);
+});
+
+test('one IPv6 home counts as one visitor, and IPv4 visitors stay apart', () => {
+  const same = visitorOf('2001:db8:1:2:aaaa::1');
+  assert.equal(visitorOf('2001:db8:1:2:bbbb:cccc:dddd:eeee'), same);
+  assert.equal(visitorOf('2001:DB8:1:2::9'), same);
+  assert.notEqual(visitorOf('2001:db8:1:3::1'), same);
+  assert.equal(visitorOf('2001:db8::1'), visitorOf('2001:db8:0:0:5::1'));
+  assert.equal(visitorOf('fe80::1%eth0'), visitorOf('fe80::2%eth0'));
+  assert.equal(visitorOf('::ffff:203.0.113.7'), '203.0.113.7');
+  assert.equal(visitorOf('203.0.113.8'), '203.0.113.8');
+});
+
+test('guessing from many addresses of one IPv6 home is stopped too', async (t) => {
+  const { call } = await start(t, {
+    config: { shopOrigins: [SHOP], trustProxy: true, secureCookies: false, payments: 'off' },
+  });
+  const guess = (from: string) =>
+    call('POST', '/auth/sign-in', signInAs('x@example.com'), { 'X-Forwarded-For': from });
+  for (let i = 1; i <= 20; i += 1) {
+    assert.equal((await guess(`2001:db8:1:2::${i.toString(16)}`)).status, 401);
+  }
+  assert.equal((await guess('2001:db8:1:2::ffff')).status, 429);
+  assert.equal((await guess('2001:db8:1:3::1')).status, 401);
 });

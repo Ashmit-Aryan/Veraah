@@ -31,5 +31,7 @@ test('a bad value stops it from starting, and says which one without repeating i
       return true;
     },
   );
+  // The sign-in form takes 200 at most, so a longer one would lock the admin out.
+  assert.throws(() => loadConfig({ ADMIN_PASSWORD: 'x'.repeat(201) }), /at most 200 characters/);
   assert.throws(() => loadConfig({ SHOP_ORIGINS: 'veraah' }), /SHOP_ORIGINS/);
 });

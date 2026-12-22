@@ -1,5 +1,6 @@
 /** The web server: finds the route, checks who may call it, and turns errors into JSON answers. */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { isIPv6 } from 'node:net';
 import { z } from 'zod';
 import type { Config } from './config.ts';
 
@@ -65,6 +66,22 @@ function createLimiter() {
     counts.set(key, count);
     return count <= limit;
   };
+}
+
+/**
+ * Who a limit counts. One IPv6 home or phone has a huge number of addresses, which share their
+ * first 64 bits, so those count as one visitor.
+ * shortcut: some homes get up to 65,536 such blocks; limit sign-in per account too if that is abused.
+ */
+export function visitorOf(address: string): string {
+  const v4 = /^::ffff:([\d.]+)$/i.exec(address)?.[1];
+  if (v4) return v4;
+  if (!isIPv6(address)) return address;
+  const [head = '', tail = ''] = address.toLowerCase().split('::');
+  const groups = head.split(':').filter(Boolean);
+  const missing = 8 - groups.length - tail.split(':').filter(Boolean).length;
+  const all = [...groups, ...Array<string>(Math.max(0, missing)).fill('0'), ...tail.split(':')];
+  return `${all.slice(0, 4).join(':')}::/64`;
 }
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
@@ -184,7 +201,7 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
             ?.trim()
         : undefined;
       const address = forwarded || req.socket.remoteAddress || '';
-      if (!allow(`${key} ${address}`, route.limit)) {
+      if (!allow(`${key} ${visitorOf(address)}`, route.limit)) {
         throw new HttpError(429, 'Too many tries. Please wait a few minutes.');
       }
     }
