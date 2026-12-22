@@ -564,7 +564,12 @@
   }
 
   .chip[aria-pressed='true'],
-  .chip[aria-current='page'],
+  .chip[aria-current='page'] {
+    background-color: var(--color-burgundy);
+    border-color: var(--color-burgundy);
+    color: var(--color-parchment);
+  }
+
   .chip:disabled,
   .chip[aria-disabled='true'] {
     background-color: color-mix(in srgb, var(--color-blush-mauve) 45%, var(--color-ivory));
