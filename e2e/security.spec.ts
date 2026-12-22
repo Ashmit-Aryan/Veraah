@@ -1,14 +1,8 @@
-import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { addVelvetOxblood, open } from './helpers';
+import { addVelvetOxblood, open, PAGES as ALL } from './helpers';
 
-// Every built page (run `npm run build` first), plus a search query so its results render.
-const PAGES = [
-  ...readdirSync('dist', { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('index.html'))
-    .map((file) => `/${file.replace(/index\.html$/, '')}`),
-  '/search/?q=oxblood',
-];
+// Every page, plus a search query so its results render.
+const PAGES = [...ALL, '/search/?q=oxblood'];
 
 test('every page carries a strict Content Security Policy and nothing breaks it', async ({
   page,
@@ -29,13 +23,35 @@ test('every page carries a strict Content Security Policy and nothing breaks it'
 
   await addVelvetOxblood(page); // the drawer's progress bar sets an inline style
   for (const url of PAGES) {
-    await open(page, url);
-    const policy = await page
-      .locator('meta[http-equiv="content-security-policy"]')
-      .getAttribute('content');
+    const headers = (await open(page, url)).headers();
+    // A page made at build time carries the policy inside it instead.
+    const policy =
+      headers['content-security-policy'] ??
+      (await page
+        .locator('meta[http-equiv="content-security-policy"]')
+        .getAttribute('content', { timeout: 1000 }));
     expect(policy, url).toContain("default-src 'self'");
     expect(policy, url).toContain("object-src 'none'");
     expect(policy, url).toMatch(/script-src 'self'( 'sha256-[^']+')*;/); // no 'unsafe-inline' for scripts
   }
   expect(violations).toEqual([]);
+});
+
+test('pages are sent with the headers that protect them, and private ones are never kept', async ({
+  request,
+}) => {
+  const headers = async (path: string) => (await request.get(path)).headers();
+  const home = await headers('/');
+  expect(home['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(home).toMatchObject({
+    'x-frame-options': 'DENY',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'cross-origin-opener-policy': 'same-origin',
+    'cache-control': 'public, max-age=0, s-maxage=30',
+  });
+  expect(home['strict-transport-security']).toContain('max-age=31536000');
+  for (const path of ['/cart/', '/checkout/', '/account/', '/admin/', '/products/nope/']) {
+    expect((await headers(path))['cache-control'], path).toBe('private, no-store');
+  }
 });

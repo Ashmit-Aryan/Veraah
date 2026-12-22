@@ -1,5 +1,4 @@
 ---
-import type { GetStaticPaths } from 'astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import ProductPurchasePanel from '@/components/islands/ProductPurchasePanel';
@@ -14,7 +13,6 @@ import {
   getCollection,
   getCompleteTheLook,
   getProduct,
-  getProducts,
   getRelatedProducts,
   getReviews,
   summarizeReviews,
@@ -22,13 +20,8 @@ import {
 import { storeConfig } from '@/lib/config';
 import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
 
-export const getStaticPaths = (async () =>
-  (await getProducts()).map((product) => ({
-    params: { slug: product.slug },
-    props: { slug: product.slug },
-  }))) satisfies GetStaticPaths;
-
-const product = (await getProduct(Astro.props.slug))!;
+const product = await getProduct(Astro.params.slug!);
+if (!product) return new Response(null, { status: 404 }); // shows the 404 page
 const [related, completeTheLook, collection, reviews] = await Promise.all([
   getRelatedProducts(product.slug),
   getCompleteTheLook(product.slug),

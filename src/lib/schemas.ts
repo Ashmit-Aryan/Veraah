@@ -468,3 +468,63 @@ export const savedProfileSchema = z.object({
 });
 
 export type SavedProfile = z.infer<typeof savedProfileSchema>;
+
+/* Settings ------------------------------------------------------------- */
+
+const rupees = z
+  .number({ error: 'Enter a number' })
+  .int('Whole rupees only')
+  .nonnegative('Enter 0 or more')
+  .max(100_000);
+const wholeNumber = z
+  .number({ error: 'Enter a number' })
+  .int('Whole numbers only')
+  .positive('Enter 1 or more')
+  .max(1000);
+const settingText = z.string().trim().min(1, 'Enter this').max(200);
+const dayRange = z
+  .object({ min: wholeNumber, max: wholeNumber })
+  .refine((d) => d.max >= d.min, { path: ['max'], message: 'Make this the same or more' });
+
+/** What the admin can change on the Settings page. */
+export const settingsSchema = z.object({
+  shipping: z.object({
+    freeShippingThreshold: rupees,
+    standardFee: rupees,
+    expressFee: rupees,
+    codFee: rupees,
+    dispatchWindowHours: wholeNumber,
+    standardEtaDays: dayRange,
+    expressEtaDays: dayRange,
+    shipsFrom: settingText,
+    courier: settingText,
+  }),
+  returns: z.object({
+    windowDays: wholeNumber,
+    damagedReportWindowHours: wholeNumber,
+    waxSealIntact: z.boolean(),
+    refundTimeline: settingText,
+    pickupWindowHours: wholeNumber,
+  }),
+  taxes: z.object({
+    gstPercent: z.number({ error: 'Enter a number' }).nonnegative('Enter 0 or more').max(100),
+    pricesIncludeGst: z.boolean(),
+    taxLabel: settingText,
+  }),
+  contact: z.object({
+    supportEmail: z.email('Enter a valid email address'),
+    instagramHandle: settingText,
+    instagramUrl: z.url({ protocol: /^https$/, error: 'Enter a full https:// address' }),
+  }),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+/** The settings plus how the shopper can pay, which is set on the server and not in the admin. */
+export const shopSettingsSchema = settingsSchema.extend({
+  payments: z.object({
+    methods: z.array(paymentMethodSchema),
+    /** Online payments are pretend: orders are marked paid, but no money moves. */
+    demo: z.boolean(),
+  }),
+});
+export type ShopSettings = z.infer<typeof shopSettingsSchema>;

@@ -1,13 +1,18 @@
-/**
- * Catalogue services. Async so a real backend can replace the mock data
- * without changing call sites. Milestone (d) adds the full ProductQuery
- * (shape/length/colour/finish/price filters, sort, paging).
- */
-import { products } from '@/data/products';
-import { bundles } from '@/data/bundles';
+/** Catalogue services: products, collections and bundles, read from the backend. */
+import { z } from 'zod';
 import { findVariant } from '@/lib/product-options';
-import { collections } from '@/data/collections';
-import type { Bundle, CartItem, Collection, CollectionSlug, Product, Variant } from '@/lib/schemas';
+import {
+  bundleSchema,
+  collectionSchema,
+  productSchema,
+  type Bundle,
+  type CartItem,
+  type Collection,
+  type CollectionSlug,
+  type Product,
+  type Variant,
+} from '@/lib/schemas';
+import { request, requestOrNull } from './http';
 
 export interface ProductQuery {
   collection?: CollectionSlug;
@@ -19,6 +24,7 @@ export interface ProductQuery {
 
 export async function getProducts(query: ProductQuery = {}): Promise<Product[]> {
   const { collection, category, tags = [], limit } = query;
+  const products = await request('products', z.array(productSchema));
   const matches = products.filter(
     (product) =>
       (!collection || product.collectionSlugs.includes(collection)) &&
@@ -29,19 +35,20 @@ export async function getProducts(query: ProductQuery = {}): Promise<Product[]> 
 }
 
 export async function getCollections(): Promise<Collection[]> {
-  return collections;
+  return request('collections', z.array(collectionSchema));
 }
 
 export async function getProduct(slug: string): Promise<Product | null> {
-  return products.find((product) => product.slug === slug) ?? null;
+  return requestOrNull(`products/${encodeURIComponent(slug)}`, productSchema);
 }
 
 export async function getCollection(slug: string): Promise<Collection | null> {
-  return collections.find((collection) => collection.slug === slug) ?? null;
+  return requestOrNull(`collections/${encodeURIComponent(slug)}`, collectionSchema);
 }
 
 /** Same-collection sets first, then bestsellers; never the product itself. */
 export async function getRelatedProducts(slug: string, limit = 4): Promise<Product[]> {
+  const products = await getProducts();
   const current = products.find((product) => product.slug === slug);
   const sets = products.filter((product) => product.category === 'sets' && product.slug !== slug);
   const shared = (product: Product) =>
@@ -53,6 +60,7 @@ export async function getRelatedProducts(slug: string, limit = 4): Promise<Produ
 
 /** Tools that go with a set; tools themselves get none. */
 export async function getCompleteTheLook(slug: string, limit = 3): Promise<Product[]> {
+  const products = await getProducts();
   const current = products.find((product) => product.slug === slug);
   return current?.category === 'sets'
     ? products.filter((product) => product.category === 'tools').slice(0, limit)
@@ -60,22 +68,11 @@ export async function getCompleteTheLook(slug: string, limit = 3): Promise<Produ
 }
 
 export async function getBundles(): Promise<Bundle[]> {
-  return bundles;
+  return request('bundles', z.array(bundleSchema));
 }
 
 export async function getBundle(slug: string): Promise<Bundle | null> {
-  return bundles.find((bundle) => bundle.slug === slug) ?? null;
-}
-
-/** A variant by its id, with the product it belongs to. */
-export async function getVariant(
-  variantId: string,
-): Promise<{ product: Product; variant: Variant } | null> {
-  for (const product of products) {
-    const variant = product.variants.find((v) => v.id === variantId);
-    if (variant) return { product, variant };
-  }
-  return null;
+  return requestOrNull(`bundles/${encodeURIComponent(slug)}`, bundleSchema);
 }
 
 /**

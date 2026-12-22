@@ -168,6 +168,7 @@ export default [
     name: 'veraah/ignores',
     ignores: [
       'dist/**',
+      'dist-e2e/**',
       'node_modules/**',
       '.astro/**',
       'coverage/**',

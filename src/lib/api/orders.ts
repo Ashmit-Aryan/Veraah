@@ -21,7 +21,7 @@ import {
 import { findOrder } from '@/lib/account';
 import { STORAGE_KEYS, readJson, readRaw, writeJson } from '@/lib/storage';
 import { getPricingRules } from './cart';
-import { bundleLine, getBundle, getProduct, getProducts, getVariant } from './catalog';
+import { bundleLine, getBundle, getProduct, getProducts } from './catalog';
 
 const mockDbSchema = z.object({ orders: z.array(orderSchema) });
 const emptyDb: z.infer<typeof mockDbSchema> = { orders: [] };
@@ -114,8 +114,8 @@ export function unitsSold(orders: Order[]): Map<string, number> {
 /** Catalogue stock for every variant the lines take, bundle parts included. */
 async function stockFor(items: CartItem[]): Promise<Map<string, number>> {
   const ids = [...new Set(items.flatMap(unitsOf))];
-  const found = await Promise.all(ids.map(getVariant));
-  return new Map(ids.map((id, i) => [id, found[i]?.variant.stock ?? 0]));
+  const variants = (await getProducts()).flatMap((product) => product.variants);
+  return new Map(ids.map((id) => [id, variants.find((v) => v.id === id)?.stock ?? 0]));
 }
 
 /**

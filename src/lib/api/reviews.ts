@@ -1,7 +1,7 @@
 /** Reviews and rating summaries. Every rating on the site is computed from these records. */
-import { reviews } from '@/data/reviews';
-import { allowIndexing } from '@/lib/config';
-import { reviewInputSchema, type Review, type ReviewInput } from '@/lib/schemas';
+import { z } from 'zod';
+import { reviewInputSchema, reviewSchema, type Review, type ReviewInput } from '@/lib/schemas';
+import { request } from './http';
 
 export type { Review };
 
@@ -12,20 +12,10 @@ export interface ReviewSummary {
   distribution: { stars: number; count: number }[];
 }
 
-/**
- * Published reviews, newest first. Once launched, seeded demo reviews are dropped.
- * shortcut: "launched" means indexing is on; a soft launch with indexing off would still show the
- * demo reviews, so turn indexing on (or delete src/data/reviews.ts) before real shoppers arrive.
- */
-export function visibleReviews(all: Review[], launched: boolean): Review[] {
-  return all
-    .filter((review) => review.status === 'published' && !(launched && review.demo))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
+/** Published reviews, newest first; the backend leaves out the rest. */
 export async function getReviews(productSlug?: string): Promise<Review[]> {
-  const list = visibleReviews(reviews, allowIndexing);
-  return productSlug ? list.filter((review) => review.productSlug === productSlug) : list;
+  const query = productSlug ? `?product=${encodeURIComponent(productSlug)}` : '';
+  return request(`reviews${query}`, z.array(reviewSchema));
 }
 
 export function summarizeReviews(list: Review[]): ReviewSummary {
