@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 // "localhost", not 127.0.0.1: to a browser those are two sites, and the sign-in cookie stays on one.
 const SHOP = 'http://localhost:4399';
 export const BACKEND = 'http://localhost:4599';
+const CHANGES = /-changes\.spec\.ts$/;
 export const ADMIN = { email: 'owner@example.com', password: 'browser test password' };
 
 /**
@@ -22,10 +23,24 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: 'desktop',
+      testIgnore: CHANGES,
+      use: { viewport: { width: 1440, height: 900 } },
+    },
     {
       name: 'mobile',
+      testIgnore: CHANGES,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+    {
+      // These change records the other tests read, so they run last and one at a time.
+      name: 'admin-changes',
+      testMatch: CHANGES,
+      dependencies: ['desktop', 'mobile'],
+      workers: 1,
+      fullyParallel: false,
+      use: { viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: [

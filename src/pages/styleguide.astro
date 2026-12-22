@@ -1315,10 +1315,10 @@ const [specimen = (await getProducts())[0]!] = await getProducts({ tags: ['sale'
               </span>
             </div>
             <div class="mt-md rounded-xs bg-deep-oxblood p-base">
-              <PaymentMarks tone="dark" />
+              <PaymentMarks tone="dark" methods={Astro.locals.settings.payments.methods} />
             </div>
             <div class="mt-md rounded-xs border border-blush-mauve bg-parchment p-base">
-              <PaymentMarks tone="light" />
+              <PaymentMarks tone="light" methods={Astro.locals.settings.payments.methods} />
             </div>
           </div>
 

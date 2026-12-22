@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { storeConfig } from '../src/data/store-config';
 import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
-import { DAMAGED_REMEDY, POLICIES } from '../src/lib/policies';
+import { DAMAGED_REMEDY, POLICY_SLUGS, policyPages } from '../src/lib/policies';
+import type { ShopSettings } from '../src/lib/schemas';
 import { MEASURE_STEPS, SIZE_CHART } from '../src/lib/sizing';
+import { changedSettings, settings } from './setup';
 
-const textOf = (slug: string) => {
-  const policy = POLICIES.find((p) => p.slug === slug)!;
+const textOf = (slug: string, from = changedSettings) => {
+  const policy = policyPages(from).find((p) => p.slug === slug)!;
   return policy.sections.flatMap((s) => [...s.paragraphs, ...(s.list ?? [])]).join('\n');
 };
 
@@ -34,21 +35,18 @@ describe('illustrated steps', () => {
 
 describe('policy pages', () => {
   it('has the four policies, each with unique section ids and text', () => {
-    expect(POLICIES.map((p) => p.slug)).toEqual([
-      'shipping-policy',
-      'returns-policy',
-      'privacy-policy',
-      'terms-of-service',
-    ]);
-    for (const policy of POLICIES) {
+    const policies = policyPages(settings);
+    expect(policies.map((p) => p.slug)).toEqual(POLICY_SLUGS);
+    expect(POLICY_SLUGS).toHaveLength(4);
+    for (const policy of policies) {
       const ids = policy.sections.map((s) => s.id);
       expect(new Set(ids).size, policy.slug).toBe(ids.length);
       expect(policy.sections.length, policy.slug).toBeGreaterThanOrEqual(5);
     }
   });
 
-  it('states the same fees, times and windows that checkout uses', () => {
-    const { shipping, returns } = storeConfig.policies;
+  it('states the fees, times and windows that are set now', () => {
+    const { shipping, returns } = changedSettings;
     const text = textOf('shipping-policy');
     for (const amount of [
       shipping.standardFee,
@@ -58,6 +56,7 @@ describe('policy pages', () => {
     ]) {
       expect(text).toContain(formatINR(amount));
     }
+    expect(text).toContain(shipping.shipsFrom);
     expect(text).toContain(`${shipping.dispatchWindowHours} hours`);
     expect(text).toContain(`${shipping.standardEtaDays.min} to ${shipping.standardEtaDays.max}`);
 
@@ -65,6 +64,12 @@ describe('policy pages', () => {
     expect(returnsText).toContain(`${returns.windowDays} days`);
     expect(returnsText).toContain(returns.refundTimeline);
     expect(returnsText).toContain(`${returns.pickupWindowHours} hours`);
+  });
+
+  it('names only the ways to pay that are open', () => {
+    expect(textOf('terms-of-service')).toContain('UPI, card, wallet or cash on delivery');
+    const off: ShopSettings = { ...settings, payments: { methods: ['cod'], demo: false } };
+    expect(textOf('terms-of-service', off)).toContain('You can pay by cash on delivery');
   });
 
   it('makes the same promise for a damaged set on the shipping and returns pages', () => {

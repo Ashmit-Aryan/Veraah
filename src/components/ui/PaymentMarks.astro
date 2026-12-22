@@ -1,17 +1,25 @@
 ---
 /**
- * Payment method marks in the footer (UPI, Visa, Mastercard, RuPay) as styled
+ * Marks in the footer for the ways to pay that are open, as styled
  * text marks — no third-party logo assets are fetched or embedded.
  */
 import { cn } from '@/lib/format';
+import type { PaymentMethod } from '@/lib/schemas';
 
 interface Props {
+  methods: PaymentMethod[];
   tone?: 'dark' | 'light';
   class?: string;
 }
 
-const { tone = 'dark', class: className } = Astro.props;
-const marks = ['UPI', 'Visa', 'Mastercard', 'RuPay'];
+const { methods, tone = 'dark', class: className } = Astro.props;
+const MARKS: Record<PaymentMethod, string[]> = {
+  upi: ['UPI'],
+  card: ['Visa', 'Mastercard', 'RuPay'],
+  wallet: [],
+  cod: ['Cash on delivery'],
+};
+const marks = methods.flatMap((method) => MARKS[method]);
 ---
 
 <ul

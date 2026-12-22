@@ -24,7 +24,6 @@ const SET_DETAILS: Product['details'] = {
     '24 hand-painted press-on nails, 24 adhesive tabs, mini file, cuticle stick, alcohol pad and a keepsake box.',
   howToApply: 'Buff, wipe, size, press at 45° and hold each nail for 30 seconds.',
   howToRemove: 'Soak in warm soapy water with a drop of oil, lift gently and store in the box.',
-  shipping: 'Dispatched within 48 hours; complimentary standard shipping above ₹1,499.',
 };
 
 const TOOL_DETAILS: Product['details'] = {
@@ -198,8 +197,7 @@ const seeds: ProductSeed[] = [
     details: {
       ...SET_DETAILS,
       // shortcut: the exact made-to-order lead time isn't known yet; add it here once confirmed.
-      shipping:
-        'Made to order, so dispatch takes longer than our standard 48 hours. Complimentary standard shipping above ₹1,499.',
+      shipping: 'Made to order, so dispatch takes longer than for our other sets.',
     },
   },
   {

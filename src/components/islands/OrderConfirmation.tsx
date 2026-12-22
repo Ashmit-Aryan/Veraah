@@ -7,7 +7,13 @@ import { isRecentOrder, lastOrderStore, msUntilOrderExpires } from '@/stores/ord
 import ProductCard from './ProductCard';
 import { useHydrated } from './useHydrated';
 
-export default function OrderConfirmation({ suggestions }: { suggestions: Product[] }) {
+interface Props {
+  suggestions: Product[];
+  dispatchHours: number;
+  instagramHandle: string;
+}
+
+export default function OrderConfirmation({ suggestions, dispatchHours, instagramHandle }: Props) {
   const hydrated = useHydrated();
   const stored = useStore(lastOrderStore);
   const [now, setNow] = useState(Date.now);
@@ -148,15 +154,16 @@ export default function OrderConfirmation({ suggestions }: { suggestions: Produc
         </h2>
         <ol className="mt-md space-y-md font-body text-body text-charcoal">
           <li>
-            <strong>Today.</strong> Our Mumbai atelier inspects and packs your sets with adhesive
-            tabs, glue and tools.
+            <strong>Today.</strong> Our atelier inspects and packs your sets with adhesive tabs,
+            glue and tools.
           </li>
           <li>
-            <strong>Within 48 hours.</strong> Your parcel is sealed with our wax mark and dispatched
-            with tracking.
+            <strong>Within {dispatchHours} hours.</strong> Your parcel is sealed with our wax mark
+            and dispatched with tracking.
           </li>
           <li>
-            <strong>Arrival.</strong> Apply in ten minutes and tag @veraahh to share your look.
+            <strong>Arrival.</strong> Apply in ten minutes and tag {instagramHandle} to share your
+            look.
           </li>
         </ol>
       </section>

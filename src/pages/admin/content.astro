@@ -5,8 +5,7 @@
  */
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
-import { freeShippingThreshold } from '@/lib/config';
-import { FAQ_CATEGORY_LABELS, FAQ_ENTRIES } from '@/lib/faq';
+import { FAQ_CATEGORY_LABELS, faqEntries } from '@/lib/faq';
 import { formatDate, formatINR } from '@/lib/format';
 import { getPosts } from '@/lib/journal';
 import { FAQ_CATEGORIES } from '@/lib/schemas';
@@ -14,6 +13,8 @@ import { FAQ_CATEGORIES } from '@/lib/schemas';
 const posts = await getPosts();
 const link =
   'inline-flex min-h-[44px] items-center font-body text-small font-medium text-burgundy underline-offset-4 hover:underline';
+
+const entries = faqEntries(Astro.locals.settings);
 ---
 
 <AdminLayout title="Admin · Content" active="content">
@@ -50,11 +51,11 @@ const link =
     </section>
 
     <ReadOnlyCard
-      title={`FAQ answers (${FAQ_ENTRIES.length})`}
+      title={`FAQ answers (${entries.length})`}
       file="src/lib/faq.ts"
       rows={FAQ_CATEGORIES.map((category) => [
         FAQ_CATEGORY_LABELS[category],
-        `${FAQ_ENTRIES.filter((entry) => entry.category === category).length} answers`,
+        `${entries.filter((entry) => entry.category === category).length} answers`,
       ])}
     >
       <a class={link} href="/faq/">
@@ -68,7 +69,7 @@ const link =
       rows={[
         [
           'Message',
-          `Complimentary shipping across India above ${formatINR(freeShippingThreshold)}`,
+          `Complimentary shipping across India above ${formatINR(Astro.locals.settings.shipping.freeShippingThreshold)}`,
         ],
         ['Follows', 'The free-shipping threshold in Settings'],
       ]}

@@ -7,15 +7,36 @@ import { products } from '@/data/products';
 import { reviews } from '@/data/reviews';
 import { storeConfig } from '@/data/store-config';
 import { calculateTotals, type TotalsInput } from '@/lib/pricing';
-import { PAYMENT_METHODS } from '@/lib/schemas';
+import { PAYMENT_METHODS, type ShopSettings } from '@/lib/schemas';
 
 const { brand, policies, taxes } = storeConfig;
-export const settings = {
+export const settings: ShopSettings = {
   shipping: policies.shipping,
   returns: policies.returns,
   taxes,
   contact: brand,
-  payments: { methods: PAYMENT_METHODS, demo: true },
+  payments: { methods: [...PAYMENT_METHODS], demo: true },
+};
+/** Settings nobody wrote in the code: a page that shows them has read them, not a copy. */
+export const changedSettings: ShopSettings = {
+  ...settings,
+  shipping: {
+    ...settings.shipping,
+    freeShippingThreshold: 2345,
+    standardFee: 121,
+    expressFee: 232,
+    codFee: 67,
+    dispatchWindowHours: 73,
+    standardEtaDays: { min: 6, max: 9 },
+    shipsFrom: 'our Pune studio',
+  },
+  returns: {
+    ...settings.returns,
+    windowDays: 11,
+    damagedReportWindowHours: 37,
+    pickupWindowHours: 59,
+    refundTimeline: '2 weeks after inspection',
+  },
 };
 const lists: Record<string, object[]> = { products, collections, bundles, reviews };
 

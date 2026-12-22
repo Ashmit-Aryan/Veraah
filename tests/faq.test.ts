@@ -1,9 +1,11 @@
 import { BETWEEN_SIZES_TIP } from '../src/lib/sizing';
 import { describe, expect, it } from 'vitest';
-import { storeConfig } from '../src/data/store-config';
-import { FAQ_CATEGORY_LABELS, FAQ_ENTRIES, filterFaq, parseFaqCategory } from '../src/lib/faq';
+import { FAQ_CATEGORY_LABELS, faqEntries, filterFaq, parseFaqCategory } from '../src/lib/faq';
 import { formatINR } from '../src/lib/format';
 import { FAQ_CATEGORIES } from '../src/lib/schemas';
+import { changedSettings } from './setup';
+
+const FAQ_ENTRIES = faqEntries(changedSettings);
 
 const none = { category: null, query: '' } as const;
 const answer = (id: string) => FAQ_ENTRIES.find((entry) => entry.id === id)!.answer;
@@ -20,8 +22,8 @@ describe('FAQ data', () => {
     }
   });
 
-  it('states the same fees, times and windows that checkout uses', () => {
-    const { shipping, returns } = storeConfig.policies;
+  it('states the fees, times and windows that are set now', () => {
+    const { shipping, returns } = changedSettings;
     const cost = answer('shipping-cost');
     expect(cost).toContain(formatINR(shipping.standardFee));
     expect(cost).toContain(formatINR(shipping.freeShippingThreshold));

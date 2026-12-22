@@ -4,10 +4,11 @@
  * @veraahh handle only (no full header or footer). noindex.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { brand } from '@/lib/config';
 import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import InstagramIcon from '@/components/ui/InstagramIcon.astro';
+
+const { contact } = Astro.locals.settings;
 ---
 
 <BaseLayout
@@ -49,13 +50,13 @@ import InstagramIcon from '@/components/ui/InstagramIcon.astro';
         </Button>
       </div>
       <a
-        href={brand.instagramUrl}
+        href={contact.instagramUrl}
         target="_blank"
         rel="noopener noreferrer"
         class="mt-xl inline-flex min-h-[44px] items-center gap-sm font-body text-small font-medium text-champagne-gold transition-colors duration-200 ease-brand hover:text-parchment"
       >
         <InstagramIcon size={20} />
-        {brand.instagramHandle}
+        {contact.instagramHandle}
       </a>
     </main>
   </div>

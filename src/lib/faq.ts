@@ -1,11 +1,10 @@
 /**
- * FAQ entries and the pure filter behind the FAQ page. Fees, windows and times are written from
- * the store config, so answers cannot disagree with checkout. Draft copy: the business should
+ * FAQ entries and the pure filter behind the FAQ page. Fees, windows and times come from
+ * the settings the admin can change, so answers cannot disagree with checkout. Draft copy: the business should
  * review every answer before launch (see the README).
  */
 import { formatINR } from '@/lib/format';
-import { policies } from '@/lib/config';
-import { FAQ_CATEGORIES } from '@/lib/schemas';
+import { FAQ_CATEGORIES, type ShopSettings } from '@/lib/schemas';
 import { BETWEEN_SIZES_ADVICE } from '@/lib/sizing';
 
 export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
@@ -25,10 +24,9 @@ export const FAQ_CATEGORY_LABELS: Record<FaqCategory, string> = {
   care: 'Care',
 };
 
-const { shipping, returns } = policies;
 const range = (r: { min: number; max: number }) => `${r.min} to ${r.max} business days`;
 
-export const FAQ_ENTRIES: FaqEntry[] = [
+export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
   {
     id: 'find-my-size',
     category: 'sizing',

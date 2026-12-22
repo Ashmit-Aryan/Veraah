@@ -5,7 +5,7 @@ import { BACKEND } from '../playwright.config';
 import { bundles } from '../src/data/bundles';
 import { collections } from '../src/data/collections';
 import { products } from '../src/data/products';
-import { POLICIES } from '../src/lib/policies';
+import { POLICY_SLUGS } from '../src/lib/policies';
 import { pagePaths } from '../src/lib/sitemap';
 
 const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' });
@@ -22,7 +22,7 @@ export const PAGES = [
   ...slugs('products', products),
   ...slugs('collections', collections),
   ...slugs('bundles', bundles),
-  ...slugs('policies', POLICIES),
+  ...POLICY_SLUGS.map((slug) => `/policies/${slug}/`),
   ...slugs(
     'journal',
     files('src/content/journal').map((f) => ({ slug: f.replace(/\.md$/, '') })),

@@ -67,10 +67,14 @@ describe('product data', () => {
     }
   });
 
+  it('types no fee or dispatch time into a product: those are settings', () => {
+    for (const { details } of products) expect(JSON.stringify(details)).not.toMatch(/₹|\d hours/);
+  });
+
   it('gives made-to-order and 24-pack products their own details', () => {
     const bySlug = (slug: string) => products.find((p) => p.slug === slug)!;
     expect(bySlug('atelier-keepsake').details.shipping).toMatch(/made to order/i);
-    expect(bySlug('velvet-oxblood').details.shipping).toMatch(/48 hours/);
+    expect(bySlug('velvet-oxblood').details.shipping).toBeUndefined(); // sent as usual
     expect(bySlug('adhesive-tabs-24').details.inTheBox).toMatch(/24/);
   });
 });

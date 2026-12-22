@@ -111,7 +111,8 @@ export const productDetailsSchema = z.object({
   inTheBox: z.string().min(1),
   howToApply: z.string().min(1),
   howToRemove: z.string().min(1),
-  shipping: z.string().min(1),
+  /** Only for a product that is sent differently. Fees and usual times come from the settings. */
+  shipping: z.string().min(1).optional(),
 });
 
 export const productSchema = z.object({

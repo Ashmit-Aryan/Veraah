@@ -3,7 +3,7 @@
  * them with `jsonLdHtml`, which makes the JSON safe inside a <script> tag.
  */
 import type { FaqEntry } from '@/lib/faq';
-import type { Bundle, Product } from '@/lib/schemas';
+import type { Bundle, Product, ShopSettings } from '@/lib/schemas';
 import { storeConfig } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 
@@ -16,16 +16,15 @@ export function jsonLdHtml(data: JsonLd): string {
 
 const absolute = (path: string, site: URL) => new URL(path, site).href;
 
-export function organizationJsonLd(site: URL): JsonLd {
-  const { brand } = storeConfig;
+export function organizationJsonLd(site: URL, contact: ShopSettings['contact']): JsonLd {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: brand.name,
+    name: storeConfig.brand.name,
     url: absolute('/', site),
     logo: absolute('/icon-512.png', site),
-    email: brand.supportEmail,
-    sameAs: [brand.instagramUrl],
+    email: contact.supportEmail,
+    sameAs: [contact.instagramUrl],
   };
 }
 

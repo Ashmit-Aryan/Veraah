@@ -17,12 +17,18 @@ interface Props {
 }
 
 const pathname = Astro.props.currentPath ?? Astro.url.pathname;
+const { contact, shipping } = Astro.locals.settings;
 ---
 
 <header class="sticky top-0 z-40 border-b border-champagne-gold bg-parchment/95 backdrop-blur-sm">
   <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-sm lg:flex lg:justify-between">
     <div class="flex items-center justify-start lg:hidden">
-      <MobileMenu client:load pathname={pathname} />
+      <MobileMenu
+        client:load
+        pathname={pathname}
+        contact={contact}
+        freeShippingThreshold={shipping.freeShippingThreshold}
+      />
     </div>
 
     <Logo class="justify-self-center lg:justify-self-auto" />

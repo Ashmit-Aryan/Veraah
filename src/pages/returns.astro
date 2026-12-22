@@ -3,9 +3,8 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ReturnRequestForm from '@/components/islands/ReturnRequestForm';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { storeConfig } from '@/lib/config';
 
-const { returns } = storeConfig.policies;
+const { returns } = Astro.locals.settings;
 ---
 
 <StorefrontLayout
