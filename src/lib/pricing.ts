@@ -2,8 +2,8 @@
  * Pure cart maths: promo codes, shipping, COD fee, totals and delivery
  * estimates. No I/O, so it runs identically in the drawer, cart, checkout and
  * order service, and is unit-tested. Prices are whole rupees and GST-inclusive.
- * The codes and shipping settings are passed in (`PricingRules`), never imported, so they can
- * come from the API: `getPricingRules()` in `src/lib/api`.
+ * The backend prices every bag and order with these rules; the shop uses them to show a sum at once,
+ * until the backend's answer arrives. The codes and shipping settings are passed in, never imported.
  */
 import { formatDate, formatINR, toIsoDate } from '@/lib/format';
 import type { CartItem, Discount, PaymentMethod, ShippingMethod } from '@/lib/schemas';
@@ -54,6 +54,11 @@ export interface Totals {
 
 const sum = (items: CartItem[], include: (item: CartItem) => boolean = () => true) =>
   items.reduce((total, item) => (include(item) ? total + item.unitPrice * item.qty : total), 0);
+
+/** The most one order can hold, gift cards not counted. The backend refuses more. */
+export const MAX_ITEMS_PER_ORDER = 10;
+export const itemsInOrder = (items: Pick<CartItem, 'kind' | 'qty'>[]) =>
+  items.reduce((count, item) => count + (item.kind === 'gift-card' ? 0 : item.qty), 0);
 
 /** Gift cards are delivered by email, so they don't count towards shipping. */
 const isShippable = (item: CartItem) => item.kind !== 'gift-card';
@@ -180,7 +185,7 @@ export type DeliveryEstimate =
   | { ok: true; serviceable: boolean; etaLabel: string; codAvailable: boolean }
   | { ok: false; error: string };
 
-/** Mock serviceability: Indian PIN codes start 1–8; every serviceable PIN supports COD. */
+/** shortcut: no courier is asked. Indian PIN codes start 1–8; every serviceable PIN supports COD. Ask the courier once there is one. */
 export function estimateDeliveryForPin(
   pin: string,
   shippingPolicy: ShippingSettings,

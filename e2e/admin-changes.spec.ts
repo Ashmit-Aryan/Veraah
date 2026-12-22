@@ -5,7 +5,7 @@
  */
 import { expect, test as base, type Page } from '@playwright/test';
 import { BACKEND } from '../playwright.config';
-import { open, signInAdmin } from './helpers';
+import { addVelvetOxblood, buyOneSet, emailsTo, newEmail, open, signInAdmin } from './helpers';
 
 const test = base.extend<{ visitor: Page }>({
   page: async ({ page }, use) => {
@@ -27,16 +27,16 @@ test('a review waits for the admin, shows once published with its reply, and hid
   visitor,
 }) => {
   const words = 'The gloss still looks wet after nine days of typing.';
-  const sent = await visitor.request.post(`${BACKEND}/reviews`, {
-    data: {
-      productSlug: 'lavender-mist',
-      author: 'Meera Joshi',
-      city: 'Pune',
-      rating: 5,
-      body: words,
-    },
-  });
-  expect(sent.ok()).toBe(true);
+  await open(visitor, '/reviews/');
+  await visitor.locator('#write').scrollIntoViewIfNeeded();
+  await visitor.waitForFunction(() => !document.querySelector('#write astro-island[ssr]'));
+  await visitor.getByLabel('Set').selectOption({ label: 'Lavender Mist' });
+  await visitor.getByLabel('Rating').selectOption('5');
+  await visitor.getByLabel('Name').fill('Meera Joshi');
+  await visitor.getByLabel('City').fill('Pune');
+  await visitor.getByLabel('Your review').fill(words);
+  await visitor.getByRole('button', { name: 'Send review' }).click();
+  await expect(visitor.getByRole('status')).toContainText('once we have read it');
   await open(visitor, '/products/lavender-mist/');
   await expect(visitor.getByText(words)).toHaveCount(0);
 
@@ -134,6 +134,35 @@ test('stock: typed or stepped, saved once, logged, and refused when a sale came 
     await visitor.request.get(`${BACKEND}/products/velvet-oxblood`)
   ).json();
   expect(variants.find((v: { id: string }) => v.id === id).stock).toBe(0);
+});
+
+test('an order bought in the shop arrives, takes its stock, and its tracking reaches the shopper', async ({
+  page,
+  visitor,
+}) => {
+  const inStock = async () => {
+    const answer = await visitor.request.get(`${BACKEND}/products/velvet-oxblood`);
+    const { variants }: { variants: { id: string; stock: number }[] } = await answer.json();
+    return variants.find((v) => v.id === 'set-velvet-oxblood:almond:medium:S')!.stock;
+  };
+  const before = await inStock();
+  const email = newEmail();
+  const number = await buyOneSet(visitor, email);
+  expect(await inStock()).toBe(before - 1);
+  await open(page, '/admin/orders/');
+  await page.getByRole('button', { name: new RegExp(number) }).click();
+  await expect(page.locator('#order-detail')).toContainText('1 × Velvet Oxblood');
+  await expect(page.locator('#order-detail')).toContainText('14B Pali Hill Residences');
+  await page.locator('#order-awb').fill('5550 1234 0001');
+  await page.getByRole('button', { name: 'Mark as shipped' }).click();
+  await says(page, `${number} marked as shipped`);
+
+  await open(visitor, `/track-order/?order=${number}`);
+  await visitor.getByLabel('Email').fill(email);
+  await visitor.getByRole('button', { name: 'Track order' }).click();
+  await expect(visitor.locator('#track-result')).toContainText('5550 1234 0001');
+  const emails = await emailsTo(visitor.request, email);
+  expect(emails.some((e) => e.body.includes('5550 1234 0001'))).toBe(true);
 });
 
 test('orders: ship with tracking, refund after confirming, and the customer is told', async ({
@@ -238,6 +267,7 @@ test('bundles: build one from products, put it on sale, change its price, take i
   expect((await visitor.goto('/bundles/rose-starter/'))!.status()).toBe(200);
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Rose Starter');
   await expect(visitor.getByText('₹799').first()).toBeVisible();
+  expect(await (await visitor.request.get('/bundles/')).text()).toContain('/bundles/rose-starter/');
 
   await mine.getByRole('button', { name: /^Edit/ }).click();
   await page.getByLabel('Bundle price (₹)').fill('749');
@@ -251,7 +281,10 @@ test('bundles: build one from products, put it on sale, change its price, take i
   expect((await visitor.reload())!.status()).toBe(404);
 });
 
-test('discounts: create a code and pause one', async ({ page }) => {
+test('discounts: a new code works at the bag, and a paused one is refused', async ({
+  page,
+  visitor,
+}) => {
   await open(page, '/admin/discounts/');
   await page.getByLabel('Code', { exact: true }).fill('diwali15');
   await page.getByLabel('Percent off').fill('15');
@@ -259,6 +292,17 @@ test('discounts: create a code and pause one', async ({ page }) => {
   await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('15% off');
   await page.getByRole('button', { name: 'Pause DIWALI15' }).click();
   await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('Paused');
+
+  await addVelvetOxblood(visitor);
+  await open(visitor, '/cart/');
+  await visitor.getByLabel('Promo code').fill('diwali15');
+  await visitor.getByRole('button', { name: 'Apply' }).click();
+  await expect(visitor.locator('main .field-error, main [role="alert"]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Resume DIWALI15' }).click();
+  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('Active');
+  await visitor.getByRole('button', { name: 'Apply' }).click();
+  await expect(visitor.getByRole('main')).toContainText('DIWALI15');
+  await expect(visitor.getByRole('main')).toContainText('₹195'); // 15% of ₹1,299
 });
 
 test('custom orders: a quote is checked, sent, and sets the status', async ({ page }) => {

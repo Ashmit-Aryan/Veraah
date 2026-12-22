@@ -201,7 +201,6 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
         inTheBox: '',
         howToApply: '',
         howToRemove: '',
-        shipping: '',
       },
       variants: [],
       status: 'draft',

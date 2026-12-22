@@ -8,7 +8,13 @@ import { findOrder } from '@/lib/account';
 import { customersFrom, statusError, timelineFor } from '@/lib/admin';
 import { formatDate, formatINR, toIsoDate } from '@/lib/format';
 import { giftCardLine } from '@/lib/gift-card';
-import { calculateTotals, deliveryWindowLabel, estimateDeliveryForPin } from '@/lib/pricing';
+import {
+  calculateTotals,
+  deliveryWindowLabel,
+  estimateDeliveryForPin,
+  itemsInOrder,
+  MAX_ITEMS_PER_ORDER,
+} from '@/lib/pricing';
 import { getVariantAddData } from '@/lib/product-card';
 import {
   cartItemSchema,
@@ -97,16 +103,13 @@ function priceItems(db: Db, items: CartItem[], now: Date): CartItem[] {
  * shortcut: this slows down someone emptying the shop with fake orders but doesn't stop them; if it
  * happens, confirm cash orders with a code sent to the phone.
  */
-const MAX_ITEMS = 10;
-
 const bagSchema = z
   .array(cartItemSchema)
   .min(1, 'Your bag is empty')
   .max(50)
   .refine(
-    (items) =>
-      items.reduce((n, item) => n + (item.kind === 'gift-card' ? 0 : item.qty), 0) <= MAX_ITEMS,
-    `One order can hold up to ${MAX_ITEMS} items. Write to us if you need more`,
+    (items) => itemsInOrder(items) <= MAX_ITEMS_PER_ORDER,
+    `One order can hold up to ${MAX_ITEMS_PER_ORDER} items. Write to us if you need more`,
   );
 
 const quoteInputSchema = z.object({
@@ -261,7 +264,13 @@ function earlierOrder(
   if (key === undefined) return null;
   const row = one<OrderRow>(db, 'SELECT * FROM orders WHERE idempotency_key = ?', key);
   if (!row) return null;
-  if (row.email !== email.toLowerCase()) throw new HttpError(409, 'Use a new Idempotency-Key.');
+  if (row.email !== email.toLowerCase()) {
+    throw new HttpError(
+      409,
+      'You already placed an order from this checkout, with another email address. Check that inbox before you order again.',
+      { code: 'already-ordered' },
+    );
+  }
   const order = orderIn(row);
   if (row.payment_method !== 'cod' && order.paymentStatus === 'pending') {
     throw new HttpError(409, 'Your payment is still going through. Please wait a moment.', {

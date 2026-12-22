@@ -37,7 +37,11 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   title={storeConfig.site.defaultTitle}
   description={storeConfig.site.defaultDescription}
 >
-  <script slot="head" type="application/ld+json" set:html={jsonLdHtml(organizationJsonLd(site))} />
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={jsonLdHtml(organizationJsonLd(site, Astro.locals.settings.contact))}
+  />
   <script slot="head" type="application/ld+json" set:html={jsonLdHtml(websiteJsonLd(site))} />
   <Hero />
   <CollectionsRow collections={collections} />

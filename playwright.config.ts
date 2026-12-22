@@ -3,8 +3,8 @@ import { defineConfig } from '@playwright/test';
 // "localhost", not 127.0.0.1: to a browser those are two sites, and the sign-in cookie stays on one.
 const SHOP = 'http://localhost:4399';
 export const BACKEND = 'http://localhost:4599';
+const CHANGES = /-changes\.spec\.ts$/;
 export const ADMIN = { email: 'owner@example.com', password: 'browser test password' };
-const CHANGES = 'admin-changes.spec.ts';
 
 /**
  * Browser tests run the built shop with a real backend that starts fresh on every run

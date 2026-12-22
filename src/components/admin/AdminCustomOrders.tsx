@@ -122,7 +122,7 @@ function Detail({
     setErrors({});
     const done = `Quote of ${formatINR(parsed.data.quote)} sent to ${r.name}`;
     const problems = await save(() => patchCustomRequest(r.id, parsed.data), done);
-    if (problems) setErrors(problems);
+    if (problems) focusFirstInvalid(() => setErrors(problems));
     else onSaved();
   };
   const field = (name: Field) => ({

@@ -8,7 +8,12 @@ import { useRef } from 'react';
 import { useStore } from '@nanostores/react';
 import { ShoppingBag, X } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
-import { calculateTotals, type ShippingSettings } from '@/lib/pricing';
+import {
+  calculateTotals,
+  itemsInOrder,
+  MAX_ITEMS_PER_ORDER,
+  type ShippingSettings,
+} from '@/lib/pricing';
 import { cartCount, cartStore, cartSubtotal, lineHref, removeItem } from '@/stores/cart';
 import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
 import QuantityStepper from './QuantityStepper';
@@ -203,6 +208,8 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
             </div>
             <p className="mt-xs font-body text-small text-charcoal-muted">
               Taxes and promo codes calculated at checkout.
+              {itemsInOrder(cart.items) >= MAX_ITEMS_PER_ORDER &&
+                ` One order can hold up to ${MAX_ITEMS_PER_ORDER} items.`}
             </p>
             <a href="/checkout/" onClick={closeCartDrawer} className="btn btn-primary mt-md w-full">
               Proceed to checkout

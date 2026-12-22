@@ -8,7 +8,7 @@
  * payment marks and the legal row, all separated by Champagne Gold hairlines.
  * Minimal variant: wordmark, © and legal links.
  */
-import { brand, FOOTER_COLUMNS } from '@/lib/config';
+import { FOOTER_COLUMNS, storeConfig } from '@/lib/config';
 import NewsletterForm from '@/components/islands/NewsletterForm';
 import InstagramIcon from '@/components/ui/InstagramIcon.astro';
 import Logo from '@/components/ui/Logo.astro';
@@ -19,8 +19,10 @@ interface Props {
 }
 
 const { variant = 'full' } = Astro.props;
+// Not there on the pages made at build time; those use the minimal footer, which needs none.
+const { settings } = Astro.locals;
 const year = 2026;
-const copyright = `© ${year} ${brand.name}. All rights reserved.`;
+const copyright = `© ${year} ${storeConfig.brand.name}. All rights reserved.`;
 const legalLinks = [
   { label: 'Privacy policy', href: '/policies/privacy-policy/' },
   { label: 'Terms of service', href: '/policies/terms-of-service/' },
@@ -58,13 +60,13 @@ const legalLinks = [
             across India. Salon artistry, sealed for keeps.
           </p>
           <a
-            href={brand.instagramUrl}
+            href={settings.contact.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             class="mt-md inline-flex min-h-[44px] items-center gap-sm font-body text-small font-medium text-champagne-gold transition-colors duration-200 ease-brand hover:text-parchment"
           >
             <InstagramIcon size={20} />
-            {brand.instagramHandle}
+            {settings.contact.instagramHandle}
           </a>
 
           <div class="mt-lg max-w-[26rem]">
@@ -111,28 +113,10 @@ const legalLinks = [
                 </a>
               </li>
             ))}
-            <li>
-              <button
-                type="button"
-                data-reset-demo-orders
-                class="inline-flex min-h-[44px] items-center font-body text-small text-blush-mauve underline decoration-champagne-gold/40 underline-offset-4 transition-colors duration-200 ease-brand hover:text-champagne-gold"
-              >
-                Reset demo orders
-              </button>
-            </li>
           </ul>
         </div>
-        <PaymentMarks tone="dark" />
+        <PaymentMarks tone="dark" methods={settings.payments.methods} />
       </div>
     </div>
   </footer>
 )}
-
-<script>
-  import { resetDemoOrders } from '@/lib/storage';
-
-  document.querySelector('[data-reset-demo-orders]')?.addEventListener('click', () => {
-    resetDemoOrders();
-    window.location.reload();
-  });
-</script>

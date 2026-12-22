@@ -8,6 +8,7 @@ import { getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/l
 import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
+import { focusFirstInvalid } from '../islands/formKit';
 import Modal from '../islands/Modal';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
@@ -179,8 +180,10 @@ function OrderDetail({
   const store = async (edit: OrderEdit, message: string) => {
     const problems = await send(() => patchOrder(order.id, edit), message);
     if (problems) {
-      setTrackingError(problems.awb ?? '');
-      setStatusMessage(problems.status ?? '');
+      focusFirstInvalid(() => {
+        setTrackingError(problems.awb ?? '');
+        setStatusMessage(problems.status ?? '');
+      });
       return;
     }
     setPicked(null);

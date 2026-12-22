@@ -1,10 +1,11 @@
 /**
- * The four policy pages. Fees, windows and times are written from the store config, so these
- * pages can never disagree with what checkout charges. Draft copy: the business and a lawyer
+ * The four policy pages. Fees, windows and times come from the settings the admin can change, so
+ * these pages can never disagree with what checkout charges. Draft copy: the business and a lawyer
  * should review it before launch (see the notes in the README).
  */
 import { formatINR } from '@/lib/format';
-import { policies as config } from '@/lib/config';
+import { storeConfig } from '@/lib/config';
+import type { PaymentMethod, ShopSettings } from '@/lib/schemas';
 
 export interface PolicySection {
   id: string;
@@ -20,12 +21,11 @@ export interface Policy {
   sections: PolicySection[];
 }
 
-const { shipping, returns } = config;
 /** The one promise for a damaged or wrong set; the shipping and returns pages both use it. */
 export const DAMAGED_REMEDY = 'replace it or refund you';
 const days = (range: { min: number; max: number }) => `${range.min} to ${range.max} business days`;
 
-const shippingPolicy: Policy = {
+const shippingPolicy = ({ shipping, returns }: ShopSettings): Policy => ({
   slug: 'shipping-policy',
   title: 'Shipping policy',
   lead: 'How Veraah sets are packed, dispatched and delivered across India.',
@@ -70,9 +70,9 @@ const shippingPolicy: Policy = {
       ],
     },
   ],
-};
+});
 
-const returnsPolicy: Policy = {
+const returnsPolicy = ({ returns }: ShopSettings): Policy => ({
   slug: 'returns-policy',
   title: 'Returns policy',
   lead: `How returns and exchanges work: unopened sets within ${returns.windowDays} days of delivery, and what happens if a set arrives damaged.`,
@@ -114,7 +114,7 @@ const returnsPolicy: Policy = {
       ],
     },
   ],
-};
+});
 
 const privacyPolicy: Policy = {
   slug: 'privacy-policy',
@@ -128,6 +128,7 @@ const privacyPolicy: Policy = {
       list: [
         'Your name, email address, phone number and delivery address.',
         'The items you order, and the payment method you choose. We never keep full card numbers.',
+        'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
         'A gift card recipient’s name and email, used only to send them the card.',
@@ -140,7 +141,7 @@ const privacyPolicy: Policy = {
       id: 'on-your-device',
       heading: 'What stays on your device',
       paragraphs: [
-        'Your bag, wishlist, recent searches and most recent orders are saved in your browser so they are still there when you come back. While you are signed in, your name and email are kept there too, and signing out removes them. Clearing your browser data removes everything.',
+        'Your bag, wishlist, recent searches and most recent order are saved in your browser so they are still there when you come back. While you are signed in, a cookie keeps you signed in, and signing out removes it. Clearing your browser data removes everything from your device.',
       ],
     },
     {
@@ -167,7 +168,16 @@ const privacyPolicy: Policy = {
   ],
 };
 
-const termsOfService: Policy = {
+const WAYS_TO_PAY: Record<PaymentMethod, string> = {
+  upi: 'UPI',
+  card: 'card',
+  wallet: 'wallet',
+  cod: 'cash on delivery where it is available for your PIN code',
+};
+/** "UPI, card or wallet" */
+const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
+
+const termsOfService = ({ payments }: ShopSettings): Policy => ({
   slug: 'terms-of-service',
   title: 'Terms of service',
   lead: 'The terms that govern your use of the Veraah storefront.',
@@ -190,7 +200,7 @@ const termsOfService: Policy = {
       id: 'payments',
       heading: 'Payments',
       paragraphs: [
-        'You can pay by UPI, card, wallet or Cash on Delivery where it is available for your PIN code. Cash on Delivery orders carry a small fee, shown at checkout.',
+        `You can pay by ${either.format(payments.methods.map((method) => WAYS_TO_PAY[method]))}. Cash on delivery orders carry a small fee, shown at checkout.`,
       ],
     },
     {
@@ -215,8 +225,21 @@ const termsOfService: Policy = {
       ],
     },
   ],
-};
+});
 
-export const POLICIES: Policy[] = [shippingPolicy, returnsPolicy, privacyPolicy, termsOfService];
+export const policyPages = (settings: ShopSettings): Policy[] => [
+  shippingPolicy(settings),
+  returnsPolicy(settings),
+  privacyPolicy,
+  termsOfService(settings),
+];
 
-export const LAST_UPDATED = config.lastUpdated;
+/** For the sitemap, which needs only the addresses. */
+export const POLICY_SLUGS = [
+  'shipping-policy',
+  'returns-policy',
+  'privacy-policy',
+  'terms-of-service',
+];
+
+export const LAST_UPDATED = storeConfig.policies.lastUpdated;

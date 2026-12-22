@@ -287,8 +287,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
     );
     if (problems) {
       const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
-      setErrors({ ...others, photo: src ?? images, photoAlt: alt });
-      focusFirstInvalid();
+      focusFirstInvalid(() => setErrors({ ...others, photo: src ?? images, photoAlt: alt }));
       return;
     }
     setPrices({});

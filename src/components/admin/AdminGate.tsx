@@ -3,7 +3,7 @@
  * decides what to show. What keeps others out is the backend, which checks every call.
  */
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { adminSignIn, adminSignOut, getMe, messageOf, signedOut } from '@/lib/api';
+import { getMe, messageOf, signedOut, signIn, signOut as endSession } from '@/lib/api';
 import { showToast } from '@/stores/ui';
 import { ErrorText } from '../islands/formKit';
 import { LoadFailed, useLoad } from '../islands/useLoad';
@@ -29,7 +29,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
-      await adminSignOut();
+      await endSession();
       window.location.reload(); // so nothing of the shop's data stays on the screen
     } catch (cause) {
       showToast(messageOf(cause), 'error');
@@ -66,7 +66,7 @@ function SignIn({ onDone, notAdmin }: { onDone: () => void; notAdmin: string | u
     const form = new FormData(event.currentTarget);
     setBusy(true);
     try {
-      const user = await adminSignIn({
+      const user = await signIn({
         email: String(form.get('email')).trim(),
         password: String(form.get('password')),
       });

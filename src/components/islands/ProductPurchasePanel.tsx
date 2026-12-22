@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Minus, Plus, Ruler } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
+import { MAX_ITEMS_PER_ORDER } from '@/lib/pricing';
 import { getVariantAddData, titleCase } from '@/lib/product-card';
 import {
   findVariant,
@@ -17,7 +18,6 @@ import {
 } from '@/lib/product-options';
 import { getDefaultVariant } from '@/lib/product-card';
 import type { Product } from '@/lib/schemas';
-import { maxQty } from '@/stores/cart';
 import AddToBagButton from './AddToBagButton';
 import NotifyMeForm from './NotifyMeForm';
 import StickyAddToBag from './StickyAddToBag';
@@ -40,7 +40,7 @@ export default function ProductPurchasePanel({ product }: Props) {
 
   const variant = findVariant(product, selection);
   const soldOut = !variant || variant.stock <= 0;
-  const limit = variant ? Math.max(1, maxQty(variant)) : 1;
+  const limit = Math.max(1, Math.min(MAX_ITEMS_PER_ORDER, variant?.stock ?? 1));
   const quantity = Math.min(qty, limit);
   const price = variant?.price ?? product.price;
   const compareAt = variant ? variant.compareAtPrice : product.compareAtPrice;

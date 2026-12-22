@@ -1,10 +1,7 @@
 /**
- * App-wide configuration exposed to pages, layouts, components and islands.
- *
- * `src/data/store-config.ts` is the single editable home for policy numbers and
- * brand placeholders; this module is the typed gateway to it (mock data is never
- * imported directly by UI code). Navigation and footer links live here so the
- * header, mobile menu and footer always agree.
+ * What stays the same until the code changes: the brand, the site's address and the links in the
+ * header, menu and footer. Fees, times and contact details are not here: the admin can change them,
+ * so pages read them from `Astro.locals.settings`.
  */
 import { storeConfig } from '@/data/store-config';
 
@@ -15,12 +12,6 @@ export type { StoreConfig } from '@/data/store-config';
 export const allowIndexing = import.meta.env?.PUBLIC_ALLOW_INDEXING === 'true';
 
 export const siteUrl = storeConfig.site.url;
-export const brand = storeConfig.brand;
-export const policies = storeConfig.policies;
-export const taxes = storeConfig.taxes;
-export const orderConfig = storeConfig.order;
-
-export const freeShippingThreshold = storeConfig.policies.shipping.freeShippingThreshold;
 
 export interface NavLink {
   label: string;

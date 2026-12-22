@@ -1,10 +1,10 @@
 /**
- * ContactForm — validated contact form (mock: nothing is sent). Errors appear next to each field
+ * ContactForm — validated contact form. Errors appear next to each field
  * and are announced; the first invalid field takes focus. Success replaces the form with a status
- * card. Uses the same Zod schema as the mock API service.
+ * card. Uses the same Zod schema as the backend.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { submitContactForm } from '@/lib/api';
+import { messageOf, submitContactForm } from '@/lib/api';
 import { contactInputSchema } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
@@ -42,8 +42,8 @@ export default function ContactForm() {
       const result = await submitContactForm(parsed.data);
       setSent(result.message);
       setValues(empty);
-    } catch {
-      setFailure('Something went wrong sending your note. Please try again.');
+    } catch (error) {
+      setFailure(messageOf(error));
     } finally {
       setSending(false);
     }

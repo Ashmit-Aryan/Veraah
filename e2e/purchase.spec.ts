@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { addVelvetOxblood, fillAddress, noSidewaysScroll, open } from './helpers';
+import { BACKEND } from '../playwright.config';
+import {
+  addVelvetOxblood,
+  buyOneSet,
+  emailsTo,
+  fillAddress,
+  newEmail,
+  noSidewaysScroll,
+  open,
+  placeOrder,
+} from './helpers';
 
 test('buy a set: product → bag → cart → promo → checkout (UPI) → confirmation', async ({
   page,
@@ -95,6 +105,28 @@ test('search finds sets, sorts, and shows an empty state', async ({ page }) => {
   expect(await noSidewaysScroll(page)).toBe(true);
 });
 
+test('trying again after the answer was lost buys once', async ({ page }) => {
+  const email = newEmail();
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  await fillAddress(page, email);
+  let lost = false;
+  await page.route(`${BACKEND}/orders`, async (route) => {
+    if (route.request().method() !== 'POST' || lost) return route.continue();
+    lost = true;
+    await route.fetch(); // the order is placed...
+    await route.abort(); // ...but the shopper never hears about it
+  });
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+  await expect(page.getByRole('alert')).toContainText('couldn’t reach the shop');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(/\/order-confirmation\/$/);
+  expect(await emailsTo(page.request, email)).toHaveLength(1);
+});
+
 test('empty cart, checkout and confirmation pages are friendly', async ({ page }) => {
   await open(page, '/cart/');
   await expect(page.getByText('Your jewel box is empty')).toBeVisible();
@@ -131,7 +163,7 @@ test('clearing the search box leaves no empty ?q= in the URL', async ({ page }) 
   await expect(page).toHaveURL(/\/search\/$/);
 });
 
-test('a stale bag price is corrected at checkout instead of being charged silently', async ({
+test('an old price in the bag is corrected and shown before anything is charged', async ({
   page,
 }) => {
   await addVelvetOxblood(page);
@@ -141,37 +173,20 @@ test('a stale bag price is corrected at checkout instead of being charged silent
     localStorage.setItem('veraah:cart:v1', JSON.stringify(cart));
   });
   await open(page, '/checkout/');
-  await fillAddress(page);
-  await page
-    .getByRole('button', { name: /place order/i })
-    .last()
-    .click();
-
   await expect(
     page.getByRole('alert').filter({ hasText: 'prices in your bag have changed' }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/checkout\/$/);
   await expect(page.getByRole('alert')).toContainText(
-    'Velvet Oxblood · Almond · Medium · Size XS: ₹1 → ₹1,299',
+    'Velvet Oxblood · Almond · Medium · Size S: ₹1 → ₹1,299',
   );
-  // The shopper is told prices changed, not the generic failure text.
-  await expect(page.getByRole('alert')).not.toContainText('Something went wrong');
-  await expect(
-    page.getByRole('button', { name: 'Accept new prices and place order' }),
-  ).toBeVisible();
   await expect(page.getByRole('button', { name: /place order — ₹1,378/i })).toBeVisible(); // real price
+  await fillAddress(page);
+  await placeOrder(page);
+  await expect(page.getByText('₹1,378')).toBeVisible();
 });
 
 test('the confirmation page forgets an order after an hour', async ({ page }) => {
-  await addVelvetOxblood(page);
-  await open(page, '/checkout/');
-  await fillAddress(page);
-  await page
-    .getByRole('button', { name: /place order/i })
-    .last()
-    .click();
-  await expect(page).toHaveURL(/\/order-confirmation\/$/);
-
+  await buyOneSet(page);
   await page.evaluate(() => {
     const order = JSON.parse(localStorage.getItem('veraah:last-order:v1')!);
     order.createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
@@ -223,42 +238,6 @@ test('a sold-out line offers "Review your bag" instead of a Retry that cannot wo
   await expect(page.getByRole('alert').filter({ hasText: 'sold out' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Review your bag' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry payment' })).toHaveCount(0);
-});
-
-test('"Reset demo orders" in the footer forgets orders really placed on this device', async ({
-  page,
-}) => {
-  const placeOrder = async () => {
-    await addVelvetOxblood(page);
-    await open(page, '/checkout/');
-    await fillAddress(page);
-    await page
-      .getByRole('button', { name: /place order/i })
-      .last()
-      .click();
-    await expect(page).toHaveURL(/\/order-confirmation\/$/);
-  };
-  const savedOrderCount = () =>
-    page.evaluate(
-      () => JSON.parse(localStorage.getItem('veraah:mock-db:v1') ?? '{"orders":[]}').orders.length,
-    );
-
-  await placeOrder();
-  await expect(page.getByText('Order #VRH-2049')).toBeVisible();
-  expect(await savedOrderCount()).toBe(1);
-
-  await open(page, '/');
-  await Promise.all([
-    page.waitForEvent('load'), // the button reloads the page
-    page.getByRole('button', { name: 'Reset demo orders' }).click(),
-  ]);
-  expect(await savedOrderCount()).toBe(0);
-  await open(page, '/order-confirmation/');
-  await expect(page.getByRole('heading', { name: 'No recent order' })).toBeVisible();
-
-  // Numbering starts over, so the first order was really forgotten.
-  await placeOrder();
-  await expect(page.getByText('Order #VRH-2049')).toBeVisible();
 });
 
 test.describe('FAQ and contact', () => {

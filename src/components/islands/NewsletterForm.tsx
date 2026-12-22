@@ -1,12 +1,12 @@
 /**
  * NewsletterForm — validated email signup with idle, error, submitting and
  * success states. Hydrated `client:visible` in the Footer (and later the Home
- * newsletter band). Uses the same Zod schema as the mock API service.
+ * newsletter band). Uses the same Zod schema as the backend.
  */
 import { useId, useState, type SyntheticEvent } from 'react';
 import { Check, CircleAlert } from '@/lib/icons';
 import { newsletterInputSchema } from '@/lib/schemas';
-import { subscribeNewsletter } from '@/lib/api';
+import { messageOf, subscribeNewsletter } from '@/lib/api';
 
 interface Props {
   variant?: 'band' | 'footer';
@@ -40,9 +40,9 @@ export default function NewsletterForm({ variant = 'band', class: className = ''
       const result = await subscribeNewsletter(parsed.data);
       setStatus('success');
       setMessage(result.message);
-    } catch {
+    } catch (failure) {
       setStatus('idle');
-      setError('Something went wrong. Please try again.');
+      setError(messageOf(failure));
     }
   }
 

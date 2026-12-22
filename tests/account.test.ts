@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ORDER_STATUS_LABELS, findOrder, nameFromEmail, ordersForEmail } from '../src/lib/account';
-import { requestPasswordReset, signIn, signUp } from '../src/lib/api/auth';
+import { describe, expect, it } from 'vitest';
+import { ORDER_STATUS_LABELS, findOrder, ordersForEmail } from '../src/lib/account';
 import { buildReceiptHtml, escapeHtml, receiptFileName } from '../src/lib/receipt';
 import { loginUrlFor, safeRedirect } from '../src/lib/redirect';
 import {
@@ -9,7 +8,6 @@ import {
   trackOrderInputSchema,
   type Order,
 } from '../src/lib/schemas';
-import { authStore, endSession, startSession } from '../src/stores/auth';
 
 const order = (patch: Partial<Order> = {}): Order => ({
   id: 'VRH-2049',
@@ -146,35 +144,6 @@ describe('account helpers', () => {
 
   it('has a label for every order status', () => {
     for (const status of ORDER_STATUSES) expect(ORDER_STATUS_LABELS[status]).toBeTruthy();
-  });
-
-  it('makes a friendly name from an email', () => {
-    expect(nameFromEmail('ananya.mehta@example.com')).toBe('Ananya');
-    expect(nameFromEmail('riya_k@example.com')).toBe('Riya');
-    expect(nameFromEmail('@example.com')).toBe('Friend');
-  });
-});
-
-describe('mock sign-in', () => {
-  beforeEach(() => {
-    authStore.set({ user: null });
-  });
-
-  it('validates input and never returns a password', async () => {
-    await expect(signIn({ email: 'nope', password: 'longenough' })).rejects.toThrow();
-    await expect(signIn({ email: 'a@b.co', password: 'short' })).rejects.toThrow();
-    const user = await signIn({ email: 'Ananya.Mehta@Example.com', password: 'longenough' });
-    expect(user).toEqual({ email: 'ananya.mehta@example.com', name: 'Ananya' });
-    await expect(signUp({ name: 'A', email: 'a@b.co', password: 'longenough' })).rejects.toThrow();
-    await expect(requestPasswordReset('nope')).rejects.toThrow();
-    expect((await requestPasswordReset('a@b.co')).message).toContain('a@b.co');
-  });
-
-  it('signing out keeps nothing about the shopper on the device', () => {
-    startSession({ email: 'ananya@example.com', name: 'Ananya Mehta' });
-    expect(authStore.get().user?.name).toBe('Ananya Mehta');
-    endSession();
-    expect(JSON.stringify(authStore.get())).not.toMatch(/ananya|Mehta/i);
   });
 });
 

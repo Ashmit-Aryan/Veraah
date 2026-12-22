@@ -1,16 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { addVelvetOxblood, fillAddress, open } from './helpers';
+import { buyOneSet, newEmail, open } from './helpers';
 
 test('track an order from its confirmation, but only with the right email', async ({ page }) => {
-  await addVelvetOxblood(page);
-  await open(page, '/checkout/');
-  await fillAddress(page); // ananya@example.com
-  await page
-    .getByRole('button', { name: /place order/i })
-    .last()
-    .click();
-  await expect(page).toHaveURL(/\/order-confirmation\/$/);
-  const number = (await page.getByText(/Order #VRH-\d{4}/).textContent())!.match(/VRH-\d{4}/)![0];
+  const email = newEmail();
+  const number = await buyOneSet(page, email);
 
   await page.getByRole('link', { name: 'Track order' }).click();
   await page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
@@ -20,7 +13,7 @@ test('track an order from its confirmation, but only with the right email', asyn
   await page.getByRole('button', { name: 'Track order' }).click();
   await expect(page.getByRole('alert')).toContainText('We can’t find that order');
 
-  await page.getByLabel('Email').fill('Ananya@example.com');
+  await page.getByLabel('Email').fill(email.toUpperCase());
   await page.getByRole('button', { name: 'Track order' }).click();
   await expect(page.getByRole('heading', { name: `Order ${number}: Placed` })).toBeVisible();
   await expect(page.locator('#track-result')).toBeFocused(); // screen readers land on the result
@@ -44,18 +37,23 @@ test('wishlist: saved sets at today’s prices; the heart removes them', async (
 });
 
 test('return request: plain errors, then a reference', async ({ page }) => {
-  await open(page, '/returns/?order=VRH-2049');
-  await expect(page.getByLabel('Order number')).toHaveValue('VRH-2049');
+  const email = newEmail();
+  const number = await buyOneSet(page, email);
+  await open(page, `/returns/?order=${number}`);
+  await expect(page.getByLabel('Order number')).toHaveValue(number);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByLabel('Email used for the order')).toBeFocused();
   await expect(page.locator('#return-reason-error')).toHaveText('Choose a reason');
 
-  await page.getByLabel('Email used for the order').fill('ananya@example.com');
+  await page.getByLabel('Email used for the order').fill('someone@example.com');
   await page.getByLabel('Which set?').fill('Velvet Oxblood, size M');
   await page.getByLabel('Reason').selectOption({ label: 'Wrong size' });
   await page
     .getByLabel('What would you like?')
     .selectOption({ label: 'Exchange for another size' });
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('alert')).toContainText('couldn’t find that order');
+  await page.getByLabel('Email used for the order').fill(email);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('status')).toContainText(/Your reference is #RET-[0-9A-Z]+\./);
   await expect(page.getByRole('status')).toContainText('pickup within 48 hours');

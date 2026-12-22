@@ -111,7 +111,8 @@ export const productDetailsSchema = z.object({
   inTheBox: z.string().min(1),
   howToApply: z.string().min(1),
   howToRemove: z.string().min(1),
-  shipping: z.string().min(1),
+  /** Only for a product that is sent differently. Fees and usual times come from the settings. */
+  shipping: z.string().min(1).optional(),
 });
 
 export const productSchema = z.object({
@@ -346,10 +347,25 @@ export const orderSchema = z.object({
 });
 
 export type Order = z.infer<typeof orderSchema>;
+
+/** What tracking shows. Order numbers can be guessed, so it holds nothing about the person. */
+export const trackedOrderSchema = orderSchema
+  .pick({ id: true, createdAt: true, status: true, etaLabel: true, tracking: true, timeline: true })
+  .extend({
+    items: z.array(
+      z.object({
+        key: z.string(),
+        name: z.string(),
+        image: z.string(),
+        qty: z.number().int().positive(),
+      }),
+    ),
+  });
+export type TrackedOrder = z.infer<typeof trackedOrderSchema>;
 export type OrderTimelineStep = z.infer<typeof orderTimelineStepSchema>;
 
 /* ==========================================================================
-   Forms, account & mock services
+   Forms and account
    ========================================================================== */
 
 export const contactInputSchema = z.object({
@@ -431,6 +447,7 @@ export type SignUpInput = z.infer<typeof signUpInputSchema>;
 export const authUserSchema = z.object({
   name: z.string().min(1),
   email: z.email(),
+  role: z.enum(['shopper', 'admin']),
 });
 
 export type AuthUser = z.infer<typeof authUserSchema>;

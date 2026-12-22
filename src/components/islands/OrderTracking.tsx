@@ -1,14 +1,12 @@
 /**
  * OrderTracking — find an order by number and email, then show its progress. `?order=` fills the
  * number (the confirmation page links here); the email is never put in the URL.
- * shortcut: orders live in the browser they were placed in (mock db); a backend lookup replaces
- * trackOrder() later without changing this island.
  */
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
-import { trackOrder } from '@/lib/api';
+import { messageOf, trackOrder } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { trackOrderInputSchema, type Order } from '@/lib/schemas';
+import { trackOrderInputSchema, type TrackedOrder } from '@/lib/schemas';
 import OrderTimeline from './OrderTimeline';
 import { useUrlSearch } from './useUrlQuery';
 import { ErrorText, firstIssues, focusFirstInvalid } from './formKit';
@@ -20,7 +18,9 @@ export default function OrderTracking() {
   const search = useUrlSearch();
   const [values, setValues] = useState({ orderNumber: '', email: '' });
   const [errors, setErrors] = useState<Errors>({});
-  const [result, setResult] = useState<Order | null | undefined>(undefined);
+  const [failure, setFailure] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<TrackedOrder | null | undefined>(undefined);
 
   // Fill the number from ?order= once the URL is readable (after hydration).
   const fromUrl = new URLSearchParams(search).get('order') ?? '';
@@ -39,12 +39,21 @@ export default function OrderTracking() {
     const parsed = trackOrderInputSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(firstIssues<FieldName>(parsed.error.issues));
+      setFailure('');
       setResult(undefined);
       focusFirstInvalid();
       return;
     }
     setErrors({});
-    setResult(await trackOrder(parsed.data));
+    setFailure('');
+    setResult(undefined);
+    setSearching(true);
+    try {
+      setResult(await trackOrder(parsed.data));
+    } catch (error) {
+      setFailure(messageOf(error));
+    }
+    setSearching(false);
   }
 
   const field = (name: FieldName) => ({
@@ -95,10 +104,15 @@ export default function OrderTracking() {
           />
           {error('email')}
         </div>
-        <button type="submit" className="btn btn-primary min-h-[48px] sm:mt-[1.75rem]">
-          Track order
+        <button
+          type="submit"
+          disabled={searching}
+          className="btn btn-primary min-h-[48px] sm:mt-[1.75rem]"
+        >
+          {searching ? 'Looking…' : 'Track order'}
         </button>
       </form>
+      <ErrorText alert message={failure} />
 
       {result === null && (
         <div
@@ -111,8 +125,7 @@ export default function OrderTracking() {
             We can’t find that order
           </h2>
           <p className="mt-sm font-body text-body text-charcoal-muted">
-            Check the order number and the email you used. Orders can be tracked here only in the
-            browser they were placed in; otherwise, use the link in your confirmation email or{' '}
+            Check the order number and the email you used, or{' '}
             <a
               href="/contact/"
               className="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"

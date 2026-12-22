@@ -27,6 +27,7 @@ export function useLoad<T>(key: string | null, load: () => Promise<T>) {
       current = false;
     };
     // `key` stands for `load`, which is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt]);
   const now = state?.key === key ? state : null;
   return {

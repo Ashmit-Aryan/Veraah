@@ -94,8 +94,8 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
       : Object.fromEntries(
           parsed.error.issues.toReversed().map((issue) => [issue.path.join('.'), issue.message]),
         );
-    setErrors(problems ?? {});
-    if (problems) focusFirstInvalid();
+    if (problems) focusFirstInvalid(() => setErrors(problems));
+    else setErrors({});
   };
 
   return (

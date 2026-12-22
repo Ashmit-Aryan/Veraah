@@ -2,7 +2,6 @@
 import { z } from 'zod';
 import type { DiscountForm, ProductForm } from '@/lib/admin';
 import {
-  authUserSchema,
   bundleSchema,
   contactInputSchema,
   customOrderInputSchema,
@@ -208,12 +207,3 @@ export const getSubscribers = () =>
 
 export const saveSettings = (body: Settings) =>
   admin('settings', settingsSchema, { method: 'PUT', body });
-
-/* Signing in --------------------------------------------------------------------------------- */
-// MERGE: these three come from ./auth once Step 5 is in.
-const userSchema = authUserSchema.extend({ role: z.enum(['shopper', 'admin']) });
-export const getMe = async () =>
-  (await request('auth/me', z.object({ user: userSchema.nullable() }))).user;
-export const adminSignIn = (body: { email: string; password: string }) =>
-  request('auth/sign-in', userSchema, { method: 'POST', body });
-export const adminSignOut = () => request('auth/sign-out', z.unknown(), { method: 'POST' });

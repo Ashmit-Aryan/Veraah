@@ -21,7 +21,7 @@ test('reviews: summary from the records, and a new review is thanked but not pub
   await page.getByLabel('City').fill('Pune');
   await page.getByLabel('Your review').fill('Soft colour, wore them all week.');
   await page.getByRole('button', { name: 'Send review' }).click();
-  await expect(page.getByRole('status')).toContainText('Thank you, Ana.');
+  await expect(page.getByRole('status')).toContainText('Your review shows once we have read it.');
   await expect(cards).toHaveCount(6);
 });
 

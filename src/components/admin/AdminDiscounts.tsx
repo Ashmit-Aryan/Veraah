@@ -72,11 +72,11 @@ function Discounts() {
     const problems = parsed.success
       ? await save(() => createDiscount(parsed.data), `${parsed.data.code} created`)
       : firstIssues<Field>(parsed.error.issues);
-    setErrors(problems ?? {});
     if (!parsed.success || problems) {
-      focusFirstInvalid();
+      focusFirstInvalid(() => setErrors(problems ?? {}));
       return;
     }
+    setErrors({});
     loaded.reload();
     setForm(EMPTY);
     setCreated(parsed.data.code);

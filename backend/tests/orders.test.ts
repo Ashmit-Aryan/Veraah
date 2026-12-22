@@ -272,6 +272,11 @@ test('the same key with another bag is not a success', async (t) => {
     assert.equal(body.orderId, 'VRH-2049');
     assert.match(body.error, /VRH-2049/);
   }
+  // Someone else's email gets no order number: only that this checkout is already used.
+  const other = await place({ email: 'someone@example.com' }, headers);
+  assert.equal(other.status, 409);
+  assert.equal(other.body.code, 'already-ordered');
+  assert.equal('orderId' in other.body, false);
   assert.equal(orderCount(db), 1);
 });
 

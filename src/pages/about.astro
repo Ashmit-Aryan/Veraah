@@ -7,7 +7,6 @@ import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import WaxSeal from '@/components/ui/WaxSeal.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import { policies } from '@/lib/config';
 
 // Draft copy: every claim below is deliberately modest. The founder note and values need the
 // business's own words before launch.
@@ -22,7 +21,7 @@ const values = [
   },
   {
     title: 'Sealed with care',
-    text: `Every set is finished by hand at ${policies.shipping.shipsFrom} and closed with a wax seal, like a letter meant to be kept.`,
+    text: `Every set is finished by hand at ${Astro.locals.settings.shipping.shipsFrom} and closed with a wax seal, like a letter meant to be kept.`,
   },
 ];
 ---

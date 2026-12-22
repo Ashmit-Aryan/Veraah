@@ -1,15 +1,19 @@
-/** AccountOverview — the signed-in dashboard (mock sign-in). Signed-out visitors are sent to sign in. */
+/** AccountOverview — the signed-in dashboard. Signed-out visitors are sent to sign in. */
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
-import { signOut, useAccountOrders, useAccountUser } from './useAccount';
+import { getMyOrders } from '@/lib/api';
+import { signOut, useAccountUser } from './useAccount';
+import { LoadFailed, useLoad } from './useLoad';
 
 const link =
   'underline decoration-champagne-gold underline-offset-4 hover:text-burgundy inline-flex min-h-[44px] items-center';
 
 export default function AccountOverview() {
-  const user = useAccountUser();
-  const orders = useAccountOrders(user?.email);
+  const me = useAccountUser();
+  const user = me.data;
+  const { data: orders, error, reload } = useLoad(user ? 'orders' : null, getMyOrders);
 
+  if (me.error) return <LoadFailed error={me.error} onRetry={me.reload} />;
   if (!user) return <div className="min-h-[24rem]" aria-busy="true" />;
   const latest = orders?.[0];
 
@@ -28,7 +32,9 @@ export default function AccountOverview() {
           <h2 id="orders-card" className="font-display text-h3-mobile text-burgundy sm:text-h3">
             Your orders
           </h2>
-          {orders === null ? (
+          {error ? (
+            <LoadFailed error={error} onRetry={reload} />
+          ) : !orders ? (
             <p className="mt-sm font-body text-body text-charcoal-muted">Loading…</p>
           ) : latest ? (
             <p className="mt-sm font-body text-body text-charcoal-muted">
@@ -38,7 +44,7 @@ export default function AccountOverview() {
             </p>
           ) : (
             <p className="mt-sm font-body text-body text-charcoal-muted">
-              No orders yet for this email on this device.
+              No orders yet. The ones you place while signed in are shown here.
             </p>
           )}
           <a href="/account/orders/" className={`${link} mt-sm`}>

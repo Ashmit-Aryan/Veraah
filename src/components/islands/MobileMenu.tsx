@@ -6,23 +6,19 @@
 import { useRef } from 'react';
 import { useStore } from '@nanostores/react';
 import { Menu, X } from '@/lib/icons';
-import {
-  ACCOUNT_LINKS,
-  brand,
-  freeShippingThreshold,
-  isNavActive,
-  MOBILE_MENU_EXTRA,
-  PRIMARY_NAV,
-} from '@/lib/config';
+import { ACCOUNT_LINKS, isNavActive, MOBILE_MENU_EXTRA, PRIMARY_NAV } from '@/lib/config';
 import { formatINR } from '@/lib/format';
+import type { ShopSettings } from '@/lib/schemas';
 import { closeMobileMenu, mobileMenuOpen, openMobileMenu } from '@/stores/ui';
 import { useDialog } from './useDialog';
 
 interface Props {
   pathname: string;
+  contact: ShopSettings['contact'];
+  freeShippingThreshold: number;
 }
 
-export default function MobileMenu({ pathname }: Props) {
+export default function MobileMenu({ pathname, contact, freeShippingThreshold }: Props) {
   const open = useStore(mobileMenuOpen);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -112,12 +108,12 @@ export default function MobileMenu({ pathname }: Props) {
 
             <div className="mt-auto border-t border-champagne-gold/40 pt-lg">
               <a
-                href={brand.instagramUrl}
+                href={contact.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center font-body text-eyebrow tracking-eyebrow text-champagne-gold uppercase hover:text-parchment"
               >
-                {brand.instagramHandle}
+                {contact.instagramHandle}
               </a>
               <p className="mt-xs font-body text-small text-blush-mauve">
                 Complimentary shipping across India above {formatINR(freeShippingThreshold)}.

@@ -1,4 +1,4 @@
-/** The order just placed, read by the confirmation page. Mock data only. */
+/** The order just placed, for the confirmation page. */
 import { orderSchema, type Order } from '@/lib/schemas';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { persistedAtom } from './persist';

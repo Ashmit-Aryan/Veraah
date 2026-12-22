@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, PAGES as ALL, settled, signInAdmin } from './helpers';
+import { open, PAGES as ALL, settled, signInAdmin, signUp } from './helpers';
 
 // Styleguide is a developer page, not for shoppers.
 const PAGES = ALL.filter((path) => path !== '/styleguide/');
@@ -11,17 +11,11 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
   test.setTimeout(180_000);
   // Account pages send signed-out visitors to sign in, and sign-in sends signed-in visitors on.
   // Scan each in the state where it shows its own content.
-  await page.addInitScript(() => {
-    const { pathname } = location;
-    if (pathname.startsWith('/account/login')) localStorage.removeItem('veraah:auth:v1');
-    else if (pathname.startsWith('/account/')) {
-      const user = { name: 'Ananya Mehta', email: 'ananya@example.com' };
-      localStorage.setItem('veraah:auth:v1', JSON.stringify({ user, names: {} }));
-    }
-  });
   const problems: string[] = [];
   for (const url of PAGES) {
-    if (url === '/admin/') await signInAdmin(page); // scan the screens, not the sign-in form
+    if (/^\/account\/(login|reset)\//.test(url)) await page.context().clearCookies();
+    else if (url.startsWith('/account/')) await signUp(page.request);
+    else if (url.startsWith('/admin/')) await signInAdmin(page);
     await open(page, url);
     if (url.startsWith('/admin/')) await expect(page.locator('main')).not.toContainText('Loading');
     await settled(page);

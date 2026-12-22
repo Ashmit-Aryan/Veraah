@@ -1,10 +1,11 @@
 import { readdirSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
 import { bundles } from '../src/data/bundles';
 import { collections } from '../src/data/collections';
 import { products } from '../src/data/products';
-import { POLICIES } from '../src/lib/policies';
+import { POLICY_SLUGS } from '../src/lib/policies';
 import { pagePaths } from '../src/lib/sitemap';
 
 const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' });
@@ -21,7 +22,7 @@ export const PAGES = [
   ...slugs('products', products),
   ...slugs('collections', collections),
   ...slugs('bundles', bundles),
-  ...slugs('policies', POLICIES),
+  ...POLICY_SLUGS.map((slug) => `/policies/${slug}/`),
   ...slugs(
     'journal',
     files('src/content/journal').map((f) => ({ slug: f.replace(/\.md$/, '') })),
@@ -40,8 +41,10 @@ export async function signInAdmin(page: Page) {
   expect((await page.request.post(`${BACKEND}/auth/sign-in`, { data: ADMIN })).ok()).toBe(true);
 }
 
+/** Size S: the test backend has thousands of it, as many tests buy one at the same time. */
 export async function addVelvetOxblood(page: Page) {
   await open(page, '/products/velvet-oxblood/');
+  await page.getByRole('button', { name: 'S', exact: true }).click();
   await page
     .getByRole('button', { name: /^add to bag\b.*velvet oxblood$/i })
     .first()
@@ -49,8 +52,47 @@ export async function addVelvetOxblood(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');
 }
 
-export async function fillAddress(page: Page) {
-  await page.getByLabel('Email').fill('ananya@example.com');
+/** All tests share one backend, so each one that needs a person makes its own. */
+export const newEmail = () => `shopper-${randomUUID()}@example.com`;
+export const PASSWORD = 'longenough';
+
+/** Makes an account. With `page.request`, that page is then signed in to it. */
+export async function signUp(request: APIRequestContext, email = newEmail()) {
+  const data = { name: 'Ananya Mehta', email, password: PASSWORD };
+  const response = await request.post(`${BACKEND}/auth/sign-up`, { data });
+  expect(response.status()).toBe(201);
+  return email;
+}
+
+/** What the backend has written to this person. Nothing is really sent in these tests. */
+export async function emailsTo(request: APIRequestContext, email: string) {
+  const emails = (await (await request.get(`${BACKEND}/test/emails`)).json()) as {
+    recipient: string;
+    subject: string;
+    body: string;
+  }[];
+  return emails.filter(({ recipient }) => recipient === email);
+}
+
+/** Sends the checkout form and returns the number of the new order. */
+export async function placeOrder(page: Page) {
+  await page
+    .getByRole('button', { name: /place order/i })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/order-confirmation\/$/);
+  return (await page.getByText(/Order #VRH-\d{4}/).textContent())!.match(/VRH-\d{4}/)![0];
+}
+
+export async function buyOneSet(page: Page, email?: string) {
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  await fillAddress(page, email);
+  return placeOrder(page);
+}
+
+export async function fillAddress(page: Page, email = 'ananya@example.com') {
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Mobile number').fill('9876543210');
   await page.getByLabel('First name').fill('Ananya');
   await page.getByLabel('Last name').fill('Mehta');

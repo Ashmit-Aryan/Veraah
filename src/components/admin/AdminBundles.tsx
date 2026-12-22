@@ -238,8 +238,7 @@ function BundleEditor({
         bundle ? `Saved ${name}` : `${name} added as a draft`,
       );
     }
-    setErrors(failed ?? {});
-    if (failed) focusFirstInvalid();
+    if (failed) focusFirstInvalid(() => setErrors(failed));
     else onSaved();
   };
 
