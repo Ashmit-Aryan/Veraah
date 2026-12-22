@@ -34,9 +34,12 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /collections/:slug` | One of them                                                                                    |
 | `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
 | `GET /bundles/:slug`     | One of them                                                                                    |
-| `GET /settings`          | `{ shipping, returns, taxes, contact }`. `shipping` holds the fees                             |
+| `GET /settings`          | `{ shipping, returns, taxes, contact, payments }`. `shipping` holds the fees                   |
 | `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                      |
 | `GET /health`            | `{ ok: true }`, for the host's checks                                                          |
+
+`payments` is `{ methods, demo }`: the ways to pay that are open, and whether online payment is pretend. It
+follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
 
 ## Placing an order
 
@@ -56,15 +59,15 @@ An order holds up to 10 items, gift cards not counted. A bigger bag answers 400 
 Prices, names and fees in the request are never trusted. If anything differs, nothing is bought and the
 answer is 409, with a `code`:
 
-| `code`            | What to do                                                                     |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `price-changed`   | Put `items` in the bag, show `changes` and `totals`                            |
-| `total-changed`   | A fee changed. Show `totals` and let the shopper order again                   |
-| `promo`           | The code doesn't apply. Show `error` and `totals` (without the code)           |
-| `sold-out`        | Show `error`. `key` is the line it is about                                    |
-| `unavailable`     | The line `key` can't be bought any more                                        |
-| `in-progress`     | An earlier try with this key is still being paid                               |
-| `already-ordered` | This key already bought a different bag. Show `error`; `orderId` is that order |
+| `code`            | What to do                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `price-changed`   | Put `items` in the bag, show `changes` and `totals`                                                                          |
+| `total-changed`   | A fee changed. Show `totals` and let the shopper order again                                                                 |
+| `promo`           | The code doesn't apply. Show `error` and `totals` (without the code)                                                         |
+| `sold-out`        | Show `error`. `key` is the line it is about                                                                                  |
+| `unavailable`     | The line `key` can't be bought any more                                                                                      |
+| `in-progress`     | An earlier try with this key is still being paid                                                                             |
+| `already-ordered` | This key already bought a different bag. Show `error`. `orderId` is that order, left out if it was placed with another email |
 
 `POST /orders/track` with `{ orderNumber, email }` gives `{ id, createdAt, status, etaLabel, tracking?,
 timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
@@ -100,8 +103,8 @@ hours. A user is `{ name, email, role }`; `role` is `shopper` or `admin`.
 | `GET /account/profile`       | Hand sizes and addresses (`savedProfileSchema`), or null                 |
 | `PUT /account/profile`       | The same                                                                 |
 
-The reset email links to `/account/reset/#<token>` on the shop. **That page doesn't exist yet**: it takes
-the token from after the `#` and sends it with the new password.
+The reset email links to `/account/reset/#<token>` on the shop. That page takes the token from after the `#`,
+so it never reaches a server log, and sends it with the new password.
 
 ## Admin
 

@@ -1,16 +1,15 @@
 # Connecting the shop and the admin to the backend
 
-> **The admin writes to the backend, and the shop reads from the backend.** A price, stock count,
-> setting or bundle changed in the admin shows on the site straight away.
+> **The goal: the admin writes to the backend, and the shop reads from the backend.** A price, stock
+> count, setting or bundle changed in the admin then shows on the site straight away. The table under
+> "Status" says which parts are done.
 
-The backend is built: it is in [`backend/`](./backend/README.md), and [`backend/API.md`](./backend/API.md)
-lists every address it answers. What is left is the pages. Today the shop shows the files in `src/data`,
-and the admin, checkout, sign-in and forms save in the browser only (`veraah:admin:v1`,
-`veraah:mock-db:v1`).
+The backend is in [`backend/`](./backend/README.md), and [`backend/API.md`](./backend/API.md) lists every
+address it answers. The files in `src/data` only fill a new database, and give the unit tests something to
+work with.
 
 This file used to plan a small stand-in server, for the time before there was a real one. **The stand-in is
-no longer needed**: don't merge the `standin-backend` branch. Part of it is worth copying in Step 1, see
-there.
+no longer needed**: don't merge the `standin-backend` branch.
 
 ## Status
 
@@ -18,11 +17,11 @@ there.
 | ---- | ----------------------------------------- | ----------- |
 | –    | The backend itself                        | Done        |
 | –    | Price rules take their data as inputs     | Done        |
-| 1    | Shop pages read from the backend          | Not started |
+| 1    | Shop pages read from the backend          | Done        |
 | 2    | Admin: products, stock, codes, bundles    | Not started |
 | 3    | Admin: orders, customers, reviews, quotes | Not started |
 | 4    | Admin: settings                           | Not started |
-| 5    | Checkout, orders, accounts and forms      | Not started |
+| 5    | Checkout, orders, accounts and forms      | Done        |
 
 ## Rules for every step
 
@@ -60,12 +59,13 @@ there.
 
 **Done when:**
 
-- [ ] A product's price changed in the backend shows on its page on the next visit, with no rebuild.
-- [ ] Every page that worked before still does. `/products/nope/` and the other slug pages answer 404 with
+- [x] A product's price changed in the backend shows on its page on the next visit, with no rebuild.
+- [x] Every page that worked before still does. `/products/nope/` and the other slug pages answer 404 with
       the normal page.
-- [ ] The page HTML and the browser's requests contain no list of promo codes.
-- [ ] Every page sends the CSP, HSTS and `frame-ancestors`, and the sitemap lists the same pages as before.
-- [ ] The full browser suite runs against the server build, locally and in CI.
+- [x] The page HTML and the browser's requests contain no list of promo codes.
+- [x] Every page sends the CSP, HSTS and `frame-ancestors`, and the sitemap lists the same pages as before.
+- [x] The full browser suite runs against the server build. CI runs the same command, but hasn't yet:
+      nothing has been pushed.
 
 ## Step 2. Admin: products, stock, codes and bundles
 
@@ -121,9 +121,9 @@ there.
 
 **Done when:**
 
-- [ ] Browser test: two browsers try to buy the last one. One order succeeds, the other sees "sold out".
-- [ ] A paused or expired code is refused even if the browser thinks it works.
-- [ ] An order placed in one browser shows in the admin, and on order tracking in another browser.
+- [x] Browser test: two browsers try to buy the last one. One order succeeds, the other sees "sold out".
+- [x] A paused or expired code is refused even if the browser thinks it works.
+- [x] An order placed in one browser shows in the admin, and on order tracking in another browser.
 
 ## After this
 
