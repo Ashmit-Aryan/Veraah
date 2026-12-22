@@ -3,7 +3,8 @@
  *
  * PLACEHOLDER: only a pretend provider exists. A real one (Razorpay, Cashfree, ...) is more than keys:
  * the shopper pays on the provider's own page, so the order is first created unpaid, and becomes paid
- * when the provider's signed message says so. That is still to be built; see NEEDED-FROM-YOU.md.
+ * when the provider's signed message says so. The team must also be able to record a refund made on the
+ * provider's own site. That is still to be built; see NEEDED-FROM-YOU.md.
  */
 import { randomUUID } from 'node:crypto';
 import type { PaymentMethod } from '@/lib/schemas';
@@ -30,9 +31,13 @@ export interface Payments {
  */
 export const giftCardsOpen = (payments: Payments | null) => payments === demoPayments;
 
+const DEMO = 'demo_';
+/** Paid with pretend money: there is nothing to send back, whichever provider is on now. */
+export const isDemoPayment = (paymentId: string) => paymentId.startsWith(DEMO);
+
 /** Pretends every payment works, except a card ending 0002, like the shop's demo checkout. */
 export const demoPayments: Payments = {
   charge: async ({ method, detail }) =>
-    method === 'card' && detail === '0002' ? null : `demo_${randomUUID()}`,
+    method === 'card' && detail === '0002' ? null : `${DEMO}${randomUUID()}`,
   refund: async () => {},
 };

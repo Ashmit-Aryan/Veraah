@@ -120,7 +120,7 @@ const returnsPolicy = ({ returns }: ShopSettings): Policy => ({
   ],
 });
 
-const privacyPolicy: Policy = {
+const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
   slug: 'privacy-policy',
   title: 'Privacy policy',
   lead: 'What Veraah collects when you shop with us, what stays on your device, who we share it with and how to ask us to delete it.',
@@ -135,7 +135,9 @@ const privacyPolicy: Policy = {
         'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
-        'A gift card recipient’s name and email, used only to send them the card.',
+        ...(payments.giftCards
+          ? ['A gift card recipient’s name and email, used only to send them the card.']
+          : []),
         'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date.',
         'For a review: your name, city, rating and words. Your name and city are published with the review.',
         'For a return: your order number, email, the set and your reason.',
@@ -170,7 +172,7 @@ const privacyPolicy: Policy = {
       ],
     },
   ],
-};
+});
 
 const WAYS_TO_PAY: Record<PaymentMethod, string> = {
   upi: 'UPI',
@@ -234,7 +236,7 @@ const termsOfService = ({ payments }: ShopSettings): Policy => ({
 export const policyPages = (settings: ShopSettings): Policy[] => [
   shippingPolicy(settings),
   returnsPolicy(settings),
-  privacyPolicy,
+  privacyPolicy(settings),
   termsOfService(settings),
 ];
 

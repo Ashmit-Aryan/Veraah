@@ -39,7 +39,7 @@ import {
 import { all, one, run, tx, type Db } from './db.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
-import { giftCardsOpen, type Payments } from './payments.ts';
+import { giftCardsOpen, isDemoPayment, type Payments } from './payments.ts';
 import { getSettings } from './settings.ts';
 
 const FIRST_ORDER_NUMBER = 2049; // the demo orders stop at VRH-2047, and VRH-2048 is an example
@@ -593,7 +593,8 @@ export async function patchOrder(
     const row = rowById(db, id);
     const next = changed(row, patch, now);
     if (next.status !== 'refunded' || orderIn(row).status === 'refunded') return null;
-    if (!row.payment_id) return null; // cash: the team pays it back by hand
+    // Cash: the team pays it back by hand.
+    if (!row.payment_id || isDemoPayment(row.payment_id)) return null;
     if (!payments) {
       throw new HttpError(503, 'Online payment is off, so refund it with the provider directly.');
     }

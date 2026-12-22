@@ -73,8 +73,10 @@ describe('policy pages', () => {
       payments: { methods: ['cod'], demo: false, giftCards: false },
     };
     expect(textOf('terms-of-service', off)).toContain('You can pay by cash on delivery');
-    expect(textOf('shipping-policy')).toContain('Gift cards are');
-    expect(textOf('shipping-policy', off)).not.toContain('Gift cards are');
+    for (const slug of ['shipping-policy', 'privacy-policy']) {
+      expect(textOf(slug), slug).toMatch(/gift card/i);
+      expect(textOf(slug, off), slug).not.toMatch(/gift card/i);
+    }
   });
 
   it('makes the same promise for a damaged set on the shipping and returns pages', () => {

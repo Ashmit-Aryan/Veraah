@@ -303,6 +303,20 @@ test('what checkout refuses', async (t) => {
   await refused({ shippingAddress: { ...address, pin: '900001' } }, 'shippingAddress.pin', 409);
 });
 
+test('an order paid with pretend money can still be closed once online payment is off', async (t) => {
+  const { db, place, stockOf } = await start(t);
+  const { body: order } = await place();
+  assert.equal(stockOf(OXBLOOD), 11);
+  const closed = await patchOrder(db, null, order.id, { status: 'refunded' });
+  assert.equal(closed.paymentStatus, 'refunded');
+  assert.equal(stockOf(OXBLOOD), 12);
+
+  // Real money still needs the provider.
+  const { body: real } = await place();
+  run(db, "UPDATE orders SET payment_id = 'pay_1' WHERE payment_id IS NOT NULL");
+  await assert.rejects(patchOrder(db, null, real.id, { status: 'refunded' }), /payment is off/);
+});
+
 test('gift cards are only sold with pretend payments, until their codes are built', async (t) => {
   const order = { items: [giftCard()] };
   const demo = await start(t);
