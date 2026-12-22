@@ -18,7 +18,9 @@ test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best pr
     else if (url.startsWith('/admin/')) await signInAdmin(page);
     await open(page, url);
     if (url.startsWith('/admin/')) {
-      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible(); // the screen itself
+      // The screen itself, not the sign-in form. Content has none: it lists what the shop publishes.
+      if (url !== '/admin/content/')
+        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
       await expect(page.locator('main')).not.toContainText('Loading');
     }
     await settled(page);
