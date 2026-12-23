@@ -537,6 +537,9 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Monsoon Jade');
   await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toHaveCount(0); // in use
+  await expect(page.getByRole('listitem').filter({ hasText: 'Mint Green' })).toContainText(
+    'Used by Monsoon Jade',
+  );
 
   // Almond · Short · XS stays; Coffin · Long · M is added. Nothing in between is made.
   for (const size of ['S', 'M', 'L']) {
@@ -556,6 +559,18 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await adding.getByLabel('In stock').fill('6');
   await adding.getByRole('button', { name: 'Add variant' }).click();
   await expect(page.getByRole('heading', { name: 'Variants (2)' })).toBeVisible();
+
+  // The editor, open all this time, saves the variants as they are now.
+  await expect(page.getByLabel(/^Price for .*COFFIN-LONG-M$/)).toHaveValue('1799');
+  await page.getByLabel(/^Short line/).fill('Jade for the rains.');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect
+    .poll(async () => {
+      const answer = await page.request.get(`${BACKEND}/products/monsoon-jade`);
+      const { shortDescription, variants } = await answer.json();
+      return [shortDescription, ...variants.map((v: { price: number }) => v.price)];
+    })
+    .toEqual(['Jade for the rains.', 1499, 1799]);
 
   await open(visitor, '/products/monsoon-jade/');
   await expect(visitor.getByText('₹1,799 each')).toBeVisible(); // the one in stock

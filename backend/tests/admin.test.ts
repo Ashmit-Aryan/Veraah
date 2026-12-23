@@ -657,6 +657,22 @@ test('an emptied shop stays empty, and a new set can still be put on sale', asyn
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
 });
 
+test('a new set gets an address and SKUs of its own after another was deleted', async (t) => {
+  const { admin } = await start(t);
+  const as = await admin();
+  const draft = async (): Promise<Product> => {
+    const made = await as('POST', '/admin/products', {});
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    return made.body;
+  };
+  const [first, second] = [await draft(), await draft()];
+  assert.equal((await as('DELETE', `/admin/products/${first.slug}`)).status, 200);
+  const third = await draft();
+  assert.notEqual(third.slug, second.slug);
+  const skus = [...second.variants, ...third.variants].map((v) => v.sku);
+  assert.equal(new Set(skus).size, skus.length);
+});
+
 test('variants are added and deleted one at a time, and the last one stays', async (t) => {
   const { call, admin } = await start(t);
   const as = await admin();

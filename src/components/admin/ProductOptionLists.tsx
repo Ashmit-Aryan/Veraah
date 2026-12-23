@@ -35,14 +35,14 @@ export default function ProductOptionLists({ options, products, onSaved }: Props
             kind="colour"
             title="Colours"
             names={options.colour}
-            used={products.map((p) => p.colorFamily)}
+            usedBy={(colour) => products.filter((p) => p.colorFamily === colour)}
             onSaved={onSaved}
           />
           <OptionList
             kind="finish"
             title="Finishes"
             names={options.finish}
-            used={products.map((p) => p.finish)}
+            usedBy={(finish) => products.filter((p) => p.finish === finish)}
             onSaved={onSaved}
           />
         </div>
@@ -55,14 +55,13 @@ function OptionList({
   kind,
   title,
   names,
-  used,
+  usedBy,
   onSaved,
 }: {
   kind: keyof ProductOptions;
   title: string;
   names: string[];
-  /** One entry for each product. */
-  used: string[];
+  usedBy: (name: string) => AdminProduct[];
   onSaved: () => void;
 }) {
   const { save, saving } = useSave();
@@ -95,13 +94,16 @@ function OptionList({
       </h2>
       <ul className="mt-xs divide-y divide-blush-mauve/60">
         {names.map((option) => {
-          const count = used.filter((value) => value === option).length;
+          const users = usedBy(option).map((p) => p.name);
+          const others = users.length - 2;
           return (
             <li key={option} className="flex items-center justify-between gap-sm">
               <span className="font-body text-small">{titleCase(option)}</span>
-              {count > 0 || names.length === 1 ? (
-                <span className="inline-flex min-h-[44px] items-center font-body text-small text-charcoal-muted">
-                  {count > 0 ? `Used by ${count}` : 'Keep at least one'}
+              {users.length > 0 || names.length === 1 ? (
+                <span className="flex min-h-[44px] items-center text-right font-body text-small text-charcoal-muted">
+                  {users.length > 0
+                    ? `Used by ${users.slice(0, 2).join(', ')}${others > 0 ? ` and ${others} more` : ''}`
+                    : 'Keep at least one'}
                 </span>
               ) : (
                 <button
