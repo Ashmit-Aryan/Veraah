@@ -150,6 +150,35 @@ test('a new set starts as a draft that can’t go on sale without a photo', asyn
   );
 });
 
+test('a pasted Google Drive link becomes the product’s photo in the shop', async ({
+  page,
+  visitor,
+}) => {
+  const id = '19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom';
+  const picture = `https://lh3.googleusercontent.com/d/${id}=w1000`;
+  // Google is not called: this one answers with a picture, any other file "isn't shared".
+  for (const browser of [page, visitor]) {
+    await browser.route('https://lh3.googleusercontent.com/**', (route) =>
+      route.request().url() === picture
+        ? route.fulfill({ path: 'public/favicon-32x32.png' })
+        : route.fulfill({ status: 403 }),
+    );
+  }
+  await open(page, '/admin/products/?product=tool-cuticle-pusher');
+  const photo = page.getByLabel('Photo (paste its Google Drive link)');
+  await photo.fill(`https://drive.google.com/file/d/${id.replace('Com', 'Not')}/view`);
+  await expect(page.getByRole('alert')).toContainText('This photo doesn’t open');
+
+  await photo.fill(`https://drive.google.com/file/d/${id}/view?usp=sharing`);
+  await expect(page.getByRole('img', { name: 'Preview' })).toHaveJSProperty('naturalWidth', 32);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Cuticle Pusher');
+
+  await open(visitor, '/products/cuticle-pusher/');
+  const shown = visitor.locator(`main img[src="${picture}"]`).first();
+  await expect(shown).toHaveJSProperty('naturalWidth', 32); // the page is allowed to load it
+});
+
 test('stock: typed or stepped, saved once, logged, and refused when a sale came between', async ({
   page,
   visitor,

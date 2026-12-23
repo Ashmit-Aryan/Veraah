@@ -142,7 +142,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact).
 - **Content** is read-only: journal posts and FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
-- Not in the admin yet: collections, photo uploads, a picture of a bundle's own (it takes its first item's), "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
+- Not in the admin yet: collections, photo uploads (a product's photo is a pasted Google Drive link, see `src/lib/drive-photo.ts`), a picture of a bundle's own (it takes its first item's), "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
 - Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 
 ## Requirements

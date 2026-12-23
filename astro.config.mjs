@@ -86,16 +86,17 @@ export default defineConfig({
   },
   // Content Security Policy, sent as a header with every page. Astro hashes the scripts and styles it
   // bundles; the two layout scripts are hashed from src/lib/inline-scripts.mjs. Everything else may
-  // only come from this site, and the browser may only call this site and the backend. `style`
-  // attributes (star ratings, progress bars) are allowed because they cannot run code. The other
-  // security headers, and frame-ancestors, are in src/middleware.ts.
+  // only come from this site (photos also from Google Drive: src/lib/drive-photo.ts), and the browser
+  // may only call this site and the backend. `style` attributes (star ratings, progress bars) are
+  // allowed because they cannot run code. The other security headers, and frame-ancestors, are in
+  // src/middleware.ts.
   // No Markdown code blocks are used; Shiki's inline styles would clash with the CSP below.
   markdown: { syntaxHighlight: false },
   security: {
     csp: {
       directives: [
         "default-src 'self'",
-        "img-src 'self' data: blob:",
+        "img-src 'self' data: blob: https://lh3.googleusercontent.com",
         "font-src 'self'",
         `connect-src 'self' ${backend.origin}`,
         "object-src 'none'",

@@ -6,7 +6,8 @@ import { isPrivatePath } from '@/lib/private-paths.mjs';
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  // Other sites aren't told where a visitor came from. Google Drive refuses many photos otherwise.
+  'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   // HTTPS only for a year. Add `; preload` once the final domain is confirmed and always HTTPS.

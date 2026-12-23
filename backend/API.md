@@ -142,8 +142,8 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
 removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `tags`, `details`. It can
-go on sale once it is complete and has a photo. A photo's `src` starts with `/`: the pages only show pictures
-from the shop itself.
+go on sale once it is complete and has a photo. A photo's `src` starts with `/`, or is a Google Drive share
+link, which is saved as the picture's own address: the pages show no other pictures.
 
 A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.
 

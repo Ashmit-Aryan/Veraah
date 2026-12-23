@@ -8,6 +8,7 @@ import {
   keptVariantPrices,
   productFormSchema,
 } from '@/lib/admin';
+import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
 import { findProduct, findVariant } from '@/lib/product-options';
 import {
   bundleItemSchema,
@@ -228,9 +229,12 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
 const nextPosition = (db: Db, table: 'products' | 'bundles' | 'discounts') =>
   one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
 
-/** A picture from the shop itself: its pages refuse to load any other. */
+/** A picture from the shop itself or from Google Drive: the pages refuse to load any other. */
 const photoSchema = imageRefSchema.extend({
-  src: z.string().regex(/^\/(?!\/)/, 'Start with /'),
+  src: z
+    .string()
+    .transform(photoAddress)
+    .refine(isPhotoAddress, 'Paste the Google Drive link of one photo'),
 });
 
 /** The product editor's fields, plus the ones a new set needs before it can go on sale. */

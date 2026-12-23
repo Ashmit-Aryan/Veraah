@@ -1,8 +1,6 @@
 /**
  * Admin products (PLAN C-43): searchable list, "New set" drafts, and an editor for the details,
- * collection, publishing, SEO, photo and per-variant prices.
- * shortcut: a photo is a file in public/images, so a new one needs a new build; add uploads when the
- * team adds sets often.
+ * collection, publishing, SEO, photo (a Google Drive link) and per-variant prices.
  */
 import { useState, type SyntheticEvent } from 'react';
 import {
@@ -12,6 +10,7 @@ import {
   type AdminProduct,
 } from '@/lib/api';
 import { keptVariantPrices, productFormSchema, type ProductForm } from '@/lib/admin';
+import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
@@ -213,6 +212,27 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
   );
 }
 
+/** The photo as shoppers will see it, or why they won't. */
+function PhotoPreview({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!isPhotoAddress(src)) return null;
+  return failed ? (
+    <ErrorText
+      alert
+      message="This photo doesn’t open. In Drive, share the photo itself with “Anyone with the link”."
+    />
+  ) : (
+    <img
+      src={src}
+      alt="Preview"
+      width={120}
+      height={150}
+      className="mt-sm aspect-[4/5] w-30 rounded-xs border border-blush-mauve object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 type Field =
   keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'photo' | 'photoAlt';
 
@@ -273,7 +293,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
     }
     setErrors({});
     if (badPrice) return;
-    const newPhoto = { src: form.photo.trim(), alt: form.photoAlt.trim() };
+    const newPhoto = { src: photoAddress(form.photo), alt: form.photoAlt.trim() };
     const photoChanged = newPhoto.src !== (photo?.src ?? '') || newPhoto.alt !== (photo?.alt ?? '');
     const problems = await send(
       () =>
@@ -381,10 +401,16 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
         </div>
         <div>
           <label htmlFor="product-photo" className="field-label">
-            Photo (a file in public/images)
+            Photo (paste its Google Drive link)
           </label>
-          <input {...field('photo')} className="field-input" placeholder="/images/products/…" />
+          <input
+            {...field('photo')}
+            className="field-input"
+            placeholder="https://drive.google.com/file/d/…"
+          />
           {error('photo')}
+          <p className="field-hint">In Drive: Share, set “Anyone with the link”, then Copy link.</p>
+          <PhotoPreview key={photoAddress(form.photo)} src={photoAddress(form.photo)} />
         </div>
         <div>
           <label htmlFor="product-photoAlt" className="field-label">

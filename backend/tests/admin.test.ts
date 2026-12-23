@@ -161,10 +161,16 @@ test('a new product stays out of the shop until it is complete, then sells', asy
   const save = (patch: object) =>
     as('PUT', `/admin/products/${draft.slug}`, form(draft, { ...text, ...patch }));
   assert.equal((await save({ images: evil })).status, 400);
-  // The shop's pages only show pictures from the shop itself.
+  // The shop's pages only show pictures from the shop itself and from Google Drive.
   const outside = [{ src: 'https://cdn.example.com/a.jpg', alt: 'x' }];
   assert.equal((await save({ images: outside })).status, 400);
   assert.equal((await save({ images })).status, 200);
+  const id = '19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom';
+  const link = `https://drive.google.com/file/d/${id}/view?usp=sharing`;
+  const fromDrive = { ...text, images: [{ src: link, alt: 'Monsoon Jade' }] };
+  const drive = await as('PUT', '/admin/products/monsoon-jade', form(draft, fromDrive));
+  assert.equal(drive.status, 200);
+  assert.equal(drive.body.images[0].src, `https://lh3.googleusercontent.com/d/${id}=w1000`);
 
   const shown = productSchema.parse((await call('GET', '/products/monsoon-jade')).body);
   assert.equal(shown.shortDescription, 'A deep green set with a glassy finish.');
