@@ -121,9 +121,9 @@ export const faqEntries = ({ shipping, returns, contact }: ShopSettings): FaqEnt
   {
     id: 'return-a-set',
     category: 'returns',
-    question: 'Can I return or exchange a set?',
+    question: 'Can I return or exchange an order?',
     answer:
-      'No. We make each set after you order it, so we cannot take it back or change it for another size. Please check the sizing guide before you order. If your order arrives damaged or wrong, we replace it.',
+      'No, not sets and not tools. We make each set after you order it, so we cannot take it back or change it for another size. Please check the sizing guide before you order. If your order arrives damaged or wrong, we replace it.',
   },
   {
     id: 'damaged-parcel',

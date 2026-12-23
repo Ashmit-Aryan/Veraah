@@ -1,4 +1,4 @@
-/** The shop's settings: fees, delivery and return windows, tax and contact details. */
+/** The shop's settings: fees, delivery times, time limits and contact details. */
 import { settingsSchema, type Settings } from '@/lib/schemas';
 import { one, run, type Db } from './db.ts';
 

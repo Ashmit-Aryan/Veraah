@@ -1,4 +1,4 @@
-/** Admin messages: contact notes and return requests, to answer by email and tick off, and the newsletter list. */
+/** Admin messages: contact notes and reported problems, to answer by email and tick off, and the newsletter list. */
 import { useState } from 'react';
 import { getAdminMessages, getSubscribers, patchMessage, type AdminMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';

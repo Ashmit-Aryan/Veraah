@@ -495,3 +495,41 @@ test('nothing a stranger types ends up in our emails', async (t) => {
   assert.match(String(email!.body), /Veraah gift card/);
   assert.doesNotMatch(JSON.stringify(email), /evil/);
 });
+
+test('settings, orders and problems saved before the rules changed can still be read and closed', async (t) => {
+  const { admin, call, db, place } = await start(t);
+  await place();
+  const settings = JSON.parse(
+    (db.prepare('SELECT data FROM settings').get() as { data: string }).data,
+  );
+  delete settings.shipping.dispatchDays;
+  delete settings.returns.cancelWindowHours;
+  Object.assign(settings.shipping, { expressFee: 149, codFee: 50, dispatchWindowHours: 48 });
+  Object.assign(settings, { taxes: { gstPercent: 18 } });
+  run(db, 'UPDATE settings SET data = ?', JSON.stringify(settings));
+  run(
+    db,
+    `UPDATE orders SET payment_id = NULL, payment_method = 'cod', data = json_set(data,
+       '$.paymentStatus', 'pending', '$.paymentLabel', 'Cash on Delivery', '$.codFee', 50,
+       '$.shippingMethod', 'express', '$.items[0].optionsLabel', 'Almond · 24-Nail Full Set')`,
+  );
+  run(
+    db,
+    "INSERT INTO messages (id, kind, created_at, data) VALUES ('RET-OLD', 'return', '2026-12-01', ?)",
+    JSON.stringify({ item: 'x', email: 'a@b.co', reason: 'wrong-size', resolution: 'refund' }),
+  );
+
+  const now = (await call('GET', '/settings')).body;
+  assert.deepEqual(now.shipping.dispatchDays, { min: 3, max: 5 });
+  assert.equal(now.returns.cancelWindowHours, 24);
+  const as = await admin();
+  assert.equal((await as('GET', '/admin/messages')).body[0].reason, 'wrong-size');
+  const noted = await as('PATCH', '/admin/orders/VRH-1001', { notes: 'Old one' });
+  assert.equal(noted.body.paymentLabel, 'Cash on Delivery');
+  assert.match(
+    (await as('PATCH', '/admin/orders/VRH-1001', { status: 'packed' })).body.fields.status,
+    /hasn’t been paid/,
+  );
+  const closed = await as('PATCH', '/admin/orders/VRH-1001', { status: 'cancelled' });
+  assert.equal(closed.body.status, 'cancelled', JSON.stringify(closed.body));
+});

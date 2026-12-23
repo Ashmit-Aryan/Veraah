@@ -41,7 +41,8 @@ is right.
       fingers
 - [x] In every box: 10 nails, an application kit (small nail glue, sticky tabs, cuticle pusher, alcohol pad), a
       surprise freebie and a handwritten thank-you card
-- [x] The box is closed with a sticker seal, and the nails are in a self-adhesive plastic pack. No wax seal
+- [ ] The box is closed with a sticker seal, and the nails are in a self-adhesive plastic pack. No wax seal (done, except in one
+      invented journal post that goes in the next part)
 
 **Orders**
 
@@ -63,7 +64,8 @@ is right.
 
 - [x] The name is "Veraah", without "Atelier". Instagram is `@veraahh`
 - [x] Hand-painted, gel, reusable and made in small batches are true
-- [x] How long nails stay on is not tested: no numbers until you test it
+- [ ] How long nails stay on is not tested: no numbers until you test it (done, except
+      in one invented journal post that goes in the next part)
 - [x] The guide follows your instruction card
 - [x] About shows the quote from your design as your note
 - [x] You answer within 24 hours, Monday to Saturday

@@ -34,7 +34,7 @@ Milestone (h) part 4 adds the after-purchase pages:
 - **Wishlist** (`/wishlist/`): the saved sets at today's catalogue prices and badges, using the same product card as the shop. The heart removes a set, and Add to bag works as everywhere else. Empty state links to the shop.
 - **Cancel or report a problem** (`/returns/`): order number, email, which item, and what happened (cancel, damaged, wrong item, never arrived). It confirms with a `#RET-…` reference and, for a damaged or wrong item, where to email the video and photos. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page opens it with the number filled in. The backend checks the time limits from the settings. There are no returns or exchanges.
 - **Not built:** saved sizes and addresses in the account (the backend can keep them already). A separate "Move to bag" button is also left out: Add to bag on the wishlist card does the job, and the set stays saved.
-- Tests: `tests/account.test.ts` (lookup needs the right email; return form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
+- Tests: `tests/account.test.ts` (lookup needs the right email; problem form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
 
 Milestone (h) part 3 adds reviews and custom orders:
 

@@ -75,13 +75,13 @@ const shippingPolicy = ({ shipping, returns, payments }: ShopSettings): Policy =
 const returnsPolicy = ({ returns, contact }: ShopSettings): Policy => ({
   slug: 'returns-policy',
   title: 'Cancellation and refund policy',
-  lead: `You can cancel within ${returns.cancelWindowHours} hours. We replace an order that arrives damaged or wrong. We do not take back or exchange sets for any other reason.`,
+  lead: `You can cancel within ${returns.cancelWindowHours} hours. We replace an order that arrives damaged or wrong. We do not take back or exchange anything for another reason.`,
   sections: [
     {
       id: 'cancelling',
       heading: 'Cancelling an order',
       paragraphs: [
-        `You can cancel an order within ${returns.cancelWindowHours} hours of placing it. You get all your money back, with the delivery fee. After that we have started to make your set, so we cannot cancel it.`,
+        `You can cancel an order within ${returns.cancelWindowHours} hours of placing it. You get all your money back, with the delivery fee. After that we have started on your order, so we cannot cancel it.`,
         `To cancel, use ${FORM}, or write to ${contact.supportEmail}.`,
       ],
     },
@@ -90,6 +90,7 @@ const returnsPolicy = ({ returns, contact }: ShopSettings): Policy => ({
       heading: 'No returns or exchanges',
       paragraphs: [
         'We make each set after you order it, and nails are worn on the skin. So we cannot take back or exchange a set because it does not fit or you no longer want it. Please measure your nails with our sizing guide before you order.',
+        'Tools, such as the sizing kit, cannot be returned or exchanged either, unless they arrive damaged or wrong.',
       ],
     },
     {

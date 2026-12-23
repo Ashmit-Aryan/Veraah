@@ -151,7 +151,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PATCH /admin/reviews/:id`            | `{ status?, reply? }`: `published`, `pending` or `hidden`                                         |
 | `GET /admin/custom-requests`          | Custom order requests                                                                             |
 | `PATCH /admin/custom-requests/:id`    | `{ quote, message }` emails the customer a price; or `{ status }`                                 |
-| `GET /admin/messages`                 | Contact messages and return requests (`kind`)                                                     |
+| `GET /admin/messages`                 | Contact messages and reported problems (`kind`)                                                   |
 | `PATCH /admin/messages/:id`           | `{ status }`: `open` or `done`                                                                    |
 | `GET /admin/newsletter`               | `[{ email, createdAt }]`                                                                          |
 

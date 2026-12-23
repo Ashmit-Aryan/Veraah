@@ -238,6 +238,7 @@ test('a set the team marks as sold out can’t be bought, until they put it back
   page,
   visitor,
 }) => {
+  const add = visitor.getByRole('button', { name: /^add to bag\b.*swan lake pearl$/i });
   const choose = async (name: string) => {
     await page
       .getByRole('group', { name: 'In the shop' })
@@ -250,17 +251,10 @@ test('a set the team marks as sold out can’t be bought, until they put it back
   await open(page, '/admin/products/?product=set-swan-lake-pearl');
   await choose('Sold out');
   await expect(visitor.getByRole('main')).toContainText('Sold out');
-  await expect(visitor.getByRole('main').getByRole('button', { name: /^add to bag/i })).toHaveCount(
-    0,
-  );
+  await expect(add).toHaveCount(0);
   await page.reload();
   await choose('Published');
-  await expect(
-    visitor
-      .getByRole('main')
-      .getByRole('button', { name: /^add to bag/i })
-      .first(),
-  ).toBeVisible();
+  await expect(add.first()).toBeVisible();
 });
 
 test('an order bought in the shop arrives, and its tracking reaches the shopper', async ({

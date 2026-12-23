@@ -272,7 +272,7 @@ test.describe('FAQ and contact', () => {
       page.getByRole('button', { name: 'Cancelling and refunds', pressed: true }),
     ).toBeVisible();
     await expect(page.getByRole('status')).toContainText('6 questions');
-    await expect(page.getByText('Can I return or exchange a set?')).toBeVisible();
+    await expect(page.getByText('Can I return or exchange an order?')).toBeVisible();
     await expect(page.getByText('How do I find my size?')).toHaveCount(0);
     expect(await noSidewaysScroll(page)).toBe(true);
 

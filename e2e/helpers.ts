@@ -45,7 +45,7 @@ export async function signInAdmin(page: Page) {
   expect((await page.request.post(`${BACKEND}/auth/sign-in`, { data: ADMIN })).ok()).toBe(true);
 }
 
-/** Size S: the test backend has thousands of it, as many tests buy one at the same time. */
+/** Size S. A set is made to order, so many tests can buy it at the same time. */
 export async function addVelvetOxblood(page: Page) {
   await open(page, '/products/velvet-oxblood/');
   await page.getByRole('button', { name: 'S', exact: true }).click();
