@@ -323,8 +323,12 @@ test.describe('content pages', () => {
   test('the sizing guide shows the chart and adds the sizing kit to the bag', async ({ page }) => {
     await open(page, '/sizing-guide/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Find your fit');
-    await expect(page.getByRole('table')).toContainText('18 mm'); // size 0
-    await expect(page.getByRole('row')).toHaveCount(11); // header + sizes 0 to 9
+    const chart = page.getByRole('table', { name: /^Nail width/ });
+    await expect(chart).toContainText('18 mm'); // size 0
+    await expect(chart.getByRole('row')).toHaveCount(11); // header + sizes 0 to 9
+    await expect(page.getByRole('row', { name: /^M / })).toHaveText(
+      /17 mm.*13 mm.*14 mm.*12 mm.*10 mm/s,
+    );
     expect(await noSidewaysScroll(page)).toBe(true);
 
     const addKit = page.getByRole('button', { name: /^add sizing kit/i });

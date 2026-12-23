@@ -1,4 +1,4 @@
-/** Size chart and the three measuring steps. Draft widths: confirm against the real tips before launch. */
+/** Size chart and the three measuring steps. Confirm the sizes against the real tips before launch. */
 
 export interface SizeRow {
   size: number;
@@ -8,18 +8,25 @@ export interface SizeRow {
   finger: string;
 }
 
-export const SIZE_CHART: SizeRow[] = [
-  { size: 0, widthMm: 18, finger: 'Thumb (wide)' },
-  { size: 1, widthMm: 17, finger: 'Thumb' },
-  { size: 2, widthMm: 16, finger: 'Thumb or index (narrow thumb, wide index)' },
-  { size: 3, widthMm: 15, finger: 'Index or middle' },
-  { size: 4, widthMm: 14, finger: 'Middle or ring' },
-  { size: 5, widthMm: 13, finger: 'Ring' },
-  { size: 6, widthMm: 12, finger: 'Ring or pinky (wide)' },
-  { size: 7, widthMm: 11, finger: 'Pinky (wide)' },
-  { size: 8, widthMm: 10, finger: 'Pinky' },
-  { size: 9, widthMm: 9, finger: 'Pinky (narrow)' },
-];
+export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
+
+/** The size on each finger, thumb to pinky, in a set of XS to L. */
+export const SET_FITS = {
+  XS: [3, 6, 5, 7, 9],
+  S: [2, 5, 4, 6, 9],
+  M: [1, 5, 4, 6, 8],
+  L: [0, 4, 3, 5, 7],
+};
+
+export const SIZE_CHART: SizeRow[] = [18, 17, 16, 15, 14, 13, 12, 11, 10, 9].map(
+  (widthMm, size) => ({
+    size,
+    widthMm,
+    finger: FINGERS.filter((_, i) => Object.values(SET_FITS).some((fit) => fit[i] === size)).join(
+      ', ',
+    ),
+  }),
+);
 
 export interface GuideStep {
   title: string;
@@ -35,7 +42,7 @@ export const MEASURE_STEPS: GuideStep[] = [
   },
   {
     title: 'Compare with the chart',
-    text: 'Find the width closest to yours in the chart below. Write the size down for each finger.',
+    text: 'Find the width closest to yours in the chart below. Write the size down for each finger, then pick the set that matches best: XS, S, M or L.',
     image: '/illustrations/sizing/step-02-compare.svg',
   },
   {

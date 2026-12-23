@@ -3,7 +3,7 @@
 Everything here looks real in the shop, but you have not confirmed it yet. Go through it once: approve or
 replace each line, and tick it. Parts 1 to 8 must be done before you open.
 
-Last updated on 2026-12-23: email works, and the admin can do more.
+Last updated on 2026-12-23: the size guide says what XS, S, M and L fit.
 
 **Where each thing came from** (checked against your design files on 2026-12-22):
 
@@ -29,21 +29,19 @@ and so is this file once it is pushed.
   - **Fix:** Send me your real counts, or tell me to start all 192 variants at 0 (`src/data/products.ts`,
     before first start). Then type what you have in Admin → Inventory and
     press **Save all changes** once
-- [ ] **[Changed] The size chart.** Except for size 0, every width in the shop is 1 mm wider than in your
-      design.
-  - **Fix:** Measure your real tips, sizes 0 to 9, and send me the ten widths, or say "use the design". I
-    change `src/lib/sizing.ts`
+- [ ] **Check the size guide against your real nails.** It now follows the photo you gave me, which is
+      another brand's chart. The tips you buy can be different, and your design had other numbers: 1 mm less
+      for sizes 1 to 9, and 2, 5, 4, 5, 8 for a "Standard M" hand.
+  - **Fix:** Measure your tips 0 to 9, and check which five are in your XS, S, M and L. If something is
+    different, send me the numbers. I change `src/lib/sizing.ts`
 
-  | Size       | 0   | 1   | 2   | 3   | 4   | 5   | 6   | 7   | 8   | 9   |
-  | ---------- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Shop, mm   | 18  | 17  | 16  | 15  | 14  | 13  | 12  | 11  | 10  | 9   |
-  | Design, mm | 18  | 16  | 15  | 14  | 13  | 12  | 11  | 10  | 9   | 8   |
+  | Set | Thumb     | Index     | Middle    | Ring      | Little finger |
+  | --- | --------- | --------- | --------- | --------- | ------------- |
+  | XS  | 3 (15 mm) | 6 (12 mm) | 5 (13 mm) | 7 (11 mm) | 9 (9 mm)      |
+  | S   | 2 (16 mm) | 5 (13 mm) | 4 (14 mm) | 6 (12 mm) | 9 (9 mm)      |
+  | M   | 1 (17 mm) | 5 (13 mm) | 4 (14 mm) | 6 (12 mm) | 8 (10 mm)     |
+  | L   | 0 (18 mm) | 4 (14 mm) | 3 (15 mm) | 5 (13 mm) | 7 (11 mm)     |
 
-- [ ] **[Design] What are XS, S, M and L?** Shoppers measure in sizes 0 to 9 and then must choose XS to L, but
-      nothing says how they match. Your design has one hint: a "Standard M" hand is 2, 5, 4, 5, 8, from thumb
-      to little finger.
-  - **Fix:** Send me five numbers, thumb to little finger, for each of XS, S, M and L. I add them to the
-    sizing guide and the product page
 - [ ] **[Changed] How many nails are in a set?** The shop says 24 in every set. Your design says 24 (12 sizes
       per hand) only for the "24-Nail Full Set", and 10 for a custom size.
   - **Fix:** Tell me the number for XS to L, for the full set and for a custom size. I change

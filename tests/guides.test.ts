@@ -4,7 +4,7 @@ import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
 import { DAMAGED_REMEDY, POLICY_SLUGS, policyPages } from '../src/lib/policies';
 import type { ShopSettings } from '../src/lib/schemas';
-import { MEASURE_STEPS, SIZE_CHART } from '../src/lib/sizing';
+import { FINGERS, MEASURE_STEPS, SET_FITS, SIZE_CHART } from '../src/lib/sizing';
 import { changedSettings, settings } from './setup';
 
 const textOf = (slug: string, from = changedSettings) => {
@@ -18,6 +18,15 @@ describe('size chart', () => {
     const widths = SIZE_CHART.map((row) => row.widthMm);
     // Even 1 mm steps, so a measured width always has one closest size.
     expect(widths).toEqual([18, 17, 16, 15, 14, 13, 12, 11, 10, 9]);
+    expect(SIZE_CHART.map((row) => row.finger)).not.toContain('');
+  });
+
+  it('gives every finger a size in XS to L, and no finger a narrower one in a bigger set', () => {
+    const fits = Object.values(SET_FITS);
+    for (const [i, fit] of fits.entries()) {
+      expect(fit).toHaveLength(FINGERS.length);
+      fit.forEach((size, finger) => expect(size).toBeLessThanOrEqual(fits[i - 1]?.[finger] ?? 9));
+    }
   });
 });
 

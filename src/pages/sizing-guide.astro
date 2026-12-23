@@ -10,7 +10,7 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import { getProduct } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getAddToBagData } from '@/lib/product-card';
-import { BETWEEN_SIZES_TIP, MEASURE_STEPS, SIZE_CHART } from '@/lib/sizing';
+import { BETWEEN_SIZES_TIP, FINGERS, MEASURE_STEPS, SET_FITS, SIZE_CHART } from '@/lib/sizing';
 
 const kit = await getProduct('sizing-kit');
 const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the callout is left out
@@ -76,6 +76,44 @@ const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the 
               </th>
               <td class="px-md py-sm tabular-nums">{row.widthMm} mm</td>
               <td class="px-md py-sm text-charcoal-muted">{row.finger}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="mt-xl font-display text-h2-mobile text-burgundy sm:text-h2">
+      What XS, S, M and L fit
+    </h2>
+    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
+      Choose the row that is closest to your own nails. Each box shows the size, then its width.
+    </p>
+    <div class="mt-lg overflow-x-auto rounded-md border border-blush-mauve">
+      <table class="w-full border-collapse text-left font-body text-body">
+        <caption class="sr-only">Size and nail width on each finger for sets XS to L</caption>
+        <thead class="bg-ivory text-small text-charcoal-muted">
+          <tr>
+            {['Set', ...FINGERS].map((heading) => (
+              <th scope="col" class="px-xs py-sm font-medium sm:px-md">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(SET_FITS).map(([set, fit]) => (
+            <tr class="border-t border-blush-mauve">
+              <th scope="row" class="px-xs py-sm font-medium text-burgundy sm:px-md">
+                {set}
+              </th>
+              {fit.map((size) => (
+                <td class="px-xs py-sm tabular-nums sm:px-md">
+                  {size}{' '}
+                  <span class="block text-small whitespace-nowrap text-charcoal-muted">
+                    {SIZE_CHART[size]!.widthMm} mm
+                  </span>
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
