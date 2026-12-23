@@ -3,7 +3,7 @@
 Everything here looks real in the shop, but you have not confirmed it yet. Go through it once: approve or
 replace each line, and tick it. Parts 1 to 8 must be done before you open.
 
-Last updated on 2026-12-23: the size guide says what XS, S, M and L fit.
+Last updated on 2026-12-24: your answers are in, and I am building them.
 
 **Where each thing came from** (checked against your design files on 2026-12-22):
 
@@ -21,6 +21,64 @@ shop.
 
 Never send me passwords or keys: type those into `backend/.env` yourself. This project is public on GitHub,
 and so is this file once it is pushed.
+
+## Your answers (2026-12-24)
+
+You decided these. A tick means the shop already does it. Where a later part says something else, this list
+is right.
+
+**Products**
+
+- [ ] The live shop opens with no nail sets, collections, bundles or journal posts: all of them were invented.
+      You add your own in the admin
+- [ ] The 4 tools (sizing kit, tabs, glue, cuticle pusher) start as hidden drafts until you set their prices
+- [ ] Nail sets are made to order: no stock is counted. You hide a set, or mark it sold out. Tools are counted,
+      and start at 0
+- [ ] Sizes are XS, S, M, L and Custom, 10 nails each. There is no 24-nail full set
+- [ ] Custom is on every nail set, at the same price. The shopper chooses a size 0 to 9 for each of the 10
+      fingers
+- [ ] In every box: 10 nails, an application kit (small nail glue, sticky tabs, cuticle pusher, alcohol pad), a
+      surprise freebie and a handwritten thank-you card
+- [ ] The box is closed with a sticker seal, and the nails are in a self-adhesive plastic pack. No wax seal
+
+**Orders**
+
+- [ ] Paid online only, no cash on delivery. The shop stays closed until online payment works
+- [ ] Standard delivery only: ₹100, free from ₹1,499, by Delhivery / BlueDart
+- [ ] Made in 3 to 5 business days, sent from Noida, then 3 to 5 business days on the way
+- [ ] Cancelling: within 24 hours of ordering, for all the money
+- [ ] No returns and no exchanges, so no "Custom fit guarantee" on Home
+- [ ] Damaged: a replacement. Wrong item: you collect it and send the right one. If you can't replace it, or it
+      never arrives: the money back or another set, as the customer chooses
+- [ ] Proof: an opening video and photos, within 48 hours
+- [ ] Money goes back in 7 to 10 business days, to the way they paid
+- [ ] `VERAAH10`: 10% off a customer's first order only, from ₹599. No other codes
+- [ ] Order numbers start at VRH-1001
+- [ ] No words about GST in the shop or on the receipt for now
+- [ ] The Sizing Kit's ₹199 is not given back
+
+**Words and pictures**
+
+- [ ] The name is "Veraah", without "Atelier". Instagram is `@veraahh`
+- [ ] Hand-painted, gel, reusable and made in small batches are true
+- [ ] How long nails stay on is not tested: no numbers until you test it
+- [ ] The guide follows your instruction card
+- [ ] About shows the quote from your design as your note
+- [ ] You answer within 24 hours, Monday to Saturday
+- [ ] The line about a film is removed
+- [ ] The photo of a hand on Home stays. **Be careful:** it is made by AI and shows nails you don't sell, which
+      can count as a misleading advert. A real photo is safer
+
+**New in the admin**
+
+- [ ] Upload photos from your phone or computer. Google Drive links keep working
+- [ ] Journal: write posts with photos and products, save as draft, publish
+- [ ] Lookbook: photo, title and set. The page is hidden until it has a photo
+- [ ] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
+- [ ] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
+
+**Still needed from you before opening:** the business name and address to show, a phone number, a named person
+for complaints, and a lawyer to read the four policies.
 
 ## 1. Fix these first: they can cost you money or trouble
 
