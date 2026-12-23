@@ -3,6 +3,8 @@
 Everything here looks real in the shop, but you have not confirmed it yet. Go through it once: approve or
 replace each line, and tick it. Parts 1 to 8 must be done before you open.
 
+Last updated on 2026-12-23: email works, and the admin can do more.
+
 **Where each thing came from** (checked against your design files on 2026-12-22):
 
 - **[Claude]** I made it up. It has no source at all.
@@ -25,7 +27,8 @@ and so is this file once it is pushed.
 - [ ] **[Claude] Stock.** A new shop opens with **2,262 pieces** I invented: 12 of almost every variant, 6
       sizing kits, and 3 variants marked sold out. People could buy sets you don't have.
   - **Fix:** Send me your real counts, or tell me to start all 192 variants at 0 (`src/data/products.ts`,
-    before first start). Then type what you have in Admin → Inventory and press Save on each line
+    before first start). Then type what you have in Admin → Inventory and
+    press **Save all changes** once
 - [ ] **[Changed] The size chart.** Except for size 0, every width in the shop is 1 mm wider than in your
       design.
   - **Fix:** Measure your real tips, sizes 0 to 9, and send me the ten widths, or say "use the design". I
@@ -67,8 +70,8 @@ and so is this file once it is pushed.
       **[Claude]** I made up the 4 tools as products, and most shapes, lengths, colours and finishes. A new
       shop opens with all 10 on sale.
   - **Fix:** Send me the list of what you really make, with shapes, lengths and colours. I change
-    `src/data/products.ts` (before first start). To hide one yourself: Admin → Products, choose it, Draft,
-    Save changes
+    `src/data/products.ts` (before first start). Or do it yourself in Admin → Products: change or delete a
+    product, its variants, and the colours and finishes. To only hide one: Draft, Save changes
 - [ ] **[Design] "Was ₹1,399" on Rose Wax French.** An old price nobody ever paid can count as a misleading
       advert.
   - **Fix:** Tell me "remove it", unless you really sold it at ₹1,399. I change `src/data/products.ts` (before
@@ -81,7 +84,7 @@ and so is this file once it is pushed.
 - [ ] **[Design] Two discount codes work from the first minute:** `VERAAH10` (10% off from ₹999) and
       `VELVET250` (₹250 off from ₹1,999). Anyone can use them again and again. `BRIDAL20` (20% off bundles) is
       paused.
-  - **Fix:** Admin → Discounts, press Pause next to each code you don't want. Do it before you share the shop
+  - **Fix:** Admin → Discounts, press Delete next to each code you don't want. Do it before you share the shop
 - [ ] **[Design] "Custom fit guarantee" on Home.** Nothing backs it up: an opened set can't be exchanged.
   - **Fix:** Tell me what you promise when a size doesn't fit, or say "remove it". I change
     `src/components/sections/SizingTeaser.astro`
@@ -162,11 +165,12 @@ Write the real price in the last column.
 Best: JPG or WebP, 1200 px or more, 4:5 for products.
 
 - [ ] **[Claude]** 6 nail sets and 4 tools are drawings.
-  - **Fix:** Send me the photos. I put them in `public/images/products/` and build again. Then the file name
-    goes in Admin → Products, "Photo"
+  - **Fix:** Put each photo in Google Drive and share it with "Anyone with the link". Paste its link in Admin →
+    Products, "Photo". Google may refuse photos on a busy day, so for launch it is safer to send them to me:
+    I put them in `public/images/products/`
 - [ ] **[Claude]** 3 bundles and 3 collections too.
-  - **Fix:** Send me 6 photos. I put them in `public/images/bundles/` and `public/images/collections/` (before
-    first start)
+  - **Fix:** Collections: Admin → Collections, Edit, and paste a Google Drive link under "Photo". Bundles have
+    no photo field yet: send me 3 photos, and I put them in `public/images/bundles/` (before first start)
 - [ ] **[Claude]** Lookbook: 6 looks titled "Worn in the wild" show those drawings, worn by nobody.
   - **Fix:** Send me 6 photos of the sets being worn, or say "hide the lookbook". I change
     `src/data/lookbook.ts`
@@ -207,8 +211,8 @@ I can't check any of these.
   - **Fix:** Send me the real number of days and what the set looks like. I change `src/data/products.ts`
     (before first start)
 - [ ] **[Claude]** "Inspired by a swan painting **that hangs in the atelier**": the painting is an AI picture.
-  - **Fix:** Say "remove it", or tell me the real story. I change `src/data/collections.ts` (before first
-    start)
+  - **Fix:** Admin → Collections, Edit "Swan Lake Pearl", and change its story. Tell me too, so a new
+    database starts with the right words (`src/data/collections.ts`)
 - [ ] **[Changed] My guide and your instruction card disagree**, and both are on the same page. The card's
       steps are also in your design.
   - **Fix:** Choose the card or my guide; the card is the safer choice if you already print it. I make these
@@ -228,10 +232,10 @@ I can't check any of these.
 
 A lawyer should read this part. These are questions, not legal advice.
 
-- [ ] **[Design]** Veraah Atelier, `@veraahh`, `care@veraah.in` and `veraah.in`. Do you own the domain, and
-      does someone read that inbox?
-  - **Fix:** Buy the domain if you don't own it, create the mailbox, and send it a test email. Email and
-    Instagram: Admin → Settings. The name: tell me, and I change `src/data/store-config.ts`
+- [x] `veraah.in` and `care@veraah.in` are yours (you said so on 2026-12-23).
+- [ ] **[Design]** The name Veraah Atelier and `@veraahh` on Instagram. Are both right and yours? And who reads
+      the `care@veraah.in` inbox every day?
+  - **Fix:** Instagram: Admin → Settings. The name: tell me, and I change `src/data/store-config.ts`
 - [ ] **Missing: who the seller is.** The site shows no legal business name, address, phone number or GSTIN.
   - **Fix:** Send me the legal name, address and phone number you want to show, and the GSTIN if you have one.
     I add them to the foot of the page, the Contact page and the terms
@@ -247,6 +251,10 @@ A lawyer should read this part. These are questions, not legal advice.
       returns, privacy, terms.
   - **Fix:** Give the four policy pages to a lawyer and send me the corrected text. I change
     `src/lib/policies.ts`
+- [ ] **[Claude] The privacy policy says "We share nothing else", and that is not true now.** Resend sends your
+      emails, so it gets customers' names, addresses and orders. Photos from Google Drive let Google see the
+      visitor's IP address (the number of their internet connection).
+  - **Fix:** Tell me "add Resend and Google", and I change `src/lib/policies.ts`. Show the lawyer the new text
 - [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data, and your payment provider's
       name. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
   - **Fix:** Decide how long you keep orders and messages, and ask the lawyer. Send me the answers, and I
@@ -276,8 +284,7 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Admin → Products, choose one, change "Short line" and "Description", Save changes. For bundles:
     Admin → Bundles, then Edit
 - [ ] **[Claude]** 3 collection stories.
-  - **Fix:** Read the three collection pages and send me your changes. I change `src/data/collections.ts`
-    (before first start)
+  - **Fix:** Admin → Collections, Edit, and change the text
 - [ ] **[Claude]** FAQ: 20 answers. Your design had 4.
   - **Fix:** Read the FAQ page and send me every answer that is wrong. I change `src/lib/faq.ts`
 - [ ] **[Claude]** The guide's 12 steps and the 4 care steps.
@@ -312,18 +319,24 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Open an account with Razorpay, Cashfree or another; they check your business papers and bank
     account. Get its **test** keys and type them into `backend/.env`. Then tell me, and I build the
     connection. Keys alone are not enough
-- [ ] **No email is sent:** no order confirmations, no password resets.
-  - **Fix:** Create the mailbox `care@veraah.in`. Type its SMTP address, user name and password into
-    `backend/.env`, at `SMTP_URL` and `EMAIL_FROM`; `backend/.env.example` shows how. Start the backend again
+- [x] **Email works on your computer** (tested on 2026-12-23). The shop sends from `care@veraah.in` through
+      Resend, and Cloudflare forwards what comes in. Resend's free plan sends 100 emails a day.
+- [ ] **Email on the live server.** The setting on your computer doesn't go there by itself.
+  - **Fix:** In Resend, make a new key with **Sending access** only, for `veraah.in`. Type it into the server's
+    `backend/.env`: `SMTP_URL=smtps://resend:YOUR_KEY@smtp.resend.com:465`. Start the backend, check that an
+    email arrives, then delete the old key "Onboarding"
+- [ ] **Fake emails in your name are not blocked yet.** The DMARC record only watches for now (`p=none`).
+  - **Fix:** A few weeks after opening, ask me to check that your own emails pass. Then we change it to
+    `p=quarantine`, which sends fakes to spam
 - [ ] **No admin login** on the live shop yet.
   - **Fix:** Type an email and a password of 12 characters or more into `backend/.env`, at `ADMIN_EMAIL` and
     `ADMIN_PASSWORD`. Then start the backend: it creates the login
 - [ ] **No server.**
   - **Fix:** Rent a small Linux VPS. It must keep its files, so Vercel and Netlify can't run the backend. I
     help you set it up with the [steps](./backend/README.md#putting-it-online)
-- [ ] **No domain connected.**
-  - **Fix:** Where you bought the domain, point `veraah.in` (the shop) and `api.veraah.in` (the backend) to
-    the server. On an unrelated name nobody stays signed in
+- [ ] **`veraah.in` shows a "Coming Soon" page,** not this shop, and `api.veraah.in` doesn't exist yet.
+  - **Fix:** In Cloudflare → DNS, point `veraah.in` (the shop) and `api.veraah.in` (the backend) to the server.
+    On an unrelated name nobody stays signed in. Leave the email records (MX and TXT) as they are
 - [ ] **No backups.**
   - **Fix:** Choose a place away from the server, such as cloud storage. Then `npm run task backup` in
     `backend/` must run every day and copy the file there; I can set that up. The file holds customers'
@@ -360,16 +373,17 @@ Work for me, in the order I would do it:
 2. A place for "Custom" buyers to type their sizes.
 3. Gift card codes. Until then gift cards are hidden (they only show with `PAYMENTS=demo`). You also decide
    their amounts, how long they last and their terms.
-4. More in the admin: uploading photos, "was" prices, labels such as Bestseller, what is in the box, adding
-   tools, changing a set's shapes and sizes after it is made, editing collections, and deleting things.
-5. A welcome code that works once, if you want to give new subscribers the 10% off from your design.
-6. Confirming email addresses, and letting shoppers download or delete their account.
+4. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
+5. More in the admin: uploading photos (today you paste a Google Drive link), a bundle's own photo, "was"
+   prices, labels such as Bestseller, what is in the box, and adding tools.
+6. A welcome code that works once, if you want to give new subscribers the 10% off from your design.
+7. Confirming email addresses, and letting shoppers download or delete their account.
 
 ## 11. On the day
 
 - [ ] Put the backend online first ([steps](./backend/README.md#putting-it-online))
 - [ ] Set `PUBLIC_SITE_URL`, `PUBLIC_API_URL` and `PUBLIC_ALLOW_INDEXING=true`, then build the shop
 - [ ] Send `www.veraah.in` to `veraah.in`
-- [ ] Place one real order yourself, from paying to refund
+- [ ] Place one real order yourself, from paying to refund, and check that each email arrives and not in spam
 - [ ] Add the site to Google Search Console and Bing Webmaster Tools, and submit `sitemap-index.xml`
 - [ ] If you want visitor statistics, tell me which tool: its address must be allowed in `astro.config.mjs`
