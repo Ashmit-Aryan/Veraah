@@ -20,7 +20,7 @@ import { routesFor } from '../src/app.ts';
 import { allOptions, allProducts } from '../src/catalogue.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, run, tx } from '../src/db.ts';
-import { seedCatalogue, seedDemo } from '../src/seed.ts';
+import { seedCatalogue, seedDemo, seedShop } from '../src/seed.ts';
 import { getSettings } from '../src/settings.ts';
 import { SHOP, start } from './helpers.ts';
 
@@ -198,6 +198,38 @@ test('a database from before the admin’s own colours and announcement still wo
   );
   assert.deepEqual(settingsSchema.parse(getSettings(db)).announcement, { show: true, text: '' });
   db.close();
+});
+
+test('a real shop opens without the made-up catalogue', async (t) => {
+  const db = openDb(':memory:');
+  assert.equal(seedShop(db), true);
+  const { call, admin } = await start(t, { db });
+  assert.deepEqual((await call('GET', '/products')).body, []);
+  assert.deepEqual((await call('GET', '/collections')).body, []);
+  assert.deepEqual((await call('GET', '/bundles')).body, []);
+
+  const tools = allProducts(db);
+  assert.equal(tools.length, 4);
+  assert.ok(tools.every((p) => p.category === 'tools' && p.status === 'draft'));
+  assert.ok(tools.every((p) => p.variants.every((v) => v.stock === 0)));
+
+  // With nothing to copy from, the owner can still make the first set and put it on sale.
+  const owner = await admin();
+  const { slug, price, variants } = (await owner('POST', '/admin/products', {})).body;
+  assert.ok(variants.length > 0);
+  const saved = await owner('PUT', `/admin/products/${slug}`, {
+    name: 'First set',
+    slug: 'first-set',
+    description: 'Painted by hand.',
+    price,
+    collection: '',
+    status: 'active',
+    metaTitle: '',
+    metaDescription: '',
+    images: [{ src: '/images/products/velvet-oxblood.svg', alt: 'First set' }],
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal((await call('GET', '/products')).body.length, 1);
 });
 
 test('the database file keeps its data, is private, and is only filled once', (t) => {

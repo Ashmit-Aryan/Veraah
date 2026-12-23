@@ -23,8 +23,8 @@ export const cookieOf = (answer: Answer) => ({
 });
 
 export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
-  const db = openDb(':memory:');
-  seedCatalogue(db);
+  const db = options.db ?? openDb(':memory:');
+  seedCatalogue(db); // does nothing when the test filled its own
   const server = createApp({
     db,
     config: { shopOrigins: [SHOP], trustProxy: false, secureCookies: false, payments: 'demo' },

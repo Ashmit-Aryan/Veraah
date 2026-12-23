@@ -6,14 +6,14 @@ import { hasAdmin, setAdmin } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb, run } from './db.ts';
 import { startPost } from './email.ts';
-import { seedCatalogue } from './seed.ts';
+import { seedShop } from './seed.ts';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 const config = loadConfig(process.env);
 
 const db = openDb(config.databaseFile);
-if (seedCatalogue(db)) console.log('New database: filled with the catalogue from src/data.');
+if (seedShop(db)) console.log('New database: add your nail sets in the admin.');
 if (!hasAdmin(db)) {
   if (config.adminEmail && config.adminPassword) {
     await setAdmin(db, config.adminEmail, config.adminPassword);
