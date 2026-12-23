@@ -21,7 +21,7 @@ cp .env.example .env    # then fill in ADMIN_EMAIL and ADMIN_PASSWORD
 npm start
 ```
 
-Open <http://localhost:4500/products>. Then start the shop with `npm run dev` in the main folder, and open it
+Open <http://localhost:4500/products>. Then start the shop with `npm run dev` in the main folder (or both at once with `./start.sh` there), and open it
 on `http://localhost:4321`, not `127.0.0.1`: to a browser those are two sites, and you would not stay signed
 in. The first start fills the database from `../src/data`. After that the
 database is what counts: editing those files changes nothing here.

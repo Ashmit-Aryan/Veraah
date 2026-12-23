@@ -153,6 +153,10 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 
 ## Run it
 
+`./start.sh` starts the backend and the shop together, and installs their packages the first time. Ctrl+C stops both. For the admin sign-in, fill in `backend/.env` first ([how](./backend/README.md#run-it)). It is for your own computer, not for the live server.
+
+One at a time:
+
 ```bash
 npm install          # installs pinned dependencies from package-lock.json
 cp .env.example .env # optional — indexing defaults to off; set PUBLIC_SITE_URL if needed
