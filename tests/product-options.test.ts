@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { products } from '../src/data/products';
-import {
-  findProduct,
-  findVariant,
-  isOptionAvailable,
-  selectionOf,
-} from '../src/lib/product-options';
+import { closestVariant, findProduct, findVariant } from '../src/lib/product-options';
 import { getDefaultVariant } from '../src/lib/product-card';
 
 const velvet = products.find((p) => p.slug === 'velvet-oxblood')!;
@@ -20,7 +15,7 @@ describe('product options', () => {
   });
 
   it('starts from the first in-stock variant', () => {
-    expect(selectionOf(getDefaultVariant(velvet))).toEqual({
+    expect(getDefaultVariant(velvet)).toMatchObject({
       shape: 'almond',
       length: 'medium',
       sizeSet: 'XS',
@@ -35,11 +30,23 @@ describe('product options', () => {
     );
   });
 
-  it('reports a combination that does not exist as unavailable', () => {
-    const swan = products.find((p) => p.slug === 'swan-lake-pearl')!;
-    const selection = { shape: 'oval', length: 'short', sizeSet: 'XS' } as const;
-    expect(isOptionAvailable(swan, selection, 'shape', 'oval')).toBe(true);
-    // Swan Lake Pearl has no coffin shape, so that combination reaches no variant.
-    expect(isOptionAvailable(swan, selection, 'shape', 'coffin')).toBe(false);
+  it('changes one choice and keeps the others when that variant is made', () => {
+    const start = findVariant(velvet, { shape: 'almond', length: 'short', sizeSet: 'M' })!;
+    expect(closestVariant(velvet, start, 'shape', 'coffin')).toMatchObject({
+      shape: 'coffin',
+      length: 'short',
+      sizeSet: 'M',
+    });
+  });
+
+  it('reaches every variant when few combinations are made, changing as little as it can', () => {
+    const [a, b, c] = velvet.variants;
+    const variants = [
+      { ...a!, shape: 'almond', length: 'short', sizeSet: 'S' },
+      { ...b!, shape: 'coffin', length: 'long', sizeSet: 'M' },
+      { ...c!, shape: 'coffin', length: 'long', sizeSet: 'S' },
+    ] as typeof velvet.variants;
+    expect(closestVariant({ variants }, variants[0]!, 'shape', 'coffin')).toBe(variants[2]);
+    expect(closestVariant({ variants }, variants[0]!, 'sizeSet', 'M')).toBe(variants[1]);
   });
 });

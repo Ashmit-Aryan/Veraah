@@ -70,10 +70,13 @@ describe('URL sync', () => {
       price: 'under-1200',
       sort: 'price-asc',
     };
-    expect(filtersFromParams(filtersToParams(filters))).toEqual(filters);
+    expect(filtersFromParams(filtersToParams(filters), products)).toEqual(filters);
 
     const messy = filtersFromParams(
-      new URLSearchParams('shape=almond,hexagon&price=free&sort=chaos&category=nope'),
+      new URLSearchParams(
+        'shape=almond,hexagon&colour=deleted&price=free&sort=chaos&category=nope',
+      ),
+      products,
     );
     expect(messy).toEqual({ ...emptyFilters(), shapes: ['almond'] });
     expect(filtersToParams(emptyFilters()).toString()).toBe('');

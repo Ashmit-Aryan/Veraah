@@ -175,6 +175,19 @@ const MIGRATIONS = [
     sent_at TEXT
   ) STRICT;
   `,
+  `
+  -- The colours and finishes a product can have, in the order the admin added them.
+  CREATE TABLE options (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('colour', 'finish')),
+    name TEXT NOT NULL,
+    UNIQUE (kind, name)
+  ) STRICT;
+  INSERT INTO options (kind, name) VALUES
+    ('colour', 'oxblood'), ('colour', 'rose'), ('colour', 'pearl'),
+    ('colour', 'champagne'), ('colour', 'lavender'), ('colour', 'assorted'),
+    ('finish', 'glossy'), ('finish', 'pearl-glaze'), ('finish', 'cat-eye');
+  `,
 ];
 
 export function openDb(file: string): Db {

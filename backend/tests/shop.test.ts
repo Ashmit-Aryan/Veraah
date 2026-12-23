@@ -9,11 +9,19 @@ import { z } from 'zod';
 import { bundles } from '@/data/bundles';
 import { collections } from '@/data/collections';
 import { products } from '@/data/products';
-import { bundleSchema, collectionSchema, productSchema, reviewSchema } from '@/lib/schemas';
+import {
+  bundleSchema,
+  collectionSchema,
+  productSchema,
+  reviewSchema,
+  settingsSchema,
+} from '@/lib/schemas';
 import { routesFor } from '../src/app.ts';
+import { allOptions, allProducts } from '../src/catalogue.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb, run, tx } from '../src/db.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
+import { getSettings } from '../src/settings.ts';
 import { SHOP, start } from './helpers.ts';
 
 test('the catalogue arrives exactly as the shop knows it', async (t) => {
@@ -168,6 +176,28 @@ test('a surprise inside the server answers 500 and keeps its details to itself',
   assert.equal(status, 500);
   assert.deepEqual(body, { error: 'Something went wrong. Please try again.' });
   assert.equal(seen.mock.callCount(), 1);
+});
+
+test('a database from before the admin’s own colours and announcement still works', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'veraah-backend-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, 'shop.db');
+  let db = openDb(file);
+  seedCatalogue(db);
+  run(db, "UPDATE products SET price = 1777 WHERE slug = 'velvet-oxblood'");
+  // Back to how the first version left it.
+  run(db, "UPDATE settings SET data = json_remove(data, '$.announcement')");
+  db.exec('DROP TABLE options; PRAGMA user_version = 1');
+  db.close();
+
+  db = openDb(file);
+  assert.equal(allProducts(db).find((p) => p.slug === 'velvet-oxblood')!.price, 1777);
+  const { colour, finish } = allOptions(db);
+  assert.ok(
+    allProducts(db).every((p) => colour.includes(p.colorFamily) && finish.includes(p.finish)),
+  );
+  assert.deepEqual(settingsSchema.parse(getSettings(db)).announcement, { show: true, text: '' });
+  db.close();
 });
 
 test('the database file keeps its data, is private, and is only filled once', (t) => {

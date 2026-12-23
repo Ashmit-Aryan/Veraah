@@ -1,0 +1,16 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminCollections from '@/components/admin/AdminCollections';
+---
+
+<AdminLayout title="Admin · Collections" active="collections">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Catalogue</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Collections</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Each collection has a tile on Home and a page of its own, and shows in the shop as soon as you
+      save it. A new one is empty until you choose it for a product on the Products page.
+    </p>
+  </header>
+  <AdminCollections client:load />
+</AdminLayout>

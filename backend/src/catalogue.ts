@@ -1,18 +1,21 @@
-/** Products, stock, collections, bundles and promo codes: what the shop reads and the admin edits. */
+/** Products and their options, stock, collections, bundles and promo codes: what the admin edits. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { SET_DETAILS } from '@/data/products';
 import { storeConfig } from '@/data/store-config';
 import {
   bundlePriceError,
   discountFormSchema,
   keptVariantPrices,
   productFormSchema,
+  slugOf,
 } from '@/lib/admin';
 import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
 import { findProduct, findVariant } from '@/lib/product-options';
 import {
   bundleItemSchema,
   bundleSchema,
+  collectionSchema,
   discountSchema,
   imageRefSchema,
   lengthSchema,
@@ -20,6 +23,7 @@ import {
   productSchema,
   shapeSchema,
   SHAPES,
+  sizeSetSchema,
   type Bundle,
   type BundleItem,
   type Collection,
@@ -73,6 +77,9 @@ const COLUMNS = [
   'compareAtPrice',
   'currency',
   'variants',
+  'shapes',
+  'lengths',
+  'sizeSets',
   'status',
   'metaTitle',
   'metaDescription',
@@ -91,27 +98,34 @@ export function allProducts(db: Db): AdminProduct[] {
     all<VariantRow>(db, 'SELECT * FROM variants ORDER BY position'),
     (row) => row.product_id,
   );
-  return all<ProductRow>(db, 'SELECT * FROM products ORDER BY position').map((row) => ({
-    ...(JSON.parse(row.data) as ProductData),
-    id: row.id,
-    slug: row.slug,
-    price: row.price,
-    compareAtPrice: row.compare_at_price ?? undefined,
-    currency: 'INR',
-    variants: (variants.get(row.id) ?? []).map((v) => ({
-      id: v.id,
-      sku: v.sku,
-      shape: v.shape,
-      length: v.length,
-      sizeSet: v.size_set,
-      price: v.price,
-      compareAtPrice: v.compare_at_price ?? undefined,
-      stock: v.stock,
-    })),
-    status: row.status,
-    metaTitle: row.meta_title,
-    metaDescription: row.meta_description,
-  }));
+  return all<ProductRow>(db, 'SELECT * FROM products ORDER BY position').map((row) => {
+    const made = variants.get(row.id) ?? [];
+    return {
+      ...(JSON.parse(row.data) as ProductData),
+      id: row.id,
+      slug: row.slug,
+      price: row.price,
+      compareAtPrice: row.compare_at_price ?? undefined,
+      currency: 'INR',
+      // What the variants come in, so adding or deleting one can't leave these behind.
+      shapes: [...new Set(made.map((v) => v.shape))],
+      lengths: [...new Set(made.map((v) => v.length))],
+      sizeSets: [...new Set(made.map((v) => v.size_set))],
+      variants: made.map((v) => ({
+        id: v.id,
+        sku: v.sku,
+        shape: v.shape,
+        length: v.length,
+        sizeSet: v.size_set,
+        price: v.price,
+        compareAtPrice: v.compare_at_price ?? undefined,
+        stock: v.stock,
+      })),
+      status: row.status,
+      metaTitle: row.meta_title,
+      metaDescription: row.meta_description,
+    };
+  });
 }
 
 /** What is on sale. */
@@ -139,24 +153,26 @@ export function insertProduct(db: Db, product: AdminProduct, position: number): 
     product.metaDescription,
     productData(product),
   );
-  variants.forEach((v, i) =>
-    run(
-      db,
-      `INSERT INTO variants (id, product_id, position, sku, shape, length, size_set, price, compare_at_price, stock)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      v.id,
-      id,
-      i,
-      v.sku,
-      v.shape,
-      v.length,
-      v.sizeSet,
-      v.price,
-      v.compareAtPrice ?? null,
-      v.stock,
-    ),
-  );
+  variants.forEach((v) => insertVariant(db, id, v));
 }
+
+/** Goes after the product's other variants. */
+const insertVariant = (db: Db, productId: string, v: Variant) =>
+  run(
+    db,
+    `INSERT INTO variants (id, product_id, position, sku, shape, length, size_set, price, compare_at_price, stock)
+     VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM variants WHERE product_id = ?), ?, ?, ?, ?, ?, ?, ?)`,
+    v.id,
+    productId,
+    productId,
+    v.sku,
+    v.shape,
+    v.length,
+    v.sizeSet,
+    v.price,
+    v.compareAtPrice ?? null,
+    v.stock,
+  );
 
 const newProductSchema = z.object({
   shapes: z
@@ -170,6 +186,17 @@ const newProductSchema = z.object({
 });
 const NEW_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
 
+/** A variant's id and SKU, from the set's id ("set-…") and what it comes in. */
+const variantOf = (id: string, options: Pick<Variant, 'shape' | 'length' | 'sizeSet'>) => {
+  const { shape, length, sizeSet } = options;
+  const size = sizeSet === '24-Nail Full Set' ? '24' : sizeSet;
+  return {
+    ...options,
+    id: `${id}:${shape}:${length}:${sizeSet}`,
+    sku: `VRH-${id.slice(4)}-${shape}-${length}-${size}`.toUpperCase(),
+  };
+};
+
 /** An empty nail set to fill in. It stays a draft, out of the shop, until the admin makes it active. */
 export function createProduct(db: Db, input: unknown): AdminProduct {
   const { shapes, lengths } = newProductSchema.parse(input ?? {});
@@ -180,6 +207,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
     const code = randomUUID().slice(0, 6);
     const id = `set-${code}`; // the slug can change later; this never does
     const price = 1499;
+    const { colour, finish } = allOptions(db);
     const product: AdminProduct = {
       id,
       slug: `new-set-${n}`,
@@ -190,19 +218,15 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
       description: '',
       price,
       currency: 'INR',
-      colorFamily: 'assorted',
-      finish: 'glossy',
+      colorFamily: colour.find((name) => name === 'assorted') ?? colour[0]!,
+      finish: finish[0]!,
       shapes: [...new Set(shapes)],
       lengths: [...new Set(lengths)],
       sizeSets: NEW_SIZES,
       images: [],
       tags: ['new'],
       // What is in the box and how to apply it is the same for every set so far.
-      details: products.find((p) => p.category === 'sets')?.details ?? {
-        inTheBox: '',
-        howToApply: '',
-        howToRemove: '',
-      },
+      details: products.find((p) => p.category === 'sets')?.details ?? SET_DETAILS,
       variants: [],
       status: 'draft',
       metaTitle: '',
@@ -211,11 +235,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
     product.variants = product.shapes.flatMap((shape) =>
       product.lengths.flatMap((length) =>
         NEW_SIZES.map((sizeSet) => ({
-          id: `${id}:${shape}:${length}:${sizeSet}`,
-          sku: `VRH-${code}-${shape}-${length}-${sizeSet}`.toUpperCase(),
-          shape,
-          length,
-          sizeSet,
+          ...variantOf(id, { shape, length, sizeSet }),
           price,
           stock: 0,
         })),
@@ -226,7 +246,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
   });
 }
 
-const nextPosition = (db: Db, table: 'products' | 'bundles' | 'discounts') =>
+const nextPosition = (db: Db, table: 'products' | 'collections' | 'bundles' | 'discounts') =>
   one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
 
 /** A picture from the shop itself or from Google Drive: the pages refuse to load any other. */
@@ -268,6 +288,17 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
       (id) => !before.variants.some((v) => v.id === id),
     );
     if (unknown) throw fieldError('variantPrices', `${unknown} is not part of this product`);
+    // Someone may have deleted these while the editor was open.
+    const { colour, finish } = allOptions(db);
+    if (form.colorFamily !== undefined && !colour.includes(form.colorFamily)) {
+      throw fieldError('colorFamily', 'This colour was deleted. Choose another');
+    }
+    if (form.finish !== undefined && !finish.includes(form.finish)) {
+      throw fieldError('finish', 'This finish was deleted. Choose another');
+    }
+    if (collection !== '' && !allCollections(db).some((c) => c.slug === collection)) {
+      throw fieldError('collection', 'This collection was deleted. Choose another');
+    }
 
     // The same rule as the editor: a variant follows the base price unless it was priced apart.
     const apart =
@@ -339,6 +370,121 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
   });
 }
 
+/** Refuses to delete what a bundle, on sale or not, still holds. `id` is a product's or a variant's. */
+function checkNotInBundle(db: Db, id: string): void {
+  const bundles = all<{ name: string }>(
+    db,
+    `SELECT DISTINCT json_extract(b.data, '$.name') AS name FROM bundles b
+     JOIN bundle_items i ON i.bundle_slug = b.slug JOIN variants v ON v.id = i.variant_id
+     WHERE v.id = ? OR v.product_id = ?`,
+    id,
+    id,
+  );
+  if (bundles.length === 0) return;
+  const names = bundles.map((b) => b.name).join(', ');
+  throw new HttpError(409, `It is in a bundle: ${names}. Change or delete that bundle first.`);
+}
+
+/** Its variants, reviews and "tell me when it's back" sign-ups go too. Orders keep their own copy. */
+export function deleteProduct(db: Db, slug: string) {
+  return tx(db, () => {
+    const { id } = productBySlug(db, slug);
+    checkNotInBundle(db, id);
+    run(db, 'DELETE FROM products WHERE id = ?', id);
+    return { ok: true };
+  });
+}
+
+/* Variants ----------------------------------------------------------------------------------- */
+
+const stockCount = z
+  .number({ error: 'Enter a count' })
+  .int('Whole numbers only')
+  .nonnegative('Enter 0 or more')
+  .max(100_000);
+
+const variantInputSchema = z.object({
+  shape: shapeSchema,
+  length: lengthSchema,
+  sizeSet: sizeSetSchema,
+  price: productFormSchema.shape.price,
+  stock: stockCount,
+});
+
+export function addVariant(db: Db, slug: string, input: unknown): Variant {
+  const { price, stock, ...options } = variantInputSchema.parse(input);
+  return tx(db, () => {
+    const product = productBySlug(db, slug);
+    if (product.category !== 'sets') throw new HttpError(400, 'Only nail sets have variants.');
+    if (findVariant(product, options)) {
+      throw fieldError('sizeSet', 'This set already comes in that shape, length and size', 409);
+    }
+    const was = product.compareAtPrice;
+    const variant: Variant = {
+      ...variantOf(product.id, options),
+      price,
+      compareAtPrice: was !== undefined && was > price ? was : undefined,
+      stock,
+    };
+    insertVariant(db, product.id, variant);
+    return variant;
+  });
+}
+
+export function deleteVariant(db: Db, variantId: string) {
+  return tx(db, () => {
+    const product = allProducts(db).find((p) => p.variants.some((v) => v.id === variantId));
+    if (!product) throw new HttpError(404, 'No such variant.');
+    if (product.variants.length === 1) {
+      throw new HttpError(409, 'This is the last variant. Delete the whole product instead.');
+    }
+    checkNotInBundle(db, variantId);
+    run(db, 'DELETE FROM variants WHERE id = ?', variantId);
+    return { ok: true };
+  });
+}
+
+/* Colours and finishes ----------------------------------------------------------------------- */
+
+const optionKindSchema = z.enum(['colour', 'finish']);
+
+export function allOptions(db: Db): Record<z.infer<typeof optionKindSchema>, string[]> {
+  const rows = all<{ kind: string; name: string }>(db, 'SELECT * FROM options ORDER BY id');
+  const names = (kind: string) => rows.filter((o) => o.kind === kind).map((o) => o.name);
+  return { colour: names('colour'), finish: names('finish') };
+}
+
+/** Saved the way web addresses are written ("Mint Green" → "mint-green"), as the shop's filters use it. */
+export function addOption(db: Db, kindInput: string, input: unknown) {
+  const kind = optionKindSchema.parse(kindInput);
+  const name = slugOf(z.object({ name: z.string().max(30, 'Keep it short') }).parse(input).name);
+  if (name.length < 2) throw fieldError('name', 'Enter a name in English letters');
+  return tx(db, () => {
+    if (allOptions(db)[kind].includes(name)) {
+      throw fieldError('name', `This ${kind} is already there`, 409);
+    }
+    run(db, 'INSERT INTO options (kind, name) VALUES (?, ?)', kind, name);
+    return allOptions(db);
+  });
+}
+
+export function deleteOption(db: Db, kindInput: string, name: string) {
+  const kind = optionKindSchema.parse(kindInput);
+  return tx(db, () => {
+    const names = allOptions(db)[kind];
+    if (!names.includes(name)) throw new HttpError(404, `No such ${kind}.`);
+    const field = kind === 'colour' ? 'colorFamily' : 'finish';
+    const users = allProducts(db).filter((p) => p[field] === name);
+    if (users.length > 0) {
+      const list = users.map((p) => p.name).join(', ');
+      throw new HttpError(409, `Still used by: ${list}. Give them another ${kind} first.`);
+    }
+    if (names.length === 1) throw new HttpError(409, `Keep at least one ${kind}.`);
+    run(db, 'DELETE FROM options WHERE kind = ? AND name = ?', kind, name);
+    return allOptions(db);
+  });
+}
+
 /* Stock -------------------------------------------------------------------------------------- */
 
 /** Take units off the shelf. False, and nothing taken, when fewer are left. */
@@ -381,11 +527,7 @@ function tellWaiting(db: Db, variantId: string): void {
 }
 
 const stockInputSchema = z.object({
-  stock: z
-    .number({ error: 'Enter a count' })
-    .int('Whole numbers only')
-    .nonnegative('Enter 0 or more')
-    .max(100_000),
+  stock: stockCount,
   /** The count the admin was looking at. If a sale has changed it since, nothing is saved. */
   from: z.number().int().optional(),
 });
@@ -451,10 +593,70 @@ export function addStockAlert(db: Db, variantId: string, email: string, now = ne
 
 /* Collections -------------------------------------------------------------------------------- */
 
+/** Numbered as they are listed, so deleting one leaves no gap. */
 export const allCollections = (db: Db) =>
   all<{ data: string }>(db, 'SELECT data FROM collections ORDER BY position').map(
-    (row) => JSON.parse(row.data) as Collection,
+    (row, i): Collection => ({ ...(JSON.parse(row.data) as Collection), index: i + 1 }),
   );
+
+const collectionInputSchema = collectionSchema
+  .pick({ title: true, mood: true, description: true, story: true, image: true })
+  .extend({
+    title: z.string().trim().min(2, 'Enter a name').max(60, 'Keep it to 60 characters'),
+    mood: z.string().trim().min(2, 'Enter a few words').max(60, 'Keep it to 60 characters'),
+    description: z.string().trim().min(10, 'Write at least a sentence').max(300),
+    story: z.string().trim().min(10, 'Write at least a sentence').max(1500),
+    image: photoSchema,
+  });
+
+const collectionBySlug = (db: Db, slug: string) => {
+  const found = allCollections(db).find((c) => c.slug === slug);
+  if (!found) throw new HttpError(404, 'No such collection.');
+  return found;
+};
+
+export function createCollection(db: Db, input: unknown): Collection {
+  const collection = collectionInputSchema.parse(input);
+  const slug = slugOf(collection.title);
+  if (!slug) throw fieldError('title', 'Use some English letters: they make its web address');
+  return tx(db, () => {
+    if (one(db, 'SELECT 1 FROM collections WHERE slug = ?', slug)) {
+      throw fieldError('title', 'Another collection has this name', 409);
+    }
+    run(
+      db,
+      'INSERT INTO collections (slug, position, data) VALUES (?, ?, ?)',
+      slug,
+      nextPosition(db, 'collections'),
+      JSON.stringify({ ...collection, slug }),
+    );
+    return collectionBySlug(db, slug);
+  });
+}
+
+/** Its address stays, also under a new name: links already point at it. */
+export function updateCollection(db: Db, slug: string, input: unknown): Collection {
+  const collection = collectionInputSchema.parse(input);
+  return tx(db, () => {
+    const data = { ...collectionBySlug(db, slug), ...collection };
+    run(db, 'UPDATE collections SET data = ? WHERE slug = ?', JSON.stringify(data), slug);
+    return collectionBySlug(db, slug);
+  });
+}
+
+/** Its products stay on sale, without it. */
+export function deleteCollection(db: Db, slug: string) {
+  return tx(db, () => {
+    collectionBySlug(db, slug);
+    run(db, 'DELETE FROM collections WHERE slug = ?', slug);
+    for (const product of allProducts(db).filter((p) => p.collectionSlugs.includes(slug))) {
+      const collectionSlugs = product.collectionSlugs.filter((c) => c !== slug);
+      const data = productData({ ...product, collectionSlugs });
+      run(db, 'UPDATE products SET data = ? WHERE id = ?', data, product.id);
+    }
+    return { ok: true };
+  });
+}
 
 /* Bundles ------------------------------------------------------------------------------------ */
 
@@ -675,6 +877,13 @@ export function patchBundle(db: Db, slug: string, input: unknown): AdminBundle {
   });
 }
 
+export function deleteBundle(db: Db, slug: string) {
+  if (run(db, 'DELETE FROM bundles WHERE slug = ?', slug) === 0) {
+    throw new HttpError(404, 'No such bundle.');
+  }
+  return { ok: true };
+}
+
 /* Promo codes -------------------------------------------------------------------------------- */
 
 export const allDiscounts = (db: Db) =>
@@ -712,4 +921,12 @@ export function patchDiscount(db: Db, code: string, input: unknown): Discount {
     run(db, 'UPDATE discounts SET data = ? WHERE code = ?', JSON.stringify(next), discount.code);
     return next;
   });
+}
+
+/** Bags that use it go back to the full price; orders placed with it keep their discount. */
+export function deleteDiscount(db: Db, code: string) {
+  if (run(db, 'DELETE FROM discounts WHERE code = ?', code.toUpperCase()) === 0) {
+    throw new HttpError(404, 'No such code.');
+  }
+  return { ok: true };
 }

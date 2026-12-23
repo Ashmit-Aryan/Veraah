@@ -1,36 +1,35 @@
 /**
- * Admin products (PLAN C-43): searchable list, "New set" drafts, and an editor for the details,
- * collection, publishing, SEO, photo (a Google Drive link) and per-variant prices.
+ * Admin products (PLAN C-43): searchable list, "New set" drafts, the colours and finishes, and an
+ * editor for the details, collection, publishing, SEO, photo (a Google Drive link) and variants.
  */
 import { useState, type SyntheticEvent } from 'react';
 import {
   createAdminProduct,
+  deleteProduct,
+  deleteVariant,
   getAdminProducts,
+  getCollections,
+  getProductOptions,
   saveAdminProduct,
   type AdminProduct,
+  type ProductOptions,
 } from '@/lib/api';
 import { keptVariantPrices, productFormSchema, type ProductForm } from '@/lib/admin';
-import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
+import { photoAddress } from '@/lib/drive-photo';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
-import { formatVariantOptions } from '@/lib/product-card';
-import {
-  COLLECTION_SLUGS,
-  COLOR_FAMILIES,
-  FINISHES,
-  LENGTHS,
-  SHAPES,
-  type Product,
-} from '@/lib/schemas';
+import { formatVariantOptions, titleCase } from '@/lib/product-card';
+import { LENGTHS, SHAPES, type Collection, type Product } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
+import AddVariant from './AddVariant';
 import AdminGate from './AdminGate';
+import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded, td, th } from './parts';
+import PhotoPreview from './PhotoPreview';
+import ProductOptionLists from './ProductOptionLists';
 import { useSave } from './useSave';
-
-const titleCase = (slug: string) =>
-  slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function AdminProducts() {
   return (
@@ -41,7 +40,9 @@ export default function AdminProducts() {
 }
 
 function Products() {
-  const loaded = useLoad('products', getAdminProducts);
+  const loaded = useLoad('products', () =>
+    Promise.all([getAdminProducts(), getProductOptions(), getCollections()]),
+  );
   const selectedId = new URLSearchParams(useUrlSearch()).get('product');
   const [query, setQueryText] = useState('');
 
@@ -52,7 +53,7 @@ function Products() {
 
   return (
     <Loaded from={loaded}>
-      {(products) => {
+      {([products, options, collections]) => {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const shown = products.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
         const selected = products.find((p) => p.id === selectedId);
@@ -65,6 +66,7 @@ function Products() {
                   select(id);
                 }}
               />
+              <ProductOptionLists options={options} products={products} onSaved={loaded.reload} />
               <div>
                 <label htmlFor="products-search" className="field-label">
                   Search products
@@ -117,7 +119,36 @@ function Products() {
               </ul>
             </div>
             {selected ? (
-              <ProductEditor key={selected.id} product={selected} onSaved={loaded.reload} />
+              <div key={selected.id} className="flex h-fit min-w-0 flex-col gap-lg">
+                <ProductEditor
+                  product={selected}
+                  options={options}
+                  collections={collections}
+                  onSaved={loaded.reload}
+                />
+                {selected.category === 'sets' && (
+                  <AddVariant product={selected} onSaved={loaded.reload} />
+                )}
+                <section className={card} aria-labelledby="delete-product-title">
+                  <h2 id="delete-product-title" className={cardTitle}>
+                    Delete this product
+                  </h2>
+                  <p className="mt-xs font-body text-small text-charcoal-muted">
+                    To only hide it from the shop, choose Draft above and save.
+                  </p>
+                  <DeleteButton
+                    name={selected.name}
+                    action={() => deleteProduct(selected.slug)}
+                    onDeleted={() => {
+                      setQuery(new URLSearchParams());
+                      loaded.reload();
+                    }}
+                  >
+                    It leaves the shop, and its variants, stock and reviews go with it. Past orders
+                    stay as they are.
+                  </DeleteButton>
+                </section>
+              </div>
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
                 Choose a product to edit, or start a new set.
@@ -165,7 +196,7 @@ function Options<T extends string>({
   );
 }
 
-/** Starts a draft. Its shapes and lengths are chosen here, because they can't change afterwards. */
+/** Starts a draft with every combination of the chosen shapes and lengths, in sizes XS to L. */
 function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [shapes, setShapes] = useState<Product['shapes']>([...SHAPES.slice(0, 2)]);
@@ -196,7 +227,7 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
           <Options label="Shapes" all={SHAPES} chosen={shapes} onChange={setShapes} />
           <Options label="Lengths" all={LENGTHS} chosen={lengths} onChange={setLengths} />
           <p className="font-body text-small text-charcoal-muted">
-            Each comes in sizes XS to L. Shapes and lengths can’t be changed later.
+            Each comes in sizes XS to L. You can add and delete variants later.
           </p>
           <button
             type="button"
@@ -212,31 +243,20 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
   );
 }
 
-/** The photo as shoppers will see it, or why they won't. */
-function PhotoPreview({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!isPhotoAddress(src)) return null;
-  return failed ? (
-    <ErrorText
-      alert
-      message="This photo doesn’t open. In Drive, share the photo itself with “Anyone with the link”."
-    />
-  ) : (
-    <img
-      src={src}
-      alt="Preview"
-      width={120}
-      height={150}
-      className="mt-sm aspect-[4/5] w-30 rounded-xs border border-blush-mauve object-cover"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
 type Field =
   keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'photo' | 'photoAlt';
 
-function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: () => void }) {
+function ProductEditor({
+  product,
+  options,
+  collections,
+  onSaved,
+}: {
+  product: AdminProduct;
+  options: ProductOptions;
+  collections: Collection[];
+  onSaved: () => void;
+}) {
   const [photo, ...otherPhotos] = product.images;
   const { save: send, saving } = useSave();
   const [form, setForm] = useState<Record<Field, string>>({
@@ -274,6 +294,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const element = event.currentTarget;
     const parsed = productFormSchema.safeParse({
       ...form,
       price: form.price.trim() === '' ? undefined : Number(form.price),
@@ -283,12 +304,12 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
     setPriceError(badPrice ? 'Every variant needs a whole-rupee price above ₹0' : '');
     if (!parsed.success) {
       setErrors(firstIssues<Field>(parsed.error.issues));
-      focusFirstInvalid();
+      focusFirstInvalid(undefined, element);
       return;
     }
     if (product.shortDescription && !form.shortDescription.trim()) {
       setErrors({ shortDescription: 'Write a short line' });
-      focusFirstInvalid();
+      focusFirstInvalid(undefined, element);
       return;
     }
     setErrors({});
@@ -301,8 +322,8 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
           ...parsed.data,
           // A new set may leave it empty: the backend then takes the description's first sentence.
           shortDescription: form.shortDescription.trim() || undefined,
-          colorFamily: form.colorFamily as Product['colorFamily'],
-          finish: form.finish as Product['finish'],
+          colorFamily: form.colorFamily,
+          finish: form.finish,
           variantPrices: keptVariantPrices(variantNumbers, product.price, parsed.data.price),
           ...(photoChanged && {
             images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
@@ -312,7 +333,10 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
     );
     if (problems) {
       const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
-      focusFirstInvalid(() => setErrors({ ...others, photo: src ?? images, photoAlt: alt }));
+      focusFirstInvalid(
+        () => setErrors({ ...others, photo: src ?? images, photoAlt: alt }),
+        element,
+      );
       return;
     }
     setPrices({});
@@ -326,7 +350,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
       noValidate
       onSubmit={(event) => void save(event)}
       aria-labelledby="product-editor-title"
-      className={`${card} flex h-fit min-w-0 flex-col gap-md focus:outline-none`}
+      className={`${card} flex min-w-0 flex-col gap-md focus:outline-none`}
     >
       <h2 id="product-editor-title" className={cardTitle}>
         {product.name}
@@ -366,12 +390,13 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
           </label>
           <select {...field('collection')} className="field-input">
             <option value="">None</option>
-            {COLLECTION_SLUGS.map((slug) => (
+            {collections.map(({ slug, title }) => (
               <option key={slug} value={slug}>
-                {titleCase(slug)}
+                {title}
               </option>
             ))}
           </select>
+          {error('collection')}
         </div>
       </div>
       <div className="grid gap-md sm:grid-cols-2">
@@ -380,24 +405,26 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
             Colour
           </label>
           <select {...field('colorFamily')} className="field-input">
-            {COLOR_FAMILIES.map((value) => (
+            {options.colour.map((value) => (
               <option key={value} value={value}>
                 {titleCase(value)}
               </option>
             ))}
           </select>
+          {error('colorFamily')}
         </div>
         <div>
           <label htmlFor="product-finish" className="field-label">
             Finish
           </label>
           <select {...field('finish')} className="field-input">
-            {FINISHES.map((value) => (
+            {options.finish.map((value) => (
               <option key={value} value={value}>
                 {titleCase(value)}
               </option>
             ))}
           </select>
+          {error('finish')}
         </div>
         <div>
           <label htmlFor="product-photo" className="field-label">
@@ -469,7 +496,7 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
 
       <div>
         <h3 className="font-body text-small font-medium text-burgundy">
-          Variant prices ({product.variants.length})
+          Variants ({product.variants.length})
         </h3>
         <ErrorText alert message={priceError} />
         <div className="mt-xs max-h-96 overflow-auto rounded-sm border border-blush-mauve/60">
@@ -480,6 +507,9 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
                 <th className={th}>SKU</th>
                 <th className={th}>Price (₹)</th>
                 <th className={th}>Stock</th>
+                <th className={th}>
+                  <span className="sr-only">Delete</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -501,6 +531,18 @@ function ProductEditor({ product, onSaved }: { product: AdminProduct; onSaved: (
                     />
                   </td>
                   <td className={td}>{variant.stock}</td>
+                  <td className={td}>
+                    {product.variants.length > 1 && (
+                      <DeleteButton
+                        name={variant.sku}
+                        action={() => deleteVariant(variant.id)}
+                        onDeleted={onSaved}
+                      >
+                        {product.name} no longer comes in {formatVariantOptions(variant)}, and its
+                        stock count is gone.
+                      </DeleteButton>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -5,6 +5,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import {
   createBundle,
+  deleteBundle,
   getAdminBundles,
   getAdminProducts,
   patchBundle,
@@ -12,13 +13,15 @@ import {
   type AdminBundle,
   type AdminProduct,
 } from '@/lib/api';
-import { bundlePriceError } from '@/lib/admin';
+import { bundlePriceError, slugOf } from '@/lib/admin';
+import { siteUrl } from '@/lib/config';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
@@ -143,6 +146,13 @@ function BundleCard({
           {onSale ? 'Take off sale' : 'Put on sale'}
           <span className="sr-only">: {bundle.name}</span>
         </button>
+        <DeleteButton
+          name={bundle.name}
+          action={() => deleteBundle(bundle.slug)}
+          onDeleted={onSaved}
+        >
+          It leaves the shop. The products in it stay, and past orders don’t change.
+        </DeleteButton>
       </div>
     </section>
   );
@@ -153,12 +163,6 @@ interface PartRow {
   variantId: string;
   qty: string;
 }
-
-const slugOf = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 function BundleEditor({
   bundle,
@@ -270,7 +274,7 @@ function BundleEditor({
         {!bundle && (
           <div>
             <label htmlFor="bundle-slug" className="field-label">
-              Address: /bundles/…
+              Web address
             </label>
             <input
               {...describe('slug')}
@@ -279,6 +283,10 @@ function BundleEditor({
               onChange={(event) => setSlug(event.target.value)}
             />
             {error('slug')}
+            <p className="field-hint break-words">
+              The page’s link: {siteUrl.replace('https://', '')}/bundles/{slug ?? slugOf(name)}/. It
+              follows the name, so you can leave it. It can’t change later.
+            </p>
           </div>
         )}
       </div>

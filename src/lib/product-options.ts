@@ -1,6 +1,6 @@
 /**
- * Finding a product and its variants: by address, by a shape/length/size choice, and which chips are
- * still selectable.
+ * Finding a product and its variants: by address, by a shape/length/size choice, and which variant to
+ * show when a shopper changes one of those choices.
  */
 import type { Length, Product, Shape, SizeSet, Variant } from '@/lib/schemas';
 
@@ -10,7 +10,8 @@ export interface Selection {
   sizeSet: SizeSet;
 }
 
-export type OptionKey = keyof Selection;
+const OPTION_KEYS = ['shape', 'length', 'sizeSet'] as const;
+export type OptionKey = (typeof OPTION_KEYS)[number];
 
 /** The product at this address, or the one that had it before its address was changed. */
 export const findProduct = <T extends Pick<Product, 'slug' | 'formerSlugs'>>(
@@ -28,16 +29,18 @@ export function findVariant(product: Product, selection: Selection): Variant | u
   );
 }
 
-/** True when choosing `value` for `key` (keeping the other two choices) reaches a real variant. */
-export function isOptionAvailable<K extends OptionKey>(
-  product: Product,
-  selection: Selection,
-  key: K,
-  value: Selection[K],
-): boolean {
-  return findVariant(product, { ...selection, [key]: value }) !== undefined;
-}
-
-export function selectionOf(variant: Variant): Selection {
-  return { shape: variant.shape, length: variant.length, sizeSet: variant.sizeSet };
+/**
+ * The variant that has `value` for `key` and differs least from `current`. Not every combination is
+ * made, so the other choices may have to change too.
+ */
+export function closestVariant(
+  product: Pick<Product, 'variants'>,
+  current: Variant,
+  key: OptionKey,
+  value: string,
+): Variant {
+  const kept = (v: Variant) => OPTION_KEYS.filter((k) => v[k] === current[k]).length;
+  return product.variants
+    .filter((v) => v[key] === value)
+    .reduce((best, v) => (kept(v) > kept(best) ? v : best));
 }

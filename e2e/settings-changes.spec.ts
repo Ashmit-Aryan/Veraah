@@ -18,6 +18,7 @@ test('a changed setting shows everywhere on the next visit, with no restart', as
     shipping: { ...before.shipping, freeShippingThreshold: 2345, standardFee: 121 },
     returns: { ...before.returns, windowDays: 11 },
     contact: { ...before.contact, supportEmail: 'hello@example.com', instagramHandle: '@newname' },
+    announcement: { show: true, text: '' },
   });
   try {
     for (const [path, ...texts] of [

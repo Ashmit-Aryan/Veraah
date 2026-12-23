@@ -2,23 +2,21 @@
 /**
  * Announcement bar — Deep Oxblood strip at the very top of every storefront
  * page. Jost 12px uppercase, 0.15em tracking, Parchment text.
- * Standard copy comes from the free-shipping setting; campaign pages can pass
- * their own `message`.
+ * The admin writes its text or hides it (Settings); without a text it follows
+ * the free-shipping setting.
  */
 import { formatINR } from '@/lib/format';
 
-interface Props {
-  message?: string;
-}
-
-const { message } = Astro.props;
-const { freeShippingThreshold } = Astro.locals.settings.shipping;
+const { announcement, shipping } = Astro.locals.settings;
 const copy =
-  message ?? `Complimentary shipping across India above ${formatINR(freeShippingThreshold)}`;
+  announcement.text ||
+  `Complimentary shipping across India above ${formatINR(shipping.freeShippingThreshold)}`;
 ---
 
-<aside aria-label="Announcement" class="bg-deep-oxblood text-parchment" data-surface="dark">
-  <p class="container-page flex min-h-9 items-center justify-center py-xs text-center font-body text-announce uppercase tracking-announce">
-    {copy}
-  </p>
-</aside>
+{announcement.show && (
+  <aside aria-label="Announcement" class="bg-deep-oxblood text-parchment" data-surface="dark">
+    <p class="container-page flex min-h-9 items-center justify-center py-xs text-center font-body text-announce uppercase tracking-announce">
+      {copy}
+    </p>
+  </aside>
+)}

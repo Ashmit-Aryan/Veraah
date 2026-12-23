@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { DiscountForm, ProductForm } from '@/lib/admin';
 import {
   bundleSchema,
+  collectionSchema,
   contactInputSchema,
   customOrderInputSchema,
   discountSchema,
@@ -14,9 +15,11 @@ import {
   reviewSchema,
   settingsSchema,
   type BundleItem,
+  type Collection,
   type ImageRef,
   type Product,
   type Settings,
+  type Variant,
 } from '@/lib/schemas';
 import { ApiError, request, type RequestOptions } from './http';
 
@@ -36,6 +39,7 @@ async function admin<T>(path: string, schema: z.ZodType<T>, options?: RequestOpt
 
 /** For saves whose answer isn't used: the screen reads its list again. */
 const saved = z.unknown();
+const remove = (path: string) => admin(path, saved, { method: 'DELETE' });
 const part = encodeURIComponent;
 
 const status = z.enum(['active', 'draft']);
@@ -82,6 +86,22 @@ export type ProductEdit = ProductForm &
 export const saveAdminProduct = (slug: string, body: ProductEdit) =>
   admin(`products/${part(slug)}`, adminProductSchema, { method: 'PUT', body });
 
+export const deleteProduct = (slug: string) => remove(`products/${part(slug)}`);
+
+export const addVariant = (slug: string, body: Omit<Variant, 'id' | 'sku' | 'compareAtPrice'>) =>
+  admin(`products/${part(slug)}/variants`, saved, { method: 'POST', body });
+export const deleteVariant = (id: string) => remove(`variants/${part(id)}`);
+
+/** The colours and finishes to choose from. */
+const optionsSchema = z.object({ colour: z.array(z.string()), finish: z.array(z.string()) });
+export type ProductOptions = z.infer<typeof optionsSchema>;
+
+export const getProductOptions = () => admin('options', optionsSchema);
+export const addProductOption = (kind: keyof ProductOptions, name: string) =>
+  admin(`options/${kind}`, saved, { method: 'POST', body: { name } });
+export const deleteProductOption = (kind: keyof ProductOptions, name: string) =>
+  remove(`options/${kind}/${part(name)}`);
+
 /** `from` is the count on the screen: a sale made meanwhile refuses the change. */
 export const saveStock = (variantId: string, stock: number, from: number) =>
   admin(`stock/${part(variantId)}`, saved, { method: 'POST', body: { stock, from } });
@@ -99,6 +119,15 @@ export const getStockLog = () =>
       }),
     ),
   );
+
+/* Collections (the list itself is the shop's own, `getCollections`) ----------------------------- */
+
+export type CollectionForm = Pick<Collection, 'title' | 'mood' | 'description' | 'story' | 'image'>;
+export const createCollection = (body: CollectionForm) =>
+  admin('collections', collectionSchema, { method: 'POST', body });
+export const updateCollection = (slug: string, body: CollectionForm) =>
+  admin(`collections/${part(slug)}`, collectionSchema, { method: 'PUT', body });
+export const deleteCollection = (slug: string) => remove(`collections/${part(slug)}`);
 
 /* Bundles and codes -------------------------------------------------------------------------- */
 
@@ -122,11 +151,15 @@ export const updateBundle = (slug: string, body: BundleForm & Pick<AdminBundle, 
 export const patchBundle = (slug: string, body: Partial<Pick<AdminBundle, 'price' | 'status'>>) =>
   admin(`bundles/${part(slug)}`, adminBundleSchema, { method: 'PATCH', body });
 
+export const deleteBundle = (slug: string) => remove(`bundles/${part(slug)}`);
+
 export const getAdminDiscounts = () => admin('discounts', z.array(discountSchema));
 export const createDiscount = (body: DiscountForm) =>
   admin('discounts', saved, { method: 'POST', body });
 export const patchDiscount = (code: string, next: 'active' | 'paused') =>
   admin(`discounts/${part(code)}`, saved, { method: 'PATCH', body: { status: next } });
+
+export const deleteDiscount = (code: string) => remove(`discounts/${part(code)}`);
 
 /* Orders and customers ----------------------------------------------------------------------- */
 

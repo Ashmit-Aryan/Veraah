@@ -1,15 +1,17 @@
 /** The admin's changes: who may make them, what is refused, and that the shop shows them at once. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { productSchema, type Product } from '@/lib/schemas';
 import { routesFor } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
+import { seedCatalogue } from '../src/seed.ts';
 import { eveningDuo, OXBLOOD, oxblood, start } from './helpers.ts';
 
 const config: Config = { ...loadConfig({}), payments: 'off' };
 
 /** The product editor's fields for a product, as the admin's form sends them. */
-const form = (p: Product & { status: string }, patch: object = {}) => ({
+const form = (p: Product & { status?: string }, patch: object = {}) => ({
   name: p.name,
   slug: p.slug,
   description: p.description,
@@ -250,6 +252,21 @@ test('promo codes: made, paused and used', async (t) => {
   assert.equal((await as('PATCH', '/admin/discounts/NOPE', { status: 'paused' })).status, 404);
 });
 
+test('a deleted promo code stops working, and what was ordered with it stays', async (t) => {
+  const { admin, place } = await start(t);
+  const as = await admin();
+  const order = (await place({ promoCode: 'VERAAH10' })).body;
+  assert.ok(order.discount > 0);
+  assert.equal((await as('DELETE', '/admin/discounts/VERAAH10')).status, 200);
+  assert.equal((await as('DELETE', '/admin/discounts/VERAAH10')).status, 404);
+  const codes = (await as('GET', '/admin/discounts')).body.map((d: { code: string }) => d.code);
+  assert.ok(!codes.includes('VERAAH10'));
+  assert.equal((await place({ promoCode: 'VERAAH10' })).body.code, 'promo');
+  assert.equal((await place()).body.discount, 0);
+  const kept = (await as('GET', `/admin/orders/${order.id}`)).body;
+  assert.deepEqual([kept.promoCode, kept.discount], ['VERAAH10', order.discount]);
+});
+
 test('settings change what the shop says and charges, and nonsense is refused', async (t) => {
   const { call, admin, place } = await start(t);
   const as = await admin();
@@ -268,6 +285,7 @@ test('settings change what the shop says and charges, and nonsense is refused', 
   await refused({ shipping: { ...shipping, standardEtaDays } }, 'shipping.standardEtaDays.max');
   const instagramUrl = 'javascript:alert(1)';
   await refused({ contact: { ...settings.contact, instagramUrl } }, 'contact.instagramUrl');
+  await refused({ announcement: { show: true, text: 'x'.repeat(121) } }, 'announcement.text');
   assert.equal((await call('GET', '/settings')).body.shipping.codFee, 50);
 });
 
@@ -592,4 +610,161 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   assert.equal((await as('GET', '/admin/summary')).body.openMessages, 2);
   await as('PATCH', `/admin/messages/${messages[0].id}`, { status: 'done' });
   assert.equal((await as('GET', '/admin/summary')).body.openMessages, 1);
+});
+
+test('a product is deleted once no bundle holds it; its orders stay', async (t) => {
+  const { call, admin, place, db } = await start(t);
+  const as = await admin();
+  const order = (await place()).body; // one Velvet Oxblood
+  const refused = await as('DELETE', '/admin/products/velvet-oxblood');
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /The Bridal Trio, Evening Duo/);
+
+  for (const slug of ['bridal-trio', 'evening-duo']) {
+    assert.equal((await as('DELETE', `/admin/bundles/${slug}`)).status, 200);
+    assert.equal((await call('GET', `/bundles/${slug}`)).status, 404);
+  }
+  assert.equal((await as('DELETE', '/admin/bundles/evening-duo')).status, 404);
+  assert.equal((await as('DELETE', '/admin/products/velvet-oxblood')).status, 200);
+  assert.equal((await as('DELETE', '/admin/products/velvet-oxblood')).status, 404);
+  assert.equal((await call('GET', '/products/velvet-oxblood')).status, 404);
+  assert.equal(db.prepare('SELECT 1 FROM variants WHERE id = ?').get(OXBLOOD), undefined);
+  assert.equal((await place()).body.code, 'unavailable'); // still in someone's bag
+
+  assert.equal((await as('GET', `/admin/orders/${order.id}`)).body.items[0].name, 'Velvet Oxblood');
+  const cancel = await as('PATCH', `/admin/orders/${order.id}`, { status: 'refunded' });
+  assert.equal(cancel.status, 200, JSON.stringify(cancel.body)); // no stock to put it back in
+});
+
+test('an emptied shop stays empty, and a new set can still be put on sale', async (t) => {
+  const { admin, db } = await start(t);
+  const as = await admin();
+  const slugs = async (path: string) =>
+    (await as('GET', path)).body.map((record: { slug: string }) => record.slug) as string[];
+  for (const slug of await slugs('/admin/bundles')) await as('DELETE', `/admin/bundles/${slug}`);
+  for (const slug of await slugs('/admin/products')) await as('DELETE', `/admin/products/${slug}`);
+  assert.deepEqual(await slugs('/admin/products'), []);
+  assert.equal(seedCatalogue(db), false, 'a restart must not bring them back, or fail');
+
+  const draft: Product = (await as('POST', '/admin/products', {})).body;
+  const images = [{ src: '/images/products/velvet-oxblood.svg', alt: 'x' }];
+  const text = { name: 'Fresh Start', description: 'The first set of a new shop.', images };
+  const saved = await as(
+    'PUT',
+    `/admin/products/${draft.slug}`,
+    form(draft, { ...text, status: 'active' }),
+  );
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+});
+
+test('variants are added and deleted one at a time, and the last one stays', async (t) => {
+  const { call, admin } = await start(t);
+  const as = await admin();
+  const pearl = async () => (await call('GET', '/products/swan-lake-pearl')).body as Product;
+  const add = (patch: object) =>
+    as('POST', '/admin/products/swan-lake-pearl/variants', {
+      shape: 'squoval',
+      length: 'long',
+      sizeSet: '24-Nail Full Set',
+      price: 1599,
+      stock: 4,
+      ...patch,
+    });
+  assert.deepEqual((await pearl()).lengths, ['short', 'medium']);
+  const made = await add({});
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual((await pearl()).lengths, ['short', 'medium', 'long']);
+  assert.deepEqual((await pearl()).variants.at(-1), made.body);
+  assert.equal((await add({})).status, 409);
+  const square = await add({ shape: 'square' });
+  assert.equal(square.status, 201);
+  assert.notEqual(square.body.sku, made.body.sku); // both shapes start with an S
+  assert.ok((await add({ sizeSet: 'S', price: 0 })).body.fields.price);
+  assert.ok((await add({ sizeSet: 'S', stock: -1 })).body.fields.stock);
+  const tool = { shape: 'oval', length: 'short', sizeSet: 'S', price: 99, stock: 1 };
+  assert.equal((await as('POST', '/admin/products/cuticle-pusher/variants', tool)).status, 400);
+
+  const remove = (id: string) => as('DELETE', `/admin/variants/${encodeURIComponent(id)}`);
+  assert.equal((await remove(square.body.id)).status, 200);
+  assert.equal((await remove(made.body.id)).status, 200);
+  assert.deepEqual((await pearl()).lengths, ['short', 'medium']);
+  assert.equal((await remove(made.body.id)).status, 404);
+  const answers = [];
+  for (const { id } of (await pearl()).variants) answers.push(await remove(id));
+  assert.match(answers.find((a) => a.status !== 200)!.body.error, /bundle/);
+  for (const slug of ['bridal-trio', 'soft-atelier-duo']) {
+    await as('DELETE', `/admin/bundles/${slug}`);
+  }
+  for (const { id } of (await pearl()).variants.slice(1)) await remove(id);
+  const last = await remove((await pearl()).variants[0]!.id);
+  assert.equal(last.status, 409);
+  assert.match(last.body.error, /last variant/);
+  assert.equal((await pearl()).variants.length, 1);
+});
+
+test('colours and finishes are added, used, and deleted only when nothing uses them', async (t) => {
+  const { call, admin } = await start(t);
+  const as = await admin();
+  const silk: Product = (await call('GET', '/products/champagne-silk')).body;
+  const paint = (colorFamily: string) =>
+    as('PUT', '/admin/products/champagne-silk', form(silk, { colorFamily, status: 'active' }));
+
+  assert.ok((await paint('mint-green')).body.fields.colorFamily);
+  const added = await as('POST', '/admin/options/colour', { name: ' Mint Green ' });
+  assert.equal(added.status, 201);
+  assert.equal(added.body.colour.at(-1), 'mint-green');
+  assert.equal((await as('POST', '/admin/options/colour', { name: 'mint green' })).status, 409);
+  assert.ok((await as('POST', '/admin/options/colour', { name: '!!' })).body.fields.name);
+  assert.equal((await as('POST', '/admin/options/smell', { name: 'rose' })).status, 400);
+  assert.equal((await paint('mint-green')).status, 200);
+  const shown = productSchema.parse((await call('GET', '/products/champagne-silk')).body);
+  assert.equal(shown.colorFamily, 'mint-green');
+
+  const inUse = await as('DELETE', '/admin/options/colour/mint-green');
+  assert.equal(inUse.status, 409);
+  assert.match(inUse.body.error, /Champagne Silk/);
+  await paint('champagne');
+  assert.equal((await as('DELETE', '/admin/options/colour/mint-green')).status, 200);
+  assert.equal((await as('DELETE', '/admin/options/colour/mint-green')).status, 404);
+  assert.ok(!(await as('GET', '/admin/options')).body.colour.includes('mint-green'));
+});
+
+test('collections are made, changed and deleted; their products stay', async (t) => {
+  const { call, admin } = await start(t);
+  const as = await admin();
+  const collection = {
+    title: 'Monsoon Rosé',
+    mood: 'Cool & rainy',
+    description: 'Greens and greys for the rainy months.',
+    story: 'It began on a wet afternoon in July.',
+    image: { src: '/images/collections/evening-oxblood.svg', alt: 'Green nails' },
+  };
+  const made = await as('POST', '/admin/collections', collection);
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual([made.body.slug, made.body.index], ['monsoon-rose', 4]);
+  assert.ok((await as('POST', '/admin/collections', collection)).body.fields.title);
+  const outside = { src: 'https://cdn.example.com/a.jpg', alt: 'x' };
+  const bad = await as('POST', '/admin/collections', { ...collection, image: outside });
+  assert.ok(bad.body.fields['image.src']);
+
+  const silk: Product = (await call('GET', '/products/champagne-silk')).body;
+  const move = (to: string) =>
+    as('PUT', '/admin/products/champagne-silk', form(silk, { collection: to, status: 'active' }));
+  assert.ok((await move('nope')).body.fields.collection);
+  assert.equal((await move('monsoon-rose')).status, 200);
+  const renamed = { ...collection, title: 'Rainy Days' };
+  assert.equal((await as('PUT', '/admin/collections/monsoon-rose', renamed)).status, 200);
+  assert.equal((await call('GET', '/collections/monsoon-rose')).body.title, 'Rainy Days');
+
+  assert.equal((await as('DELETE', '/admin/collections/evening-oxblood')).status, 200);
+  assert.equal((await as('DELETE', '/admin/collections/evening-oxblood')).status, 404);
+  assert.equal((await as('DELETE', '/admin/collections/monsoon-rose')).status, 200);
+  const left = (await call('GET', '/collections')).body;
+  assert.deepEqual(
+    left.map((c: { index: number }) => c.index),
+    [1, 2],
+  );
+  const products = z.array(productSchema).parse((await call('GET', '/products')).body);
+  assert.equal(products.length, 10);
+  assert.ok(products.every((p) => !p.collectionSlugs.some((c) => /monsoon|evening/.test(c))));
 });

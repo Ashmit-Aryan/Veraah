@@ -15,13 +15,23 @@ import {
   type SignedIn,
 } from './auth.ts';
 import {
+  addOption,
+  addVariant,
   allBundles,
   allCollections,
   allDiscounts,
+  allOptions,
   allProducts,
   createBundle,
+  createCollection,
   createDiscount,
   createProduct,
+  deleteBundle,
+  deleteCollection,
+  deleteDiscount,
+  deleteOption,
+  deleteProduct,
+  deleteVariant,
   lowStock,
   patchBundle,
   patchDiscount,
@@ -30,6 +40,7 @@ import {
   shopProducts,
   stockLog,
   updateBundle,
+  updateCollection,
   updateProduct,
 } from './catalogue.ts';
 import type { Config } from './config.ts';
@@ -202,10 +213,34 @@ export function routesFor({
     'PUT /admin/products/:slug': {
       handle: ({ params, body }) => updateProduct(db, params.slug!, body),
     },
+    'DELETE /admin/products/:slug': { handle: ({ params }) => deleteProduct(db, params.slug!) },
+    'POST /admin/products/:slug/variants': {
+      status: 201,
+      handle: ({ params, body }) => addVariant(db, params.slug!, body),
+    },
+    'DELETE /admin/variants/:variantId': {
+      handle: ({ params }) => deleteVariant(db, params.variantId!),
+    },
+    'GET /admin/options': { handle: () => allOptions(db) },
+    'POST /admin/options/:kind': {
+      status: 201,
+      handle: ({ params, body }) => addOption(db, params.kind!, body),
+    },
+    'DELETE /admin/options/:kind/:name': {
+      handle: ({ params }) => deleteOption(db, params.kind!, params.name!),
+    },
     'POST /admin/stock/:variantId': {
       handle: ({ params, body }) => setStock(db, params.variantId!, body),
     },
     'GET /admin/stock-log': { handle: () => stockLog(db) },
+
+    'POST /admin/collections': { status: 201, handle: ({ body }) => createCollection(db, body) },
+    'PUT /admin/collections/:slug': {
+      handle: ({ params, body }) => updateCollection(db, params.slug!, body),
+    },
+    'DELETE /admin/collections/:slug': {
+      handle: ({ params }) => deleteCollection(db, params.slug!),
+    },
 
     'GET /admin/bundles': { handle: () => allBundles(db) },
     'POST /admin/bundles': { status: 201, handle: ({ body }) => createBundle(db, body) },
@@ -215,12 +250,14 @@ export function routesFor({
     'PATCH /admin/bundles/:slug': {
       handle: ({ params, body }) => patchBundle(db, params.slug!, body),
     },
+    'DELETE /admin/bundles/:slug': { handle: ({ params }) => deleteBundle(db, params.slug!) },
 
     'GET /admin/discounts': { handle: () => allDiscounts(db) },
     'POST /admin/discounts': { status: 201, handle: ({ body }) => createDiscount(db, body) },
     'PATCH /admin/discounts/:code': {
       handle: ({ params, body }) => patchDiscount(db, params.code!, body),
     },
+    'DELETE /admin/discounts/:code': { handle: ({ params }) => deleteDiscount(db, params.code!) },
 
     'PUT /admin/settings': { handle: ({ body }) => saveSettings(db, body) },
 

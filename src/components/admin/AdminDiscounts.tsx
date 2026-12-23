@@ -1,15 +1,17 @@
 /**
- * Admin discounts (PLAN C-46): every code with a pause / resume toggle, and a form to create one.
+ * Admin discounts (PLAN C-46): every code with its Delete button, and a form to create one. A code
+ * that was paused before (there is no Pause any more) can be resumed.
  * Checkout asks the backend about a code, so a change here counts at once.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { createDiscount, getAdminDiscounts, patchDiscount } from '@/lib/api';
+import { createDiscount, deleteDiscount, getAdminDiscounts, patchDiscount } from '@/lib/api';
 import { discountFormSchema } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Discount } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded, td, th } from './parts';
 import { useSave } from './useSave';
 
@@ -54,9 +56,8 @@ function Discounts() {
   const error = (name: Field) => <ErrorText id={`discount-${name}-error`} message={errors[name]} />;
   const number = (value: string) => (value.trim() === '' ? undefined : Number(value));
 
-  const toggle = async (d: Discount) => {
-    const next = d.status === 'active' ? 'paused' : 'active';
-    if (!(await save(() => patchDiscount(d.code, next), `${d.code} is ${next}`))) loaded.reload();
+  const resume = async ({ code }: Discount) => {
+    if (!(await save(() => patchDiscount(code, 'active'), `${code} is active`))) loaded.reload();
   };
 
   const create = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -124,15 +125,25 @@ function Discounts() {
                             >
                               {d.status === 'active' ? 'Active' : 'Paused'}
                             </span>
-                            <button
-                              type="button"
-                              className="btn btn-text"
-                              aria-label={`${d.status === 'active' ? 'Pause' : 'Resume'} ${d.code}`}
-                              disabled={saving}
-                              onClick={() => void toggle(d)}
+                            {d.status === 'paused' && (
+                              <button
+                                type="button"
+                                className="btn btn-text"
+                                aria-label={`Resume ${d.code}`}
+                                disabled={saving}
+                                onClick={() => void resume(d)}
+                              >
+                                Resume
+                              </button>
+                            )}
+                            <DeleteButton
+                              name={d.code}
+                              action={() => deleteDiscount(d.code)}
+                              onDeleted={loaded.reload}
                             >
-                              {d.status === 'active' ? 'Pause' : 'Resume'}
-                            </button>
+                              It stops working at once, and bags that use it go back to the full
+                              price. Past orders keep their discount.
+                            </DeleteButton>
                           </div>
                         </td>
                       </tr>
