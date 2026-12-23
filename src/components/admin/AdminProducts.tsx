@@ -14,7 +14,7 @@ import {
   type AdminProduct,
   type ProductOptions,
 } from '@/lib/api';
-import { keptVariantPrices, productFormSchema, type ProductForm } from '@/lib/admin';
+import { productFormSchema, type ProductForm } from '@/lib/admin';
 import { photoAddress } from '@/lib/drive-photo';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
@@ -275,8 +275,9 @@ function ProductEditor({
     photoAlt: photo?.alt ?? '',
   });
   const [prices, setPrices] = useState<Record<string, string>>({}); // only those typed since the last save
+  /** What will be saved, so it is what the table shows: a variant at the base price follows it. */
   const priceOf = (variant: Product['variants'][number]) =>
-    prices[variant.id] ?? String(variant.price);
+    prices[variant.id] ?? (variant.price === product.price ? form.price : String(variant.price));
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [priceError, setPriceError] = useState('');
 
@@ -316,21 +317,23 @@ function ProductEditor({
     if (badPrice) return;
     const newPhoto = { src: photoAddress(form.photo), alt: form.photoAlt.trim() };
     const photoChanged = newPhoto.src !== (photo?.src ?? '') || newPhoto.alt !== (photo?.alt ?? '');
-    const problems = await send(
-      () =>
-        saveAdminProduct(product.slug, {
-          ...parsed.data,
-          // A new set may leave it empty: the backend then takes the description's first sentence.
-          shortDescription: form.shortDescription.trim() || undefined,
-          colorFamily: form.colorFamily,
-          finish: form.finish,
-          variantPrices: keptVariantPrices(variantNumbers, product.price, parsed.data.price),
-          ...(photoChanged && {
-            images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
-          }),
+    let written = '';
+    const problems = await send(async () => {
+      const saved = await saveAdminProduct(product.slug, {
+        ...parsed.data,
+        // A new set may leave it empty: the backend then takes the description's first sentence.
+        shortDescription: form.shortDescription.trim() || undefined,
+        colorFamily: form.colorFamily,
+        finish: form.finish,
+        variantPrices: Object.fromEntries(
+          variantNumbers.filter(([, price]) => price !== parsed.data.price),
+        ),
+        ...(photoChanged && {
+          images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
         }),
-      `Saved ${parsed.data.name}`,
-    );
+      });
+      written = saved.shortDescription;
+    }, `Saved ${parsed.data.name}`);
     if (problems) {
       const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
       focusFirstInvalid(
@@ -340,6 +343,7 @@ function ProductEditor({
       return;
     }
     setPrices({});
+    setForm((f) => (f.shortDescription.trim() ? f : { ...f, shortDescription: written }));
     onSaved();
   };
 

@@ -317,7 +317,8 @@ A lawyer should read this part. These are questions, not legal advice.
     account. Get its **test** keys and type them into `backend/.env`. Then tell me, and I build the
     connection. Keys alone are not enough
 - [x] **Email works on your computer** (tested on 2026-12-23). The shop sends from `care@veraah.in` through
-      Resend, and Cloudflare forwards what comes in. Resend's free plan sends 100 emails a day.
+      Resend, and Cloudflare forwards what comes in. Resend's free plan sends 100 emails a day. An email that
+      is told "try later" is tried again for up to 24 hours.
 - [ ] **Email on the live server.** The setting on your computer doesn't go there by itself.
   - **Fix:** In Resend, make a new key with **Sending access** only, for `veraah.in`. Type it into the server's
     `backend/.env`: `SMTP_URL=smtps://resend:YOUR_KEY@smtp.resend.com:465`. Start the backend, check that an
@@ -334,6 +335,10 @@ A lawyer should read this part. These are questions, not legal advice.
 - [ ] **`veraah.in` shows a "Coming Soon" page,** not this shop, and `api.veraah.in` doesn't exist yet.
   - **Fix:** In Cloudflare → DNS, point `veraah.in` (the shop) and `api.veraah.in` (the backend) to the server.
     On an unrelated name nobody stays signed in. Leave the email records (MX and TXT) as they are
+- [ ] **Behind Cloudflare, many shoppers can count as one visitor.** The backend limits tries per visitor (30
+      orders in 15 minutes). With Cloudflare's proxy on, it sees Cloudflare's address instead of the
+      shopper's, so real buyers could read "Too many tries".
+  - **Fix:** In Cloudflare → DNS, set `api.veraah.in` to **DNS only** (the grey cloud)
 - [ ] **No backups.**
   - **Fix:** Choose a place away from the server, such as cloud storage. Then `npm run task backup` in
     `backend/` must run every day and copy the file there; I can set that up. The file holds customers'

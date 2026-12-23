@@ -7,7 +7,6 @@
 import type { ZodType } from 'zod';
 
 const memory = new Map<string, string>();
-const listeners = new Map<string, Set<(value: string | null) => void>>();
 
 function browserStorage(): Storage | null {
   try {
@@ -19,11 +18,6 @@ function browserStorage(): Storage | null {
   } catch {
     return null;
   }
-}
-
-/** True when persistent browser storage is usable. */
-export function isStorageAvailable(): boolean {
-  return browserStorage() !== null;
 }
 
 /** The stored text for a key, or null when missing. */
@@ -73,39 +67,11 @@ export function removeKey(key: string): void {
   }
 }
 
-/**
- * Subscribe to changes for one key: other tabs notify through the `storage`
- * event, and same-tab code can push updates with `notifyKey`.
- * Returns an unsubscribe function.
- */
-export function subscribeKey(key: string, callback: (value: string | null) => void): () => void {
-  let set = listeners.get(key);
-  if (!set) {
-    set = new Set();
-    listeners.set(key, set);
-  }
-  set.add(callback);
-
-  const onStorage = (event: StorageEvent) => {
+/** Calls back when another tab changes this key. */
+export function subscribeKey(key: string, callback: (value: string | null) => void): void {
+  window.addEventListener('storage', (event) => {
     if (event.key === key || event.key === null) callback(event.newValue);
-  };
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', onStorage);
-  }
-
-  return () => {
-    set?.delete(callback);
-    if (set && set.size === 0) listeners.delete(key);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('storage', onStorage);
-    }
-  };
-}
-
-/** Notify same-tab subscribers after a write. Called by writeJson/removeKey consumers. */
-export function notifyKey(key: string, value: string | null): void {
-  listeners.get(key)?.forEach((callback) => callback(value));
+  });
 }
 
 /** Storage key catalogue (a new version suffix forgets what browsers have saved). */
@@ -125,5 +91,3 @@ const DEMO_KEYS = [
   'veraah:admin:v1',
 ];
 export const forgetDemoData = () => DEMO_KEYS.forEach(removeKey);
-
-export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

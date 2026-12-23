@@ -33,7 +33,7 @@ interface Waiting {
   attempts: number;
 }
 
-const MAX_ATTEMPTS = 8;
+const MAX_ATTEMPTS = 8; // refusals for good; one that is told "later" is tried until it is too old
 /** Older than this is out of date: without it, setting up email later would send months of post. */
 const TOO_OLD_MS = 24 * 3_600_000;
 const oldest = (now: Date) => new Date(now.getTime() - TOO_OLD_MS).toISOString();
@@ -83,13 +83,19 @@ export function startPost(
           id,
         );
       } catch (error) {
-        const { code, message } = error as Error & { code?: string };
+        const { code, responseCode, message } = error as Error & {
+          code?: string;
+          responseCode?: number;
+        };
         if (!turnedAway(code)) {
           // The others would fail the same way. None of them is to blame, so none loses a try.
           console.error(`Emails are waiting: the mail server can’t be used. ${message}`);
           return;
         }
-        run(db, 'UPDATE outbox SET attempts = attempts + 1 WHERE id = ?', id);
+        // 4xx is "later", e.g. the day's limit is reached. It only counts as tried before.
+        const later = responseCode !== undefined && responseCode < 500;
+        const tried = later ? Math.max(attempts, 1) : attempts + 1;
+        run(db, 'UPDATE outbox SET attempts = ? WHERE id = ?', tried, id);
         console.error(`Email ${id} was turned away (${code}).`);
       }
     }
@@ -103,6 +109,7 @@ export function startPost(
       while (again) {
         again = false;
         await sendWaiting(onlyNew);
+        onlyNew = true; // what was turned away just now waits for the timer
       }
     } catch (error) {
       console.error(error); // nobody waits for this, so it must not stop the server

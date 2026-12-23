@@ -22,7 +22,6 @@ export const ORDER_STATUSES = [
   'cancelled',
   'refunded',
 ] as const;
-export const PAYMENT_STATUSES = ['paid', 'pending', 'refunded'] as const;
 export const PAYMENT_METHODS = ['upi', 'card', 'wallet', 'cod'] as const;
 export const SHIPPING_METHODS = ['standard', 'express'] as const;
 
@@ -46,7 +45,6 @@ export const shippingMethodSchema = z.enum(SHIPPING_METHODS);
 export type Shape = z.infer<typeof shapeSchema>;
 export type Length = z.infer<typeof lengthSchema>;
 export type SizeSet = z.infer<typeof sizeSetSchema>;
-export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type ShippingMethod = z.infer<typeof shippingMethodSchema>;
 
@@ -281,8 +279,6 @@ export const addressSchema = z.object({
   phone: indianMobile,
 });
 
-export type Address = z.infer<typeof addressSchema>;
-
 export const checkoutInputSchema = z.object({
   email: emailAddress(),
   phone: indianMobile,
@@ -440,8 +436,6 @@ export const authUserSchema = z.object({
   role: z.enum(['shopper', 'admin']),
 });
 
-export type AuthUser = z.infer<typeof authUserSchema>;
-
 export const reviewInputSchema = z.object({
   productSlug: z.string().min(1, 'Choose a set'),
   author: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
@@ -459,8 +453,6 @@ export const savedAddressSchema = addressSchema.extend({
   isDefault: z.boolean().default(false),
 });
 
-export type SavedAddress = z.infer<typeof savedAddressSchema>;
-
 export const handSizesSchema = z.object({
   thumb: z.number().int().min(0).max(9),
   index: z.number().int().min(0).max(9),
@@ -468,8 +460,6 @@ export const handSizesSchema = z.object({
   ring: z.number().int().min(0).max(9),
   pinky: z.number().int().min(0).max(9),
 });
-
-export type HandSizes = z.infer<typeof handSizesSchema>;
 
 export const savedProfileSchema = z.object({
   leftHand: handSizesSchema,

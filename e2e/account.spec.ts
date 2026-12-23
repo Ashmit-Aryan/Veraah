@@ -8,6 +8,7 @@ import {
   noSidewaysScroll,
   open,
   PASSWORD,
+  ready,
   signUp,
 } from './helpers';
 
@@ -26,6 +27,7 @@ test.describe('account', () => {
     await open(page, '/account/orders/');
     await expect(page).toHaveURL(/\/account\/login\/\?redirect=%2Faccount%2Forders%2F/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome back.');
+    await ready(page);
     await signInAs(page, email, 'not the password');
     await expect(page.getByRole('alert')).toContainText('That email and password don’t match.');
     await signInAs(page, email);

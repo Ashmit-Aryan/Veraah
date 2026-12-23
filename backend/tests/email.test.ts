@@ -5,9 +5,12 @@ import { test, type TestContext } from 'node:test';
 import { openDb, run } from '../src/db.ts';
 import { queueEmail, startPost, waitingEmails } from '../src/email.ts';
 
-/** Speaks just enough SMTP. `refuse` makes it turn every message away. */
+const LATER = '451 try later';
+const NEVER = '550 not allowed';
+
+/** Speaks just enough SMTP. `refuse` is its answer when it turns every message away. */
 async function mailServer(t: TestContext) {
-  const state = { refuse: false, received: [] as string[] };
+  const state = { refuse: '', received: [] as string[] };
   const server = createServer((socket) => {
     let message: string | null = null;
     socket.on('error', () => {});
@@ -24,7 +27,7 @@ async function mailServer(t: TestContext) {
         message = '';
         socket.write('354 go on\r\n');
       } else if (text.startsWith('MAIL') && state.refuse) {
-        socket.write('451 try later\r\n');
+        socket.write(`${state.refuse}\r\n`);
       } else {
         socket.write('250 ok\r\n');
       }
@@ -43,12 +46,12 @@ test('a waiting email is sent once, with links to the shop, and its text is not 
   t.after(() => post.stop());
   queueEmail(db, 'a@example.com', 'Hello\r\nBcc: spy@example.com', ['Hi', { link: '/reset/#abc' }]);
 
-  state.refuse = true;
+  state.refuse = LATER;
   await post.flush();
   assert.equal(state.received.length, 0);
   assert.equal(waitingEmails(db).length, 1, 'it waits for the next try');
 
-  state.refuse = false;
+  state.refuse = '';
   await Promise.all([post.flush(), post.flush()]);
   await post.flush();
   assert.equal(state.received.length, 1);
@@ -82,13 +85,33 @@ test('one that is turned away is left for the timer, then given up', async (t) =
   const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
   t.after(() => post.stop());
   queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
-  state.refuse = true;
+  state.refuse = NEVER;
   const attempts = () => db.prepare('SELECT attempts FROM outbox').get()!.attempts;
   for (let i = 0; i < 5; i += 1) await post.flush({ onlyNew: true });
   assert.equal(attempts(), 1, 'requests don’t use up its tries');
+  const round = post.flush();
+  await post.flush({ onlyNew: true });
+  await round;
+  assert.equal(attempts(), 2, 'also not when they come during a round of the timer');
   for (let i = 0; i < 20; i += 1) await post.flush();
   assert.equal(attempts(), 8);
   assert.equal(waitingEmails(db).length, 0);
+});
+
+test('one that is told “later” is kept until it goes out', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  t.mock.method(console, 'error', () => {});
+  const db = openDb(':memory:');
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
+  state.refuse = LATER; // e.g. the day's limit is reached
+  for (let i = 0; i < 20; i += 1) await post.flush();
+  await post.flush({ onlyNew: true });
+  assert.equal(waitingEmails(db).length, 1);
+  state.refuse = '';
+  await post.flush();
+  assert.equal(state.received.length, 1);
 });
 
 test('a wrong sender address loses no emails: they get new tries after a restart', async (t) => {
@@ -98,10 +121,10 @@ test('a wrong sender address loses no emails: they get new tries after a restart
   const settings = { smtpUrl, shop: 'https://veraah.test' };
   const wrong = startPost(db, { ...settings, from: 'wrong@veraah.test' });
   queueEmail(db, 'a@example.com', 'Your order', ['Hi']);
-  state.refuse = true;
+  state.refuse = NEVER;
   for (let i = 0; i < 20; i += 1) await wrong.flush();
   wrong.stop();
-  state.refuse = false;
+  state.refuse = '';
   const right = startPost(db, { ...settings, from: 'care@veraah.test' });
   t.after(() => right.stop());
   await right.flush();
