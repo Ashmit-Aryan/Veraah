@@ -3,17 +3,7 @@
  * CatalogExplorer island and tests. Within one filter group the match is "any
  * of", across groups it is "all of".
  */
-import {
-  COLOR_FAMILIES,
-  FINISHES,
-  LENGTHS,
-  SHAPES,
-  type ColorFamily,
-  type Finish,
-  type Length,
-  type Product,
-  type Shape,
-} from '@/lib/schemas';
+import { LENGTHS, SHAPES, type Length, type Product, type Shape } from '@/lib/schemas';
 
 export const PAGE_SIZE = 6;
 
@@ -41,8 +31,8 @@ export interface CatalogFilters {
   category: Category;
   shapes: Shape[];
   lengths: Length[];
-  colours: ColorFamily[];
-  finishes: Finish[];
+  colours: string[];
+  finishes: string[];
   price: PriceBucketId | null;
   sort: SortKey;
 }
@@ -94,15 +84,22 @@ export function filterProducts(products: Product[], f: CatalogFilters): Product[
 const csv = <T extends string>(raw: string | null, allowed: readonly T[]): T[] =>
   (raw?.split(',') ?? []).filter((v): v is T => (allowed as readonly string[]).includes(v));
 
-export function filtersFromParams(params: URLSearchParams): CatalogFilters {
+/** `products` say which colours and finishes there are; an old link may name one that is gone. */
+export function filtersFromParams(params: URLSearchParams, products: Product[]): CatalogFilters {
   const price = params.get('price');
   const sort = params.get('sort');
   return {
     category: params.get('category') === 'tools' ? 'tools' : 'sets',
     shapes: csv(params.get('shape'), SHAPES),
     lengths: csv(params.get('length'), LENGTHS),
-    colours: csv(params.get('colour'), COLOR_FAMILIES),
-    finishes: csv(params.get('finish'), FINISHES),
+    colours: csv(
+      params.get('colour'),
+      products.map((p) => p.colorFamily),
+    ),
+    finishes: csv(
+      params.get('finish'),
+      products.map((p) => p.finish),
+    ),
     price: PRICE_BUCKETS.find((b) => b.id === price)?.id ?? null,
     sort: SORTS.find((s) => s === sort) ?? 'featured',
   };

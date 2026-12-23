@@ -9,18 +9,8 @@ z.config({ jitless: true });
 
 export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval'] as const;
 export const LENGTHS = ['short', 'medium', 'long'] as const;
-export const FINISHES = ['glossy', 'pearl-glaze', 'cat-eye'] as const;
-export const COLOR_FAMILIES = [
-  'oxblood',
-  'rose',
-  'pearl',
-  'champagne',
-  'lavender',
-  'assorted',
-] as const;
 export const SIZE_SETS = ['XS', 'S', 'M', 'L', '24-Nail Full Set', 'Custom'] as const;
 
-export const COLLECTION_SLUGS = ['evening-oxblood', 'swan-lake-pearl', 'french-atelier'] as const;
 export const PRODUCT_CATEGORIES = ['sets', 'tools'] as const;
 export const PRODUCT_TAGS = ['new', 'bestseller', 'sale', 'bundle', 'tool'] as const;
 
@@ -48,20 +38,14 @@ export const RETURN_REASONS = [
 
 export const shapeSchema = z.enum(SHAPES);
 export const lengthSchema = z.enum(LENGTHS);
-export const finishSchema = z.enum(FINISHES);
-export const colorFamilySchema = z.enum(COLOR_FAMILIES);
 export const sizeSetSchema = z.enum(SIZE_SETS);
-export const collectionSlugSchema = z.enum(COLLECTION_SLUGS);
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 export const shippingMethodSchema = z.enum(SHIPPING_METHODS);
 
 export type Shape = z.infer<typeof shapeSchema>;
 export type Length = z.infer<typeof lengthSchema>;
-export type Finish = z.infer<typeof finishSchema>;
-export type ColorFamily = z.infer<typeof colorFamilySchema>;
 export type SizeSet = z.infer<typeof sizeSetSchema>;
-export type CollectionSlug = z.infer<typeof collectionSlugSchema>;
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type ShippingMethod = z.infer<typeof shippingMethodSchema>;
@@ -70,6 +54,7 @@ export type ShippingMethod = z.infer<typeof shippingMethodSchema>;
    Small reusable field primitives
    ========================================================================== */
 
+const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the YYYY-MM-DD date format');
 const isoDateTime = z.string().min(1);
 const indianMobile = z
@@ -119,13 +104,13 @@ export const productDetailsSchema = z.object({
 
 export const productSchema = z.object({
   id: z.string().min(1),
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug,
   /** Addresses it had before; they lead to today's (findProduct). */
   formerSlugs: z.array(z.string()).optional(),
   name: z.string().min(1),
   category: z.enum(PRODUCT_CATEGORIES),
   /** Many-to-many; the first entry is the primary collection (eyebrow/breadcrumb). Empty for tools. */
-  collectionSlugs: z.array(collectionSlugSchema),
+  collectionSlugs: z.array(slug),
   eyebrow: z.string().optional(),
   shortDescription: z.string().min(1),
   description: z.string().min(1),
@@ -133,8 +118,9 @@ export const productSchema = z.object({
   price: z.number().int().positive(),
   compareAtPrice: z.number().int().positive().optional(),
   currency: z.literal('INR'),
-  colorFamily: colorFamilySchema,
-  finish: finishSchema,
+  /** From the lists the admin keeps on the Products page. */
+  colorFamily: slug,
+  finish: slug,
   shapes: z.array(shapeSchema).min(1),
   lengths: z.array(lengthSchema).min(1),
   sizeSets: z.array(sizeSetSchema).min(1),
@@ -150,7 +136,7 @@ export const productSchema = z.object({
 export type Product = z.infer<typeof productSchema>;
 
 export const collectionSchema = z.object({
-  slug: collectionSlugSchema,
+  slug,
   title: z.string().min(1),
   index: z.number().int().min(1), // "Collection 01"
   description: z.string().min(1),
@@ -172,7 +158,7 @@ export const bundleItemSchema = z.object({
 });
 
 export const bundleSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug,
   name: z.string().min(1),
   price: z.number().int().positive(),
   compareAtPrice: z.number().int().positive().optional(),
@@ -541,6 +527,13 @@ export const settingsSchema = z.object({
     instagramHandle: settingText,
     instagramUrl: z.url({ protocol: /^https$/, error: 'Enter a full https:// address' }),
   }),
+  /** The strip above every shop page. Without a text it tells from what amount shipping is free. */
+  announcement: z
+    .object({
+      show: z.boolean(),
+      text: z.string().trim().max(120, 'Keep it to 120 characters'),
+    })
+    .default({ show: true, text: '' }), // settings saved before this existed
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

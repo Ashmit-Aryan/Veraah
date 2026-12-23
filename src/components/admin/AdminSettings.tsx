@@ -1,4 +1,4 @@
-/** Admin settings: the fees, delivery times, returns and contact details the shop uses. */
+/** Admin settings: the fees, delivery times, returns, contact details and announcement bar. */
 import { useState, type SyntheticEvent } from 'react';
 import { getSettings, saveSettings } from '@/lib/api';
 import { settingsSchema, type ShopSettings } from '@/lib/schemas';
@@ -58,6 +58,13 @@ const GROUPS: { title: string; fields: [name: string, label: string][] }[] = [
       ['contact.supportEmail', 'Support email'],
       ['contact.instagramHandle', 'Instagram name'],
       ['contact.instagramUrl', 'Instagram address'],
+    ],
+  },
+  {
+    title: 'Announcement bar',
+    fields: [
+      ['announcement.show', 'Show the bar at the top of every shop page'],
+      ['announcement.text', 'Text (empty: the free shipping message)'],
     ],
   },
 ];

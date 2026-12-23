@@ -18,10 +18,12 @@ export interface NavLink {
   href: string;
 }
 
-/** Exact primary navigation from SCREEN.md / DESIGN.md — order matters. */
+/** The header's links, and the large ones in the phone menu. Order matters. */
 export const PRIMARY_NAV: readonly NavLink[] = [
   { label: 'Shop', href: '/shop/' },
   { label: 'Collections', href: '/collections/' },
+  { label: 'Bundles', href: '/bundles/' },
+  { label: 'Custom order', href: '/custom-order/' },
   { label: 'Sizing guide', href: '/sizing-guide/' },
   { label: 'Journal', href: '/journal/' },
   { label: 'About', href: '/about/' },

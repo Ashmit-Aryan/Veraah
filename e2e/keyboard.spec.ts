@@ -103,6 +103,25 @@ test('the mobile menu opens from the keyboard and gives focus back on Escape', a
   expect(await focused(page)).toBe('Open navigation menu');
 });
 
+test('the mobile menu fills the screen, and its links lead to bundles and custom orders', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'mobile', 'the menu button only shows on small screens');
+  for (const [name, path] of [
+    ['Bundles', '/bundles/'],
+    ['Custom order', '/custom-order/'],
+  ] as const) {
+    await open(page, '/');
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const menu = page.getByRole('dialog');
+    const link = menu.getByRole('link', { name, exact: true }); // exactly one of each
+    await expect(link).toBeInViewport({ ratio: 1 });
+    expect((await menu.boundingBox())!.height).toBe(page.viewportSize()!.height);
+    await link.click();
+    await expect(page).toHaveURL(path);
+  }
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 

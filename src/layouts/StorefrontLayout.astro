@@ -18,21 +18,9 @@ interface Props {
   ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
   nofollow?: boolean;
-  /** Override the standard free-shipping announcement on campaign pages. */
-  announcement?: string;
-  showAnnouncement?: boolean;
 }
 
-const {
-  title,
-  description,
-  ogImage,
-  ogType,
-  noindex,
-  nofollow,
-  announcement,
-  showAnnouncement = true,
-} = Astro.props;
+const { title, description, ogImage, ogType, noindex, nofollow } = Astro.props;
 ---
 
 <BaseLayout
@@ -44,7 +32,7 @@ const {
   nofollow={nofollow}
 >
   <div class="flex min-h-dvh flex-col bg-parchment">
-    {showAnnouncement && <AnnouncementBar message={announcement} />}
+    <AnnouncementBar />
     <Navbar />
     <main id="main" tabindex="-1" class="flex-1 focus:outline-none">
       <slot />

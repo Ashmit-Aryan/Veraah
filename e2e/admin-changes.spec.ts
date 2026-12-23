@@ -138,7 +138,7 @@ test('a new set starts as a draft that can’t go on sale without a photo', asyn
   await page.getByRole('button', { name: 'New set' }).click();
   await page.getByRole('button', { name: 'Coffin' }).click(); // 2 shapes → 1
   await page.getByRole('button', { name: 'Create draft' }).click();
-  await expect(page.getByRole('heading', { name: 'Variant prices (8)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Variants (8)' })).toBeVisible();
   await page.getByLabel('Description', { exact: true }).fill('A new set for spring evenings.');
   await page
     .getByRole('group', { name: 'In the shop' })
@@ -150,37 +150,86 @@ test('a new set starts as a draft that can’t go on sale without a photo', asyn
   );
 });
 
-test('stock: typed or stepped, saved once, logged, and refused when a sale came between', async ({
+test('a pasted Google Drive link becomes the product’s photo in the shop', async ({
   page,
   visitor,
 }) => {
-  const sku = 'VRH-VO-AMXS';
-  await open(page, '/admin/inventory/');
-  await page.getByLabel('Search by product or SKU').fill(sku);
-  const count = page.getByLabel(`Stock of ${sku}`);
-  const save = page.getByRole('button', { name: `Save ${sku}` });
-  const before = Number(await count.inputValue());
-  await page.getByRole('button', { name: `One more ${sku}` }).click();
-  await save.click();
-  await expect(page.getByText(new RegExp(`${sku}: ${before} → ${before + 1}`))).toBeVisible();
+  const id = '19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom';
+  const picture = `https://lh3.googleusercontent.com/d/${id}=w1000`;
+  // Google is not called: this one answers with a picture, any other file "isn't shared".
+  for (const browser of [page, visitor]) {
+    await browser.route('https://lh3.googleusercontent.com/**', (route) =>
+      route.request().url() === picture
+        ? route.fulfill({ path: 'public/favicon-32x32.png' })
+        : route.fulfill({ status: 403 }),
+    );
+  }
+  await open(page, '/admin/products/?product=tool-cuticle-pusher');
+  const photo = page.getByLabel('Photo (paste its Google Drive link)');
+  await photo.fill(`https://drive.google.com/file/d/${id.replace('Com', 'Not')}/view`);
+  await expect(page.getByRole('alert')).toContainText('This photo doesn’t open');
 
-  // Someone else changes it after this page was loaded.
+  await photo.fill(`https://drive.google.com/file/d/${id}/view?usp=sharing`);
+  await expect(page.getByRole('img', { name: 'Preview' })).toHaveJSProperty('naturalWidth', 32);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Cuticle Pusher');
+
+  await open(visitor, '/products/cuticle-pusher/');
+  const shown = visitor.locator(`main img[src="${picture}"]`).first();
+  await expect(shown).toHaveJSProperty('naturalWidth', 32); // the page is allowed to load it
+});
+
+test('stock: many counts are saved with one button, and one a sale changed is not overwritten', async ({
+  page,
+  visitor,
+}) => {
+  const [first, second] = ['VRH-VO-AMXS', 'VRH-SL-OSXS'];
+  await open(page, '/admin/inventory/');
+  const search = page.getByLabel('Search by product or SKU');
+  const count = (sku: string) => page.getByLabel(`Stock of ${sku}`);
+  const saveAll = page.getByRole('button', { name: 'Save all changes' });
+  const bar = page.getByRole('group', { name: 'Unsaved changes' });
+  await expect(saveAll).toBeDisabled();
+  await search.fill(first);
+  const before = Number(await count(first).inputValue());
+  await page.getByRole('button', { name: `One more ${first}` }).click();
+  await search.fill(second); // the first row is hidden now, but not forgotten
+  await count(second).fill('7');
+  await expect(bar).toContainText('2 changes not saved yet');
+  await count(second).press('Enter'); // the same as the button
+  await says(page, 'Saved 2 changes');
+  await expect(page.getByText(new RegExp(`${first}: ${before} → ${before + 1}`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`${second}: \\d+ → 7`))).toBeVisible();
+  await expect(saveAll).toBeDisabled();
+
+  await count(second).fill('many');
+  await saveAll.click();
+  await expect(bar.getByRole('alert')).toContainText(`${second}: enter a whole number`);
+  // Someone else changes the first one after this page was loaded.
   const id = 'set-velvet-oxblood:almond:medium:XS';
   const other = await page.request.post(`${BACKEND}/admin/stock/${encodeURIComponent(id)}`, {
     data: { stock: 3 },
   });
   expect(other.ok()).toBe(true);
-  await count.fill('50');
-  await save.click();
-  await says(page, 'The count is now 3. Check it and save again.');
-  await count.fill('0');
-  await save.click();
-  await expect(page.getByText(new RegExp(`${sku}: 3 → 0`))).toBeVisible();
-  await expect(page.getByRole('button', { name: `One fewer ${sku}` })).toBeDisabled();
+  await count(second).fill('8');
+  await search.fill(first);
+  await count(first).fill('0');
+  await saveAll.click();
+  await expect(bar.getByRole('alert')).toHaveText(
+    `${first}: The count is now 3. Check it and save again.`,
+  );
+  await expect(bar).toContainText('1 change not saved yet');
+  await expect(page.getByText(new RegExp(`${second}: 7 → 8`))).toBeVisible();
+  await saveAll.click();
+  await expect(page.getByText(new RegExp(`${first}: 3 → 0`))).toBeVisible();
+  await expect(page.getByRole('button', { name: `One fewer ${first}` })).toBeDisabled();
+  await count(first).fill('5');
+  await page.getByRole('button', { name: 'Undo all' }).click();
+  await expect(count(first)).toHaveValue('0');
 
   await open(visitor, '/products/velvet-oxblood/');
   await visitor.getByRole('button', { name: 'XS', exact: true }).click();
-  await expect(visitor.getByText(`SKU ${sku} · Sold out`)).toBeVisible();
+  await expect(visitor.getByText(`SKU ${first} · Sold out`)).toBeVisible();
 });
 
 test('an order bought in the shop arrives, takes its stock, and its tracking reaches the shopper', async ({
@@ -344,9 +393,11 @@ test('bundles: build one from products, put it on sale, change its price, take i
   await mine.getByRole('button', { name: /Take off sale/ }).click();
   await expect(mine).toContainText('Draft');
   expect((await visitor.goto('/bundles/rose-starter/'))!.status()).toBe(404);
+  await deleteIt(page, 'Rose Starter');
+  await expect(mine).toHaveCount(0);
 });
 
-test('discounts: a new code works at the bag, and a paused one is refused', async ({
+test('discounts: a new code works at the bag; a paused one is resumed; a deleted one is gone', async ({
   page,
   visitor,
 }) => {
@@ -354,20 +405,34 @@ test('discounts: a new code works at the bag, and a paused one is refused', asyn
   await page.getByLabel('Code', { exact: true }).fill('diwali15');
   await page.getByLabel('Percent off').fill('15');
   await page.getByRole('button', { name: 'Create code' }).click();
-  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('15% off');
-  await page.getByRole('button', { name: 'Pause DIWALI15' }).click();
-  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('Paused');
+  const row = page.getByRole('row', { name: /DIWALI15/ });
+  await expect(row).toContainText('15% off');
+  await expect(page.getByRole('button', { name: /^Pause/ })).toHaveCount(0);
 
   await addVelvetOxblood(visitor);
   await open(visitor, '/cart/');
   await visitor.getByLabel('Promo code').fill('diwali15');
   await visitor.getByRole('button', { name: 'Apply' }).click();
-  await expect(visitor.locator('main .field-error, main [role="alert"]').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Resume DIWALI15' }).click();
-  await expect(page.getByRole('row', { name: /DIWALI15/ })).toContainText('Active');
-  await visitor.getByRole('button', { name: 'Apply' }).click();
-  await expect(visitor.getByRole('main')).toContainText('DIWALI15');
   await expect(visitor.getByRole('main')).toContainText('₹195'); // 15% of ₹1,299
+
+  // One paused before there was a Delete button.
+  const paused = { data: { status: 'paused' } };
+  await page.request.patch(`${BACKEND}/admin/discounts/DIWALI15`, paused);
+  await page.reload();
+  await expect(row).toContainText('Paused');
+  await page.getByRole('button', { name: 'Resume DIWALI15' }).click();
+  await expect(row).toContainText('Active');
+
+  await page.getByRole('button', { name: 'Delete DIWALI15' }).click();
+  const asked = page.getByRole('dialog', { name: 'Delete DIWALI15?' });
+  await asked.getByRole('button', { name: 'Keep it' }).click();
+  await expect(row).toBeVisible();
+  await page.getByRole('button', { name: 'Delete DIWALI15' }).click();
+  await asked.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await open(visitor, '/cart/');
+  await expect(visitor.getByRole('main')).toContainText('isn’t a valid code');
+  await expect(visitor.getByRole('main')).not.toContainText('₹195');
 });
 
 test('custom orders: a quote is checked, sent, and sets the status', async ({ page }) => {
@@ -410,4 +475,165 @@ test('settings: a new fee is saved and is what the shop reads', async ({ page, v
   await fee.fill(before);
   await page.getByRole('button', { name: 'Save settings' }).click();
   await says(page, 'Settings saved');
+});
+
+/** Presses a Delete button and then Delete in the window that asks. */
+async function deleteIt(page: Page, name: string) {
+  await page.getByRole('button', { name: `Delete ${name}`, exact: true }).click();
+  const asked = page.getByRole('dialog', { name: `Delete ${name}?` });
+  await asked.getByRole('button', { name: 'Delete', exact: true }).click();
+  return asked;
+}
+
+test('a set in a new colour, finish and collection: made, sold in odd variants, and deleted', async ({
+  page,
+  visitor,
+}) => {
+  await open(page, '/admin/collections/');
+  await page.getByRole('button', { name: 'New collection' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Monsoon Days');
+  await page.getByRole('button', { name: 'Save collection' }).click();
+  await expect(page.locator('#collection-mood-error')).toBeVisible();
+  await page.getByLabel(/^A few words/).fill('Cool & rainy');
+  await page.getByLabel('Description').fill('Greens and greys for the rainy months.');
+  await page.getByLabel(/^Its story/).fill('It began on a wet afternoon in July.');
+  await page.getByLabel(/^Photo/).fill('/images/collections/evening-oxblood.svg');
+  await page.getByLabel('What the photo shows').fill('Green nails');
+  await page.getByRole('button', { name: 'Save collection' }).click();
+  await expect(page.getByRole('region', { name: 'Monsoon Days' })).toContainText('0 products');
+
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: 'Colours and finishes' }).click();
+  await page.getByLabel('New colour').fill('Mint Green');
+  await page.getByRole('button', { name: 'Add colour' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toBeVisible();
+  await page.getByLabel('New colour').fill('mint green');
+  await page.getByRole('button', { name: 'Add colour' }).click();
+  await expect(page.locator('#new-colour-error')).toHaveText('This colour is already there');
+  await expect(page.getByLabel('New colour')).toBeFocused();
+  await page.getByRole('button', { name: 'Add finish' }).click(); // empty; the colour is still wrong
+  await expect(page.getByLabel('New finish')).toBeFocused();
+  await page.getByLabel('New finish').fill('Matte');
+  await page.getByRole('button', { name: 'Add finish' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Matte' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'New set' }).click();
+  await page.getByRole('button', { name: 'Coffin' }).click(); // almond only
+  await page.getByRole('button', { name: 'Medium' }).click(); // short only
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Variants (4)' })).toBeVisible();
+  await page.getByLabel('Name', { exact: true }).fill('Monsoon Jade');
+  await page.getByLabel('Description', { exact: true }).fill('Deep green for a grey day.');
+  await page.getByLabel('Colour', { exact: true }).selectOption('Mint Green');
+  await page.getByLabel('Finish', { exact: true }).selectOption('Matte');
+  await page.getByLabel('Collection', { exact: true }).selectOption('Monsoon Days');
+  await page.getByLabel(/^Photo/).fill('/images/products/velvet-oxblood.svg');
+  await page.getByLabel('What the photo shows').fill('Green nails');
+  await page.getByLabel('URL slug').fill('monsoon-jade');
+  await page
+    .getByRole('group', { name: 'In the shop' })
+    .getByRole('button', { name: 'Published' })
+    .click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Monsoon Jade');
+  await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toHaveCount(0); // in use
+  await expect(page.getByRole('listitem').filter({ hasText: 'Mint Green' })).toContainText(
+    'Used by Monsoon Jade',
+  );
+
+  // Almond · Short · XS stays; Coffin · Long · M is added. Nothing in between is made.
+  for (const size of ['S', 'M', 'L']) {
+    const row = page.getByRole('row', { name: new RegExp(`Almond · Short · Size ${size}\\b`) });
+    await row.getByRole('button', { name: /^Delete/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(row).toHaveCount(0);
+  }
+  await expect(page.getByRole('heading', { name: 'Variants (1)' })).toBeVisible();
+  const adding = page.getByRole('form', { name: 'Add a variant' });
+  await adding.getByRole('button', { name: 'Add variant' }).click();
+  await expect(page.locator('#variant-sizeSet-error')).toHaveText(/already comes in/);
+  await adding.getByLabel('Shape').selectOption('Coffin');
+  await adding.getByLabel('Length').selectOption('Long');
+  await adding.getByLabel('Size').selectOption('M');
+  await adding.getByLabel('Price (₹)').fill('1799');
+  await adding.getByLabel('In stock').fill('6');
+  await adding.getByRole('button', { name: 'Add variant' }).click();
+  await expect(page.getByRole('heading', { name: 'Variants (2)' })).toBeVisible();
+
+  // The editor, open all this time, saves the variants as they are now.
+  await expect(page.getByLabel(/^Price for .*COFFIN-LONG-M$/)).toHaveValue('1799');
+  await page.getByLabel(/^Short line/).fill('Jade for the rains.');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect
+    .poll(async () => {
+      const answer = await page.request.get(`${BACKEND}/products/monsoon-jade`);
+      const { shortDescription, variants } = await answer.json();
+      return [shortDescription, ...variants.map((v: { price: number }) => v.price)];
+    })
+    .toEqual(['Jade for the rains.', 1499, 1799]);
+
+  await open(visitor, '/products/monsoon-jade/');
+  await expect(visitor.getByText('₹1,799 each')).toBeVisible(); // the one in stock
+  await visitor.getByRole('button', { name: 'Almond' }).click();
+  await expect(visitor.getByText('so your choice is now Almond · Short · Size XS')).toBeVisible();
+  await visitor.getByRole('button', { name: 'Coffin' }).click();
+  await expect(visitor.getByText('so your choice is now Coffin · Long · Size M')).toBeVisible();
+  await visitor.getByRole('button', { name: 'Medium' }).waitFor({ state: 'hidden' });
+  await open(visitor, '/shop/?colour=mint-green&finish=matte');
+  await expect(visitor.getByText('Showing 1 of 1 set')).toBeVisible();
+  await open(visitor, '/collections/monsoon-days/');
+  await expect(visitor.getByRole('main')).toContainText('Monsoon Jade');
+  await open(visitor, '/collections/');
+  await expect(visitor.getByRole('main')).toContainText('Monsoon Days');
+
+  await open(page, '/admin/collections/');
+  await deleteIt(page, 'Monsoon Days');
+  await expect(page.getByRole('region', { name: 'Monsoon Days' })).toHaveCount(0);
+  expect((await visitor.goto('/collections/monsoon-days/'))!.status()).toBe(404);
+  expect((await visitor.goto('/products/monsoon-jade/'))!.status()).toBe(200);
+
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: /Monsoon Jade/ }).click();
+  await deleteIt(page, 'Monsoon Jade');
+  await says(page, 'Monsoon Jade deleted');
+  await expect(page.getByRole('button', { name: /Monsoon Jade/ })).toHaveCount(0);
+  expect((await visitor.goto('/products/monsoon-jade/'))!.status()).toBe(404);
+  await page.getByRole('button', { name: 'Colours and finishes' }).click();
+  for (const name of ['Mint Green', 'Matte']) {
+    await page.getByRole('button', { name: `Delete ${name}` }).click();
+    await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0);
+  }
+  await open(visitor, '/shop/?colour=mint-green'); // an old link: the colour is ignored
+  await expect(visitor.getByRole('main')).toContainText('Velvet Oxblood');
+});
+
+test('a product in a bundle is kept, and the window says which bundle', async ({ page }) => {
+  await open(page, '/admin/products/?product=set-swan-lake-pearl');
+  const asked = await deleteIt(page, 'Swan Lake Pearl');
+  await expect(asked.getByRole('alert')).toContainText('It is in a bundle: The Bridal Trio');
+  await asked.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByRole('heading', { name: 'Swan Lake Pearl', level: 2 })).toBeVisible();
+});
+
+test('the announcement bar: own words, hidden, and back to the free shipping line', async ({
+  page,
+  visitor,
+}) => {
+  const bar = visitor.getByRole('complementary', { name: 'Announcement' });
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await says(page, 'Settings saved');
+    await open(visitor, '/');
+  };
+  await open(page, '/admin/settings/');
+  await page.getByLabel(/^Text \(empty/).fill('Diwali orders close on 1 November');
+  await save();
+  await expect(bar).toHaveText(/Diwali orders close on 1 November/);
+  await page.getByLabel(/^Show the bar/).uncheck();
+  await save();
+  await expect(bar).toHaveCount(0);
+  await page.getByLabel(/^Show the bar/).check();
+  await page.getByLabel(/^Text \(empty/).fill('');
+  await save();
+  await expect(bar).toHaveText(/Complimentary shipping across India above ₹1,499/);
 });

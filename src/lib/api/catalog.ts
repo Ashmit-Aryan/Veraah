@@ -8,14 +8,13 @@ import {
   type Bundle,
   type CartItem,
   type Collection,
-  type CollectionSlug,
   type Product,
   type Variant,
 } from '@/lib/schemas';
 import { request, requestOrNull } from './http';
 
 export interface ProductQuery {
-  collection?: CollectionSlug;
+  collection?: string;
   category?: Product['category'];
   /** Products carrying every listed tag. */
   tags?: Product['tags'];

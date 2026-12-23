@@ -1,17 +1,17 @@
 ---
 /**
- * Admin content (milestone i, part 3): read-only. Journal posts, FAQ answers and the announcement
- * live in the code; the page lists them and names the file to edit.
+ * Admin content (milestone i, part 3): read-only. Journal posts and FAQ answers live in the code; the
+ * page lists them and names the file to edit. The announcement is changed in Settings.
  */
 import AdminLayout from '@/layouts/AdminLayout.astro';
 import ReadOnlyCard from '@/components/admin/ReadOnlyCard.astro';
 import { FAQ_CATEGORY_LABELS, faqEntries } from '@/lib/faq';
-import { formatDate, formatINR } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { getPosts } from '@/lib/journal';
 import { FAQ_CATEGORIES } from '@/lib/schemas';
 
 const { settings } = Astro.locals;
-const { freeShippingThreshold } = settings.shipping;
+const { announcement } = settings;
 const answers = faqEntries(settings);
 const posts = await getPosts();
 const link =
@@ -23,7 +23,7 @@ const link =
     <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
     <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Content</h1>
     <p class="mt-sm font-body text-body text-charcoal-muted">
-      What the shop publishes. It lives in the code, so each card names the file to change; a change
+      What the shop publishes. Where it lives in the code, the card names the file to change; that
       goes live with the next build.
     </p>
   </header>
@@ -66,14 +66,14 @@ const link =
 
     <ReadOnlyCard
       title="Announcement bar"
-      file="src/components/shell/AnnouncementBar.astro"
       rows={[
-        [
-          'Message',
-          `Complimentary shipping across India above ${formatINR(freeShippingThreshold)}`,
-        ],
-        ['Follows', 'The free-shipping threshold in Settings'],
+        ['Shown', announcement.show ? 'Yes' : 'No'],
+        ['Text', announcement.text || 'The free shipping message'],
       ]}
-    />
+    >
+      <a class={link} href="/admin/settings/">
+        Change it in Settings
+      </a>
+    </ReadOnlyCard>
   </div>
 </AdminLayout>

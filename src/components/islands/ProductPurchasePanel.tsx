@@ -2,21 +2,20 @@
  * ProductPurchasePanel — shape / length / size chips, quantity, Add to bag,
  * wishlist and Notify me for the product page. Groups with a single option
  * (tools) are hidden, which gives tools their simplified panel. Price, SKU and
- * stock follow the selected variant.
+ * stock follow the selected variant. Every chip leads to a real variant: when the
+ * other choices have to change for it, the shopper is told.
  */
 import { useState } from 'react';
 import { Minus, Plus, Ruler } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
 import { MAX_ITEMS_PER_ORDER } from '@/lib/pricing';
-import { getVariantAddData, titleCase } from '@/lib/product-card';
 import {
-  findVariant,
-  isOptionAvailable,
-  selectionOf,
-  type OptionKey,
-  type Selection,
-} from '@/lib/product-options';
-import { getDefaultVariant } from '@/lib/product-card';
+  formatVariantOptions,
+  getDefaultVariant,
+  getVariantAddData,
+  titleCase,
+} from '@/lib/product-card';
+import { closestVariant, type OptionKey } from '@/lib/product-options';
 import type { Product } from '@/lib/schemas';
 import AddToBagButton from './AddToBagButton';
 import NotifyMeForm from './NotifyMeForm';
@@ -31,25 +30,30 @@ interface Props {
 const LOW_STOCK = 5;
 
 export default function ProductPurchasePanel({ product }: Props) {
-  const [selection, setSelection] = useState<Selection>(() =>
-    selectionOf(getDefaultVariant(product)),
-  );
+  const [variant, setVariant] = useState(() => getDefaultVariant(product));
+  const [switched, setSwitched] = useState(false); // choosing one option changed another
   const [qty, setQty] = useState(1);
   // Show the sticky bar only while the panel's own button is off screen.
   const [ctaRef, ctaVisible] = useCtaVisible<HTMLDivElement>();
 
-  const variant = findVariant(product, selection);
-  const soldOut = !variant || variant.stock <= 0;
-  const limit = Math.max(1, Math.min(MAX_ITEMS_PER_ORDER, variant?.stock ?? 1));
+  const soldOut = variant.stock <= 0;
+  const limit = Math.max(1, Math.min(MAX_ITEMS_PER_ORDER, variant.stock));
   const quantity = Math.min(qty, limit);
-  const price = variant?.price ?? product.price;
-  const compareAt = variant ? variant.compareAtPrice : product.compareAtPrice;
+  const { price, compareAtPrice: compareAt } = variant;
 
   const groups: { key: OptionKey; legend: string; values: string[] }[] = [
     { key: 'shape', legend: 'Shape', values: product.shapes },
     { key: 'length', legend: 'Length', values: product.lengths },
     { key: 'sizeSet', legend: 'Size set', values: product.sizeSets },
   ];
+
+  const choose = (key: OptionKey, value: string) => {
+    const next = closestVariant(product, variant, key, value);
+    setSwitched(
+      groups.some((group) => group.key !== key && next[group.key] !== variant[group.key]),
+    );
+    setVariant(next);
+  };
 
   return (
     <div>
@@ -71,50 +75,43 @@ export default function ProductPurchasePanel({ product }: Props) {
                 )}
               </div>
               <div className="flex flex-wrap gap-sm">
-                {group.values.map((value) => {
-                  const available = isOptionAvailable(
-                    product,
-                    selection,
-                    group.key,
-                    value as never,
-                  );
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      className="chip"
-                      aria-pressed={selection[group.key] === value}
-                      disabled={!available}
-                      onClick={() => setSelection({ ...selection, [group.key]: value })}
-                    >
-                      {group.key === 'sizeSet' ? value : titleCase(value)}
-                    </button>
-                  );
-                })}
+                {group.values.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="chip"
+                    aria-pressed={variant[group.key] === value}
+                    onClick={() => choose(group.key, value)}
+                  >
+                    {group.key === 'sizeSet' ? value : titleCase(value)}
+                  </button>
+                ))}
               </div>
             </fieldset>
           ))}
       </div>
 
       <div className="mt-lg font-body text-small text-charcoal-muted" aria-live="polite">
-        {!variant ? (
-          <p>This combination isn&rsquo;t available. Try another shape, length or size.</p>
-        ) : (
-          <p>
-            SKU {variant.sku} ·{' '}
-            {soldOut
-              ? 'Sold out'
-              : variant.stock <= LOW_STOCK
-                ? `Only ${variant.stock} left`
-                : 'In stock'}
+        {switched && (
+          <p className="mb-xs text-burgundy">
+            We don&rsquo;t make that combination, so your choice is now{' '}
+            {formatVariantOptions(variant)}.
           </p>
         )}
+        <p>
+          SKU {variant.sku} ·{' '}
+          {soldOut
+            ? 'Sold out'
+            : variant.stock <= LOW_STOCK
+              ? `Only ${variant.stock} left`
+              : 'In stock'}
+        </p>
       </div>
 
       <div className="mt-lg">
-        {variant && soldOut ? (
+        {soldOut ? (
           <NotifyMeForm productSlug={product.slug} variantId={variant.id} />
-        ) : variant ? (
+        ) : (
           <div ref={ctaRef} className="grid grid-cols-[auto_1fr_auto] items-center gap-md">
             <div className="order-1 inline-flex items-center self-start rounded-xs border border-blush-mauve bg-parchment">
               <button
@@ -154,7 +151,7 @@ export default function ProductPurchasePanel({ product }: Props) {
               className="order-2 justify-self-end sm:order-3"
             />
           </div>
-        ) : null}
+        )}
       </div>
 
       <p className="mt-md font-body text-small text-charcoal-muted tabular-nums">
@@ -162,7 +159,7 @@ export default function ProductPurchasePanel({ product }: Props) {
         {compareAt ? ` (was ${formatINR(compareAt)})` : ''} each · inclusive of all taxes
       </p>
 
-      {variant && !soldOut && (
+      {!soldOut && (
         <StickyAddToBag hidden={ctaVisible} name={product.name} price={price * quantity}>
           <AddToBagButton
             {...getVariantAddData(product, variant)}

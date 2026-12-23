@@ -15,6 +15,7 @@ export const settings: ShopSettings = {
   returns: policies.returns,
   taxes,
   contact: brand,
+  announcement: { show: true, text: '' },
   payments: { methods: [...PAYMENT_METHODS], demo: true, giftCards: true },
 };
 /** Settings nobody wrote in the code: a page that shows them has read them, not a copy. */

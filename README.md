@@ -134,15 +134,16 @@ Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sect
 The **admin** at `/admin/` reads and saves through the backend. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`; what you save shows in the shop on the next visit (a shared cache in front of it may keep a page for 30 seconds).
 
 - **Dashboard:** what is waiting for you, takings for the last 7 or 30 days, low stock, recent orders and best sellers.
-- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published or Draft. A new set starts as a draft; its shapes and lengths are chosen then and can't change later. A photo is a file in `public/images`, so a new one needs a new build.
-- **Inventory:** the count of every variant, a low-stock filter and a change log. If a sale came between, the save is refused and the new count shown.
-- **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale.
+- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published or Draft. A new set starts as a draft. Variants can be added and deleted one at a time, and so can the colours and finishes to choose from (not one a product still uses). Deleting a product takes its variants and reviews with it; past orders keep their own copy. Shapes, lengths and sizes are fixed lists in `src/lib/schemas.ts`.
+- **Inventory:** the count of every variant, a low-stock filter and a change log. Change any number of counts, then save them with one button. A count that a sale changed in between is refused, and the new count shown.
+- **Collections:** add, edit and delete them. The products of a deleted one stay on sale.
+- **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
 - **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed. Cash refunds are paid back by hand.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
-- **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact).
+- **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
 - **Content** is read-only: journal posts and FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
-- Not in the admin yet: collections, photo uploads, a picture of a bundle's own (it takes its first item's), "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
+- Not in the admin yet: photo uploads (a product's photo is a pasted Google Drive link, see `src/lib/drive-photo.ts`), a picture of a bundle's own (it takes its first item's), "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
 - Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 
 ## Requirements

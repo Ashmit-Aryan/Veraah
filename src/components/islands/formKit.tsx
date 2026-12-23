@@ -19,12 +19,11 @@ export function firstIssues<F extends string>(
 /**
  * After the error attributes render, move focus to the first invalid field. When the errors come
  * from the backend, pass what shows them as `show`: after a wait React may draw them too late.
+ * A page with several forms passes its own as `form`, so an older error elsewhere isn't chosen.
  */
-export function focusFirstInvalid(show?: () => void): void {
+export function focusFirstInvalid(show?: () => void, form: ParentNode = document): void {
   if (show) flushSync(show);
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-  );
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 }
 
 /** A field's error (linked by `id`), or with `alert` a form-level failure that is announced. */

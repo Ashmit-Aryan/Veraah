@@ -47,7 +47,7 @@ test('pages are sent with the headers that protect them, and private ones are ne
   expect(home).toMatchObject({
     'x-frame-options': 'DENY',
     'x-content-type-options': 'nosniff',
-    'referrer-policy': 'strict-origin-when-cross-origin',
+    'referrer-policy': 'same-origin',
     'cross-origin-opener-policy': 'same-origin',
     'cache-control': 'public, max-age=0, s-maxage=30',
   });

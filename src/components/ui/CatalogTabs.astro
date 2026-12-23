@@ -1,6 +1,6 @@
 ---
 /**
- * Links between the catalogue views (Shop, New arrivals, Bestsellers, Sale). Styled as chips;
+ * Links between the catalogue views (Shop, New arrivals, Bestsellers, Sale, Bundles). Styled as chips;
  * the current page carries aria-current and a check icon (never colour alone).
  */
 import { Check } from '@/lib/icons';
@@ -10,6 +10,7 @@ const TABS = [
   { label: 'New arrivals', href: '/new-arrivals/' },
   { label: 'Bestsellers', href: '/bestsellers/' },
   { label: 'Sale', href: '/sale/' },
+  { label: 'Bundles', href: '/bundles/' },
 ] as const;
 
 const current = Astro.url.pathname;

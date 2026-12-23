@@ -110,40 +110,51 @@ so it never reaches a server log, and sends it with the new password.
 
 Every address here needs an admin's cookie. Changes show in the shop's addresses above at once.
 
-| Address                              | Takes and gives                                                                              |
-| ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `GET /admin/summary?days=`           | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out |
-| `GET /admin/products`                | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`     |
-| `POST /admin/products`               | `{ shapes?, lengths? }` → 201, an empty draft with its variants                              |
-| `PUT /admin/products/:slug`          | The editor's form (`productFormSchema`), see below                                           |
-| `POST /admin/stock/:variantId`       | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409        |
-| `GET /admin/stock-log`               | The last 100 changes: `{ at, variantId, label, from, to }`                                   |
-| `GET /admin/bundles`                 | All bundles, with `status`                                                                   |
-| `POST /admin/bundles`                | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                |
-| `PUT /admin/bundles/:slug`           | The same without `slug`: a bundle's address can't change                                     |
-| `PATCH /admin/bundles/:slug`         | `{ price?, status? }`                                                                        |
-| `GET /admin/discounts`               | All promo codes, newest first                                                                |
-| `POST /admin/discounts`              | `discountFormSchema` → 201                                                                   |
-| `PATCH /admin/discounts/:code`       | `{ status }`: `active` or `paused`                                                           |
-| `PUT /admin/settings`                | The whole of `GET /settings`, changed                                                        |
-| `GET /admin/orders?status=&q=&from=` | Orders, newest first, with `notes`. `q` searches number, name, email and city                |
-| `GET /admin/orders/:id`              | One order                                                                                    |
-| `PATCH /admin/orders/:id`            | `{ status?, courier?, awb?, notes? }`, see below                                             |
-| `GET /admin/customers`               | One per email: orders, spend, sizes, `note`                                                  |
-| `PUT /admin/customers/note`          | `{ email, note }`                                                                            |
-| `GET /admin/reviews`                 | All reviews, with `reply`                                                                    |
-| `PATCH /admin/reviews/:id`           | `{ status?, reply? }`: `published`, `pending` or `hidden`                                    |
-| `GET /admin/custom-requests`         | Custom order requests                                                                        |
-| `PATCH /admin/custom-requests/:id`   | `{ quote, message }` emails the customer a price; or `{ status }`                            |
-| `GET /admin/messages`                | Contact messages and return requests (`kind`)                                                |
-| `PATCH /admin/messages/:id`          | `{ status }`: `open` or `done`                                                               |
-| `GET /admin/newsletter`              | `[{ email, createdAt }]`                                                                     |
+| Address                               | Takes and gives                                                                              |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /admin/summary?days=`            | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out |
+| `GET /admin/products`                 | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`     |
+| `POST /admin/products`                | `{ shapes?, lengths? }` → 201, an empty draft with its variants                              |
+| `PUT /admin/products/:slug`           | The editor's form (`productFormSchema`), see below                                           |
+| `DELETE /admin/products/:slug`        | Its variants and reviews go too. 409 while a bundle holds it                                 |
+| `POST /admin/products/:slug/variants` | `{ shape, length, sizeSet, price, stock }` → 201, the variant. Nail sets only                |
+| `DELETE /admin/variants/:variantId`   | 409 for a product's last one, or while a bundle holds it                                     |
+| `GET /admin/options`                  | `{ colour, finish }`: the names a product can have                                           |
+| `POST /admin/options/:kind`           | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`   |
+| `DELETE /admin/options/:kind/:name`   | Both lists. 409 while a product has it                                                       |
+| `POST /admin/collections`             | `{ title, mood, description, story, image }` → 201. The title makes its address              |
+| `PUT /admin/collections/:slug`        | The same. Its address stays                                                                  |
+| `DELETE /admin/collections/:slug`     | Its products stay, without it                                                                |
+| `POST /admin/stock/:variantId`        | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409        |
+| `GET /admin/stock-log`                | The last 100 changes: `{ at, variantId, label, from, to }`                                   |
+| `GET /admin/bundles`                  | All bundles, with `status`                                                                   |
+| `POST /admin/bundles`                 | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                |
+| `PUT /admin/bundles/:slug`            | The same without `slug`: a bundle's address can't change                                     |
+| `PATCH /admin/bundles/:slug`          | `{ price?, status? }`                                                                        |
+| `DELETE /admin/bundles/:slug`         | The products in it stay                                                                      |
+| `GET /admin/discounts`                | All promo codes, newest first                                                                |
+| `POST /admin/discounts`               | `discountFormSchema` → 201                                                                   |
+| `PATCH /admin/discounts/:code`        | `{ status }`: `active` or `paused`                                                           |
+| `DELETE /admin/discounts/:code`       | Orders placed with it keep their discount                                                    |
+| `PUT /admin/settings`                 | The whole of `GET /settings`, changed                                                        |
+| `GET /admin/orders?status=&q=&from=`  | Orders, newest first, with `notes`. `q` searches number, name, email and city                |
+| `GET /admin/orders/:id`               | One order                                                                                    |
+| `PATCH /admin/orders/:id`             | `{ status?, courier?, awb?, notes? }`, see below                                             |
+| `GET /admin/customers`                | One per email: orders, spend, sizes, `note`                                                  |
+| `PUT /admin/customers/note`           | `{ email, note }`                                                                            |
+| `GET /admin/reviews`                  | All reviews, with `reply`                                                                    |
+| `PATCH /admin/reviews/:id`            | `{ status?, reply? }`: `published`, `pending` or `hidden`                                    |
+| `GET /admin/custom-requests`          | Custom order requests                                                                        |
+| `PATCH /admin/custom-requests/:id`    | `{ quote, message }` emails the customer a price; or `{ status }`                            |
+| `GET /admin/messages`                 | Contact messages and return requests (`kind`)                                                |
+| `PATCH /admin/messages/:id`           | `{ status }`: `open` or `done`                                                               |
+| `GET /admin/newsletter`               | `[{ email, createdAt }]`                                                                     |
 
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
 removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `tags`, `details`. It can
-go on sale once it is complete and has a photo. A photo's `src` starts with `/`: the pages only show pictures
-from the shop itself.
+go on sale once it is complete and has a photo. A photo's `src` starts with `/`, or is a Google Drive share
+link, which is saved as the picture's own address: the pages show no other pictures.
 
 A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.
 

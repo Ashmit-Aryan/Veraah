@@ -5,13 +5,13 @@
  */
 import { PRICE_BUCKETS, type CatalogFilters, type PriceBucketId } from '@/lib/catalog-filter';
 import { titleCase } from '@/lib/product-card';
-import type { ColorFamily, Finish, Length, Shape } from '@/lib/schemas';
+import type { Length, Shape } from '@/lib/schemas';
 
 export interface FilterOptions {
   shapes: Shape[];
   lengths: Length[];
-  colours: ColorFamily[];
-  finishes: Finish[];
+  colours: string[];
+  finishes: string[];
 }
 
 interface Props {

@@ -30,10 +30,10 @@ import { getSettings, saveSettings } from './settings.ts';
 
 const DAY = 24 * 3_600_000;
 
-/** Fill an empty database. Does nothing when there are already products. */
+/** Fill a new database. Does nothing later, even when the admin has deleted every product. */
 export function seedCatalogue(db: Db): boolean {
   return tx(db, () => {
-    if (one(db, 'SELECT 1 FROM products')) return false;
+    if (one(db, 'SELECT 1 FROM settings')) return false;
     const { brand, policies, taxes } = storeConfig;
     saveSettings(db, {
       shipping: policies.shipping,

@@ -20,7 +20,7 @@ import {
   type SortKey,
 } from '@/lib/catalog-filter';
 import { pluralize } from '@/lib/format';
-import { COLOR_FAMILIES, FINISHES, LENGTHS, SHAPES, type Product } from '@/lib/schemas';
+import { LENGTHS, SHAPES, type Product } from '@/lib/schemas';
 import CatalogFilterPanel, { type FilterOptions } from './CatalogFilterPanel';
 import ProductCard from './ProductCard';
 import { useDialog } from './useDialog';
@@ -42,9 +42,9 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
 
   const search = useUrlSearch();
   const filters = useMemo(() => {
-    const fromUrl = filtersFromParams(new URLSearchParams(search));
+    const fromUrl = filtersFromParams(new URLSearchParams(search), products);
     return allowTools ? fromUrl : { ...fromUrl, category: 'sets' as const };
-  }, [search, allowTools]);
+  }, [search, allowTools, products]);
 
   const update = (next: CatalogFilters) => {
     setQuery(filtersToParams(next));
@@ -59,8 +59,8 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
     () => ({
       shapes: SHAPES.filter((v) => inCategory.some((p) => p.shapes.includes(v))),
       lengths: LENGTHS.filter((v) => inCategory.some((p) => p.lengths.includes(v))),
-      colours: COLOR_FAMILIES.filter((v) => inCategory.some((p) => p.colorFamily === v)),
-      finishes: FINISHES.filter((v) => inCategory.some((p) => p.finish === v)),
+      colours: [...new Set(inCategory.map((p) => p.colorFamily))],
+      finishes: [...new Set(inCategory.map((p) => p.finish))],
     }),
     [inCategory],
   );

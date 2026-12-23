@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { formatINR, toIsoDate } from '@/lib/format';
 import {
   ORDER_STATUSES,
-  collectionSlugSchema,
   discountSchema,
   type Order,
   type OrderTimelineStep,
@@ -15,6 +14,15 @@ const slug = z
   .trim()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens');
 
+/** A name as it appears in a web address: "Rosé Gold" → "rose-gold". */
+export const slugOf = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // accents
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
 /** The fields the product editor saves (also the rules its form checks). */
 export const productFormSchema = z.object({
   name: z.string().trim().min(2, 'Enter a name'),
@@ -23,7 +31,7 @@ export const productFormSchema = z.object({
     .number({ error: 'Enter a price' })
     .int('Whole rupees only')
     .positive('Enter a price above ₹0'),
-  collection: collectionSlugSchema.or(z.literal('')),
+  collection: slug.or(z.literal('')),
   status: z.enum(['active', 'draft']),
   slug,
   metaTitle: z.string().trim().max(60, 'Keep it to 60 characters'),

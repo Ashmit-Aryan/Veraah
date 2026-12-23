@@ -1,11 +1,15 @@
-/** Admin inventory (PLAN C-44): every variant, All / Low stock filter, search, its count and the history. */
-import { useRef, useState } from 'react';
-import { getAdminProducts, getStockLog, saveStock } from '@/lib/api';
+/**
+ * Admin inventory (PLAN C-44): every variant, All / Low stock filter, search, its count and the
+ * history. Any number of counts can be changed first and then saved with one button.
+ */
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import { getAdminProducts, getStockLog, messageOf, saveStock } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
-import { formatDate } from '@/lib/format';
+import { formatDate, pluralize } from '@/lib/format';
 import { Minus, Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
 import type { Variant } from '@/lib/schemas';
+import { ErrorText } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import { useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
@@ -30,6 +34,50 @@ function Inventory() {
   const [query, setQueryText] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const showLow = onlyLow ?? lowFirst;
+  // What was typed for each variant and isn't saved. Kept here, so a search doesn't lose it.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [refused, setRefused] = useState<string[]>([]);
+  const { save: send, saving } = useSave();
+
+  const variants = loaded.data?.[0].flatMap((product) => product.variants) ?? [];
+  const changes = variants.filter((v) => typed[v.id] !== undefined && typed[v.id] !== `${v.stock}`);
+  useWarnBeforeLeaving(changes.length > 0);
+
+  const saveAll = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const wrong = changes.filter((v) => countOf(typed[v.id]!) === null);
+    if (wrong.length > 0) {
+      setRefused(wrong.map((v) => `${v.sku}: enter a whole number, 0 or more`));
+      return;
+    }
+    if (changes.length === 0) return;
+    const problems: string[] = [];
+    const saved = new Map<string, string>();
+    await send(
+      async () => {
+        const failures = await Promise.all(
+          changes.map((v) =>
+            saveStock(v.id, Number(typed[v.id]), v.stock).then(
+              () => void saved.set(v.id, typed[v.id]!),
+              (error: unknown) => {
+                problems.push(`${v.sku}: ${messageOf(error)}`);
+                return error;
+              },
+            ),
+          ),
+        );
+        const failure = failures.find(Boolean);
+        if (failure) throw failure;
+      },
+      `Saved ${pluralize(changes.length, 'change')}`,
+    );
+    setRefused(problems);
+    // Kept: what was refused, and what was typed while saving.
+    setTyped((now) =>
+      Object.fromEntries(Object.entries(now).filter(([id, text]) => saved.get(id) !== text)),
+    );
+    loaded.reload();
+  };
 
   return (
     <Loaded from={loaded}>
@@ -89,55 +137,98 @@ function Inventory() {
                 ? `Showing ${limit} of ${rows.length} variants`
                 : `${rows.length} variants`}
             </p>
-            <div className={`${card} overflow-x-auto p-0 sm:p-0`}>
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={th}>Product</th>
-                    <th className={`${th} hidden sm:table-cell`}>SKU</th>
-                    <th className={`${th} w-px text-center whitespace-nowrap`}>In stock</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.slice(0, limit).map((row) => {
-                    const { product, variant } = row;
-                    return (
-                      <tr key={variant.id}>
-                        <td className={`${td} w-full`}>
-                          {product.name}
-                          {variant.stock <= threshold && (
-                            <span
-                              className={`badge ml-xs ${variant.stock === 0 ? 'badge-error' : 'badge-soft'}`}
-                            >
-                              {variant.stock === 0 ? 'Sold out' : 'Low'}
+            <form noValidate className="contents" onSubmit={(event) => void saveAll(event)}>
+              <div className={`${card} overflow-x-auto p-0 sm:p-0`}>
+                <table className="w-full">
+                  <thead>
+                    <tr>
+                      <th className={th}>Product</th>
+                      <th className={`${th} hidden sm:table-cell`}>SKU</th>
+                      <th className={`${th} w-px text-center whitespace-nowrap`}>In stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, limit).map((row) => {
+                      const { product, variant } = row;
+                      return (
+                        <tr key={variant.id}>
+                          <td className={`${td} w-full`}>
+                            {product.name}
+                            {variant.stock <= threshold && (
+                              <span
+                                className={`badge ml-xs ${variant.stock === 0 ? 'badge-error' : 'badge-soft'}`}
+                              >
+                                {variant.stock === 0 ? 'Sold out' : 'Low'}
+                              </span>
+                            )}
+                            <span className="block text-charcoal-muted">
+                              {product.category === 'sets' ? formatVariantOptions(variant) : 'Tool'}
+                              <span className="sm:hidden"> · {variant.sku}</span>
                             </span>
-                          )}
-                          <span className="block text-charcoal-muted">
-                            {product.category === 'sets' ? formatVariantOptions(variant) : 'Tool'}
-                            <span className="sm:hidden"> · {variant.sku}</span>
-                          </span>
-                        </td>
-                        <td className={`${td} hidden whitespace-nowrap sm:table-cell`}>
-                          {variant.sku}
-                        </td>
-                        <td className={`${td} w-px whitespace-nowrap`}>
-                          <StockCell variant={variant} onSaved={loaded.reload} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {rows.length > limit && (
-              <button
-                type="button"
-                className="btn btn-secondary self-start"
-                onClick={() => setLimit(limit + PAGE)}
+                          </td>
+                          <td className={`${td} hidden whitespace-nowrap sm:table-cell`}>
+                            {variant.sku}
+                          </td>
+                          <td className={`${td} w-px whitespace-nowrap`}>
+                            <StockCell
+                              variant={variant}
+                              typed={typed[variant.id]}
+                              onType={(text) => setTyped((now) => ({ ...now, [variant.id]: text }))}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {rows.length > limit && (
+                <button
+                  type="button"
+                  className="btn btn-secondary self-start"
+                  onClick={() => setLimit(limit + PAGE)}
+                >
+                  Show {Math.min(PAGE, rows.length - limit)} more
+                </button>
+              )}
+              <div
+                className={`${card} sticky bottom-20 z-20 shadow-popover lg:bottom-base`}
+                role="group"
+                aria-label="Unsaved changes"
               >
-                Show {Math.min(PAGE, rows.length - limit)} more
-              </button>
-            )}
+                <div className="flex flex-wrap items-center justify-between gap-sm">
+                  <p role="status" className="font-body text-small text-charcoal">
+                    {changes.length > 0
+                      ? `${pluralize(changes.length, 'change')} not saved yet`
+                      : 'Change any counts, then save them together.'}
+                  </p>
+                  <div className="flex flex-wrap gap-sm">
+                    {changes.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-text"
+                        onClick={() => {
+                          setTyped({});
+                          setRefused([]);
+                        }}
+                      >
+                        Undo all
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={saving || changes.length === 0}
+                    >
+                      Save all changes
+                    </button>
+                  </div>
+                </div>
+                {refused.map((problem) => (
+                  <ErrorText key={problem} alert message={problem} />
+                ))}
+              </div>
+            </form>
 
             <section className={card} aria-labelledby="history-title">
               <h2 id="history-title" className={cardTitle}>
@@ -166,68 +257,59 @@ function Inventory() {
   );
 }
 
-/** The count of one variant. − and + only change the number; "Save" stores it, as one change. */
-function StockCell({ variant, onSaved }: { variant: Variant; onSaved: () => void }) {
-  const { save: send, saving } = useSave();
-  const [typed, setTyped] = useState<string | null>(null); // null: follows the stock
-  const input = useRef<HTMLInputElement>(null);
-  const value = typed ?? String(variant.stock);
-  const count = /^\d+$/.test(value.trim()) ? Number(value) : null;
-  const change = (next: number) => setTyped(next === variant.stock ? null : String(next));
+const countOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(typed) : null);
 
-  const save = async () => {
-    if (count === null) return;
-    const failed = await send(
-      () => saveStock(variant.id, count, variant.stock),
-      `${variant.sku}: ${count} left`,
-    );
-    if (!failed) {
-      setTyped(null);
-      input.current?.focus(); // the Save button goes away
-    }
-    onSaved(); // after a refusal too: a sale may have changed the count
-  };
+/** The count of one variant. It only changes the number on the screen; "Save all changes" stores it. */
+function StockCell({
+  variant,
+  typed,
+  onType,
+}: {
+  variant: Variant;
+  typed: string | undefined;
+  onType: (typed: string) => void;
+}) {
+  const value = typed ?? String(variant.stock);
+  const count = countOf(value);
+  const step = (by: number) => onType(String((count ?? variant.stock) + by));
 
   return (
-    <form
-      noValidate
-      className="flex items-center justify-center gap-xs"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
+    <div className="flex items-center justify-center gap-xs">
       <button
         type="button"
         className="btn-icon"
         aria-label={`One fewer ${variant.sku}`}
         disabled={!count}
-        onClick={() => change((count ?? variant.stock) - 1)}
+        onClick={() => step(-1)}
       >
         <Minus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
       </button>
       <input
-        ref={input}
         aria-label={`Stock of ${variant.sku}`}
         aria-invalid={count === null ? true : undefined}
         inputMode="numeric"
-        className="field-input w-16 px-xs text-center tabular-nums"
+        className={`field-input w-16 px-xs text-center tabular-nums ${count === variant.stock ? '' : 'border-burgundy font-medium text-burgundy'}`}
         value={value}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => onType(event.target.value)}
       />
       <button
         type="button"
         className="btn-icon"
         aria-label={`One more ${variant.sku}`}
-        onClick={() => change((count ?? variant.stock) + 1)}
+        onClick={() => step(1)}
       >
         <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
       </button>
-      {typed !== null && count !== variant.stock && (
-        <button type="submit" className="btn btn-primary" disabled={saving || count === null}>
-          Save<span className="sr-only"> {variant.sku}</span>
-        </button>
-      )}
-    </form>
+    </div>
   );
+}
+
+/** Asks before the page is left while there is something to lose. */
+function useWarnBeforeLeaving(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
 }

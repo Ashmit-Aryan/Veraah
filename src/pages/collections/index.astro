@@ -3,16 +3,17 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getCollections, getProducts } from '@/lib/api';
+import { pluralize } from '@/lib/format';
 
 const collections = await getCollections();
 const sets = await getProducts({ category: 'sets' });
-const countFor = (slug: string) =>
-  sets.filter((p) => p.collectionSlugs.includes(slug as never)).length;
+const countFor = (slug: string) => sets.filter((p) => p.collectionSlugs.includes(slug)).length;
+const names = new Intl.ListFormat('en-IN').format(collections.map((c) => c.title));
 ---
 
 <StorefrontLayout
   title="Press-on nail collections"
-  description="Shop three Veraah reusable press-on nail collections: Evening Oxblood, Swan Lake Pearl and French Atelier, hand-finished in small batches and delivered across India."
+  description={`Shop Veraah’s reusable press-on nail collections${names && `: ${names}`}, hand-finished in small batches and delivered across India.`}
 >
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Collections' }]} />
@@ -22,7 +23,9 @@ const countFor = (slug: string) =>
       title="Shop by collection"
       headingLevel="h1"
     >
-      Three small-batch editions, each with its own mood.
+      {collections.length > 0
+        ? 'Small-batch editions, each with its own mood.'
+        : 'New collections are on their way. Until then, every set is in the shop.'}
     </SectionHeading>
     <ul class="mt-xl grid gap-xl sm:grid-cols-3">
       {collections.map((collection, index) => (
@@ -46,7 +49,7 @@ const countFor = (slug: string) =>
               {collection.title}
             </h2>
             <p class="mt-xs font-body text-small text-charcoal-muted">
-              {collection.description} {countFor(collection.slug)} sets.
+              {collection.description} {pluralize(countFor(collection.slug), 'set')}.
             </p>
           </a>
         </li>

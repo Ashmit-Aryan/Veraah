@@ -1,5 +1,5 @@
 ---
-/** Home "Shop by mood": three collection tiles with a 4% hover zoom. */
+/** Home "Shop by mood": collection tiles with a 4% hover zoom. */
 import type { Collection } from '@/lib/schemas';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { ArrowRight } from '@/lib/icons';
@@ -11,37 +11,39 @@ interface Props {
 const { collections } = Astro.props;
 ---
 
-<section id="collections" class="section-y" aria-labelledby="collections-title">
-  <div class="container-page reveal">
-    <div class="flex flex-wrap items-end justify-between gap-md">
-      <SectionHeading id="collections-title" eyebrow="Curated editions" title="Shop by mood" />
-      <a href="/collections/" class="btn btn-text">
-        Explore all collections
-        <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-      </a>
+{collections.length > 0 && (
+  <section id="collections" class="section-y" aria-labelledby="collections-title">
+    <div class="container-page reveal">
+      <div class="flex flex-wrap items-end justify-between gap-md">
+        <SectionHeading id="collections-title" eyebrow="Curated editions" title="Shop by mood" />
+        <a href="/collections/" class="btn btn-text">
+          Explore all collections
+          <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+        </a>
+      </div>
+      <ul class="mt-xl grid gap-lg sm:grid-cols-3">
+        {collections.map((collection) => (
+          <li>
+            <a href={`/collections/${collection.slug}/`} class="group block">
+              <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve">
+                <img
+                  src={collection.image.src}
+                  alt={collection.image.alt}
+                  width="800"
+                  height="1000"
+                  loading="lazy"
+                  decoding="async"
+                  class="aspect-[4/5] h-auto w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                />
+              </div>
+              <p class="eyebrow mt-md text-burgundy">{collection.mood}</p>
+              <h3 class="mt-xs font-display text-h3-mobile text-burgundy group-hover:text-rose-wax sm:text-h3">
+                {collection.title}
+              </h3>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
-    <ul class="mt-xl grid gap-lg sm:grid-cols-3">
-      {collections.map((collection) => (
-        <li>
-          <a href={`/collections/${collection.slug}/`} class="group block">
-            <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve">
-              <img
-                src={collection.image.src}
-                alt={collection.image.alt}
-                width="800"
-                height="1000"
-                loading="lazy"
-                decoding="async"
-                class="aspect-[4/5] h-auto w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-              />
-            </div>
-            <p class="eyebrow mt-md text-burgundy">{collection.mood}</p>
-            <h3 class="mt-xs font-display text-h3-mobile text-burgundy group-hover:text-rose-wax sm:text-h3">
-              {collection.title}
-            </h3>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </div>
-</section>
+  </section>
+)}

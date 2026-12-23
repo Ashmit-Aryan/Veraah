@@ -19,7 +19,8 @@ type ProductSeed = Omit<Product, 'id' | 'currency' | 'images' | 'variants' | 'de
 
 const SET_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L', '24-Nail Full Set'];
 
-const SET_DETAILS: Product['details'] = {
+/** Also what a new set starts with when there is no other set to copy (backend/src/catalogue.ts). */
+export const SET_DETAILS: Product['details'] = {
   inTheBox:
     '24 hand-painted press-on nails, 24 adhesive tabs, mini file, cuticle stick, alcohol pad and a keepsake box.',
   howToApply: 'Buff, wipe, size, press at 45° and hold each nail for 30 seconds.',
