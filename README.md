@@ -1,6 +1,6 @@
 # Veraah
 
-Veraah is a premium, reusable press-on nail brand. This repository holds the storefront, built with **Astro 7 + React islands + Tailwind CSS v4**, and its backend in [`backend/`](./backend/README.md). The pages show what the backend has, and orders, accounts and forms are saved there. [`STANDIN_BACKEND.md`](./STANDIN_BACKEND.md) says how they were connected and what is done.
+Veraah is a premium, reusable press-on nail brand. This repository holds the storefront, built with **Astro 7 + React islands + Tailwind CSS v4**, and its backend in [`backend/`](./backend/README.md). The pages show what the backend has, and orders, accounts and forms are saved there.
 
 The milestone notes below were written while the shop still ran on mock data. Where they differ from this, the running code is right.
 
@@ -274,4 +274,4 @@ The shop is a small Node server: run `npm run build`, then `npm start`, behind a
 
 ## What is still pretend
 
-Payments, emails, stock, prices, photos and most of the wording: [`PLACEHOLDERS.md`](./PLACEHOLDERS.md) lists all of it, for a final review before launch.
+Online payment, stock, prices, photos and most of the wording: [`PLACEHOLDERS.md`](./PLACEHOLDERS.md) lists all of it, for a final review before launch.

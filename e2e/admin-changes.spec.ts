@@ -536,6 +536,8 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
     .click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Monsoon Jade');
+  // It was left empty, so the backend wrote it, and a second save isn't refused for it.
+  await expect(page.getByLabel(/^Short line/)).toHaveValue('Deep green for a grey day.');
   await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toHaveCount(0); // in use
   await expect(page.getByRole('listitem').filter({ hasText: 'Mint Green' })).toContainText(
     'Used by Monsoon Jade',
@@ -563,6 +565,10 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   // The editor, open all this time, saves the variants as they are now.
   await expect(page.getByLabel(/^Price for .*COFFIN-LONG-M$/)).toHaveValue('1799');
   await page.getByLabel(/^Short line/).fill('Jade for the rains.');
+  // A variant at the base price follows it, unless another price is typed, even the old base price.
+  await page.getByLabel('Base price (₹)').fill('1599');
+  await expect(page.getByLabel(/^Price for .*ALMOND-SHORT-XS$/)).toHaveValue('1599');
+  await page.getByLabel(/^Price for .*ALMOND-SHORT-XS$/).fill('1499');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect
     .poll(async () => {

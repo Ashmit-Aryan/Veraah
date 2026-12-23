@@ -6,8 +6,7 @@ step.
 
 **The shop can't work without it.** Every page asks it for products, prices and settings, so start it before
 the shop. What is missing, and what the backend needs from you, is in
-[PLACEHOLDERS.md](../PLACEHOLDERS.md). Every address it answers is in [API.md](API.md). How the pages were
-connected is in [STANDIN_BACKEND.md](../STANDIN_BACKEND.md).
+[PLACEHOLDERS.md](../PLACEHOLDERS.md). Every address it answers is in [API.md](API.md).
 
 ## Run it
 

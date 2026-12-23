@@ -10,7 +10,7 @@ import {
   setQty,
   type CartItemInput,
 } from '../src/stores/cart';
-import { toggleWishlist, wishlistCount, wishlistStore } from '../src/stores/wishlist';
+import { toggleWishlist, wishlistStore } from '../src/stores/wishlist';
 import {
   cartDrawerOpen,
   closeCartDrawer,
@@ -139,9 +139,9 @@ describe('wishlist store skeleton', () => {
     wishlistStore.set([]);
   });
 
-  it('toggles slugs and tracks count', () => {
+  it('toggles slugs', () => {
     expect(toggleWishlist('evening-oxblood')).toBe(true);
-    expect(wishlistCount.get()).toBe(1);
+    expect(wishlistStore.get()).toEqual(['evening-oxblood']);
     expect(toggleWishlist('evening-oxblood')).toBe(false);
     expect(wishlistStore.get()).toEqual([]);
   });

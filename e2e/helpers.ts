@@ -29,10 +29,14 @@ export const PAGES = [
   ),
 ].filter((path) => path !== '/500/'); // only shown when something is broken
 
-/** Go to a page and wait until its client:load React islands are interactive. */
+/** Waits until the page's client:load React islands are interactive. What is typed before that is lost. */
+export const ready = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
+
+/** Go to a page and wait until it is ready. */
 export async function open(page: Page, url: string) {
   const response = await page.goto(url);
-  await page.waitForFunction(() => !document.querySelector('astro-island[client="load"][ssr]'));
+  await ready(page);
   return response!;
 }
 
