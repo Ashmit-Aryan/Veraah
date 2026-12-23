@@ -13,6 +13,7 @@ import {
   getDefaultVariant,
   type ProductCardProps,
 } from '@/lib/product-card';
+import { needsNailSizes } from '@/lib/product-options';
 import AddToBagButton from './AddToBagButton';
 import WishlistButton from './WishlistButton';
 
@@ -105,17 +106,13 @@ export default function ProductCard({
       </div>
 
       <div className="mt-md">
-        <AddToBagButton
-          productSlug={addData.productSlug}
-          variantId={addData.variantId}
-          sku={addData.sku}
-          name={addData.name}
-          image={addData.image}
-          optionsLabel={addData.optionsLabel}
-          unitPrice={addData.unitPrice}
-          compareAtPrice={addData.compareAtPrice}
-          stock={addData.stock}
-        />
+        {needsNailSizes(product, variant) && variant.stock > 0 ? (
+          <a href={href} className="btn btn-primary min-h-[44px] w-full">
+            Choose your sizes<span className="sr-only">, {product.name}</span>
+          </a>
+        ) : (
+          <AddToBagButton {...addData} />
+        )}
       </div>
     </article>
   );

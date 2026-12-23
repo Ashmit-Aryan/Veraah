@@ -33,7 +33,16 @@ test('the catalogue arrives exactly as the shop knows it', async (t) => {
   const noSearchText = { metaTitle: '', metaDescription: '' }; // the admin writes these
   assert.deepEqual(
     z.array(productSchema).parse(list.body),
-    plain(products.map((product) => ({ ...product, ...noSearchText }))),
+    plain(
+      products.map((product) => ({
+        ...product,
+        ...noSearchText,
+        // Nail sets are made to order: the count says only whether they are sold out.
+        variants: product.variants.map((v) =>
+          product.category === 'sets' ? { ...v, stock: product.soldOut ? 0 : 1000 } : v,
+        ),
+      })),
+    ),
   );
   assert.deepEqual(
     z.array(collectionSchema).parse((await call('GET', '/collections')).body),
@@ -57,7 +66,7 @@ test('settings have what the shop needs', async (t) => {
   assert.equal(settings.contact.supportEmail, 'care@veraah.in');
   assert.equal('wordmark' in settings.contact, false);
   assert.deepEqual(settings.payments, {
-    methods: ['upi', 'card', 'wallet', 'cod'],
+    methods: ['upi', 'card', 'wallet'],
     demo: true,
     giftCards: true,
   });
@@ -66,7 +75,7 @@ test('settings have what the shop needs', async (t) => {
     config: { shopOrigins: [SHOP], trustProxy: false, secureCookies: false, payments: 'off' },
   });
   const { payments } = (await off.call('GET', '/settings')).body;
-  assert.deepEqual(payments, { methods: ['cod'], demo: false, giftCards: false });
+  assert.deepEqual(payments, { methods: [], demo: false, giftCards: false });
 });
 
 test('a new shop has no made-up reviews; the demo ones only show when published', async (t) => {
@@ -207,6 +216,8 @@ test('a real shop opens without the made-up catalogue', async (t) => {
   assert.deepEqual((await call('GET', '/products')).body, []);
   assert.deepEqual((await call('GET', '/collections')).body, []);
   assert.deepEqual((await call('GET', '/bundles')).body, []);
+  const none = { collections: false, bundles: false, bestsellers: false, sale: false };
+  assert.deepEqual((await call('GET', '/settings')).body.has, none, 'no links to empty pages');
 
   const tools = allProducts(db);
   assert.equal(tools.length, 4);

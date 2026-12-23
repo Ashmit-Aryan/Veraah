@@ -81,11 +81,10 @@ export const seedCatalogue = (db: Db) =>
 function fill(db: Db, { products, collections, bundles, discounts }: Catalogue): boolean {
   return tx(db, () => {
     if (one(db, 'SELECT 1 FROM settings')) return false;
-    const { brand, policies, taxes } = storeConfig;
+    const { brand, policies } = storeConfig;
     saveSettings(db, {
       shipping: policies.shipping,
       returns: policies.returns,
-      taxes,
       contact: brand,
     });
     products.forEach((product, i) => insertProduct(db, product, i));
@@ -129,10 +128,8 @@ export function seedDemo(db: Db, now = new Date()): void {
         const data = getAddToBagData(product);
         return { ...data, key: data.variantId, kind: 'variant', qty };
       });
-      const { subtotal, discount, shipping, codFee, total } = calculateTotals({
+      const { subtotal, discount, shipping, total } = calculateTotals({
         items,
-        shippingMethod: seed.shippingMethod,
-        paymentMethod: seed.paymentMethod,
         rules,
       });
       const { firstName, lastName, email, phone } = seed.customer;
@@ -142,21 +139,14 @@ export function seedDemo(db: Db, now = new Date()): void {
           daysAgo: seed.daysAgo,
           createdAt: now.toISOString(),
           status: seed.status,
-          paymentStatus:
-            seed.status === 'refunded'
-              ? 'refunded'
-              : seed.paymentMethod === 'cod' && seed.status !== 'delivered'
-                ? 'pending'
-                : 'paid',
+          paymentStatus: seed.status === 'refunded' ? 'refunded' : 'paid',
           paymentLabel: seed.paymentLabel,
           customer: { name: `${firstName} ${lastName}`, email, phone, city: seed.address.city },
           shippingAddress: { ...seed.address, firstName, lastName, phone },
-          shippingMethod: seed.shippingMethod,
           items,
           subtotal,
           discount,
           shipping,
-          codFee,
           total,
           etaLabel: 'Demo order',
           tracking: seed.tracking,

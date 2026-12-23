@@ -29,8 +29,6 @@ const [collections, bestsellers, tools, reviews, tiles] = await Promise.all([
 ]);
 const lovedBy = reviews.filter((review) => review.rating === 5).slice(0, 3);
 const sizingKit = findProduct(tools, 'sizing-kit');
-// One missing product should not take the whole Home page down, but it must not go unnoticed: warn in the build log.
-if (!sizingKit) console.warn('[home] sizing-kit product not found: the sizing teaser is hidden.');
 const site = Astro.site ?? new URL(storeConfig.site.url);
 ---
 
@@ -70,7 +68,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
 
   <BrandStoryBand />
   <ApplyStrip />
-  {sizingKit && <SizingTeaser kit={sizingKit} />}
+  <SizingTeaser kit={sizingKit} />
   {lovedBy.length > 0 && <Testimonials reviews={lovedBy} />}
   <InstagramGrid tiles={tiles} />
   <NewsletterBand />

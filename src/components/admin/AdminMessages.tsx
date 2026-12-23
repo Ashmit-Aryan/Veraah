@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { getAdminMessages, getSubscribers, patchMessage, type AdminMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from '@/lib/account';
+import { RETURN_REASON_LABELS } from '@/lib/account';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import { card, cardTitle, link, Loaded } from './parts';
@@ -96,7 +96,7 @@ function MessageCard({ message: m, onSaved }: { message: AdminMessage; onSaved: 
         id={`message-${m.id}-title`}
         className="font-body text-body font-medium break-words text-burgundy"
       >
-        {isReturn ? `Return ${m.id}: ${m.item}` : `Message from ${m.name}`}
+        {isReturn ? `Problem ${m.id}: ${m.item}` : `Message from ${m.name}`}
       </h2>
       <p className="font-body text-small text-charcoal-muted">
         {formatDate(m.createdAt)}
@@ -115,7 +115,7 @@ function MessageCard({ message: m, onSaved }: { message: AdminMessage; onSaved: 
       </p>
       {isReturn && (
         <p className="font-body text-body">
-          {RETURN_REASON_LABELS[m.reason]}. Wants: {RETURN_RESOLUTION_LABELS[m.resolution]}.
+          {(RETURN_REASON_LABELS as Record<string, string>)[m.reason] ?? m.reason}
         </p>
       )}
       <p className="font-body text-body break-words whitespace-pre-line">

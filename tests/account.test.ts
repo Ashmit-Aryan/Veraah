@@ -30,7 +30,6 @@ const order = (patch: Partial<Order> = {}): Order => ({
     pin: '400050',
     phone: '9876543210',
   },
-  shippingMethod: 'standard',
   items: [
     {
       key: 'k',
@@ -45,7 +44,6 @@ const order = (patch: Partial<Order> = {}): Order => ({
   subtotal: 2598,
   discount: 260,
   shipping: 0,
-  codFee: 0,
   total: 2338,
   promoCode: 'VERAAH10',
   etaLabel: '21 Dec 2026 – 23 Dec 2026',
@@ -103,14 +101,6 @@ describe('receipt', () => {
     }
     expect(receiptFileName(order())).toBe('Veraah-receipt-VRH-2049.html');
     expect(html).not.toMatch(/invoice/i); // it is not a tax invoice
-  });
-
-  it('says a cash order is still to be paid until it is delivered', () => {
-    const cash = { paymentStatus: 'pending', paymentLabel: 'Cash on Delivery' } as const;
-    expect(buildReceiptHtml(order(cash))).toContain('Cash on Delivery · Payment due on delivery');
-    expect(buildReceiptHtml(order({ ...cash, paymentStatus: 'paid' }))).toContain(
-      'Delivery · Paid',
-    );
   });
 
   it('escapes names and addresses typed by shoppers', () => {
@@ -173,18 +163,16 @@ describe('order tracking and returns', () => {
     expect(findOrder(orders, 'VRH-2051', 'ananya@example.com')).toBeNull();
   });
 
-  it('asks for every part of a return request in plain words', () => {
+  it('asks for every part of a problem report in plain words', () => {
     const result = returnRequestInputSchema.safeParse({
       orderNumber: 'VRH-2049',
       email: 'ananya@example.com',
       item: '',
-      resolution: '',
       reason: '',
     });
     expect(result.error?.issues.map((issue) => issue.message)).toEqual([
-      'Tell us which set',
-      'Choose an exchange or a refund',
-      'Choose a reason',
+      'Tell us which item',
+      'Choose what happened',
     ]);
   });
 });

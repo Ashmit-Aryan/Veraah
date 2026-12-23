@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import {
   buyOneSet,
-  deliver,
   emailsTo,
   newEmail,
   noSidewaysScroll,
@@ -128,7 +127,7 @@ test.describe('account', () => {
     const detail = page.getByRole('article');
     await expect(detail.getByRole('heading', { name: `Order ${number}` })).toBeVisible();
     await expect(detail).toContainText('Velvet Oxblood');
-    await expect(detail).toContainText('₹1,378');
+    await expect(detail).toContainText('₹1,399');
     await expect(detail).toContainText('14B Pali Hill Residences');
     await expect(detail).toContainText('Order placed');
     expect(await noSidewaysScroll(page)).toBe(true);
@@ -140,12 +139,9 @@ test.describe('account', () => {
     expect(download.suggestedFilename()).toBe(`Veraah-receipt-${number}.html`);
     const receipt = await readFile((await download.path())!, 'utf8');
     expect(receipt).toContain(number);
-    expect(receipt).toContain('₹1,378');
+    expect(receipt).toContain('₹1,399');
 
-    const back = detail.getByRole('link', { name: 'Request a return' });
-    await expect(back).toHaveCount(0); // nothing to send back yet
-    await deliver(number);
-    await open(page, '/account/orders/');
+    const back = detail.getByRole('link', { name: 'Cancel or report a problem' });
     await expect(back).toHaveAttribute('href', `/returns/?order=${number}`);
     await detail.getByRole('button', { name: 'Reorder' }).click();
     await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('Velvet Oxblood');

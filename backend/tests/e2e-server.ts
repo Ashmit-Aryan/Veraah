@@ -5,7 +5,7 @@
  */
 import { setAdmin, userFor } from '../src/auth.ts';
 import { routesFor } from '../src/app.ts';
-import { openDb, run } from '../src/db.ts';
+import { openDb } from '../src/db.ts';
 import { waitingEmails } from '../src/email.ts';
 import { createHttpServer } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
@@ -15,8 +15,6 @@ const db = openDb(':memory:');
 seedCatalogue(db);
 seedDemo(db);
 await setAdmin(db, ADMIN_EMAIL!, ADMIN_PASSWORD!);
-// Most tests buy this one, many at the same time.
-run(db, "UPDATE variants SET stock = 5000 WHERE id = 'set-velvet-oxblood:almond:medium:S'");
 
 const routes = routesFor({ db, config: { payments: 'demo' } as never });
 for (const route of Object.values(routes)) delete route.limit;

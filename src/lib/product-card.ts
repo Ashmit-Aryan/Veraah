@@ -2,7 +2,8 @@
  * Shared helpers for the Astro ProductCard and its React parity component so
  * both render identical labels, tags, prices and add-to-bag data.
  */
-import type { Product, Variant } from '@/lib/schemas';
+import type { HandSizes, NailSizes, Product, Variant } from '@/lib/schemas';
+import { needsNailSizes } from './product-options';
 
 export interface ProductCardProps {
   product: Product;
@@ -48,8 +49,26 @@ export function getCardMeta(product: Product): string {
 }
 
 export function getDefaultVariant(product: Product): Variant {
-  return product.variants.find((variant) => variant.stock > 0) ?? product.variants[0];
+  const ready = product.variants.filter((variant) => variant.stock > 0);
+  // Not "Custom" when there is another: it needs the shopper's sizes first.
+  return (
+    ready.find((variant) => !needsNailSizes(product, variant)) ?? ready[0] ?? product.variants[0]
+  );
 }
+
+const fingers = ({ thumb, index, middle, ring, pinky }: HandSizes) =>
+  [thumb, index, middle, ring, pinky].join('-');
+/** Thumb to little finger: "left 1-5-4-6-8, right 1-5-4-6-8". */
+const formatNailSizes = ({ left, right }: NailSizes) =>
+  `left ${fingers(left)}, right ${fingers(right)}`;
+
+/** One line in the bag for each choice: two sets in different custom sizes stay apart. */
+export const lineKey = ({
+  productSlug,
+  variantId,
+  nailSizes,
+}: Pick<AddToBagData, 'productSlug' | 'variantId' | 'nailSizes'>) =>
+  [productSlug, variantId, ...(nailSizes ? [formatNailSizes(nailSizes)] : [])].join(':');
 
 export function formatVariantOptions(variant: Variant): string {
   const size =
@@ -69,9 +88,20 @@ export interface AddToBagData {
   unitPrice: number;
   compareAtPrice?: number;
   stock: number;
+  /** Only for a set in the size "Custom". */
+  nailSizes?: NailSizes;
 }
 
-export function getVariantAddData(product: Product, variant: Variant): AddToBagData {
+export function getVariantAddData(
+  product: Product,
+  variant: Variant,
+  sizes?: NailSizes,
+): AddToBagData {
+  const nailSizes = needsNailSizes(product, variant) ? sizes : undefined;
+  const options = [
+    formatVariantOptions(variant),
+    ...(nailSizes ? [formatNailSizes(nailSizes)] : []),
+  ];
   return {
     productSlug: product.slug,
     variantId: variant.id,
@@ -79,10 +109,11 @@ export function getVariantAddData(product: Product, variant: Variant): AddToBagD
     name: product.name,
     image: product.images[0]?.src ?? '',
     // Tools carry placeholder shape and length values; only nail sets have options to show.
-    optionsLabel: product.category === 'sets' ? formatVariantOptions(variant) : '',
+    optionsLabel: product.category === 'sets' ? options.join(' · ') : '',
     unitPrice: variant.price,
     compareAtPrice: variant.compareAtPrice,
     stock: variant.stock,
+    ...(nailSizes && { nailSizes }),
   };
 }
 

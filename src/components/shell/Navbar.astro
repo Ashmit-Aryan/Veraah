@@ -1,18 +1,18 @@
 ---
 /**
  * Storefront navigation bar — sticky Parchment bar with a 1px Champagne Gold
- * hairline. Five exact links (Shop · Collections · Sizing guide · Journal ·
- * About) with an active underline; mobile shows the hamburger + centred
+ * hairline. The main links (without the pages that are still empty) with an active underline; mobile shows the hamburger + centred
  * wordmark; icons live in the HeaderActions island and the mobile drawer in the
  * MobileMenu island (both `client:load`).
  */
-import { isNavActive, PRIMARY_NAV } from '@/lib/config';
+import { isNavActive, isOpenPage, PRIMARY_NAV } from '@/lib/config';
 import HeaderActions from '@/components/islands/HeaderActions';
 import MobileMenu from '@/components/islands/MobileMenu';
 import Logo from '@/components/ui/Logo.astro';
 
 const { pathname } = Astro.url;
-const { contact, shipping } = Astro.locals.settings;
+const { settings } = Astro.locals;
+const links = PRIMARY_NAV.filter(({ href }) => isOpenPage(href, settings));
 ---
 
 <header class="sticky top-0 z-40 border-b border-champagne-gold bg-parchment/95 backdrop-blur-sm">
@@ -21,8 +21,9 @@ const { contact, shipping } = Astro.locals.settings;
       <MobileMenu
         client:load
         pathname={pathname}
-        contact={contact}
-        freeShippingThreshold={shipping.freeShippingThreshold}
+        links={links}
+        contact={settings.contact}
+        freeShippingThreshold={settings.shipping.freeShippingThreshold}
       />
     </div>
 
@@ -30,7 +31,7 @@ const { contact, shipping } = Astro.locals.settings;
 
     <nav aria-label="Primary" class="hidden lg:block">
       <ul class="flex items-center gap-x-lg">
-        {PRIMARY_NAV.map((link) => {
+        {links.map((link) => {
           const active = isNavActive(pathname, link.href);
           return (
             <li>

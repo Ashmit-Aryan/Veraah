@@ -3,6 +3,7 @@
  * Links between the catalogue views (Shop, New arrivals, Bestsellers, Sale, Bundles). Styled as chips;
  * the current page carries aria-current and a check icon (never colour alone).
  */
+import { isOpenPage } from '@/lib/config';
 import { Check } from '@/lib/icons';
 
 const TABS = [
@@ -13,12 +14,13 @@ const TABS = [
   { label: 'Bundles', href: '/bundles/' },
 ] as const;
 
+const tabs = TABS.filter(({ href }) => isOpenPage(href, Astro.locals.settings));
 const current = Astro.url.pathname;
 ---
 
 <nav aria-label="Catalogue views" class="mb-lg">
   <ul class="flex flex-wrap gap-sm">
-    {TABS.map(({ label, href }) => (
+    {tabs.map(({ label, href }) => (
       <li>
         <a
           href={href}

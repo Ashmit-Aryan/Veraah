@@ -3,10 +3,11 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CustomOrderForm from '@/components/islands/CustomOrderForm';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { storeConfig } from '@/lib/config';
 
 const steps = [
   'Tell us your sizes, the set you imagine and your date.',
-  'We write back by email to talk it through and quote a price. Send photos then.',
+  `We write back by email ${storeConfig.brand.replyTime}, to talk it through and quote a price. Send photos then.`,
   'Once you are happy, we paint your set by hand and post it to you.',
 ];
 ---

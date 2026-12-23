@@ -11,7 +11,7 @@ import {
   slugOf,
 } from '@/lib/admin';
 import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
-import { findProduct, findVariant } from '@/lib/product-options';
+import { findProduct, findVariant, needsNailSizes } from '@/lib/product-options';
 import {
   bundleItemSchema,
   bundleSchema,
@@ -23,6 +23,7 @@ import {
   productSchema,
   shapeSchema,
   SHAPES,
+  SIZE_SETS,
   sizeSetSchema,
   type Bundle,
   type BundleItem,
@@ -100,8 +101,9 @@ export function allProducts(db: Db): AdminProduct[] {
   );
   return all<ProductRow>(db, 'SELECT * FROM products ORDER BY position').map((row) => {
     const made = variants.get(row.id) ?? [];
+    const data = JSON.parse(row.data) as ProductData;
     return {
-      ...(JSON.parse(row.data) as ProductData),
+      ...data,
       id: row.id,
       slug: row.slug,
       price: row.price,
@@ -119,7 +121,7 @@ export function allProducts(db: Db): AdminProduct[] {
         sizeSet: v.size_set,
         price: v.price,
         compareAtPrice: v.compare_at_price ?? undefined,
-        stock: v.stock,
+        stock: data.category !== 'sets' ? v.stock : data.soldOut ? 0 : MADE_TO_ORDER_STOCK,
       })),
       status: row.status,
       metaTitle: row.meta_title,
@@ -127,6 +129,9 @@ export function allProducts(db: Db): AdminProduct[] {
     };
   });
 }
+
+/** What the shop is told is left of a nail set. They are made to order: it is never the limit. */
+const MADE_TO_ORDER_STOCK = 1000;
 
 /** What is on sale. */
 export const shopProducts = (db: Db) => allProducts(db).filter((p) => p.status === 'active');
@@ -184,7 +189,6 @@ const newProductSchema = z.object({
     .min(1, 'Choose a length')
     .default([...LENGTHS.slice(0, 2)]),
 });
-const NEW_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L'];
 
 /** A variant's id and SKU, from the set's id ("set-…") and what it comes in. */
 const variantOf = (id: string, options: Pick<Variant, 'shape' | 'length' | 'sizeSet'>) => {
@@ -222,7 +226,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
       finish: finish[0]!,
       shapes: [...new Set(shapes)],
       lengths: [...new Set(lengths)],
-      sizeSets: NEW_SIZES,
+      sizeSets: [...SIZE_SETS],
       images: [],
       tags: ['new'],
       // What is in the box and how to apply it is the same for every set so far.
@@ -234,7 +238,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
     };
     product.variants = product.shapes.flatMap((shape) =>
       product.lengths.flatMap((length) =>
-        NEW_SIZES.map((sizeSet) => ({
+        SIZE_SETS.map((sizeSet) => ({
           ...variantOf(id, { shape, length, sizeSet }),
           price,
           stock: 0,
@@ -272,6 +276,7 @@ const productInputSchema = productFormSchema.extend({
       finish: true,
       tags: true,
       details: true,
+      soldOut: true,
     })
     .partial().shape,
 });
@@ -408,11 +413,10 @@ const variantInputSchema = z.object({
   length: lengthSchema,
   sizeSet: sizeSetSchema,
   price: productFormSchema.shape.price,
-  stock: stockCount,
 });
 
 export function addVariant(db: Db, slug: string, input: unknown): Variant {
-  const { price, stock, ...options } = variantInputSchema.parse(input);
+  const { price, ...options } = variantInputSchema.parse(input);
   return tx(db, () => {
     const product = productBySlug(db, slug);
     if (product.category !== 'sets') throw new HttpError(400, 'Only nail sets have variants.');
@@ -424,7 +428,7 @@ export function addVariant(db: Db, slug: string, input: unknown): Variant {
       ...variantOf(product.id, options),
       price,
       compareAtPrice: was !== undefined && was > price ? was : undefined,
-      stock,
+      stock: 0, // sets have no count
     };
     insertVariant(db, product.id, variant);
     return variant;
@@ -487,8 +491,25 @@ export function deleteOption(db: Db, kindInput: string, name: string) {
 
 /* Stock -------------------------------------------------------------------------------------- */
 
-/** Take units off the shelf. False, and nothing taken, when fewer are left. */
-export const takeStock = (db: Db, variantId: string, qty: number) =>
+const MADE_TO_ORDER = "json_extract(p.data, '$.category') = 'sets'";
+const SOLD_OUT = "coalesce(json_extract(p.data, '$.soldOut'), 0)";
+/** Whether a variant (v) of a product (p) can be bought. */
+const AVAILABLE = `CASE WHEN ${MADE_TO_ORDER} THEN NOT ${SOLD_OUT} ELSE v.stock > 0 END`;
+
+/** Null when it is counted; otherwise whether it can be ordered. */
+function madeToOrder(db: Db, variantId: string): { open: boolean } | null {
+  const row = one<{ open: number }>(
+    db,
+    `SELECT NOT ${SOLD_OUT} AS open FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE v.id = ? AND ${MADE_TO_ORDER}`,
+    variantId,
+  );
+  return row ? { open: row.open === 1 } : null;
+}
+
+/** Take units off the shelf. False, and nothing taken, when fewer are left or it is sold out. */
+export const takeStock = (db: Db, variantId: string, qty: number): boolean =>
+  madeToOrder(db, variantId)?.open ??
   run(
     db,
     'UPDATE variants SET stock = stock - ? WHERE id = ? AND stock >= ?',
@@ -498,6 +519,7 @@ export const takeStock = (db: Db, variantId: string, qty: number) =>
   ) === 1;
 
 export function returnStock(db: Db, variantId: string, qty: number): void {
+  if (madeToOrder(db, variantId)) return;
   run(db, 'UPDATE variants SET stock = stock + ? WHERE id = ?', qty, variantId);
   tellWaiting(db, variantId);
 }
@@ -507,7 +529,7 @@ function tellWaiting(db: Db, variantId: string): void {
   const back = one<{ slug: string; data: string }>(
     db,
     `SELECT p.slug, p.data FROM variants v JOIN products p ON p.id = v.product_id
-     WHERE v.id = ? AND v.stock > 0 AND p.status = 'active'`,
+     WHERE v.id = ? AND ${AVAILABLE} AND p.status = 'active'`,
     variantId,
   );
   if (!back) return;
@@ -521,7 +543,6 @@ function tellWaiting(db: Db, variantId: string): void {
     queueEmail(db, email, `${name} is back in stock`, [
       `You asked us to tell you when ${name} was back. It is, in the size you wanted.`,
       { link: `/products/${back.slug}/` },
-      'Sets are made in small batches, so it may not last long.',
     ]);
   }
 }
@@ -538,6 +559,9 @@ export function setStock(db: Db, variantId: string, input: unknown, now = new Da
     const product = allProducts(db).find((p) => p.variants.some((v) => v.id === variantId));
     const variant = product?.variants.find((v) => v.id === variantId);
     if (!product || !variant) throw new HttpError(404, 'No such variant.');
+    if (product.category === 'sets') {
+      throw new HttpError(409, `${product.name} is made to order, so it has no count.`);
+    }
     if (from !== undefined && from !== variant.stock) {
       throw new HttpError(409, `The count is now ${variant.stock}. Check it and save again.`, {
         code: 'stock-changed',
@@ -574,7 +598,7 @@ export const lowStock = (db: Db) =>
     db,
     `SELECT v.id AS variantId, v.sku, json_extract(p.data, '$.name') AS name, p.slug AS productSlug, v.stock
      FROM variants v JOIN products p ON p.id = v.product_id
-     WHERE p.status = 'active' AND v.stock <= ? ORDER BY v.stock, p.position, v.position`,
+     WHERE p.status = 'active' AND NOT ${MADE_TO_ORDER} AND v.stock <= ? ORDER BY v.stock, p.position, v.position`,
     storeConfig.admin.lowStockThreshold,
   );
 
@@ -784,6 +808,10 @@ function partsFor(db: Db, items: BundleItem[]): Part[] {
     const variant = product && findVariant(product, item);
     if (!product || !variant) {
       throw fieldError(`items.${i}`, `${item.productSlug} doesn’t come in that shape and size`);
+    }
+    // Nobody could type their sizes: a bundle goes into the bag with one click.
+    if (needsNailSizes(product, variant)) {
+      throw fieldError(`items.${i}`, `Choose XS to L for ${product.name}, not Custom`);
     }
     return { product, variant, qty: item.qty };
   });

@@ -207,7 +207,7 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
               </span>
             </div>
             <p className="mt-xs font-body text-small text-charcoal-muted">
-              Taxes and promo codes calculated at checkout.
+              Delivery and promo codes come in the next steps.
               {itemsInOrder(cart.items) >= MAX_ITEMS_PER_ORDER &&
                 ` One order can hold up to ${MAX_ITEMS_PER_ORDER} items.`}
             </p>

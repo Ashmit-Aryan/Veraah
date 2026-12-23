@@ -48,8 +48,8 @@ const accordions = [
   { question: 'How to apply', body: product.details.howToApply },
   { question: 'How to remove', body: product.details.howToRemove },
   {
-    question: 'Shipping & returns',
-    body: `${product.details.shipping ?? `Dispatched within ${shipping.dispatchWindowHours} hours.`} Complimentary standard shipping above ${formatINR(shipping.freeShippingThreshold)}. Returns within ${returns.windowDays} days, for unopened sets.`,
+    question: 'Delivery and cancelling',
+    body: `We make your order in ${shipping.dispatchDays.min} to ${shipping.dispatchDays.max} business days, and delivery then takes ${shipping.standardEtaDays.min} to ${shipping.standardEtaDays.max}. Delivery is free from ${formatINR(shipping.freeShippingThreshold)}. You can cancel within ${returns.cancelWindowHours} hours. We replace an order that arrives damaged or wrong, but we do not take back or exchange sets.`,
   },
 ];
 ---

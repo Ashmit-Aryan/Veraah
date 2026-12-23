@@ -16,15 +16,10 @@ export function findOrder(orders: Order[], orderNumber: string, email: string): 
 }
 
 export const RETURN_REASON_LABELS: Record<ReturnRequestInput['reason'], string> = {
-  'wrong-size': 'Wrong size',
-  damaged: 'Arrived damaged',
-  'not-as-described': 'Not as described',
-  'changed-mind': 'Changed my mind',
-};
-
-export const RETURN_RESOLUTION_LABELS: Record<ReturnRequestInput['resolution'], string> = {
-  'size-exchange': 'Exchange for another size',
-  refund: 'Refund',
+  cancel: 'I want to cancel it',
+  damaged: 'It arrived damaged',
+  'wrong-item': 'I got the wrong item',
+  'not-arrived': 'It hasn’t arrived',
 };
 
 export const ORDER_STATUS_LABELS: Record<Order['status'], string> = {
@@ -36,14 +31,11 @@ export const ORDER_STATUS_LABELS: Record<Order['status'], string> = {
   refunded: 'Refunded',
 };
 
-/** Cash is due at the door; anything else unpaid is a payment the provider hasn't confirmed. */
 export function paymentText({
   status,
   paymentStatus,
-  paymentLabel,
-}: Pick<Order, 'status' | 'paymentStatus' | 'paymentLabel'>): string {
+}: Pick<Order, 'status' | 'paymentStatus'>): string {
   if (paymentStatus === 'paid') return 'Paid';
   if (paymentStatus === 'refunded') return 'Refunded';
-  if (status === 'cancelled') return 'Not paid';
-  return /^cash/i.test(paymentLabel) ? 'Payment due on delivery' : 'Payment not confirmed';
+  return status === 'cancelled' ? 'Not paid' : 'Payment not confirmed';
 }

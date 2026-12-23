@@ -24,7 +24,9 @@ const catalogue = await getProducts();
       headingLevel="h1"
     />
     <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
-      Each set comes as a 24-nail full set with every size, so it fits whoever opens it.
+      {bundles.length > 0
+        ? 'Each bundle costs less than buying its parts one by one.'
+        : 'New bundles are on their way. Until then, every set is in the shop.'}
     </p>
 
     <ul class="grid gap-xl sm:grid-cols-2 lg:grid-cols-3">

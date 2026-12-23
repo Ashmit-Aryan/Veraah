@@ -8,27 +8,31 @@ const { returns } = Astro.locals.settings;
 ---
 
 <StorefrontLayout
-  title="Return or exchange"
-  description="Ask to return or exchange an unopened Veraah set. Tell us your order number and what you would like, and we will arrange a pickup."
+  title="Cancel an order or report a problem"
+  description="Cancel a Veraah order, or tell us that it arrived damaged, is wrong or has not arrived."
   noindex
 >
   <section class="container-page max-w-[44rem] pt-lg pb-2xl lg:pb-3xl">
-    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Return or exchange' }]} />
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Cancel or report a problem' }]} />
     <SectionHeading
       class="mt-lg mb-sm"
-      eyebrow="Returns"
-      title="Return or exchange a set"
+      eyebrow="Help with an order"
+      title="Cancel or report a problem"
       headingLevel="h1"
     />
+    <p class="mb-md max-w-prose font-body text-body text-charcoal-muted">
+      You can cancel within {returns.cancelWindowHours} hours of ordering. If your order arrives
+      damaged or wrong, tell us within {returns.damagedReportWindowHours} hours of delivery. We then
+      need a video of you opening the parcel, and photos of what is wrong.
+    </p>
     <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
-      Within {returns.windowDays} days of delivery, for sets that are unopened
-      {returns.waxSealIntact ? ' with the wax seal intact' : ''}. For hygiene, we cannot take back
-      sets that have been opened or worn.{' '}
+      We make each set after you order it, so we do not take back or exchange sets for any other
+      reason.{' '}
       <a
         href="/policies/returns-policy/"
         class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
       >
-        Read the returns policy
+        Read the cancellation and refund policy
       </a>
       .
     </p>

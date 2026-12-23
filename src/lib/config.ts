@@ -4,6 +4,7 @@
  * so pages read them from `Astro.locals.settings`.
  */
 import { storeConfig } from '@/data/store-config';
+import type { ShopSettings } from '@/lib/schemas';
 
 export { storeConfig };
 export type { StoreConfig } from '@/data/store-config';
@@ -65,8 +66,8 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     heading: 'Help',
     links: [
       { label: 'Shipping', href: '/policies/shipping-policy/' },
-      { label: 'Returns', href: '/policies/returns-policy/' },
-      { label: 'Start a return', href: '/returns/' },
+      { label: 'Cancelling and refunds', href: '/policies/returns-policy/' },
+      { label: 'Cancel or report a problem', href: '/returns/' },
       { label: 'Track order', href: '/track-order/' },
       { label: 'FAQ', href: '/faq/' },
       { label: 'Contact', href: '/contact/' },
@@ -89,6 +90,16 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     ],
   },
 ] as const;
+
+/** False for a page that has nothing to show yet: no link leads to it, and it isn't in the sitemap. */
+export const isOpenPage = (href: string, { payments, has }: ShopSettings): boolean =>
+  !(
+    (href === '/gift-cards/' && !payments.giftCards) ||
+    (href === '/collections/' && !has.collections) ||
+    (href === '/bundles/' && !has.bundles) ||
+    (href === '/bestsellers/' && !has.bestsellers) ||
+    (href === '/sale/' && !has.sale)
+  );
 
 export { isPrivatePath, PRIVATE_PATHS } from './private-paths.mjs';
 

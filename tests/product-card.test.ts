@@ -6,6 +6,8 @@ import {
   getCardMeta,
   getCardTag,
   getDefaultVariant,
+  getVariantAddData,
+  lineKey,
 } from '../src/lib/product-card';
 import { products } from '../src/data/products';
 
@@ -34,5 +36,18 @@ describe('product card helpers', () => {
     });
     // A tool has no shape, length or size to show in the bag.
     expect(getAddToBagData(bySlug('sizing-kit')).optionsLabel).toBe('');
+  });
+
+  it('keeps two sets in different finger sizes apart, and shows the sizes', () => {
+    const velvet = bySlug('velvet-oxblood');
+    const custom = velvet.variants.find((v) => v.sizeSet === 'Custom')!;
+    const hand = { thumb: 1, index: 5, middle: 4, ring: 6, pinky: 8 };
+    const one = getVariantAddData(velvet, custom, { left: hand, right: hand });
+    const two = getVariantAddData(velvet, custom, { left: hand, right: { ...hand, thumb: 2 } });
+    expect(one.optionsLabel).toBe('Almond · Medium · Custom · left 1-5-4-6-8, right 1-5-4-6-8');
+    expect(lineKey(one)).not.toBe(lineKey(two));
+
+    const sized = velvet.variants.find((v) => v.sizeSet === 'M')!;
+    expect(getVariantAddData(velvet, sized, { left: hand, right: hand }).nailSizes).toBeUndefined();
   });
 });

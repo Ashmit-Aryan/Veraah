@@ -1,7 +1,7 @@
 /**
  * The brand and the site's address, read by the code, and the starting values for the settings.
  *
- * Contact details, `policies.shipping`, `policies.returns` and `taxes` only fill a new database.
+ * Contact details, `policies.shipping` and `policies.returns` only fill a new database.
  * After that the admin changes them, and editing them here does nothing.
  */
 
@@ -9,12 +9,14 @@ const DEFAULT_SITE_URL = 'https://veraah.in';
 
 export const storeConfig = {
   brand: {
-    name: 'Veraah Atelier',
+    name: 'Veraah',
     wordmark: 'VERAAH',
     tagline: 'Salon artistry, kept in a jewel box',
     instagramHandle: '@veraahh',
     instagramUrl: 'https://www.instagram.com/veraahh/',
     supportEmail: 'care@veraah.in',
+    /** Said on the contact and custom order pages, and after a form is sent. */
+    replyTime: 'within 24 hours, Monday to Saturday',
     currency: 'INR',
     locale: 'en-IN',
   },
@@ -31,32 +33,20 @@ export const storeConfig = {
 
   policies: {
     /** Shown as "Last updated" on the four policy pages. Read from here: change it with their text. */
-    lastUpdated: '2026-12-23',
+    lastUpdated: '2026-12-24',
     shipping: {
       freeShippingThreshold: 1499, // ₹ — standard shipping is complimentary at/above this merchandise subtotal
-      standardFee: 79, // ₹ — flat standard shipping below the threshold
-      expressFee: 149, // ₹ — express shipping replaces standard
-      codFee: 50, // ₹ — extra fee for Cash on Delivery
-      dispatchWindowHours: 48, // orders are packed and handed to the courier within 48 hours
+      standardFee: 100, // ₹ — flat standard shipping below the threshold
+      dispatchDays: { min: 3, max: 5 }, // business days to make and pack an order
       standardEtaDays: { min: 3, max: 5 }, // business days after dispatch
-      expressEtaDays: { min: 1, max: 2 }, // business days after dispatch
-      shipsFrom: 'our Mumbai atelier',
+      shipsFrom: 'our atelier in Noida',
       courier: 'Delhivery / BlueDart',
     },
     returns: {
-      windowDays: 7, // return/exchange window from delivery for unopened sets
-      damagedReportWindowHours: 48, // report transit damage within 48 hours of delivery
-      waxSealIntact: true,
-      refundTimeline: '5–7 business days after inspection',
-      pickupWindowHours: 48, // reverse pickup scheduled within 48 hours of an approved request
+      cancelWindowHours: 24, // an order can be cancelled this long after it was placed
+      damagedReportWindowHours: 48, // report a damaged or wrong parcel within 48 hours of delivery
+      refundTimeline: '7–10 business days',
     },
-  },
-
-  taxes: {
-    gstPercent: 18,
-    /** All displayed prices are GST-inclusive. */
-    pricesIncludeGst: true,
-    taxLabel: 'Inclusive of all taxes',
   },
 
   admin: {

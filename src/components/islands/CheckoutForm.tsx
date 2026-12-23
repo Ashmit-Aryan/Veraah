@@ -11,13 +11,8 @@ import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { forgetOrderKey, orderKey } from '@/lib/order-key';
-import { calculateTotals, paymentOptions, type Totals } from '@/lib/pricing';
-import {
-  checkoutInputSchema,
-  type PaymentMethod,
-  type ShippingMethod,
-  type ShopSettings,
-} from '@/lib/schemas';
+import { PAYMENT_OPTIONS, type Totals } from '@/lib/pricing';
+import { checkoutInputSchema, type PaymentMethod, type ShopSettings } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
 import { focusFirstInvalid } from './formKit';
@@ -58,6 +53,8 @@ const RETRY: Record<string, string> = {
   'total-changed': 'Accept new total and place order',
   'payment-failed': 'Retry payment',
 };
+const daysOf = ({ min, max }: { min: number; max: number }) => `${min}–${max} business days`;
+
 /** After these it can't: the bag must change first. */
 const NEEDS_BAG = ['sold-out', 'unavailable'];
 
@@ -68,7 +65,6 @@ export default function CheckoutForm({
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
   const [values, setValues] = useState(initial);
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('standard');
   const [chosenPayment, setPayment] = useState<PaymentMethod | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [processing, setProcessing] = useState(false);
@@ -87,14 +83,10 @@ export default function CheckoutForm({
   }, []);
 
   const ships = cart.items.some((item) => item.kind !== 'gift-card');
-  // A gift card is emailed before anyone comes to the door, so it can't be paid there.
-  const hasGiftCard = cart.items.some((item) => item.kind === 'gift-card');
-  const options = paymentOptions(shippingRules.codFee).filter(
-    (m) => payments.methods.includes(m.id) && !(m.id === 'cod' && hasGiftCard),
-  );
-  /** Missing when nothing that is open can pay for this bag. */
+  const options = PAYMENT_OPTIONS.filter((m) => payments.methods.includes(m.id));
+  /** Missing while no payment provider is connected: the shop then takes no orders. */
   const payment = (options.find((m) => m.id === chosenPayment) ?? options[0])?.id;
-  const quote = useQuote(shippingRules, shippingMethod, payment);
+  const quote = useQuote(shippingRules);
   const { totals } = quote;
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
@@ -108,6 +100,23 @@ export default function CheckoutForm({
         </p>
         <a href="/shop/" className="btn btn-primary mt-lg">
           Shop all sets
+        </a>
+      </div>
+    );
+  }
+
+  if (!payment) {
+    return (
+      <div className="mx-auto max-w-[32rem] py-xl text-center">
+        <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">
+          We’re not taking orders yet
+        </h1>
+        <p className="mt-sm font-body text-body text-charcoal-muted">
+          Online payment isn’t open yet. Your bag stays saved on this device, so you can come back
+          and order when it is.
+        </p>
+        <a href="/shop/" className="btn btn-primary mt-lg">
+          Keep looking
         </a>
       </div>
     );
@@ -143,7 +152,6 @@ export default function CheckoutForm({
         pin: values.pin.trim(),
         phone: values.phone.trim(),
       },
-      shippingMethod,
       paymentMethod: payment,
       paymentDetail,
       promoCode: cart.promoCode ?? undefined,
@@ -355,34 +363,18 @@ export default function CheckoutForm({
 
         {/* Gift cards are emailed: a bag of only gift cards has nothing to ship. */}
         {ships && (
-          <fieldset className="space-y-sm">
-            <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-              Shipping method
-            </legend>
-            <Choice
-              name="shipping"
-              checked={shippingMethod === 'standard'}
-              onSelect={() => setShippingMethod('standard')}
-              label="Standard"
-              note={`${shippingRules.standardEtaDays.min}–${shippingRules.standardEtaDays.max} business days`}
-              price={
-                calculateTotals({
-                  items: cart.items,
-                  rules: { discounts: [], shipping: shippingRules },
-                }).shipping === 0
-                  ? 'Complimentary'
-                  : formatINR(shippingRules.standardFee)
-              }
-            />
-            <Choice
-              name="shipping"
-              checked={shippingMethod === 'express'}
-              onSelect={() => setShippingMethod('express')}
-              label="Express"
-              note={`${shippingRules.expressEtaDays.min}–${shippingRules.expressEtaDays.max} business days`}
-              price={formatINR(shippingRules.expressFee)}
-            />
-          </fieldset>
+          <section aria-labelledby="delivery-title">
+            <h2
+              id="delivery-title"
+              className="font-display text-h3-mobile text-burgundy sm:text-h3"
+            >
+              Delivery
+            </h2>
+            <p className="mt-sm font-body text-body text-charcoal-muted">
+              We make your order in {daysOf(shippingRules.dispatchDays)}. It then takes{' '}
+              {daysOf(shippingRules.standardEtaDays)} to reach you.
+            </p>
+          </section>
         )}
 
         <fieldset className="space-y-sm">
@@ -393,12 +385,6 @@ export default function CheckoutForm({
             <p className="font-body text-small text-charcoal-muted">
               Demo checkout: no real payment is taken. Use a card ending 0002 (4000 0000 0000 0002)
               to see a failed payment.
-            </p>
-          )}
-          {!payment && (
-            <p role="alert" className="field-error">
-              Gift cards need online payment, which isn’t open yet.
-              {ships && ' Take the gift card out of your bag to pay cash on delivery.'}
             </p>
           )}
           {options.map((m) => (
@@ -493,7 +479,7 @@ export default function CheckoutForm({
 
         <button
           type="submit"
-          disabled={processing || !payment}
+          disabled={processing}
           className="btn btn-primary hidden w-full lg:inline-flex"
         >
           {placeLabel}
@@ -527,7 +513,7 @@ export default function CheckoutForm({
         <button
           type="submit"
           form="checkout-form"
-          disabled={processing || !payment}
+          disabled={processing}
           className="btn btn-primary w-full"
         >
           {placeLabel}
@@ -677,7 +663,6 @@ function Summary({
           label="Shipping"
           value={totals.shipping === 0 ? 'Complimentary' : formatINR(totals.shipping)}
         />
-        {totals.codFee > 0 && <Row label="Cash on delivery fee" value={formatINR(totals.codFee)} />}
         <div className="flex items-baseline justify-between border-t border-blush-mauve pt-sm">
           <dt className="font-medium">Total</dt>
           <dd className="font-display text-h3 text-burgundy tabular-nums">
@@ -752,7 +737,6 @@ function Choice({
   onSelect,
   label,
   note,
-  price,
   children,
 }: {
   name: string;
@@ -760,7 +744,6 @@ function Choice({
   onSelect: () => void;
   label: string;
   note: string;
-  price?: string;
   children?: ReactNode;
 }) {
   return (
@@ -779,7 +762,6 @@ function Choice({
           {label}
           <span className="block text-small text-charcoal-muted">{note}</span>
         </span>
-        {price && <span className="font-medium tabular-nums">{price}</span>}
       </label>
       {children && <div className="mt-md">{children}</div>}
     </div>

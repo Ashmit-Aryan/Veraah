@@ -41,6 +41,7 @@ function Discounts() {
   const loaded = useLoad('discounts', getAdminDiscounts);
   const { save, saving } = useSave();
   const [form, setForm] = useState(EMPTY);
+  const [firstOrder, setFirstOrder] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [created, setCreated] = useState('');
 
@@ -64,6 +65,7 @@ function Discounts() {
     event.preventDefault();
     const parsed = discountFormSchema.safeParse({
       ...form,
+      firstOrder,
       value: number(form.value),
       minOrder: number(form.minOrder),
       startsAt: form.startsAt || undefined,
@@ -80,6 +82,7 @@ function Discounts() {
     setErrors({});
     loaded.reload();
     setForm(EMPTY);
+    setFirstOrder(false);
     setCreated(parsed.data.code);
   };
 
@@ -111,6 +114,7 @@ function Discounts() {
                           <span className="block text-charcoal-muted">
                             {d.appliesTo === 'bundles' ? 'Bundles only' : 'Everything'}
                             {d.minOrder > 0 && ` · from ${formatINR(d.minOrder)}`}
+                            {d.firstOrder && ' · first order only'}
                           </span>
                         </td>
                         <td className={`${td} hidden sm:table-cell`}>
@@ -234,6 +238,15 @@ function Discounts() {
                       {error('endsAt')}
                     </div>
                   </div>
+                  <label className="flex min-h-[44px] items-center gap-sm font-body text-small">
+                    <input
+                      type="checkbox"
+                      checked={firstOrder}
+                      onChange={(event) => setFirstOrder(event.target.checked)}
+                      className="h-5 w-5 shrink-0 accent-burgundy"
+                    />
+                    Only for a customer’s first order
+                  </label>
                   <button type="submit" className="btn btn-primary self-start" disabled={saving}>
                     Create code
                   </button>

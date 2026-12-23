@@ -105,6 +105,19 @@ export const oxblood = (patch: Partial<CartItem> = {}): CartItem => ({
   ...patch,
 });
 
+export const PUSHER = 'tool-cuticle-pusher:almond:short:Custom';
+
+/** The cuticle pusher (₹99, 12 in stock). Tools are counted; nail sets are made to order. */
+export const pusher = (patch: Partial<CartItem> = {}): CartItem =>
+  oxblood({
+    key: PUSHER,
+    productSlug: 'cuticle-pusher',
+    variantId: PUSHER,
+    name: 'Cuticle Pusher',
+    unitPrice: 99,
+    ...patch,
+  });
+
 /** The Evening Duo as the shop's bag holds it (₹2,149). */
 export const eveningDuo = (patch: Partial<CartItem> = {}): CartItem => ({
   key: 'bundle:evening-duo',
@@ -145,7 +158,6 @@ export const checkout = (patch: object = {}) => ({
     pin: '400050',
     phone: '9876543210',
   } satisfies Order['shippingAddress'],
-  shippingMethod: 'standard',
   paymentMethod: 'upi',
   paymentDetail: 'GPay',
   items: [oxblood()],

@@ -8,8 +8,6 @@ import Eyebrow from '@/components/ui/Eyebrow.astro';
 import WaxSeal from '@/components/ui/WaxSeal.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 
-// Draft copy: every claim below is deliberately modest. The founder note and values need the
-// business's own words before launch.
 const values = [
   {
     title: 'Made to be reused',
@@ -20,15 +18,15 @@ const values = [
     text: 'No harsh filing and no soaking in acetone. Tabs for short wear, glue for longer, and a gentle way off.',
   },
   {
-    title: 'Sealed with care',
-    text: `Every set is finished by hand at ${Astro.locals.settings.shipping.shipsFrom} and closed with a wax seal, like a letter meant to be kept.`,
+    title: 'Packed with care',
+    text: `Every set is finished by hand at ${Astro.locals.settings.shipping.shipsFrom} and sent with a handwritten thank-you card.`,
   },
 ];
 ---
 
 <StorefrontLayout
   title="About Veraah"
-  description="Veraah is a reusable press-on nail atelier: salon artistry, finished by hand in small batches and sealed with a rose wax seal."
+  description="Veraah is a reusable press-on nail atelier: salon artistry, finished by hand in small batches and sent with a handwritten card."
 >
   <div class="container-page pt-lg">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About' }]} />
@@ -60,8 +58,8 @@ const values = [
     </blockquote>
     <div class="mx-auto mt-xl max-w-prose space-y-md font-body text-body-lg text-charcoal-muted">
       <p>
-        Veraah began with a simple wish: salon-quality nails you can put on at home, take off
-        without damage and wear again.
+        Veraah began with a simple wish: salon-quality nails you can put on at home, take off gently
+        and wear again.
       </p>
       <p>
         We design each set like a small painting, then finish it by hand in small batches. Soft
@@ -96,17 +94,15 @@ const values = [
         class="aspect-[4/5] w-full max-w-[28rem] rounded-md object-cover"
       />
       <div>
-        <Eyebrow tone="gold">A note from the atelier</Eyebrow>
+        <Eyebrow tone="gold">A note from the founder</Eyebrow>
         <h2 id="note-title" class="mt-sm font-display text-h2-mobile text-parchment sm:text-h2">
-          Made slowly, so you can wear it often.
+          “I wanted unboxing a set of nails to feel like opening a handwritten love letter.”
         </h2>
         <p class="mt-md max-w-prose font-body text-body-lg text-blush-mauve">
           Thank you for letting Veraah be part of your story. Every set is made with the hope that
           you will wear it, love it, and keep it for next time.
         </p>
-        <p class="mt-md font-display text-h3-mobile text-champagne-gold italic">
-          The Veraah atelier
-        </p>
+        <p class="mt-md font-display text-h3-mobile text-champagne-gold italic">Founder, Veraah</p>
       </div>
     </div>
   </section>
@@ -121,8 +117,8 @@ const values = [
       >
         “Sealed for keeps, made to be worn again.”
       </blockquote>
-      <Button href="/collections/" variant="secondary-dark" class="mt-xl">
-        Shop the collection
+      <Button href="/shop/" variant="secondary-dark" class="mt-xl">
+        Shop all sets
       </Button>
     </div>
     <div class="hairline-horizontal-gold" aria-hidden="true"></div>

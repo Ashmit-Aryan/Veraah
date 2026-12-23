@@ -19,6 +19,11 @@ const [products, collections] = await Promise.all([getProducts(), getCollections
       title="What are you looking for?"
       headingLevel="h1"
     />
-    <SearchExperience client:load products={products} collections={collections} />
+    <SearchExperience
+      client:load
+      products={products}
+      collections={collections}
+      bundles={Astro.locals.settings.has.bundles}
+    />
   </section>
 </StorefrontLayout>

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CheckoutForm from '../src/components/islands/CheckoutForm';
 import type { CartItem, PaymentMethod } from '../src/lib/schemas';
-import { cartStore, clearCart } from '../src/stores/cart';
+import { cartStore, clearCart, setQty } from '../src/stores/cart';
 import { hydrateStores } from '../src/stores/persist';
 import { quoteFor, settings } from './setup';
 
@@ -18,27 +18,12 @@ const set: CartItem = {
   unitPrice: 1299,
   qty: 1,
 };
-const giftCard: CartItem = {
-  key: 'giftcard:1',
-  kind: 'gift-card',
-  name: 'Gift card',
-  image: '/x.svg',
-  unitPrice: 1000,
-  qty: 1,
-  giftCard: {
-    amount: 1000,
-    recipientName: 'Riya',
-    recipientEmail: 'riya@example.com',
-    deliveryDate: '2099-01-01',
-  },
-};
-
 type Call = { path: string; body: Record<string, unknown>; key: string | null };
 let orders: Call[];
 /** What the backend answers to POST /orders, one after the other. */
 let answers: (Response | Error)[];
 
-function show(items: CartItem[], methods: PaymentMethod[] = ['upi', 'card', 'wallet', 'cod']) {
+function show(items: CartItem[], methods: PaymentMethod[] = ['upi', 'card', 'wallet']) {
   cartStore.set({ ...cartStore.get(), items });
   return render(
     <CheckoutForm
@@ -87,30 +72,25 @@ afterEach(() => {
 
 describe('ways to pay', () => {
   it('offers only the ones that are open, and picks the first', () => {
-    show([set], ['cod']);
-    expect(screen.getAllByRole('radio', { name: /UPI|card|Wallet|Cash/ })).toHaveLength(1);
-    expect((screen.getByRole('radio', { name: /Cash/ }) as HTMLInputElement).checked).toBe(true);
+    show([set], ['wallet']);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect((screen.getByRole('radio', { name: /Wallet/ }) as HTMLInputElement).checked).toBe(true);
     expect(document.body.textContent).not.toContain('Demo checkout');
   });
 
-  it('has no cash on delivery with a gift card, and says so when nothing else is open', () => {
-    show([set, giftCard]);
-    expect(screen.queryByRole('radio', { name: /Cash/ })).toBeNull();
-    cleanup();
-
-    show([set, giftCard], ['cod']);
-    expect(document.body.textContent).toContain('Gift cards need online payment');
-    for (const button of screen.getAllByRole('button', { name: /Place order/ })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+  it('takes no orders, and keeps the bag, while none is open', () => {
+    show([set], []);
+    expect(document.body.textContent).toContain('not taking orders yet');
+    expect(screen.queryByRole('button', { name: /Place order/ })).toBeNull();
+    expect(cartStore.get().items).toHaveLength(1);
   });
 });
 
 describe('placing an order', () => {
   it('sends the total on screen, and the same key when trying again after a lost connection', async () => {
-    show([set], ['cod']);
+    show([set]);
     fillAddress();
-    await waitFor(() => expect(screen.getAllByText('₹1,428').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('₹1,399').length).toBeGreaterThan(0));
     answers = [
       new Error('offline'),
       Response.json({ error: 'Sold out.', code: 'sold-out' }, { status: 409 }),
@@ -119,7 +99,7 @@ describe('placing an order', () => {
     expect(screen.getByRole('alert').textContent).toContain('couldn’t reach the shop');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     await placeOrder();
-    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1428, 1428]); // 1,299 + 79 + 50
+    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1399, 1399]); // 1,299 + 100
     expect(orders[0]!.key).toMatch(/^[\w-]{16,100}$/);
     expect(orders[1]!.key).toBe(orders[0]!.key);
     expect(screen.getByRole('link', { name: 'Review your bag' })).toBeTruthy();
@@ -146,7 +126,7 @@ describe('placing an order', () => {
     const answer = {
       error: 'Some prices in your bag have changed.',
       code: 'price-changed',
-      ...quoteFor({ items, paymentMethod: 'upi' }),
+      ...quoteFor({ items }),
       changes: [{ label: 'Velvet Oxblood', from: 1299, to: 1399 }],
     };
     answers = [Response.json(answer, { status: 409 }), new Error('offline')];
@@ -155,14 +135,14 @@ describe('placing an order', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Accept new prices and place order' }));
     });
-    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1378, 1478]);
+    expect(orders.map((o) => o.body.expectedTotal)).toEqual([1399, 1499]);
   });
 
   it('a code that stopped working can be taken off', async () => {
     cartStore.set({ ...cartStore.get(), promoCode: 'VERAAH10', discountLabel: '10% off' });
     show([set]);
     fillAddress();
-    const totals = quoteFor({ items: [set], paymentMethod: 'upi' }).totals;
+    const totals = quoteFor({ items: [set] }).totals;
     const answer = { error: 'VERAAH10 isn’t active right now.', code: 'promo', totals };
     answers = [Response.json(answer, { status: 409 })];
     await placeOrder();
@@ -204,14 +184,14 @@ it('shows new prices from the backend, and ignores an answer that comes too late
   );
   show([set]);
   await waitFor(() => expect(waiting).toHaveLength(1));
-  fireEvent.click(screen.getByRole('radio', { name: /Express/ })); // asks again
+  act(() => setQty(set.key, 2)); // asks again
   await waitFor(() => expect(waiting).toHaveLength(2));
   await act(async () => waiting[1]!.answer(1299));
-  expect(screen.getAllByText('₹1,448').length).toBeGreaterThan(0); // 1,299 + 149
+  expect(screen.getAllByText('₹2,598').length).toBeGreaterThan(0);
   await act(async () => waiting[0]!.answer(999)); // the old question
   expect(cartStore.get().items[0]!.unitPrice).toBe(1299);
 
-  fireEvent.click(screen.getByRole('radio', { name: /Standard/ }));
+  act(() => setQty(set.key, 1));
   await waitFor(() => expect(waiting).toHaveLength(3));
   await act(async () => waiting[2]!.answer(1399));
   expect(cartStore.get().items[0]!.unitPrice).toBe(1399);

@@ -1,12 +1,7 @@
 /** Pricing a bag. The backend decides; promo codes are only ever checked there. */
 import { z } from 'zod';
 import type { DiscountResult, Totals } from '@/lib/pricing';
-import {
-  cartItemSchema,
-  type CartItem,
-  type PaymentMethod,
-  type ShippingMethod,
-} from '@/lib/schemas';
+import { cartItemSchema, type CartItem } from '@/lib/schemas';
 import { request } from './http';
 
 export { calculateTotals } from '@/lib/pricing';
@@ -19,7 +14,6 @@ const totalsSchema: z.ZodType<Totals> = z.object({
   discountLabel: z.string().nullable(),
   promoError: z.string().nullable(),
   shipping: z.number(),
-  codFee: z.number(),
   total: z.number(),
   freeShippingRemaining: z.number(),
   itemCount: z.number(),
@@ -39,8 +33,6 @@ export type Quote = z.infer<typeof quoteSchema>;
 export interface QuoteInput {
   items: CartItem[];
   promoCode?: string | null;
-  shippingMethod?: ShippingMethod;
-  paymentMethod?: PaymentMethod;
 }
 
 export const getQuote = (input: QuoteInput) =>

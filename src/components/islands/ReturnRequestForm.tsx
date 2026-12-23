@@ -1,22 +1,21 @@
 /**
- * ReturnRequestForm — ask to return or exchange a set. `?order=` fills the
+ * ReturnRequestForm — cancel an order or report a problem with it. `?order=` fills the
  * order number (the account order page links here). Same pattern as ContactForm.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from '@/lib/account';
+import { RETURN_REASON_LABELS } from '@/lib/account';
 import { messageOf, submitReturnRequest } from '@/lib/api';
 import { returnRequestInputSchema } from '@/lib/schemas';
 import { useUrlSearch } from './useUrlQuery';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
-type FieldName = 'orderNumber' | 'email' | 'item' | 'resolution' | 'reason' | 'notes';
+type FieldName = 'orderNumber' | 'email' | 'item' | 'reason' | 'notes';
 type Errors = Partial<Record<FieldName, string>>;
 
 const empty: Record<FieldName, string> = {
   orderNumber: '',
   email: '',
   item: '',
-  resolution: '',
   reason: '',
   notes: '',
 };
@@ -102,7 +101,7 @@ export default function ReturnRequestForm() {
             {...field('orderNumber')}
             type="text"
             autoComplete="off"
-            placeholder="VRH-2048"
+            placeholder="VRH-1001"
             className="field-input"
           />
           {error('orderNumber')}
@@ -122,7 +121,7 @@ export default function ReturnRequestForm() {
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="return-item" className="field-label">
-            Which set?
+            Which item?
           </label>
           <input
             {...field('item')}
@@ -132,12 +131,12 @@ export default function ReturnRequestForm() {
           />
           {error('item')}
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <label htmlFor="return-reason" className="field-label">
-            Reason
+            What happened?
           </label>
           <select {...field('reason')} className="field-input">
-            <option value="">Choose a reason</option>
+            <option value="">Choose one</option>
             {Object.entries(RETURN_REASON_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -145,20 +144,12 @@ export default function ReturnRequestForm() {
             ))}
           </select>
           {error('reason')}
-        </div>
-        <div>
-          <label htmlFor="return-resolution" className="field-label">
-            What would you like?
-          </label>
-          <select {...field('resolution')} className="field-input">
-            <option value="">Choose one</option>
-            {Object.entries(RETURN_RESOLUTION_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          {error('resolution')}
+          {(values.reason === 'damaged' || values.reason === 'wrong-item') && (
+            <p className="field-hint">
+              We need your opening video and photos. After you send this form, we show you where to
+              email them.
+            </p>
+          )}
         </div>
       </div>
       <div>

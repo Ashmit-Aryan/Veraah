@@ -8,7 +8,7 @@ import { useStore } from '@nanostores/react';
 import { calculateTotals, getQuote, messageOf, type PriceChange, type Quote } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import type { ShippingSettings, Totals } from '@/lib/pricing';
-import type { CartItem, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+import type { CartItem } from '@/lib/schemas';
 import { cartStore, replaceItems } from '@/stores/cart';
 
 interface Answer {
@@ -19,15 +19,10 @@ interface Answer {
   error: string;
 }
 
-export function useQuote(
-  shipping: ShippingSettings,
-  shippingMethod: ShippingMethod = 'standard',
-  paymentMethod?: PaymentMethod,
-) {
+export function useQuote(shipping: ShippingSettings) {
   const { items, promoCode } = useStore(cartStore);
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const keyOf = (lines: CartItem[]) =>
-    JSON.stringify([lines, promoCode, shippingMethod, paymentMethod]);
+  const keyOf = (lines: CartItem[]) => JSON.stringify([lines, promoCode]);
   const key = keyOf(items);
   const known = answer?.key === key;
 
@@ -48,7 +43,7 @@ export function useQuote(
     if (items.length === 0 || known) return;
     let current = true;
     const stillAsked = () => current && cartStore.get().items === items;
-    getQuote({ items, promoCode, shippingMethod, paymentMethod }).then(
+    getQuote({ items, promoCode }).then(
       (quote) => {
         if (stillAsked()) accept(quote);
       },
@@ -65,9 +60,7 @@ export function useQuote(
 
   const now = known ? answer : null;
   return {
-    totals:
-      now?.totals ??
-      calculateTotals({ items, shippingMethod, paymentMethod, rules: { discounts: [], shipping } }),
+    totals: now?.totals ?? calculateTotals({ items, rules: { discounts: [], shipping } }),
     /** Prices that were different from the ones in the bag. */
     changes: now?.changes ?? [],
     /** Why the bag can't be ordered as it is, or that the backend can't be reached. */

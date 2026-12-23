@@ -16,18 +16,18 @@ test('a changed setting shows everywhere on the next visit, with no restart', as
   await save({
     ...before,
     shipping: { ...before.shipping, freeShippingThreshold: 2345, standardFee: 121 },
-    returns: { ...before.returns, windowDays: 11 },
+    returns: { ...before.returns, cancelWindowHours: 11 },
     contact: { ...before.contact, supportEmail: 'hello@example.com', instagramHandle: '@newname' },
     announcement: { show: true, text: '' },
   });
   try {
     for (const [path, ...texts] of [
       ['/', 'above ₹2,345', '@newname'],
-      ['/products/velvet-oxblood/', 'above ₹2,345', '11-day returns'],
+      ['/products/velvet-oxblood/', 'above ₹2,345'],
       ['/policies/shipping-policy/', '₹121', '₹2,345 or more'],
-      ['/policies/returns-policy/', 'within 11 days'],
-      ['/faq/', '₹121', '₹2,345 or more', 'within 11 days'],
-      ['/returns/', 'Within 11 days'],
+      ['/policies/returns-policy/', 'within 11 hours'],
+      ['/faq/', '₹121', '₹2,345 or more', 'within 11 hours'],
+      ['/returns/', 'within 11 hours'],
       ['/contact/', 'hello@example.com', '@newname'],
       ['/nope/', '@newname'],
     ])

@@ -42,7 +42,7 @@ export const MEASURE_STEPS: GuideStep[] = [
   },
   {
     title: 'Compare with the chart',
-    text: 'Find the width closest to yours in the chart below. Write the size down for each finger, then pick the set that matches best: XS, S, M or L.',
+    text: 'Find the width closest to yours in the chart below. Write the size down for each finger, then pick the set that matches best: XS, S, M or L. If none does, choose Custom and give us a size for each finger.',
     image: '/illustrations/sizing/step-02-compare.svg',
   },
   {

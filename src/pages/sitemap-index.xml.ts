@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getBundles, getCollections, getProducts } from '@/lib/api';
-import { allowIndexing, siteUrl } from '@/lib/config';
+import { allowIndexing, isOpenPage, siteUrl } from '@/lib/config';
 import { getPosts } from '@/lib/journal';
 import { POLICY_SLUGS } from '@/lib/policies';
 import { pagePaths, renderSitemap } from '@/lib/sitemap';
@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ locals }) => {
     getPosts(),
   ]);
   const body = renderSitemap(siteUrl, [
-    ...PAGES.filter((path) => path !== '/gift-cards/' || locals.settings.payments.giftCards),
+    ...PAGES.filter((path) => isOpenPage(path, locals.settings)),
     ...products.map((p) => `/products/${p.slug}/`),
     ...collections.map((c) => `/collections/${c.slug}/`),
     ...bundles.map((b) => `/bundles/${b.slug}/`),

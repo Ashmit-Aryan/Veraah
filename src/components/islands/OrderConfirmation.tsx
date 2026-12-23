@@ -2,18 +2,22 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { formatDate, formatINR } from '@/lib/format';
-import type { Product } from '@/lib/schemas';
+import type { Product, ShopSettings } from '@/lib/schemas';
 import { isRecentOrder, lastOrderStore, msUntilOrderExpires } from '@/stores/orders';
 import ProductCard from './ProductCard';
 import { useHydrated } from './useHydrated';
 
-interface Props {
+interface Props extends Pick<ShopSettings, 'shipping' | 'returns'> {
   suggestions: Product[];
-  dispatchHours: number;
   instagramHandle: string;
 }
 
-export default function OrderConfirmation({ suggestions, dispatchHours, instagramHandle }: Props) {
+export default function OrderConfirmation({
+  suggestions,
+  shipping: { dispatchDays, standardEtaDays },
+  returns,
+  instagramHandle,
+}: Props) {
   const hydrated = useHydrated();
   const stored = useStore(lastOrderStore);
   const [now, setNow] = useState(Date.now);
@@ -116,6 +120,9 @@ export default function OrderConfirmation({ suggestions, dispatchHours, instagra
               <div key={item.key} className="flex justify-between gap-md">
                 <dt>
                   {item.name} × {item.qty}
+                  {item.optionsLabel && (
+                    <span className="block text-charcoal-muted">{item.optionsLabel}</span>
+                  )}
                 </dt>
                 <dd className="tabular-nums">{formatINR(item.unitPrice * item.qty)}</dd>
               </div>
@@ -130,16 +137,8 @@ export default function OrderConfirmation({ suggestions, dispatchHours, instagra
               <dt>Shipping</dt>
               <dd>{order.shipping === 0 ? 'Complimentary' : formatINR(order.shipping)}</dd>
             </div>
-            {order.codFee > 0 && (
-              <div className="flex justify-between gap-md">
-                <dt>Cash on delivery fee</dt>
-                <dd className="tabular-nums">{formatINR(order.codFee)}</dd>
-              </div>
-            )}
             <div className="flex items-baseline justify-between gap-md border-t border-blush-mauve pt-sm">
-              <dt>
-                {order.paymentStatus === 'pending' ? 'Payable on delivery' : order.paymentLabel}
-              </dt>
+              <dt>{order.paymentLabel}</dt>
               <dd className="font-display text-h3 text-burgundy tabular-nums">
                 {formatINR(order.total)}
               </dd>
@@ -154,16 +153,20 @@ export default function OrderConfirmation({ suggestions, dispatchHours, instagra
         </h2>
         <ol className="mt-md space-y-md font-body text-body text-charcoal">
           <li>
-            <strong>Today.</strong> Our atelier inspects and packs your sets with adhesive tabs,
-            glue and tools.
+            <strong>
+              The first {dispatchDays.min}–{dispatchDays.max} business days.
+            </strong>{' '}
+            We make your order by hand and pack it. To cancel it, tell us within{' '}
+            {returns.cancelWindowHours} hours.
           </li>
           <li>
-            <strong>Within {dispatchHours} hours.</strong> Your parcel is sealed with our wax mark
-            and dispatched with tracking.
+            <strong>Then on its way.</strong> We email you the tracking number. Delivery takes{' '}
+            {standardEtaDays.min}–{standardEtaDays.max} business days.
           </li>
           <li>
-            <strong>Arrival.</strong> Apply in ten minutes and tag {instagramHandle} to share your
-            look.
+            <strong>When it arrives.</strong> Film yourself opening the parcel. If something is
+            damaged or wrong, we need the video and photos within {returns.damagedReportWindowHours}{' '}
+            hours. If all is well, tag {instagramHandle} to share your look.
           </li>
         </ol>
       </section>

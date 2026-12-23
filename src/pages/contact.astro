@@ -3,11 +3,13 @@ import ContactForm from '@/components/islands/ContactForm';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
+import { storeConfig } from '@/lib/config';
 
 const quickLinks = [
   { label: 'Read the FAQ', href: '/faq/' },
   { label: 'Sizing guide', href: '/sizing-guide/' },
   { label: 'Shipping policy', href: '/policies/shipping-policy/' },
+  { label: 'Cancel or report a problem', href: '/returns/' },
 ];
 
 const { contact } = Astro.locals.settings;
@@ -31,7 +33,8 @@ const { contact } = Astro.locals.settings;
         Write to the atelier.
       </h1>
       <p class="mt-lg max-w-prose font-body text-body-lg text-charcoal-muted">
-        Questions about an order, a fit or a set? Send us a note and we will write back.
+        Questions about an order, a fit or a set? Send us a note and we will write back{' '}
+        {storeConfig.brand.replyTime}.
       </p>
     </div>
 
