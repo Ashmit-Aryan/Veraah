@@ -161,7 +161,13 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
       id: 'sharing',
       heading: 'Who we share it with',
       paragraphs: [
-        'Delivery partners get your name, phone number and address so they can deliver. Payment providers handle your payment. We share nothing else unless the law requires it.',
+        'We share only what each of these needs to do its work, or what the law requires.',
+      ],
+      list: [
+        'Delivery partners get your name, phone number and address so they can deliver.',
+        'Payment providers handle your payment.',
+        'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
+        'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',
       ],
     },
     {

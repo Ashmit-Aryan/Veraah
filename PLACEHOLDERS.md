@@ -251,15 +251,12 @@ A lawyer should read this part. These are questions, not legal advice.
       returns, privacy, terms.
   - **Fix:** Give the four policy pages to a lawyer and send me the corrected text. I change
     `src/lib/policies.ts`
-- [ ] **[Claude] The privacy policy says "We share nothing else", and that is not true now.** Resend sends your
-      emails, so it gets customers' names, addresses and orders. Photos from Google Drive let Google see the
-      visitor's IP address (the number of their internet connection).
-  - **Fix:** Tell me "add Resend and Google", and I change `src/lib/policies.ts`. Show the lawyer the new text
-- [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data, and your payment provider's
-      name. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
+- [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
+- [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data, your payment provider's name,
+      and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
   - **Fix:** Decide how long you keep orders and messages, and ask the lawyer. Send me the answers, and I
     change `src/lib/policies.ts`
-- [ ] **[Claude]** "Last updated 22 December 2026" on the policies.
+- [ ] **[Claude]** "Last updated 23 December 2026" on the policies.
   - **Fix:** Nothing for you to do. I change the date in `src/data/store-config.ts` when the policies change
 - [ ] **[Claude]** The security contact file says you read English and Hindi, and expires on 31 December 2027.
   - **Fix:** Tell me which languages you read. I change `public/.well-known/security.txt`. Ask me to renew it

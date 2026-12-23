@@ -31,7 +31,7 @@ export const storeConfig = {
 
   policies: {
     /** Shown as "Last updated" on the four policy pages. Read from here: change it with their text. */
-    lastUpdated: '2026-12-22',
+    lastUpdated: '2026-12-23',
     shipping: {
       freeShippingThreshold: 1499, // ₹ — standard shipping is complimentary at/above this merchandise subtotal
       standardFee: 79, // ₹ — flat standard shipping below the threshold
