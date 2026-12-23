@@ -32,7 +32,7 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
     category: 'sizing',
     question: 'How do I find my size?',
     answer:
-      'Lay a soft tape or ruler across the widest part of each bare nail and compare it with the 0 to 9 size chart in our sizing guide. Measure all ten fingers, because your hands may differ.',
+      'Lay a soft tape or ruler across the widest part of each bare nail and compare it with the 0 to 9 size chart in our sizing guide. It also shows which sizes are in XS, S, M and L. Measure all ten fingers, because your hands may differ.',
   },
   {
     id: 'between-sizes',
