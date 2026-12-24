@@ -1,7 +1,8 @@
 /** What shoppers send in: messages, returns, custom orders, sign-ups for news and stock alerts. */
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
-import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from '@/lib/account';
+import { storeConfig } from '@/data/store-config';
+import { RETURN_REASON_LABELS } from '@/lib/account';
 import { quoteSchema } from '@/lib/admin';
 import { formatINR } from '@/lib/format';
 import {
@@ -13,6 +14,7 @@ import {
   type ContactInput,
   type CustomOrderInput,
   type ReturnRequestInput,
+  type Settings,
 } from '@/lib/schemas';
 import { addStockAlert } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
@@ -52,30 +54,56 @@ export function submitContact(db: Db, input: unknown) {
     ]);
   });
   return {
-    message: `Thank you, ${message.name.split(' ')[0]}. We will reply to ${message.email} soon.`,
+    message: `Thank you, ${message.name.split(' ')[0]}. We will reply to ${message.email} ${storeConfig.brand.replyTime}.`,
   };
 }
 
-export function submitReturn(db: Db, input: unknown) {
+const HOUR = 3_600_000;
+
+/** Why the shop can't help with this problem now, or null. */
+function tooEarlyOrLate(
+  { id, status, createdAt, timeline, etaLabel }: ReturnType<typeof trackOrder>,
+  reason: ReturnRequestInput['reason'],
+  { cancelWindowHours, damagedReportWindowHours }: Settings['returns'],
+  now: Date,
+): string | null {
+  const passed = (since: string, hours: number) => now.getTime() - Date.parse(since) > hours * HOUR;
+  if (status === 'cancelled' || status === 'refunded') return `Order ${id} was already ${status}.`;
+  const sent = status === 'shipped' || status === 'delivered';
+  if (reason === 'cancel') {
+    if (sent) return `Order ${id} has already been sent, so it can’t be cancelled.`;
+    return passed(createdAt, cancelWindowHours)
+      ? `An order can be cancelled within ${cancelWindowHours} hours. We are already making ${id}.`
+      : null;
+  }
+  // "Shipped" is enough: the parcel may have arrived before the team marked it delivered.
+  if (!sent) return `We haven’t sent order ${id} yet. It should arrive ${etaLabel}.`;
+  const arrived = timeline.find((step) => step.step === 'delivered')?.timestamp;
+  return reason !== 'not-arrived' && arrived && passed(arrived, damagedReportWindowHours)
+    ? `Please report a damaged or wrong parcel within ${damagedReportWindowHours} hours of delivery.`
+    : null;
+}
+
+export function submitReturn(db: Db, input: unknown, now = new Date()) {
   const request = returnRequestInputSchema.parse(input);
   return tx(db, () => {
     const order = trackOrder(db, request); // the number and the email must belong together
-    if (order.status !== 'delivered') {
-      throw new HttpError(
-        409,
-        `You can return an order once it is delivered. If ${order.id} has already reached you, write to us on the contact page.`,
-      );
-    }
+    const { returns, contact } = getSettings(db);
+    const problem = tooEarlyOrLate(order, request.reason, returns, now);
+    if (problem) throw new HttpError(409, problem);
     const id = reference('RET');
     saveMessage(db, 'return', id, { ...request, orderNumber: order.id });
-    tellTeam(db, `Return ${id} for order ${order.id}`, [
-      `${request.item}: ${RETURN_REASON_LABELS[request.reason]}. Wants: ${RETURN_RESOLUTION_LABELS[request.resolution]}.`,
+    tellTeam(db, `${RETURN_REASON_LABELS[request.reason]}: ${id} for order ${order.id}`, [
+      request.item,
       request.notes ?? '',
       `Reply to ${request.email}.`,
     ]);
     return {
       reference: id,
-      message: `We will check order ${order.id} and write to ${request.email}. Once we approve the request, we schedule a pickup within ${getSettings(db).returns.pickupWindowHours} hours.`,
+      message:
+        request.reason === 'damaged' || request.reason === 'wrong-item'
+          ? `Now send your opening video and photos to ${contact.supportEmail}, with the reference ${id}. We will answer you there.`
+          : `We will check order ${order.id} and write to ${request.email}.`,
     };
   });
 }
@@ -178,7 +206,7 @@ export function submitCustomOrder(db: Db, input: unknown) {
   });
   return {
     reference: id,
-    message: `We will write to ${request.email} about your set. Reply to that email with photos of your nails or the looks you love.`,
+    message: `We will write to ${request.email} about your set ${storeConfig.brand.replyTime}. Reply to that email with photos of your nails or the looks you love.`,
   };
 }
 

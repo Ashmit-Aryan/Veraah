@@ -1,10 +1,10 @@
-/** The 12-step apply and remove guide. Draft copy: confirm the timings before launch. */
+/** The 12-step apply and remove guide. It says the same as the printed card in the box. */
 import type { GuideStep } from '@/lib/sizing';
 
 export const APPLY_STEPS: GuideStep[] = [
   {
-    title: 'Buff',
-    text: 'Gently buff the shine off each nail so the adhesive can hold.',
+    title: 'Buff and push back',
+    text: 'Gently buff the surface of each nail, then push back your cuticles with the cuticle pusher.',
     image: '/illustrations/apply/step-01-buff.svg',
   },
   {
@@ -19,17 +19,17 @@ export const APPLY_STEPS: GuideStep[] = [
   },
   {
     title: 'Add tabs or glue',
-    text: 'Press a jelly tab onto the press-on, or brush on a thin, even layer of glue for longer wear.',
+    text: 'Put a sticky tab on your nail, or a thin, even layer of nail glue for longer wear.',
     image: '/illustrations/apply/step-04-tabs.svg',
   },
   {
-    title: 'Press',
-    text: 'Set the press-on at your cuticle at a slight angle, then lower it flat towards the tip.',
+    title: 'Place',
+    text: 'Place the press-on at the base of your nail at a 45° angle, then lower it flat towards the tip.',
     image: '/illustrations/apply/step-05-press.svg',
   },
   {
-    title: 'Hold',
-    text: 'Press firmly for about 30 seconds. Keep nails dry for the first hour.',
+    title: 'Press',
+    text: 'Press down gently and hold for 30 seconds. Keep your hands dry for the first 2 hours.',
     image: '/illustrations/apply/step-06-hold.svg',
   },
 ];
@@ -37,37 +37,37 @@ export const APPLY_STEPS: GuideStep[] = [
 export const REMOVE_STEPS: GuideStep[] = [
   {
     title: 'Soak',
-    text: 'Soak your fingertips in warm, soapy water for about 10 minutes.',
+    text: 'Soak your nails in warm, soapy water with a little oil for 10 to 15 minutes.',
     image: '/illustrations/remove/step-01-soak.svg',
   },
   {
     title: 'Lift',
-    text: 'Slide a cuticle stick under the side edge and lift gently. Never pull or pry.',
+    text: 'Gently lift each press-on with the cuticle pusher. Do not force it: soak a little longer instead.',
     image: '/illustrations/remove/step-02-lift.svg',
   },
   {
-    title: 'Oil',
-    text: 'Work a little cuticle oil under the edge to loosen the adhesive.',
-    image: '/illustrations/remove/step-03-oil.svg',
-  },
-  {
-    title: 'Wipe',
-    text: 'Rub off any tab or glue left on your nails with an oil-soaked cotton pad.',
+    title: 'Wipe your nails',
+    text: 'Wipe your own nails clean with an alcohol pad.',
     image: '/illustrations/remove/step-04-wipe.svg',
   },
   {
-    title: 'Clean',
-    text: 'Wash each press-on with mild soap and take the old tab or glue off the back. Let it dry fully.',
+    title: 'File the back',
+    text: 'Gently file the back of each press-on to take off the old tab or glue.',
+    image: '/illustrations/apply/step-01-buff.svg',
+  },
+  {
+    title: 'Wipe the back',
+    text: 'Wipe the back of each press-on with an alcohol pad and let it dry.',
     image: '/illustrations/remove/step-05-clean.svg',
   },
   {
     title: 'Store',
-    text: 'Keep the set in its keepsake box, flat and dry, ready for the next time.',
+    text: 'Put the press-ons back in their box, flat and dry, ready for the next time.',
     image: '/illustrations/remove/step-06-store.svg',
   },
 ];
 
-/** The care cycle for one set, from wearing it to wearing it again. Draft copy, as above. */
+/** The care cycle for one set, from wearing it to wearing it again. */
 export const CARE_STEPS: GuideStep[] = [
   {
     title: 'While you wear them',
@@ -76,12 +76,12 @@ export const CARE_STEPS: GuideStep[] = [
   },
   {
     title: 'After you take them off',
-    text: 'Wash each nail gently with mild soap, peel the old tab or glue off the back, and let them dry fully.',
+    text: 'Gently file the old tab or glue off the back of each press-on, wipe it with an alcohol pad and let it dry.',
     image: '/illustrations/care/clean.svg',
   },
   {
     title: 'Between wears',
-    text: 'Keep the set flat and dry in its keepsake box, in finger order, away from heat and direct sunlight.',
+    text: 'Keep the set flat and dry in its box, in finger order, away from heat and direct sunlight.',
     image: '/illustrations/care/store.svg',
   },
   {

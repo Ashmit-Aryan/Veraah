@@ -19,9 +19,11 @@ const db = openDb(config.databaseFile);
 
 switch (name) {
   case 'demo':
-    seedCatalogue(db);
+    if (!seedCatalogue(db)) {
+      throw new Error('Demo data only goes in a new database: set another DATABASE_FILE first.');
+    }
     seedDemo(db);
-    console.log('Added the demo orders, reviews and custom requests.');
+    console.log('Added the demo products, orders, reviews and custom requests.');
     break;
   case 'admin':
     if (!config.adminEmail || !config.adminPassword) {
@@ -48,7 +50,7 @@ switch (name) {
   default:
     console.error(
       'Tasks:\n  admin          give ADMIN_EMAIL the password in ADMIN_PASSWORD (a new admin, or a forgotten one)\n' +
-        '  demo           add made-up orders and reviews to a new database (not for the live shop)\n' +
+        '  demo           fill a new database with made-up products, orders and reviews (not for the live shop)\n' +
         '  emails         show emails waiting to be sent\n  backup [file]  save a copy of the database',
     );
     process.exitCode = 1;

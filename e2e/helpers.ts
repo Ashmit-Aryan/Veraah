@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
 import { bundles } from '../src/data/bundles';
@@ -45,7 +45,7 @@ export async function signInAdmin(page: Page) {
   expect((await page.request.post(`${BACKEND}/auth/sign-in`, { data: ADMIN })).ok()).toBe(true);
 }
 
-/** Size S: the test backend has thousands of it, as many tests buy one at the same time. */
+/** Size S. A set is made to order, so many tests can buy it at the same time. */
 export async function addVelvetOxblood(page: Page) {
   await open(page, '/products/velvet-oxblood/');
   await page.getByRole('button', { name: 'S', exact: true }).click();
@@ -104,9 +104,10 @@ export async function deliver(number: string) {
   await admin.dispose();
 }
 
-export async function fillAddress(page: Page, email = 'ananya@example.com') {
+/** Someone new each time: a first-order code looks at the email and the phone number. */
+export async function fillAddress(page: Page, email = newEmail()) {
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Mobile number').fill('9876543210');
+  await page.getByLabel('Mobile number').fill(`9${randomInt(1e8, 1e9)}`);
   await page.getByLabel('First name').fill('Ananya');
   await page.getByLabel('Last name').fill('Mehta');
   await page.getByLabel('Street address').fill('14B Pali Hill Residences');

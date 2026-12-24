@@ -9,7 +9,7 @@ The milestone notes below were written while the shop still ran on mock data. Wh
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, cash on delivery with express shipping, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: `npm run verify` (type check, lint, Prettier, unit tests, build) and then the Playwright browser tests in `e2e/` (buy a set on desktop and a 390 px phone, declined card and retry, custom finger sizes, search, empty states). A failed run uploads the Playwright report and traces as an artifact. To make it block merging, turn on branch protection for `main` and require the **CI / Verify and browser tests** check.
 
 ## Current state — milestone (h) complete: catalogue views, gift cards, bundles, journal, care guide, lookbook, reviews, custom orders, order tracking, wishlist and returns
 
@@ -32,9 +32,9 @@ Milestone (h) part 4 adds the after-purchase pages:
 
 - **Order tracking** (`/track-order/`): order number plus the email used, then the order's status, expected arrival, progress steps and items. The number alone is not enough. The confirmation page links here with the number filled in; the email is never put in the URL. It works from any device.
 - **Wishlist** (`/wishlist/`): the saved sets at today's catalogue prices and badges, using the same product card as the shop. The heart removes a set, and Add to bag works as everywhere else. Empty state links to the shop.
-- **Returns** (`/returns/`): order number, email, which set, reason, and exchange or refund. It confirms with a `#RET-…` reference and the pickup window from the settings. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page's "Request a return" opens it with the number filled in. Footer Help links: Start a return, Track order. Only a delivered order can be returned.
+- **Cancel or report a problem** (`/returns/`): order number, email, which item, and what happened (cancel, damaged, wrong item, never arrived). It confirms with a `#RET-…` reference and, for a damaged or wrong item, where to email the video and photos. The details are typed in rather than picked from this browser's orders, so it works from any device. The account order page opens it with the number filled in. The backend checks the time limits from the settings. There are no returns or exchanges.
 - **Not built:** saved sizes and addresses in the account (the backend can keep them already). A separate "Move to bag" button is also left out: Add to bag on the wishlist card does the job, and the set stays saved.
-- Tests: `tests/account.test.ts` (lookup needs the right email; return form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
+- Tests: `tests/account.test.ts` (lookup needs the right email; problem form messages) and `e2e/tracking-wishlist-returns.spec.ts`.
 
 Milestone (h) part 3 adds reviews and custom orders:
 
@@ -58,9 +58,8 @@ Milestone (h) part 1 starts the Phase 2 storefront:
 
 - **`/new-arrivals/`, `/bestsellers/`, `/sale/`:** the shop grid with only that view's sets (filters and sort still work). Chips link the views and Shop together; the current one is marked.
 - **`/gift-cards/`** (hidden until gift card codes are built, except with `PAYMENTS=demo`): `GiftCardForm` with ₹500, ₹1,000, ₹2,000, ₹3,500 or a custom whole amount up to ₹10,000, recipient, a note and a delivery date from today in India, with a live preview. Each card is its own bag line. Gift cards ship free, and promo codes neither discount them nor count them towards a minimum order (before this, VERAAH10 would have taken ₹1,000 off a ₹10,000 card). Rules in `src/lib/gift-card.ts`.
-- **`/bundles/` and `/bundles/[slug]/`:** The Bridal Trio, Evening Duo and Soft Atelier Duo (`src/data/bundles.ts`). Each set comes as a 24-nail full set at its featured fit. The crossed-out price and "You save" are worked out from the current set prices. A bundle is one bag line; checkout prices it from the catalogue and counts every set inside it against the same stock as single sets, so bundles can't oversell a set.
+- **`/bundles/` and `/bundles/[slug]/`:** The Bridal Trio, Evening Duo and Soft Atelier Duo (`src/data/bundles.ts`). They are made-up samples for tests; the live shop starts without any. The crossed-out price and "You save" are worked out from the current set prices. A bundle is one bag line; checkout prices it from the catalogue and counts every set inside it against the same stock as single sets, so bundles can't oversell a set.
 - Tests: `tests/gift-card.test.ts`, bundle and stock cases in `tests/orders.test.ts`, and `e2e/gifts-bundles.spec.ts` (a custom gift card and a bundle bought end to end, the three catalogue views).
-- **Bundle savings differ from the plan:** at today's set prices The Bridal Trio saves ₹747 (plan: ₹450), Evening Duo ₹398 (plan: ₹250) and Soft Atelier Duo ₹398 (plan: ₹200). Bundle prices are as planned; confirm them or the savings.
 - New arrivals, Bestsellers and Sale open with an Oxblood banner; bundle pages get the same sticky add-to-bag bar on phones as product pages (`StickyAddToBag` now takes its button as children).
 - Not built: reordering bundles or gift cards from order history (they are skipped, as before).
 
@@ -104,23 +103,21 @@ Milestone (e) adds the purchase flow:
 
 - **Search** (`/search/`): `?q=` and `?sort=` in the URL, 200 ms debounce, recent searches (max 5) and popular chips, empty state with collection suggestions. Matching is pure (`src/lib/search.ts`): every word must match by prefix, name matches rank first, "tips" finds "tip".
 - **Bag drawer and `/cart/`**: shared 44 px quantity stepper, free-shipping bar, promo code, PIN delivery estimate, summary, "You may also like", empty states.
-- **`/checkout/`** (focused layout): contact, address, standard/express shipping, UPI / card / wallet / COD, inline validation, processing state, failed payment with Retry (card ending **0002** is declined), collapsible mobile summary and sticky Place order bar. Card number, expiry and CVC live only in component state and are never stored; only the last four digits reach the order.
+- **`/checkout/`** (focused layout): contact, address, UPI / card / wallet, inline validation, processing state, failed payment with Retry (card ending **0002** is declined), collapsible mobile summary and sticky Place order bar. While online payment is off (`PAYMENTS`), the page says the shop takes no orders yet. Card number, expiry and CVC live only in component state and are never stored; only the last four digits reach the order.
 - **`/order-confirmation/`**: reads the last order from storage; a direct visit shows an empty fallback.
-- **Rules in one place:** `src/lib/pricing.ts` (pure, tested) covers promo codes (`VERAAH10`, `VELVET250`, paused `BRIDAL20`; starting data in `src/data/discounts.ts`), shipping, the COD fee and totals. The backend uses the same file. The page shows its own sum at once, without the promo code, and then the backend's, which wins.
+- **Rules in one place:** `src/lib/pricing.ts` (pure, tested) covers promo codes (the real `VERAAH10`, for a first order; the others in `src/data/discounts.ts` are for tests), shipping and totals. The backend uses the same file. The page shows its own sum at once, without the promo code, and then the backend's, which wins.
 - Orders are priced from the catalog, not from the saved bag: a changed price asks the shopper to review the new total, and sold-out lines are refused. The confirmation page shows an order for one hour, and dates use India time.
 - One order holds up to 10 items, gift cards not counted. The shop and the backend read the same number.
 
 Milestone (f) part 2 adds the contact form and the FAQ:
 
 - **`/contact/`**: `ContactForm` checks name, email, an optional order number (`VRH-2048` form) and a message, with an error beside each field, focus on the first mistake, and a "Note received" card. The note is saved and emailed to the shop. Side panel: support email, Instagram and quick links.
-- **`/faq/`**: `FaqExplorer` with search, five category chips (Sizing, Application, Shipping, Returns, Care) and native accordions. Category and search live in the URL (`/faq/?category=returns`), so a filtered view can be shared. Questions are in `src/lib/faq.ts`; fees, times and windows are written from the settings and a test checks them. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift.)
-- **Draft copy to confirm:** all 20 answers, and the contact page wording.
+- **`/faq/`**: `FaqExplorer` with search, five category chips (Sizing, Application, Shipping, Cancelling and refunds, Care) and native accordions. Category and search live in the URL (`/faq/?category=returns`), so a filtered view can be shared. Questions are in `src/lib/faq.ts`; fees, times and windows are written from the settings and a test checks them. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift.)
 
 Milestone (f) part 3 adds the account pages:
 
 - `/account/login/` signs in, creates an account or resets a password (`?mode=signin|signup|reset`). A password has 8 characters or more. The email for a forgotten one links to `/account/reset/`. After signing in you go to `?redirect=` when it is a plain path on this site (`src/lib/redirect.ts` rejects `//host`, `https://…`, `javascript:` and the sign-in page itself), otherwise `/account/`.
-- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed while signed in, with delivery address, payment, progress, a downloadable receipt (an HTML file built in the browser, with every typed value escaped; it is not a GST tax invoice, which needs the business's GSTIN), Reorder (current prices and stock) and a return link.
-- "Request a return" opens the return form with the order number filled in.
+- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed while signed in, with delivery address, payment, progress, a downloadable receipt (an HTML file built in the browser, with every typed value escaped; it is not a GST tax invoice, which needs the business's GSTIN), Reorder (current prices and stock) and a link to cancel or report a problem.
 
 Milestone (d) adds the catalogue pages:
 
@@ -134,16 +131,16 @@ Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sect
 The **admin** at `/admin/` reads and saves through the backend. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`; what you save shows in the shop on the next visit (a shared cache in front of it may keep a page for 30 seconds).
 
 - **Dashboard:** what is waiting for you, takings for the last 7 or 30 days, low stock, recent orders and best sellers.
-- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published or Draft. A new set starts as a draft. Variants can be added and deleted one at a time, and so can the colours and finishes to choose from (not one a product still uses). Deleting a product takes its variants and reviews with it; past orders keep their own copy. Shapes, lengths and sizes are fixed lists in `src/lib/schemas.ts`.
-- **Inventory:** the count of every variant, a low-stock filter and a change log. Change any number of counts, then save them with one button. A count that a sale changed in between is refused, and the new count shown.
+- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published, Sold out or Draft. A new set starts as a draft, in XS, S, M, L and Custom. Sets are made to order: they have no count. Variants can be added and deleted one at a time, and so can the colours and finishes to choose from (not one a product still uses). Deleting a product takes its variants and reviews with it; past orders keep their own copy. Shapes, lengths and sizes are fixed lists in `src/lib/schemas.ts`.
+- **Inventory:** the count of every tool, a low-stock filter and a change log. Change any number of counts, then save them with one button. A count that a sale changed in between is refused, and the new count shown.
 - **Collections:** add, edit and delete them. The products of a deleted one stay on sale.
 - **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
-- **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed. Cash refunds are paid back by hand.
+- **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
 - **Content** is read-only: journal posts and FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
-- Not in the admin yet: photo uploads (a product's photo is a pasted Google Drive link, see `src/lib/drive-photo.ts`), a picture of a bundle's own (it takes its first item's), "was" prices, tags, the "What's in the box" texts, and the tax settings (saved, but the shop doesn't show them).
+- Not in the admin yet: photo uploads (a product's photo is a pasted Google Drive link, see `src/lib/drive-photo.ts`), a picture of a bundle's own (it takes its first item's), "was" prices, tags, and the "What's in the box" texts.
 - Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 
 ## Requirements
@@ -233,13 +230,12 @@ Fonts: **Cormorant Garamond** for display/headings/wordmark, **Jost** for body a
 
 ## Central configuration — `src/data/store-config.ts`
 
-The brand and site lines are edited here. The shipping, returns, tax and contact values only fill a **new** database: after that the backend's settings count, and the admin changes them.
+The brand and site lines are edited here. The shipping, returns and contact values only fill a **new** database: after that the backend's settings count, and the admin changes them.
 
-- **Brand placeholders:** `Veraah Atelier`, `@veraahh`, `care@veraah.in`, currency `INR`, locale `en-IN`.
+- **Brand placeholders:** `Veraah`, `@veraahh`, `care@veraah.in`, currency `INR`, locale `en-IN`.
 - **Site:** default title/description, OG image `/og-default.jpg`, URL from `PUBLIC_SITE_URL` (fallback `https://veraah.in`).
-- **Shipping policy:** free-shipping threshold **₹1,499**, standard fee **₹79**, express fee **₹149**, COD fee **₹50**, dispatch window **48 hours**, standard ETA **3–5 business days**, express ETA **1–2 business days**.
-- **Returns policy:** return/exchange window **7 days**, damaged-in-transit report window **48 hours**, refund timeline, pickup window.
-- **Taxes:** GST **18%**, prices GST-inclusive; no tax line at checkout.
+- **Shipping policy:** free-shipping threshold **₹1,499**, delivery fee **₹100**, made in **3–5 business days**, then **3–5 business days** on the way.
+- **Cancelling and refunds:** cancel within **24 hours**, report damage within **48 hours**, refund timeline. No returns.
 - **Order references:** prefixes `VRH`, `RET`, `CUS`, `INV`.
 
 These are working placeholders and need business/legal sign-off before launch.

@@ -1,4 +1,4 @@
-/** Adds one shape, length and size to a nail set, with its own price and stock. */
+/** Adds one shape, length and size to a nail set, with its own price. */
 import { useState, type SyntheticEvent } from 'react';
 import { addVariant, type AdminProduct } from '@/lib/api';
 import { formatVariantOptions, titleCase } from '@/lib/product-card';
@@ -26,7 +26,6 @@ export default function AddVariant({
     length: product.lengths[0]!,
     sizeSet: product.sizeSets[0]!,
     price: String(product.price),
-    stock: '0',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const field = (name: keyof typeof form) => ({
@@ -38,12 +37,14 @@ export default function AddVariant({
     'aria-invalid': errors[name] ? true : undefined,
     'aria-describedby': errors[name] ? `variant-${name}-error` : undefined,
   });
-  const number = (value: string) => (value.trim() === '' ? undefined : Number(value)) as number;
 
   const add = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const element = event.currentTarget;
-    const body = { ...form, price: number(form.price), stock: number(form.stock) };
+    const body = {
+      ...form,
+      price: (form.price.trim() === '' ? undefined : Number(form.price)) as number,
+    };
     const problems = await save(
       () => addVariant(product.slug, body),
       `Added ${formatVariantOptions(body as unknown as Variant)}`,
@@ -82,20 +83,13 @@ export default function AddVariant({
             <ErrorText id={`variant-${name}-error`} message={errors[name]} />
           </div>
         ))}
-        {(
-          [
-            ['price', 'Price (₹)'],
-            ['stock', 'In stock'],
-          ] as const
-        ).map(([name, label]) => (
-          <div key={name}>
-            <label htmlFor={`variant-${name}`} className="field-label">
-              {label}
-            </label>
-            <input {...field(name)} inputMode="numeric" />
-            <ErrorText id={`variant-${name}-error`} message={errors[name]} />
-          </div>
-        ))}
+        <div>
+          <label htmlFor="variant-price" className="field-label">
+            Price (₹)
+          </label>
+          <input {...field('price')} inputMode="numeric" />
+          <ErrorText id="variant-price-error" message={errors.price} />
+        </div>
       </div>
       <button type="submit" className="btn btn-secondary self-start" disabled={saving}>
         Add variant

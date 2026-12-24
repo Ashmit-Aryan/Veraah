@@ -88,8 +88,10 @@ export const saveAdminProduct = (slug: string, body: ProductEdit) =>
 
 export const deleteProduct = (slug: string) => remove(`products/${part(slug)}`);
 
-export const addVariant = (slug: string, body: Omit<Variant, 'id' | 'sku' | 'compareAtPrice'>) =>
-  admin(`products/${part(slug)}/variants`, saved, { method: 'POST', body });
+export const addVariant = (
+  slug: string,
+  body: Pick<Variant, 'shape' | 'length' | 'sizeSet' | 'price'>,
+) => admin(`products/${part(slug)}/variants`, saved, { method: 'POST', body });
 export const deleteVariant = (id: string) => remove(`variants/${part(id)}`);
 
 /** The colours and finishes to choose from. */
@@ -225,7 +227,11 @@ const messageFields = {
 };
 const messageSchema = z.discriminatedUnion('kind', [
   contactInputSchema.extend({ ...messageFields, kind: z.literal('contact') }),
-  returnRequestInputSchema.extend({ ...messageFields, kind: z.literal('return') }),
+  returnRequestInputSchema.extend({
+    ...messageFields,
+    kind: z.literal('return'),
+    reason: z.string(), // older requests had other reasons
+  }),
 ]);
 export type AdminMessage = z.infer<typeof messageSchema>;
 

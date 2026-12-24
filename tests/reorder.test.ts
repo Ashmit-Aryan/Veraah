@@ -32,6 +32,17 @@ describe('reorder', () => {
     expect(cartStore.get().items).toHaveLength(1);
   });
 
+  it('keeps the finger sizes of a custom set, and skips one without them', async () => {
+    const product = (await getProduct('velvet-oxblood'))!;
+    const variant = product.variants.find((v) => v.sizeSet === 'Custom')!;
+    const hand = { thumb: 1, index: 5, middle: 4, ring: 6, pinky: 8 };
+    const nailSizes = { left: hand, right: hand };
+    const line = { ...(await velvetLine()), ...getVariantAddData(product, variant, nailSizes) };
+    expect((await reorderItems([{ ...line, nailSizes: undefined }])).skipped).toBe(1);
+    expect((await reorderItems([line])).added).toBe(1);
+    expect(cartStore.get().items[0]!.nailSizes).toEqual(nailSizes);
+  });
+
   it('skips gift cards and gone sets, and says so', async () => {
     const line = await velvetLine();
     const gift: CartItem = {

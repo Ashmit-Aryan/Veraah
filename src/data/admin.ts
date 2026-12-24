@@ -1,8 +1,8 @@
 /**
  * Demo orders for the admin (milestone i). Dates are days before "now", so the dashboard always
- * has recent activity. Numbers stop below VRH-2049, where orders placed in this browser start.
+ * has recent activity. Their numbers are far above VRH-1001, where real orders start.
  */
-import type { CustomOrderInput, Order, PaymentMethod, Review, ShippingMethod } from '@/lib/schemas';
+import type { CustomOrderInput, Order, PaymentMethod, Review } from '@/lib/schemas';
 
 export interface DemoOrderSeed {
   id: string;
@@ -10,7 +10,6 @@ export interface DemoOrderSeed {
   status: Order['status'];
   paymentMethod: PaymentMethod;
   paymentLabel: string;
-  shippingMethod: ShippingMethod;
   customer: { firstName: string; lastName: string; email: string; phone: string };
   address: { street: string; city: string; state: string; pin: string };
   items: { productSlug: string; qty: number }[];
@@ -24,7 +23,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'new',
     paymentMethod: 'upi',
     paymentLabel: 'UPI (GPay)',
-    shippingMethod: 'standard',
     customer: {
       firstName: 'Rhea',
       lastName: 'Shah',
@@ -38,9 +36,8 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     id: 'VRH-2046',
     daysAgo: 2,
     status: 'packed',
-    paymentMethod: 'cod',
-    paymentLabel: 'Cash on delivery',
-    shippingMethod: 'express',
+    paymentMethod: 'upi',
+    paymentLabel: 'UPI (PhonePe)',
     customer: {
       firstName: 'Tara',
       lastName: 'Kapoor',
@@ -59,7 +56,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'shipped',
     paymentMethod: 'upi',
     paymentLabel: 'UPI (PhonePe)',
-    shippingMethod: 'standard',
     customer: {
       firstName: 'Kavya',
       lastName: 'Iyer',
@@ -79,7 +75,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'shipped',
     paymentMethod: 'card',
     paymentLabel: 'Card ending 4242',
-    shippingMethod: 'express',
     customer: {
       firstName: 'Ananya',
       lastName: 'Mehta',
@@ -99,9 +94,8 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     id: 'VRH-2043',
     daysAgo: 12,
     status: 'cancelled',
-    paymentMethod: 'cod',
-    paymentLabel: 'Cash on delivery',
-    shippingMethod: 'standard',
+    paymentMethod: 'upi',
+    paymentLabel: 'UPI (PhonePe)',
     customer: {
       firstName: 'Ishita',
       lastName: 'Roy',
@@ -117,7 +111,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'refunded',
     paymentMethod: 'upi',
     paymentLabel: 'UPI (Paytm)',
-    shippingMethod: 'standard',
     customer: {
       firstName: 'Sana',
       lastName: 'Khan',
@@ -133,7 +126,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'delivered',
     paymentMethod: 'card',
     paymentLabel: 'Card ending 1881',
-    shippingMethod: 'standard',
     customer: {
       firstName: 'Meera',
       lastName: 'Patel',
@@ -153,7 +145,6 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
     status: 'delivered',
     paymentMethod: 'upi',
     paymentLabel: 'UPI (GPay)',
-    shippingMethod: 'standard',
     customer: {
       firstName: 'Rhea',
       lastName: 'Shah',

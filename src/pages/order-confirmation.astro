@@ -3,7 +3,7 @@ import FocusedLayout from '@/layouts/FocusedLayout.astro';
 import OrderConfirmation from '@/components/islands/OrderConfirmation';
 import { getProducts } from '@/lib/api';
 
-const { shipping, contact } = Astro.locals.settings;
+const { shipping, returns, contact } = Astro.locals.settings;
 const suggestions = (await getProducts()).filter((p) => p.category === 'sets').slice(0, 2);
 ---
 
@@ -17,7 +17,8 @@ const suggestions = (await getProducts()).filter((p) => p.category === 'sets').s
     <OrderConfirmation
       client:load
       suggestions={suggestions}
-      dispatchHours={shipping.dispatchWindowHours}
+      shipping={shipping}
+      returns={returns}
       instagramHandle={contact.instagramHandle}
     />
   </section>

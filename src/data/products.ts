@@ -6,57 +6,59 @@
  * counts always match. Prices and tool records are placeholders pending
  * business confirmation; descriptions are draft copy for review.
  */
-import type { Length, Product, Shape, SizeSet, Variant } from '@/lib/schemas';
+import {
+  SIZE_SETS,
+  type Length,
+  type Product,
+  type Shape,
+  type SizeSet,
+  type Variant,
+} from '@/lib/schemas';
 
 type ProductSeed = Omit<Product, 'id' | 'currency' | 'images' | 'variants' | 'details'> & {
   /** SKU code, e.g. VO → VRH-VO-AMXS. */
   code: string;
   stock?: number;
-  /** Variants with no stock, as `shape:length:size`; they show "Notify me". */
-  soldOut?: string[];
   details?: Product['details'];
 };
 
-const SET_SIZES: SizeSet[] = ['XS', 'S', 'M', 'L', '24-Nail Full Set'];
+const SET_SIZES: SizeSet[] = [...SIZE_SETS];
 
 /** Also what a new set starts with when there is no other set to copy (backend/src/catalogue.ts). */
 export const SET_DETAILS: Product['details'] = {
   inTheBox:
-    '24 hand-painted press-on nails, 24 adhesive tabs, mini file, cuticle stick, alcohol pad and a keepsake box.',
-  howToApply: 'Buff, wipe, size, press at 45° and hold each nail for 30 seconds.',
-  howToRemove: 'Soak in warm soapy water with a drop of oil, lift gently and store in the box.',
+    '10 hand-painted press-on nails, and a kit to put them on: nail glue, sticky tabs, a cuticle pusher and an alcohol pad. You also get a handwritten thank-you card and a small gift.',
+  howToApply:
+    'Buff your nails, push back your cuticles and wipe them with the alcohol pad. Add a sticky tab or glue, place the nail at 45°, then press and hold for 30 seconds.',
+  howToRemove:
+    'Soak in warm soapy water with oil for 10 to 15 minutes, then lift gently with a cuticle pusher. Do not force them.',
 };
 
 const TOOL_DETAILS: Product['details'] = {
   ...SET_DETAILS,
-  inTheBox: 'One tool, packed in a Veraah parchment sleeve.',
+  inTheBox: 'One tool.',
   howToApply: 'See the application guide for when to use it.',
   howToRemove: 'Not applicable.',
 };
 
-function variantsFor(
-  product: Omit<Product, 'variants'>,
-  code: string,
-  stock = 12,
-  soldOut: string[] = [],
-): Variant[] {
+function variantsFor(product: Omit<Product, 'variants'>, code: string, stock = 12): Variant[] {
   return product.shapes.flatMap((shape: Shape) =>
     product.lengths.flatMap((length: Length) =>
       product.sizeSets.map((sizeSet) => ({
         id: `${product.id}:${shape}:${length}:${sizeSet}`,
-        sku: `VRH-${code}-${shape[0]}${length[0]}${sizeSet === '24-Nail Full Set' ? '24' : sizeSet}`.toUpperCase(),
+        sku: `VRH-${code}-${shape[0]}${length[0]}${sizeSet}`.toUpperCase(),
         shape,
         length,
         sizeSet,
         price: product.price,
         compareAtPrice: product.compareAtPrice,
-        stock: soldOut.includes(`${shape}:${length}:${sizeSet}`) ? 0 : stock,
+        stock: product.soldOut ? 0 : stock,
       })),
     ),
   );
 }
 
-function build({ code, stock, soldOut, details, ...rest }: ProductSeed): Product {
+function build({ code, stock, details, ...rest }: ProductSeed): Product {
   const product = {
     ...rest,
     id: `${rest.category === 'sets' ? 'set' : 'tool'}-${rest.slug}`,
@@ -75,7 +77,7 @@ function build({ code, stock, soldOut, details, ...rest }: ProductSeed): Product
     tags: [...rest.tags],
     collectionSlugs: [...rest.collectionSlugs],
   };
-  return { ...product, variants: variantsFor(product, code, stock, soldOut) };
+  return { ...product, variants: variantsFor(product, code, stock) };
 }
 
 const TOOL_DEFAULTS = {
@@ -107,7 +109,6 @@ const seeds: ProductSeed[] = [
     lengths: ['medium', 'short', 'long'],
     sizeSets: SET_SIZES,
     tags: ['new', 'bestseller'],
-    soldOut: ['coffin:long:XS', 'almond:short:L'],
   },
   {
     slug: 'swan-lake-pearl',
@@ -125,7 +126,6 @@ const seeds: ProductSeed[] = [
     lengths: ['short', 'medium'],
     sizeSets: SET_SIZES,
     tags: ['bestseller'],
-    soldOut: ['oval:short:M'],
   },
   {
     slug: 'rose-wax-french',
@@ -178,6 +178,7 @@ const seeds: ProductSeed[] = [
     lengths: ['short', 'medium'],
     sizeSets: SET_SIZES,
     tags: ['new'],
+    soldOut: true,
   },
   {
     slug: 'atelier-keepsake',
@@ -185,7 +186,7 @@ const seeds: ProductSeed[] = [
     name: 'Atelier Keepsake',
     category: 'sets',
     collectionSlugs: ['evening-oxblood'],
-    shortDescription: 'A hand-painted heirloom set, made to order.',
+    shortDescription: 'A hand-painted heirloom set, sized to you.',
     description:
       'Our most detailed set: each nail painted by hand with gold leaf and tiny florals, sized to you and delivered in a keepsake case.',
     price: 2499,
@@ -193,13 +194,8 @@ const seeds: ProductSeed[] = [
     finish: 'glossy',
     shapes: ['almond', 'coffin'],
     lengths: ['medium', 'long'],
-    sizeSets: ['24-Nail Full Set', 'Custom'],
+    sizeSets: ['Custom'],
     tags: ['new'],
-    details: {
-      ...SET_DETAILS,
-      // shortcut: the exact made-to-order lead time isn't known yet; add it here once confirmed.
-      shipping: 'Made to order, so dispatch takes longer than for our other sets.',
-    },
   },
   {
     ...TOOL_DEFAULTS,
@@ -211,6 +207,7 @@ const seeds: ProductSeed[] = [
     description: 'Ten clear tips in sizes 0–9 to find your fit at home before you order a set.',
     price: 199,
     stock: 6,
+    details: { ...TOOL_DETAILS, inTheBox: 'Ten clear tips in sizes 0 to 9.' },
   },
   {
     ...TOOL_DEFAULTS,
@@ -218,12 +215,13 @@ const seeds: ProductSeed[] = [
     code: 'AT',
     name: 'Adhesive Tabs (24-pack)',
     eyebrow: 'Tools · Adhesive',
-    shortDescription: 'Gentle jelly tabs for 1–3 days of wear.',
-    description: 'Twenty-four double-sided jelly tabs for short, damage-free wear.',
+    shortDescription: 'Sticky tabs that come off easily.',
+    description:
+      'Twenty-four double-sided sticky tabs, for when you want to take your set off again soon.',
     price: 149,
     details: {
       ...TOOL_DETAILS,
-      inTheBox: '24 double-sided jelly adhesive tabs, packed in a Veraah parchment sleeve.',
+      inTheBox: '24 double-sided sticky tabs.',
     },
   },
   {
@@ -232,9 +230,10 @@ const seeds: ProductSeed[] = [
     code: 'BG',
     name: 'Brush-On Nail Glue',
     eyebrow: 'Tools · Adhesive',
-    shortDescription: 'Brush-on glue for 7–14 days of wear.',
+    shortDescription: 'Brush-on glue for longer wear.',
     description: 'A precise brush-on glue for longer wear. A little goes a long way.',
     price: 199,
+    details: { ...TOOL_DETAILS, inTheBox: 'One bottle of brush-on nail glue.' },
   },
   {
     ...TOOL_DEFAULTS,
@@ -245,6 +244,7 @@ const seeds: ProductSeed[] = [
     shortDescription: 'Dual-ended pusher for clean prep.',
     description: 'A dual-ended pusher to tidy cuticles before you press.',
     price: 99,
+    details: { ...TOOL_DETAILS, inTheBox: 'One cuticle pusher.' },
   },
 ];
 

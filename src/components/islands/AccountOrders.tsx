@@ -164,12 +164,6 @@ export default function AccountOrders() {
             <dd className="tabular-nums">
               {order.shipping > 0 ? formatINR(order.shipping) : 'Free'}
             </dd>
-            {order.codFee > 0 && (
-              <>
-                <dt>Cash on Delivery fee</dt>
-                <dd className="tabular-nums">{formatINR(order.codFee)}</dd>
-              </>
-            )}
             <dt className="font-medium text-charcoal">Total</dt>
             <dd className="font-medium text-charcoal tabular-nums">{formatINR(order.total)}</dd>
           </dl>
@@ -219,9 +213,9 @@ export default function AccountOrders() {
             >
               Reorder
             </button>
-            {order.status === 'delivered' && (
+            {order.status !== 'cancelled' && order.status !== 'refunded' && (
               <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
-                Request a return
+                Cancel or report a problem
               </a>
             )}
           </div>

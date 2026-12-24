@@ -102,7 +102,7 @@ test('dashboard switches between 7 and 30 days and links low stock to inventory'
 test('forms say what is wrong next to the field, before anything is saved', async ({ page }) => {
   await signInAdmin(page);
   await open(page, '/admin/orders/');
-  await page.getByLabel('Search orders').fill('ishita'); // cash on delivery, not paid
+  await page.getByLabel('Search orders').fill('ishita');
   await expect(page.getByRole('status').filter({ hasText: 'order' })).toHaveText(/^\d orders?$/);
 
   await open(page, '/admin/products/');
@@ -133,10 +133,10 @@ test('forms say what is wrong next to the field, before anything is saved', asyn
   await expect(page.locator('#discount-code-error')).toHaveText(/already exists/);
 
   await open(page, '/admin/settings/');
-  await page.getByLabel('Standard, slowest (business days)').fill('1');
+  await page.getByLabel('On the way, slowest (business days)').fill('1');
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Make this the same or more')).toBeVisible();
-  await expect(page.getByLabel('Standard, slowest (business days)')).toBeFocused();
+  await expect(page.getByLabel('On the way, slowest (business days)')).toBeFocused();
 });
 
 test('opened editors, the order panel and the refund dialog pass axe and 44 px checks', async ({

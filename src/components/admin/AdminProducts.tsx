@@ -104,14 +104,15 @@ function Products() {
                           {product.name}
                         </span>
                         <span className="text-charcoal-muted">
-                          {formatINR(product.price)} ·{' '}
-                          {product.variants.reduce((sum, v) => sum + v.stock, 0)} in stock
+                          {formatINR(product.price)}
+                          {product.category === 'tools' &&
+                            ` · ${product.variants.reduce((sum, v) => sum + v.stock, 0)} in stock`}
                         </span>
                       </span>
                       <span
-                        className={`badge ${product.status === 'active' ? 'badge-success' : 'badge-soft'}`}
+                        className={`badge ${inShop(product) === 'active' ? 'badge-success' : 'badge-soft'}`}
                       >
-                        {product.status === 'active' ? 'Active' : 'Draft'}
+                        {IN_SHOP[inShop(product)]}
                       </span>
                     </button>
                   </li>
@@ -144,8 +145,8 @@ function Products() {
                       loaded.reload();
                     }}
                   >
-                    It leaves the shop, and its variants, stock and reviews go with it. Past orders
-                    stay as they are.
+                    It leaves the shop, and its variants and reviews go with it. Past orders stay as
+                    they are.
                   </DeleteButton>
                 </section>
               </div>
@@ -196,7 +197,7 @@ function Options<T extends string>({
   );
 }
 
-/** Starts a draft with every combination of the chosen shapes and lengths, in sizes XS to L. */
+/** Starts a draft with every combination of the chosen shapes and lengths, in every size. */
 function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [shapes, setShapes] = useState<Product['shapes']>([...SHAPES.slice(0, 2)]);
@@ -227,7 +228,7 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
           <Options label="Shapes" all={SHAPES} chosen={shapes} onChange={setShapes} />
           <Options label="Lengths" all={LENGTHS} chosen={lengths} onChange={setLengths} />
           <p className="font-body text-small text-charcoal-muted">
-            Each comes in sizes XS to L. You can add and delete variants later.
+            Each comes in sizes XS to L and Custom. You can add and delete variants later.
           </p>
           <button
             type="button"
@@ -242,6 +243,11 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
     </>
   );
 }
+
+/** A nail set has no count that runs out, so "sold out" is chosen by hand. */
+const IN_SHOP = { active: 'Published', 'sold-out': 'Sold out', draft: 'Draft' };
+const inShop = ({ status, category, soldOut }: AdminProduct): keyof typeof IN_SHOP =>
+  status === 'active' && category === 'sets' && soldOut ? 'sold-out' : status;
 
 type Field =
   keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'photo' | 'photoAlt';
@@ -264,7 +270,7 @@ function ProductEditor({
     description: product.description,
     price: String(product.price),
     collection: product.collectionSlugs[0] ?? '',
-    status: product.status,
+    status: inShop(product),
     slug: product.slug,
     metaTitle: product.metaTitle,
     metaDescription: product.metaDescription,
@@ -298,6 +304,7 @@ function ProductEditor({
     const element = event.currentTarget;
     const parsed = productFormSchema.safeParse({
       ...form,
+      status: form.status === 'draft' ? 'draft' : 'active',
       price: form.price.trim() === '' ? undefined : Number(form.price),
     });
     const variantNumbers = product.variants.map((v) => [v.id, Number(priceOf(v))] as const);
@@ -325,6 +332,7 @@ function ProductEditor({
         shortDescription: form.shortDescription.trim() || undefined,
         colorFamily: form.colorFamily,
         finish: form.finish,
+        ...(product.category === 'sets' && { soldOut: form.status === 'sold-out' }),
         variantPrices: Object.fromEntries(
           variantNumbers.filter(([, price]) => price !== parsed.data.price),
         ),
@@ -454,21 +462,21 @@ function ProductEditor({
       <fieldset>
         <legend className="field-label">In the shop</legend>
         <div className="flex flex-wrap gap-xs">
-          {(['active', 'draft'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="chip"
-              aria-pressed={form.status === value}
-              onClick={() => setForm((f) => ({ ...f, status: value }))}
-            >
-              {value === 'active' ? 'Published' : 'Draft'}
-            </button>
-          ))}
+          {(Object.keys(IN_SHOP) as (keyof typeof IN_SHOP)[])
+            .filter((value) => value !== 'sold-out' || product.category === 'sets')
+            .map((value) => (
+              <button
+                key={value}
+                type="button"
+                className="chip"
+                aria-pressed={form.status === value}
+                onClick={() => setForm((f) => ({ ...f, status: value }))}
+              >
+                {IN_SHOP[value]}
+              </button>
+            ))}
         </div>
-        {!photo && (
-          <p className="field-hint">Add a photo and stock before you put this in the shop.</p>
-        )}
+        {!photo && <p className="field-hint">Add a photo before you put this in the shop.</p>}
       </fieldset>
 
       <fieldset className="flex flex-col gap-md">
@@ -510,7 +518,7 @@ function ProductEditor({
                 <th className={th}>Variant</th>
                 <th className={th}>SKU</th>
                 <th className={th}>Price (₹)</th>
-                <th className={th}>Stock</th>
+                {product.category === 'tools' && <th className={th}>Stock</th>}
                 <th className={th}>
                   <span className="sr-only">Delete</span>
                 </th>
@@ -534,7 +542,7 @@ function ProductEditor({
                       }
                     />
                   </td>
-                  <td className={td}>{variant.stock}</td>
+                  {product.category === 'tools' && <td className={td}>{variant.stock}</td>}
                   <td className={td}>
                     {product.variants.length > 1 && (
                       <DeleteButton
@@ -542,8 +550,7 @@ function ProductEditor({
                         action={() => deleteVariant(variant.id)}
                         onDeleted={onSaved}
                       >
-                        {product.name} no longer comes in {formatVariantOptions(variant)}, and its
-                        stock count is gone.
+                        {product.name} no longer comes in {formatVariantOptions(variant)}.
                       </DeleteButton>
                     )}
                   </td>
@@ -553,11 +560,17 @@ function ProductEditor({
           </table>
         </div>
         <p className="mt-xs font-body text-small text-charcoal-muted">
-          Change stock on the{' '}
-          <a className="text-burgundy underline" href="/admin/inventory/">
-            Inventory
-          </a>{' '}
-          page.
+          {product.category === 'sets' ? (
+            'Sets are made to order, so they have no stock count. In the size Custom the shopper chooses a size for each finger.'
+          ) : (
+            <>
+              Change stock on the{' '}
+              <a className="text-burgundy underline" href="/admin/inventory/">
+                Inventory
+              </a>{' '}
+              page.
+            </>
+          )}
         </p>
       </div>
 

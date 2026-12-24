@@ -27,12 +27,13 @@ describe('FAQ data', () => {
     const cost = answer('shipping-cost');
     expect(cost).toContain(formatINR(shipping.standardFee));
     expect(cost).toContain(formatINR(shipping.freeShippingThreshold));
-    expect(cost).toContain(formatINR(shipping.expressFee));
-    expect(answer('cash-on-delivery')).toContain(formatINR(shipping.codFee));
     expect(answer('delivery-time')).toContain(
       `${shipping.standardEtaDays.min} to ${shipping.standardEtaDays.max}`,
     );
-    expect(answer('return-a-set')).toContain(`${returns.windowDays} days`);
+    expect(answer('delivery-time')).toContain(
+      `${shipping.dispatchDays.min} to ${shipping.dispatchDays.max}`,
+    );
+    expect(answer('cancel-order')).toContain(`${returns.cancelWindowHours} hours`);
     expect(answer('refund-time')).toContain(returns.refundTimeline);
     expect(answer('damaged-parcel')).toContain(`${returns.damagedReportWindowHours} hours`);
   });
@@ -53,8 +54,8 @@ describe('filterFaq', () => {
     const ids = (query: string) =>
       filterFaq(FAQ_ENTRIES, { category: null, query }).map((e) => e.id);
     expect(ids('refund')).toContain('refund-time'); // in a question
-    expect(ids('glue')).toContain('tabs-or-glue'); // "brush-on glue" is only in the answer
-    expect(ids('ship')).toContain('shipping-cost'); // prefix of "shipping"
+    expect(ids('glue')).toContain('in-the-box'); // only in the answer
+    expect(ids('deliv')).toContain('shipping-cost'); // prefix of "delivery"
     expect(ids('days delivery')).toContain('delivery-time'); // both words, in either order
     expect(ids('ipping')).toEqual([]); // not the start of any word
   });
@@ -62,7 +63,7 @@ describe('filterFaq', () => {
   it('combines category and search, and can return nothing', () => {
     const both = filterFaq(FAQ_ENTRIES, { category: 'shipping', query: 'refund' });
     expect(both).toEqual([]);
-    expect(filterFaq(FAQ_ENTRIES, { category: 'shipping', query: 'cod' }).length).toBe(2); // "PIN code" twice
+    expect(filterFaq(FAQ_ENTRIES, { category: 'shipping', query: 'cod' }).length).toBe(1); // "PIN codes"
     expect(filterFaq(FAQ_ENTRIES, { category: 'returns', query: 'refund' }).length).toBeGreaterThan(
       0,
     );

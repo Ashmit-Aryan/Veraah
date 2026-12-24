@@ -21,7 +21,7 @@ export function queueEmail(db: Db, to: string, subject: string, lines: Line[]): 
     new Date().toISOString(),
     to,
     subject,
-    [...body, 'Veraah Atelier'].join('\n\n'),
+    [...body, 'Veraah'].join('\n\n'),
   );
 }
 

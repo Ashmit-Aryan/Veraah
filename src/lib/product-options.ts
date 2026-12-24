@@ -29,6 +29,10 @@ export function findVariant(product: Product, selection: Selection): Variant | u
   );
 }
 
+/** Whether the shopper has to choose a size for each finger. Tools also say "Custom", but fit anyone. */
+export const needsNailSizes = (product: Pick<Product, 'category'>, variant: Variant) =>
+  product.category === 'sets' && variant.sizeSet === 'Custom';
+
 /**
  * The variant that has `value` for `key` and differs least from `current`. Not every combination is
  * made, so the other choices may have to change too.

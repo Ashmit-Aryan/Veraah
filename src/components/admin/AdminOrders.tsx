@@ -203,7 +203,6 @@ function OrderDetail({
     setRefunding(false);
     void store({ ...typed, status: 'refunded' }, `${order.id} refunded`);
   };
-  const cash = /^cash/i.test(order.paymentLabel);
 
   return (
     <section
@@ -372,10 +371,8 @@ function OrderDetail({
           </>
         }
       >
-        {cash
-          ? `This order was paid in cash, so you return ${formatINR(order.total)} to ${order.customer.name} yourself. They are emailed that you will write to arrange it.`
-          : `This sends ${formatINR(order.total)} back to ${order.customer.name} and emails them.`}{' '}
-        It can’t be undone.
+        This sends {formatINR(order.total)} back to {order.customer.name} and emails them. It can’t
+        be undone.
       </Modal>
     </section>
   );

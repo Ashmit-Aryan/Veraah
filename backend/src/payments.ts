@@ -9,8 +9,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PaymentMethod } from '@/lib/schemas';
 
-export type Prepaid = Exclude<PaymentMethod, 'cod'>;
-
 export interface Payments {
   /**
    * The payment's reference, or null when it was declined. `amount` is in whole rupees.
@@ -19,7 +17,7 @@ export interface Payments {
   charge(payment: {
     orderId: string;
     amount: number;
-    method: Prepaid;
+    method: PaymentMethod;
     detail: string | undefined;
   }): Promise<string | null>;
   refund(paymentId: string, amount: number): Promise<void>;

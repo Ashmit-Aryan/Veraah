@@ -24,7 +24,8 @@ test('buy a set: product → bag → cart → promo → checkout (UPI) → confi
 
   await open(page, '/cart/');
   await expect(page.getByRole('heading', { name: 'Your bag' })).toBeVisible();
-  await expect(page.getByText('₹1,378')).toBeVisible(); // ₹1,299 + ₹79 shipping
+  // ₹1,299 + ₹100 delivery
+  await expect(page.getByRole('definition').filter({ hasText: '₹1,399' })).toBeVisible();
 
   await page.getByLabel('Promo code').fill('nope');
   await page.getByRole('button', { name: 'Apply' }).click();
@@ -35,7 +36,7 @@ test('buy a set: product → bag → cart → promo → checkout (UPI) → confi
   expect(await noSidewaysScroll(page)).toBe(true);
 
   await open(page, '/checkout/');
-  await expect(page.getByRole('button', { name: /place order — ₹1,248/i })).toBeVisible(); // promo survives navigation
+  await expect(page.getByRole('button', { name: /place order — ₹1,269/i })).toBeVisible(); // promo survives navigation
   await page
     .getByRole('button', { name: /place order/i })
     .last()
@@ -52,7 +53,7 @@ test('buy a set: product → bag → cart → promo → checkout (UPI) → confi
   await expect(page).toHaveURL(/\/order-confirmation\/$/);
   await expect(page.getByRole('heading', { name: 'Thank you, Ananya' })).toBeVisible();
   await expect(page.getByText(/Order #VRH-\d{4}/)).toBeVisible();
-  await expect(page.getByText('₹1,248')).toBeVisible(); // 1,299 − 130 + 79
+  await expect(page.getByText('₹1,269')).toBeVisible(); // 1,299 − 130 + 100
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Thank you, Ananya' })).toBeVisible();
 
@@ -88,12 +89,29 @@ test('a declined card shows Retry, never stores the card, and a new card succeed
   await expect(page.getByText('Card ending 4242')).toBeVisible();
 });
 
-test('cash on delivery with express shipping adds ₹149 and ₹50', async ({ page }) => {
-  await addVelvetOxblood(page);
+test('a set in the size Custom: ten finger sizes, the same price, and they reach the order', async ({
+  page,
+}) => {
+  await open(page, '/products/velvet-oxblood/');
+  await page.getByRole('main').getByRole('button', { name: 'Custom', exact: true }).click();
+  const add = page.getByRole('main').getByRole('button', { name: /^add to bag/i });
+  await add.first().click();
+  await expect(page.getByRole('alert')).toContainText('Choose a size for all ten fingers');
+  await expect(page.getByLabel('Thumb, left hand')).toBeFocused();
+  for (const hand of ['left', 'right']) {
+    for (const [i, finger] of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].entries()) {
+      await page.getByLabel(`${finger}, ${hand} hand`).selectOption(String(i + 1));
+    }
+  }
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await add.first().click();
+  const bag = page.getByRole('dialog', { name: 'Your bag' });
+  await expect(bag).toContainText('left 1-2-3-4-5, right 1-2-3-4-5');
+  await expect(bag).toContainText('₹1,299');
   await open(page, '/checkout/');
-  await page.getByRole('radio', { name: /express/i }).check();
-  await page.getByRole('radio', { name: /cash on delivery/i }).check();
-  await expect(page.getByRole('button', { name: /place order — ₹1,498/i })).toBeVisible(); // 1,299 + 149 + 50
+  await fillAddress(page);
+  await placeOrder(page);
+  await expect(page.getByText('left 1-2-3-4-5, right 1-2-3-4-5')).toBeVisible();
 });
 
 test('search finds sets, sorts, and shows an empty state', async ({ page }) => {
@@ -185,10 +203,10 @@ test('an old price in the bag is corrected and shown before anything is charged'
   await expect(page.getByRole('alert')).toContainText(
     'Velvet Oxblood · Almond · Medium · Size S: ₹1 → ₹1,299',
   );
-  await expect(page.getByRole('button', { name: /place order — ₹1,378/i })).toBeVisible(); // real price
+  await expect(page.getByRole('button', { name: /place order — ₹1,399/i })).toBeVisible(); // real price
   await fillAddress(page);
   await placeOrder(page);
-  await expect(page.getByText('₹1,378')).toBeVisible();
+  await expect(page.getByText('₹1,399')).toBeVisible();
 });
 
 test('the confirmation page forgets an order after an hour', async ({ page }) => {
@@ -213,11 +231,11 @@ test('the PIN result stays when a non-digit is typed, and a pasted +91 number ke
   const pin = page.getByLabel('Estimate delivery by PIN code');
   await pin.fill('400050');
   await page.getByRole('button', { name: 'Check' }).click();
-  await expect(page.getByText(/Delivers in/)).toBeVisible();
+  await expect(page.getByText(/Delivery then takes/)).toBeVisible();
   await pin.press('x'); // not a digit: the PIN is unchanged
-  await expect(page.getByText(/Delivers in/)).toBeVisible();
+  await expect(page.getByText(/Delivery then takes/)).toBeVisible();
   await pin.press('Backspace'); // a different PIN: the old result goes
-  await expect(page.getByText(/Delivers in/)).toHaveCount(0);
+  await expect(page.getByText(/Delivery then takes/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
 
   await open(page, '/checkout/');
@@ -231,7 +249,8 @@ test('a sold-out line offers "Review your bag" instead of a Retry that cannot wo
   await addVelvetOxblood(page);
   await page.evaluate(() => {
     const cart = JSON.parse(localStorage.getItem('veraah:cart:v1')!);
-    cart.items[0].variantId = 'set-velvet-oxblood:coffin:long:XS'; // a variant that is sold out
+    cart.items[0].variantId = 'set-lavender-mist:squoval:short:XS'; // sold out
+    cart.items[0].unitPrice = 1199;
     localStorage.setItem('veraah:cart:v1', JSON.stringify(cart));
   });
   await open(page, '/checkout/');
@@ -249,9 +268,11 @@ test('a sold-out line offers "Review your bag" instead of a Retry that cannot wo
 test.describe('FAQ and contact', () => {
   test('the FAQ opens on a category from the link, searches, and clears', async ({ page }) => {
     await open(page, '/faq/?category=returns');
-    await expect(page.getByRole('button', { name: 'Returns', pressed: true })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('4 questions');
-    await expect(page.getByText('Can I return a set?')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Cancelling and refunds', pressed: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('6 questions');
+    await expect(page.getByText('Can I return or exchange an order?')).toBeVisible();
     await expect(page.getByText('How do I find my size?')).toHaveCount(0);
     expect(await noSidewaysScroll(page)).toBe(true);
 
@@ -267,15 +288,15 @@ test.describe('FAQ and contact', () => {
     await page.getByLabel('Search the FAQ').fill('zzzz');
     await expect(page.getByRole('heading', { name: 'No questions match that' })).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(page.getByRole('status')).toContainText('20 questions');
+    await expect(page.getByRole('status')).toContainText('23 questions');
     await expect(page).not.toHaveURL(/q=|category=/);
   });
 
   test('a FAQ answer opens and reads, and the search survives a reload', async ({ page }) => {
     await open(page, '/faq/?q=glue');
     await expect(page.getByLabel('Search the FAQ')).toHaveValue('glue');
-    await page.getByText('Should I use adhesive tabs or glue?').click();
-    await expect(page.getByText('Brush-on glue lasts 7 to 14 days')).toBeVisible();
+    await page.getByText('Should I use sticky tabs or glue?').click();
+    await expect(page.getByText('Nail glue holds for longer')).toBeVisible();
   });
 
   test('the contact form explains each mistake, then confirms the note', async ({ page }) => {
@@ -348,9 +369,6 @@ test.describe('content pages', () => {
       page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
     ).toHaveCount(2);
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
-    // The video placeholder is plain text, not an image, so screen readers read its words.
-    await expect(page.getByRole('img', { name: /video placeholder/i })).toHaveCount(0);
-    await expect(page.getByText('Coming soon')).toBeVisible();
     // The link in the opening sentence is separated from the words before it.
     await expect(page.getByText('Not sure of your size yet?')).toContainText(
       'Start with the sizing guide.',
@@ -361,7 +379,7 @@ test.describe('content pages', () => {
   test('a policy page has a contents list that jumps to its sections', async ({ page }) => {
     await open(page, '/policies/shipping-policy/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shipping policy');
-    await expect(page.getByText('₹79').first()).toBeVisible(); // from the store config
+    await expect(page.getByText('₹100').first()).toBeVisible(); // from the store config
     await expect(page.getByRole('link', { name: 'Contact us' }).last()).toHaveAttribute(
       'href',
       '/contact/',

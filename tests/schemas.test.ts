@@ -113,7 +113,6 @@ describe('checkout & order schemas', () => {
       email: 'ananya@example.com',
       phone: '9876543210',
       shippingAddress: validAddress,
-      shippingMethod: 'standard',
       paymentMethod: 'upi',
       items: [validVariantCartItem],
     });
@@ -125,8 +124,7 @@ describe('checkout & order schemas', () => {
       email: 'ananya@example.com',
       phone: '9876543210',
       shippingAddress: validAddress,
-      shippingMethod: 'standard',
-      paymentMethod: 'cod',
+      paymentMethod: 'upi',
       items: [validVariantCartItem],
     };
     expect(checkoutInputSchema.safeParse({ ...base, items: [] }).success).toBe(false);
@@ -182,12 +180,10 @@ describe('checkout & order schemas', () => {
         city: 'Mumbai',
       },
       shippingAddress: validAddress,
-      shippingMethod: 'standard',
       items: [validVariantCartItem],
       subtotal: 1399,
       discount: 0,
       shipping: 79,
-      codFee: 0,
       total: 1478,
       etaLabel: '3–5 business days after dispatch',
       timeline: [{ step: 'placed', label: 'Order placed', done: true }],
@@ -264,14 +260,10 @@ describe('store config', () => {
     expect(storeConfig.brand.instagramHandle).toBe('@veraahh');
     expect(storeConfig.site.url).toBe('https://veraah.in');
     expect(storeConfig.policies.shipping.freeShippingThreshold).toBe(1499);
-    expect(storeConfig.policies.shipping.standardFee).toBe(79);
-    expect(storeConfig.policies.shipping.expressFee).toBe(149);
-    expect(storeConfig.policies.shipping.codFee).toBe(50);
-    expect(storeConfig.policies.shipping.dispatchWindowHours).toBe(48);
-    expect(storeConfig.policies.returns.windowDays).toBe(7);
+    expect(storeConfig.policies.shipping.standardFee).toBe(100);
+    expect(storeConfig.policies.shipping.dispatchDays).toEqual({ min: 3, max: 5 });
+    expect(storeConfig.policies.returns.cancelWindowHours).toBe(24);
     expect(storeConfig.policies.returns.damagedReportWindowHours).toBe(48);
-    expect(storeConfig.taxes.gstPercent).toBe(18);
-    expect(storeConfig.taxes.pricesIncludeGst).toBe(true);
   });
 });
 

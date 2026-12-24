@@ -16,13 +16,12 @@ import {
   MAX_ITEMS_PER_ORDER,
 } from '@/lib/pricing';
 import { getVariantAddData } from '@/lib/product-card';
+import { needsNailSizes } from '@/lib/product-options';
 import {
   cartItemSchema,
   checkoutInputSchema,
   orderSchema,
   orderStatusSchema,
-  paymentMethodSchema,
-  shippingMethodSchema,
   trackOrderInputSchema,
   type CartItem,
   type CheckoutInput,
@@ -42,7 +41,7 @@ import { fieldError, HttpError, type User } from './http.ts';
 import { giftCardsOpen, isDemoPayment, type Payments } from './payments.ts';
 import { getSettings } from './settings.ts';
 
-const FIRST_ORDER_NUMBER = 2049; // the demo orders stop at VRH-2047, and VRH-2048 is an example
+const FIRST_ORDER_NUMBER = 1001;
 
 /* Pricing a bag ------------------------------------------------------------------------------ */
 
@@ -89,8 +88,14 @@ function priceItems(db: Db, items: CartItem[], now: Date): CartItem[] {
     const product = products.find((p) => p.variants.some((v) => v.id === item.variantId));
     const variant = product?.variants.find((v) => v.id === item.variantId);
     if (!product || !variant) throw gone(item);
+    if (needsNailSizes(product, variant) && !item.nailSizes) {
+      throw new HttpError(409, `Choose a size for each finger of ${product.name}.`, {
+        code: 'unavailable',
+        key: item.key,
+      });
+    }
     return {
-      ...getVariantAddData(product, variant),
+      ...getVariantAddData(product, variant, item.nailSizes),
       key: item.key,
       kind: 'variant',
       qty: item.qty,
@@ -98,11 +103,6 @@ function priceItems(db: Db, items: CartItem[], now: Date): CartItem[] {
   });
 }
 
-/**
- * Cash orders take their stock before anyone pays, so one order can't take much of it.
- * shortcut: this slows down someone emptying the shop with fake orders but doesn't stop them; if it
- * happens, confirm cash orders with a code sent to the phone.
- */
 const bagSchema = z
   .array(cartItemSchema)
   .min(1, 'Your bag is empty')
@@ -115,24 +115,36 @@ const bagSchema = z
 const quoteInputSchema = z.object({
   items: bagSchema,
   promoCode: z.string().max(40).nullish(),
-  shippingMethod: shippingMethodSchema.default('standard'),
-  paymentMethod: paymentMethodSchema.optional(),
 });
 type QuoteInput = z.infer<typeof quoteInputSchema>;
 
-function price(db: Db, input: QuoteInput, now: Date) {
+function price(db: Db, input: QuoteInput, now: Date, orderedBefore = false) {
   const items = priceItems(db, input.items, now);
   const changes = items.flatMap((item, i) => {
     const from = input.items[i]!.unitPrice;
     return item.unitPrice === from ? [] : [{ label: labelOf(item), from, to: item.unitPrice }];
   });
   const totals = calculateTotals({
-    ...input,
+    promoCode: input.promoCode,
+    orderedBefore,
     items,
     rules: { discounts: allDiscounts(db), shipping: getSettings(db).shipping },
   });
   return { items, changes, totals };
 }
+
+/**
+ * Cancelled and refunded orders don't count.
+ * shortcut: someone with another email address and another phone gets the first-order price again.
+ */
+const hasOrdered = (db: Db, email: string, phone: string) =>
+  one(
+    db,
+    `SELECT 1 FROM orders WHERE (email = ? OR json_extract(data, '$.customer.phone') = ?)
+       AND json_extract(data, '$.status') NOT IN ('cancelled', 'refunded')`,
+    email.toLowerCase(),
+    phone,
+  ) !== undefined;
 
 /** What a bag costs right now. `changes` lists items whose price differs from the one sent. */
 export const quote = (db: Db, input: unknown, now = new Date()) =>
@@ -158,8 +170,6 @@ function paymentLabel({ paymentMethod, paymentDetail: detail }: CheckoutInput): 
       return `Card ending ${detail}`;
     case 'wallet':
       return detail ? `Wallet (${detail})` : 'Wallet';
-    case 'cod':
-      return 'Cash on Delivery';
   }
 }
 
@@ -175,7 +185,9 @@ function takeStockFor(db: Db, items: CartItem[]): void {
       const label = item.kind === 'bundle' ? item.name : labelOf(item);
       throw new HttpError(
         409,
-        stock === 0 ? `${label} is sold out.` : `Only ${stock} left of ${label}.`,
+        stock === 0 || item.stock === 0
+          ? `${label} is sold out.`
+          : `Only ${stock} left of ${label}.`,
         { code: 'sold-out', key: item.key },
       );
     }
@@ -253,7 +265,13 @@ function emailConfirmation(db: Db, order: Order): void {
 }
 
 const choicesIn = (items: CartItem[]) =>
-  items.map(({ kind, key, variantId, qty }) => ({ kind, key, variantId, qty }));
+  items.map(({ kind, key, variantId, qty, nailSizes }) => ({
+    kind,
+    key,
+    variantId,
+    qty,
+    nailSizes,
+  }));
 
 /** The order an earlier try with the same key made, so a double click or a retry buys once. */
 function earlierOrder(
@@ -272,7 +290,7 @@ function earlierOrder(
     );
   }
   const order = orderIn(row);
-  if (row.payment_method !== 'cod' && order.paymentStatus === 'pending') {
+  if (order.paymentStatus === 'pending') {
     throw new HttpError(409, 'Your payment is still going through. Please wait a moment.', {
       code: 'in-progress',
     });
@@ -303,15 +321,8 @@ export async function placeOrder(
   if (paymentMethod === 'card' && !/^\d{4}$/.test(paymentDetail ?? '')) {
     throw fieldError('paymentDetail', 'Card payments need the last four digits only.');
   }
-  // Also not beside a set: the card would be emailed before the cash is collected.
-  if (paymentMethod === 'cod' && hasGiftCard) {
-    throw fieldError(
-      'paymentMethod',
-      'Gift cards are emailed, so they cannot be paid cash on delivery.',
-    );
-  }
-  if (paymentMethod !== 'cod' && !payments) {
-    throw new HttpError(503, 'Online payment isn’t open yet. Please choose cash on delivery.', {
+  if (!payments) {
+    throw new HttpError(503, 'We aren’t taking orders yet. Please come back soon.', {
       code: 'payment-unavailable',
     });
   }
@@ -326,7 +337,12 @@ export async function placeOrder(
     const earlier = earlierOrder(db, key, input);
     if (earlier) return { order: earlier, repeated: true };
 
-    const { items, changes, totals } = price(db, input, now);
+    const { items, changes, totals } = price(
+      db,
+      input,
+      now,
+      hasOrdered(db, input.email, input.phone),
+    );
     if (changes.length > 0) {
       throw new HttpError(
         409,
@@ -368,7 +384,7 @@ export async function placeOrder(
       id: `VRH-${number}`,
       createdAt,
       status: 'new',
-      paymentStatus: 'pending', // only the payment provider, or cash at the door, makes it "paid"
+      paymentStatus: 'pending', // only the payment provider makes it "paid"
       paymentLabel: paymentLabel({ ...input, promoCode: undefined }),
       customer: {
         name: `${input.shippingAddress.firstName} ${input.shippingAddress.lastName}`,
@@ -377,16 +393,14 @@ export async function placeOrder(
         city: input.shippingAddress.city,
       },
       shippingAddress: input.shippingAddress,
-      shippingMethod: input.shippingMethod,
       items,
       subtotal: totals.subtotal,
       discount: totals.discount,
       shipping: totals.shipping,
-      codFee: totals.codFee,
       total: totals.total,
       promoCode: totals.discountCode ?? undefined,
       etaLabel: ships
-        ? deliveryWindowLabel(now, input.shippingMethod, shipping)
+        ? deliveryWindowLabel(now, shipping)
         : `by email on ${[...new Set(cardDates)].sort().map(formatDate).join(', ')}`,
       timeline: timelineFor('new').map((step) =>
         step.step === 'placed' ? { ...step, timestamp: createdAt } : step,
@@ -400,15 +414,14 @@ export async function placeOrder(
       idempotencyKey: key,
       notes: input.notes && `From the shopper: ${input.notes}`,
     });
-    if (paymentMethod === 'cod') emailConfirmation(db, placed);
     return { order: placed, repeated: false };
   });
-  if (repeated || paymentMethod === 'cod') return order;
+  if (repeated) return order;
 
   // 2. Charge for it. The stock is already set aside, so nobody pays for a set that has just gone.
   let paymentId: string | null;
   try {
-    paymentId = await payments!.charge({
+    paymentId = await payments.charge({
       orderId: order.id,
       amount: order.total,
       method: paymentMethod,
@@ -530,7 +543,7 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
     if (order.status === 'refunded' || (order.status === 'cancelled' && to !== 'refunded')) {
       throw fieldError('status', `This order was ${order.status}. Place a new one instead`);
     }
-    if (row.payment_method !== 'cod' && !paid && to !== 'cancelled') {
+    if (!paid && to !== 'cancelled') {
       throw fieldError('status', 'This order hasn’t been paid for');
     }
   }
@@ -541,14 +554,7 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
   return {
     ...order,
     status: to,
-    paymentStatus:
-      to === 'refunded'
-        ? 'refunded'
-        : row.payment_method !== 'cod'
-          ? order.paymentStatus
-          : to === 'delivered' // the courier collected the cash
-            ? 'paid'
-            : 'pending',
+    paymentStatus: to === 'refunded' ? 'refunded' : order.paymentStatus,
     tracking: courier && awb ? { courier, awb } : undefined,
     timeline:
       to === order.status
@@ -560,7 +566,7 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
   };
 }
 
-function emailStatus(db: Db, order: Order, paidOnline: boolean): void {
+function emailStatus(db: Db, order: Order): void {
   const { id, status, tracking, customer } = order;
   if (status === 'shipped' && tracking) {
     queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
@@ -574,9 +580,7 @@ function emailStatus(db: Db, order: Order, paidOnline: boolean): void {
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
-      paidOnline
-        ? `We have refunded ${formatINR(order.total)} for order ${id}. Your bank may take a few days to show it.`
-        : `We are returning the ${formatINR(order.total)} you paid in cash for order ${id}. We’ll write to you to arrange it.`,
+      `We have refunded ${formatINR(order.total)} for order ${id}, to the way you paid. It arrives in ${getSettings(db).returns.refundTimeline}.`,
     ]);
   }
 }
@@ -596,7 +600,6 @@ export async function patchOrder(
     const row = rowById(db, id);
     const next = changed(row, patch, now);
     if (next.status !== 'refunded' || orderIn(row).status === 'refunded') return null;
-    // Cash: the team pays it back by hand.
     if (!row.payment_id || isDemoPayment(row.payment_id)) return null;
     if (!payments) {
       throw new HttpError(503, 'Online payment is off, so refund it with the provider directly.');
@@ -630,7 +633,7 @@ export async function patchOrder(
         if (closed) returnStockOf(db, next);
         run(db, 'UPDATE orders SET holds_stock = 0 WHERE number = ?', row.number);
       }
-      emailStatus(db, next, row.payment_id !== null);
+      emailStatus(db, next);
     }
     return orderById(db, id);
   });

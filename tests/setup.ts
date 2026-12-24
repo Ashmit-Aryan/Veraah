@@ -9,14 +9,14 @@ import { storeConfig } from '@/data/store-config';
 import { calculateTotals, type TotalsInput } from '@/lib/pricing';
 import { PAYMENT_METHODS, type ShopSettings } from '@/lib/schemas';
 
-const { brand, policies, taxes } = storeConfig;
+const { brand, policies } = storeConfig;
 export const settings: ShopSettings = {
   shipping: policies.shipping,
   returns: policies.returns,
-  taxes,
   contact: brand,
   announcement: { show: true, text: '' },
   payments: { methods: [...PAYMENT_METHODS], demo: true, giftCards: true },
+  has: { collections: true, bundles: true, bestsellers: true, sale: true },
 };
 /** Settings nobody wrote in the code: a page that shows them has read them, not a copy. */
 export const changedSettings: ShopSettings = {
@@ -25,18 +25,15 @@ export const changedSettings: ShopSettings = {
     ...settings.shipping,
     freeShippingThreshold: 2345,
     standardFee: 121,
-    expressFee: 232,
-    codFee: 67,
-    dispatchWindowHours: 73,
+    dispatchDays: { min: 12, max: 14 },
     standardEtaDays: { min: 6, max: 9 },
     shipsFrom: 'our Pune studio',
   },
   returns: {
     ...settings.returns,
-    windowDays: 11,
+    cancelWindowHours: 11,
     damagedReportWindowHours: 37,
-    pickupWindowHours: 59,
-    refundTimeline: '2 weeks after inspection',
+    refundTimeline: '2 weeks',
   },
 };
 const lists: Record<string, object[]> = { products, collections, bundles, reviews };

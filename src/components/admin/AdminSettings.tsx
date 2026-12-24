@@ -1,4 +1,4 @@
-/** Admin settings: the fees, delivery times, returns, contact details and announcement bar. */
+/** Admin settings: the fees, delivery times, refunds, contact details and announcement bar. */
 import { useState, type SyntheticEvent } from 'react';
 import { getSettings, saveSettings } from '@/lib/api';
 import { settingsSchema, type ShopSettings } from '@/lib/schemas';
@@ -21,35 +21,27 @@ function SettingsLoader() {
   return <Loaded from={loaded}>{(settings) => <SettingsForm settings={settings} />}</Loaded>;
 }
 
-/**
- * Each field's name is its place in the settings. The tax settings are left out: they are saved, but
- * nothing in the shop reads them yet.
- */
+/** Each field's name is its place in the settings. */
 const GROUPS: { title: string; fields: [name: string, label: string][] }[] = [
   {
     title: 'Shipping',
     fields: [
-      ['shipping.freeShippingThreshold', 'Free standard shipping from (₹)'],
-      ['shipping.standardFee', 'Standard fee (₹)'],
-      ['shipping.standardEtaDays.min', 'Standard, fastest (business days)'],
-      ['shipping.standardEtaDays.max', 'Standard, slowest (business days)'],
-      ['shipping.expressFee', 'Express fee (₹)'],
-      ['shipping.expressEtaDays.min', 'Express, fastest (business days)'],
-      ['shipping.expressEtaDays.max', 'Express, slowest (business days)'],
-      ['shipping.codFee', 'Cash on delivery fee (₹)'],
-      ['shipping.dispatchWindowHours', 'Dispatched within (hours)'],
+      ['shipping.freeShippingThreshold', 'Free delivery from (₹)'],
+      ['shipping.standardFee', 'Delivery fee (₹)'],
+      ['shipping.dispatchDays.min', 'Making an order, fastest (business days)'],
+      ['shipping.dispatchDays.max', 'Making an order, slowest (business days)'],
+      ['shipping.standardEtaDays.min', 'On the way, fastest (business days)'],
+      ['shipping.standardEtaDays.max', 'On the way, slowest (business days)'],
       ['shipping.shipsFrom', 'Ships from'],
       ['shipping.courier', 'Couriers'],
     ],
   },
   {
-    title: 'Returns',
+    title: 'Cancelling and refunds',
     fields: [
-      ['returns.windowDays', 'Return window (days)'],
-      ['returns.damagedReportWindowHours', 'Report damage within (hours)'],
-      ['returns.pickupWindowHours', 'Pickup scheduled within (hours)'],
+      ['returns.cancelWindowHours', 'An order can be cancelled within (hours)'],
+      ['returns.damagedReportWindowHours', 'Report a damaged or wrong parcel within (hours)'],
       ['returns.refundTimeline', 'How long refunds take'],
-      ['returns.waxSealIntact', 'The wax seal must be unbroken'],
     ],
   },
   {
@@ -158,8 +150,8 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
       <p className="font-body text-small text-charcoal-muted">
         {payments.demo
           ? 'Online payments are pretend for now: orders are marked paid, but no money moves.'
-          : payments.methods.every((method) => method === 'cod')
-            ? 'Only cash on delivery is offered: no payment provider is connected yet.'
+          : payments.methods.length === 0
+            ? 'The shop is closed for orders: no payment provider is connected yet.'
             : 'Online payments go through your payment provider.'}{' '}
         How shoppers can pay is set on the server, not here.
       </p>

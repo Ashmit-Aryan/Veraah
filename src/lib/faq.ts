@@ -1,7 +1,6 @@
 /**
  * FAQ entries and the pure filter behind the FAQ page. Fees, windows and times come from
- * the settings the admin can change, so answers cannot disagree with checkout. Draft copy: the business should
- * review every answer before launch (see the README).
+ * the settings the admin can change, so answers cannot disagree with checkout.
  */
 import { formatINR } from '@/lib/format';
 import { FAQ_CATEGORIES, type ShopSettings } from '@/lib/schemas';
@@ -20,13 +19,13 @@ export const FAQ_CATEGORY_LABELS: Record<FaqCategory, string> = {
   sizing: 'Sizing',
   application: 'Application',
   shipping: 'Shipping',
-  returns: 'Returns',
+  returns: 'Cancelling and refunds',
   care: 'Care',
 };
 
 const range = (r: { min: number; max: number }) => `${r.min} to ${r.max} business days`;
 
-export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
+export const faqEntries = ({ shipping, returns, contact }: ShopSettings): FaqEntry[] => [
   {
     id: 'find-my-size',
     category: 'sizing',
@@ -45,7 +44,7 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
     category: 'sizing',
     question: 'Can I use a different size on each finger?',
     answer:
-      'Yes, and most people do. Each set comes with 24 nails across a range of sizes, so you can match every finger.',
+      'Yes. Choose the size Custom on any set and give us a size from 0 to 9 for each of your ten fingers. It costs the same.',
   },
   {
     id: 'sizing-kit',
@@ -53,6 +52,13 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
     question: 'What is the sizing kit?',
     answer:
       'It is a reusable kit of ten clear tips in sizes 0 to 9. You can try sizes at home before you order a set.',
+  },
+  {
+    id: 'in-the-box',
+    category: 'application',
+    question: 'What comes in the box?',
+    answer:
+      'Ten press-on nails and a kit to put them on: nail glue, sticky tabs, a cuticle pusher and an alcohol pad. You also get a handwritten thank-you card and a small gift.',
   },
   {
     id: 'apply-time',
@@ -64,41 +70,41 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
   {
     id: 'tabs-or-glue',
     category: 'application',
-    question: 'Should I use adhesive tabs or glue?',
+    question: 'Should I use sticky tabs or glue?',
     answer:
-      'Jelly tabs are gentle and last 1 to 3 days, which suits an evening or a weekend. Brush-on glue lasts 7 to 14 days when you want longer wear.',
+      'Your box has both. Sticky tabs come off more easily, which suits an evening. Nail glue holds for longer. How long a set stays on depends on your nails and on what your hands do.',
   },
   {
     id: 'water',
     category: 'application',
     question: 'Can I wash my hands and shower with them on?',
     answer:
-      'Keep your nails dry for the first hour. After that, everyday handwashing is fine. Long soaks and very hot water shorten how long a set stays on.',
+      'Keep your hands dry for the first 2 hours. After that, everyday handwashing is fine. Long soaks and very hot water shorten how long a set stays on.',
   },
   {
     id: 'remove',
     category: 'application',
     question: 'How do I take them off?',
     answer:
-      'Soak your fingertips in warm, soapy water for about ten minutes, then lift each nail gently from the side with a cuticle stick. Never pull or pry.',
+      'Soak your nails in warm, soapy water with a little oil for 10 to 15 minutes, then lift each one gently with a cuticle pusher. Do not force them.',
   },
   {
     id: 'shipping-cost',
     category: 'shipping',
-    question: 'How much does shipping cost?',
-    answer: `Standard shipping is ${formatINR(shipping.standardFee)}, and free when your sets and tools come to ${formatINR(shipping.freeShippingThreshold)} or more. Express shipping is ${formatINR(shipping.expressFee)}.`,
+    question: 'How much does delivery cost?',
+    answer: `Delivery is ${formatINR(shipping.standardFee)}, and free when your sets and tools come to ${formatINR(shipping.freeShippingThreshold)} or more.`,
   },
   {
     id: 'delivery-time',
     category: 'shipping',
-    question: 'How long will delivery take?',
-    answer: `We pack and dispatch within ${shipping.dispatchWindowHours} hours. Standard delivery then takes ${range(shipping.standardEtaDays)}, and express takes ${range(shipping.expressEtaDays)}.`,
+    question: 'How long will my order take?',
+    answer: `We make each set after you order it, which takes ${range(shipping.dispatchDays)}. Delivery then takes ${range(shipping.standardEtaDays)}.`,
   },
   {
     id: 'cash-on-delivery',
     category: 'shipping',
-    question: 'Do you offer Cash on Delivery?',
-    answer: `Yes, where it is available for your PIN code. Cash on Delivery adds ${formatINR(shipping.codFee)} to your order.`,
+    question: 'Can I pay cash on delivery?',
+    answer: 'No. You pay online when you order.',
   },
   {
     id: 'where-we-ship',
@@ -107,28 +113,42 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
     answer: `We ship from ${shipping.shipsFrom} to most PIN codes. Enter your PIN code in your bag to check yours.`,
   },
   {
+    id: 'cancel-order',
+    category: 'returns',
+    question: 'Can I cancel my order?',
+    answer: `Yes, within ${returns.cancelWindowHours} hours of placing it, and you get all your money back. After that we are already making your set. Use “Cancel or report a problem” under Help at the foot of the page.`,
+  },
+  {
     id: 'return-a-set',
     category: 'returns',
-    question: 'Can I return a set?',
-    answer: `Yes, within ${returns.windowDays} days of delivery, if the set is unopened${returns.waxSealIntact ? ' and its wax seal is intact' : ''}. For hygiene, we cannot take back opened or worn sets. To start one, use Start a return under Help at the foot of the page.`,
+    question: 'Can I return or exchange an order?',
+    answer:
+      'No, not sets and not tools. We make each set after you order it, so we cannot take it back or change it for another size. Please check the sizing guide before you order. If your order arrives damaged or wrong, we replace it.',
+  },
+  {
+    id: 'damaged-parcel',
+    category: 'returns',
+    question: 'My order arrived damaged. What now?',
+    answer: `We replace it free of charge. Tell us within ${returns.damagedReportWindowHours} hours of delivery, through “Cancel or report a problem” under Help, and email the video of you opening the parcel and photos of the damage to ${contact.supportEmail}.`,
+  },
+  {
+    id: 'wrong-item',
+    category: 'returns',
+    question: 'I got the wrong item. What now?',
+    answer: `Tell us within ${returns.damagedReportWindowHours} hours of delivery, with your opening video and photos. We collect the wrong item and send you the right one. Both are free.`,
+  },
+  {
+    id: 'never-arrived',
+    category: 'returns',
+    question: 'What if my order never arrives?',
+    answer:
+      'Tell us, and we will check with the courier. If it is lost, or if we cannot replace a damaged set, you choose: another set, or all your money back.',
   },
   {
     id: 'refund-time',
     category: 'returns',
     question: 'When will I get my refund?',
-    answer: `After we inspect the returned set, your refund goes back to the way you paid, in ${returns.refundTimeline}.`,
-  },
-  {
-    id: 'damaged-parcel',
-    category: 'returns',
-    question: 'My parcel arrived damaged. What now?',
-    answer: `Tell us within ${returns.damagedReportWindowHours} hours of delivery, with a photo of the parcel and the set. We will replace it or refund you.`,
-  },
-  {
-    id: 'exchange-size',
-    category: 'returns',
-    question: 'Can I exchange a set for another size?',
-    answer: `Yes. Exchange an unopened set within ${returns.windowDays} days of delivery. Once we approve it, we schedule a pickup within ${returns.pickupWindowHours} hours. Use Start a return under Help at the foot of the page.`,
+    answer: `Your refund goes back to the way you paid, in ${returns.refundTimeline} after we agree to it.`,
   },
   {
     id: 'reuse',
@@ -142,20 +162,20 @@ export const faqEntries = ({ shipping, returns }: ShopSettings): FaqEntry[] => [
     category: 'care',
     question: 'How do I clean a set after wearing it?',
     answer:
-      'Wash each nail gently with mild soap, take the old tab or glue off the back, and let it dry fully.',
+      'Gently file the old tab or glue off the back of each press-on, wipe it with an alcohol pad and let it dry.',
   },
   {
     id: 'store',
     category: 'care',
     question: 'How should I store my set?',
-    answer: 'Keep it in its keepsake box, flat and dry, away from direct heat and sunlight.',
+    answer: 'Keep it in its box, flat and dry, away from direct heat and sunlight.',
   },
   {
     id: 'natural-nails',
     category: 'care',
     question: 'Will they harm my natural nails?',
     answer:
-      'Applied and removed the way our guide shows, they are designed to be gentle. Never pull or pry a nail off, and give your nails a rest between sets if they feel sensitive.',
+      'Follow our guide when you put them on and take them off. Never pull or pry a nail off, and give your nails a rest between sets if they feel sensitive.',
   },
 ];
 

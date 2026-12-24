@@ -340,7 +340,7 @@ export default function CartPage({
             </div>
           </dl>
           <p className="mt-xs font-body text-small text-charcoal-muted">
-            Prices include GST. Express shipping and COD are chosen at checkout.
+            You pay online at checkout.
           </p>
           <a href="/checkout/" className="btn btn-primary mt-md w-full">
             Proceed to checkout

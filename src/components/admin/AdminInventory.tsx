@@ -1,13 +1,12 @@
 /**
- * Admin inventory (PLAN C-44): every variant, All / Low stock filter, search, its count and the
- * history. Any number of counts can be changed first and then saved with one button.
+ * Admin inventory (PLAN C-44): every tool, All / Low stock filter, search, its count and the
+ * history. Nail sets are made to order, so they have no count. Any number of counts can be changed first and then saved with one button.
  */
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { getAdminProducts, getStockLog, messageOf, saveStock } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate, pluralize } from '@/lib/format';
 import { Minus, Plus } from '@/lib/icons';
-import { formatVariantOptions } from '@/lib/product-card';
 import type { Variant } from '@/lib/schemas';
 import { ErrorText } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
@@ -28,7 +27,12 @@ export default function AdminInventory() {
 }
 
 function Inventory() {
-  const loaded = useLoad('inventory', () => Promise.all([getAdminProducts(), getStockLog()]));
+  const loaded = useLoad('inventory', () =>
+    Promise.all([
+      getAdminProducts().then((products) => products.filter((p) => p.category === 'tools')),
+      getStockLog(),
+    ]),
+  );
   const lowFirst = new URLSearchParams(useUrlSearch()).get('show') === 'low';
   const [onlyLow, setOnlyLow] = useState<boolean | null>(null);
   const [query, setQueryText] = useState('');
@@ -134,8 +138,16 @@ function Inventory() {
             </div>
             <p role="status" className="font-body text-small text-charcoal-muted">
               {rows.length > limit
-                ? `Showing ${limit} of ${rows.length} variants`
-                : `${rows.length} variants`}
+                ? `Showing ${limit} of ${rows.length} tools`
+                : pluralize(rows.length, 'tool')}
+            </p>
+            <p className="font-body text-small text-charcoal-muted">
+              Nail sets are made to order, so they have no count. To stop selling one, mark it Sold
+              out on the{' '}
+              <a className="text-burgundy underline" href="/admin/products/">
+                Products
+              </a>{' '}
+              page.
             </p>
             <form noValidate className="contents" onSubmit={(event) => void saveAll(event)}>
               <div className={`${card} overflow-x-auto p-0 sm:p-0`}>
@@ -161,9 +173,8 @@ function Inventory() {
                                 {variant.stock === 0 ? 'Sold out' : 'Low'}
                               </span>
                             )}
-                            <span className="block text-charcoal-muted">
-                              {product.category === 'sets' ? formatVariantOptions(variant) : 'Tool'}
-                              <span className="sm:hidden"> · {variant.sku}</span>
+                            <span className="block text-charcoal-muted sm:hidden">
+                              {variant.sku}
                             </span>
                           </td>
                           <td className={`${td} hidden whitespace-nowrap sm:table-cell`}>

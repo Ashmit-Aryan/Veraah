@@ -8,7 +8,8 @@ import { formatINR } from '@/lib/format';
 import type { Product } from '@/lib/schemas';
 
 interface Props {
-  kit: Pick<Product, 'slug' | 'price'>;
+  /** Left out while the kit isn't on sale. */
+  kit?: Pick<Product, 'slug' | 'price'>;
 }
 
 const { kit } = Astro.props;
@@ -19,20 +20,24 @@ const { kit } = Astro.props;
     <div>
       <SectionHeading
         id="sizing-title"
-        eyebrow="Custom fit guarantee"
+        eyebrow="XS to L, or made to your sizes"
         title="Not sure of your size?"
       >
-        {/* The "credited back on your first set" offer is left out until the business confirms it. */}
-        Every Veraah set includes 24 nails or custom-tailored sizing. Measure at home in two minutes
-        or order our {formatINR(kit.price)} Sizing Kit.
+        Every Veraah set comes in XS, S, M and L, or in Custom: a size you choose for each finger,
+        at the same price.{' '}
+        {kit
+          ? `Measure at home, or order our ${formatINR(kit.price)} Sizing Kit.`
+          : 'You can measure at home.'}
       </SectionHeading>
       <div class="mt-xl flex flex-col gap-sm sm:flex-row sm:gap-md">
         <Button href="/sizing-guide/" class="w-full sm:w-auto">
           Find your size
         </Button>
-        <Button href={`/products/${kit.slug}/`} variant="secondary" class="w-full sm:w-auto">
-          Get the sizing kit
-        </Button>
+        {kit && (
+          <Button href={`/products/${kit.slug}/`} variant="secondary" class="w-full sm:w-auto">
+            Get the sizing kit
+          </Button>
+        )}
       </div>
     </div>
     <Image

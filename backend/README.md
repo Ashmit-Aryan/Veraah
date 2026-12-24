@@ -22,19 +22,20 @@ npm start
 
 Open <http://localhost:4500/products>. Then start the shop with `npm run dev` in the main folder (or both at once with `./start.sh` there), and open it
 on `http://localhost:4321`, not `127.0.0.1`: to a browser those are two sites, and you would not stay signed
-in. The first start fills the database from `../src/data`. After that the
-database is what counts: editing those files changes nothing here.
+in. The first start puts in the settings, the promo code and the four tools (hidden, none in
+stock) from `../src/data`: you add the nail sets in the admin. To look around with made-up sets and orders, run
+`npm run task demo` before the first start. After that the database is what counts: editing those files changes nothing here.
 
 ## Tasks
 
-| Command                      | Does                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| `npm run verify`             | Type check and all tests                                                 |
-| `npm run dev`                | Starts it, and again whenever a file changes                             |
-| `npm run task demo`          | Adds made-up orders and reviews to a new database. Not for the live shop |
-| `npm run task admin`         | Gives `ADMIN_EMAIL` the password in `ADMIN_PASSWORD`, if you forgot it   |
-| `npm run task emails`        | Shows emails that are waiting to be sent                                 |
-| `npm run task backup [file]` | Saves a copy of the database, also while the server runs                 |
+| Command                      | Does                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `npm run verify`             | Type check and all tests                                                          |
+| `npm run dev`                | Starts it, and again whenever a file changes                                      |
+| `npm run task demo`          | Fills a new database with made-up sets, orders and reviews. Not for the live shop |
+| `npm run task admin`         | Gives `ADMIN_EMAIL` the password in `ADMIN_PASSWORD`, if you forgot it            |
+| `npm run task emails`        | Shows emails that are waiting to be sent                                          |
+| `npm run task backup [file]` | Saves a copy of the database, also while the server runs                          |
 
 To start over, stop the server and delete `data/`. **That deletes every order.** Never commit that folder:
 it holds customers' names and addresses, and this project is public.

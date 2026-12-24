@@ -9,7 +9,8 @@ z.config({ jitless: true });
 
 export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval'] as const;
 export const LENGTHS = ['short', 'medium', 'long'] as const;
-export const SIZE_SETS = ['XS', 'S', 'M', 'L', '24-Nail Full Set', 'Custom'] as const;
+/** 'Custom': the shopper chooses a size for each finger. */
+export const SIZE_SETS = ['XS', 'S', 'M', 'L', 'Custom'] as const;
 
 export const PRODUCT_CATEGORIES = ['sets', 'tools'] as const;
 export const PRODUCT_TAGS = ['new', 'bestseller', 'sale', 'bundle', 'tool'] as const;
@@ -22,31 +23,24 @@ export const ORDER_STATUSES = [
   'cancelled',
   'refunded',
 ] as const;
-export const PAYMENT_METHODS = ['upi', 'card', 'wallet', 'cod'] as const;
-export const SHIPPING_METHODS = ['standard', 'express'] as const;
+export const PAYMENT_METHODS = ['upi', 'card', 'wallet'] as const;
 
 export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
 export const CUSTOM_ORDER_BUDGETS = ['₹1,800–₹2,500', '₹2,500–₹3,500', '₹3,500+ (Bridal)'] as const;
-export const RETURN_RESOLUTIONS = ['size-exchange', 'refund'] as const;
-export const RETURN_REASONS = [
-  'wrong-size',
-  'damaged',
-  'not-as-described',
-  'changed-mind',
-] as const;
+/** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
+export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
 export const shapeSchema = z.enum(SHAPES);
 export const lengthSchema = z.enum(LENGTHS);
-export const sizeSetSchema = z.enum(SIZE_SETS);
+/** The full set is no longer made; sets and orders from before may still have it. */
+export const sizeSetSchema = z.enum([...SIZE_SETS, '24-Nail Full Set']);
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
-export const shippingMethodSchema = z.enum(SHIPPING_METHODS);
 
 export type Shape = z.infer<typeof shapeSchema>;
 export type Length = z.infer<typeof lengthSchema>;
 export type SizeSet = z.infer<typeof sizeSetSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
-export type ShippingMethod = z.infer<typeof shippingMethodSchema>;
 
 /* ==========================================================================
    Small reusable field primitives
@@ -67,6 +61,19 @@ const orderNumber = z
 /** 254 is the longest address there is. */
 const emailAddress = (error = 'Enter a valid email address') => z.email(error).max(254, error);
 const money = z.number().int().nonnegative();
+
+const nailSize = z.number().int().min(0).max(9);
+export const handSizesSchema = z.object({
+  thumb: nailSize,
+  index: nailSize,
+  middle: nailSize,
+  ring: nailSize,
+  pinky: nailSize,
+});
+/** A size for each of the ten fingers, for a set in the size "Custom". */
+export const nailSizesSchema = z.object({ left: handSizesSchema, right: handSizesSchema });
+export type HandSizes = z.infer<typeof handSizesSchema>;
+export type NailSizes = z.infer<typeof nailSizesSchema>;
 
 export const imageRefSchema = z.object({
   src: z.string().min(1),
@@ -96,8 +103,6 @@ export const productDetailsSchema = z.object({
   inTheBox: z.string().min(1),
   howToApply: z.string().min(1),
   howToRemove: z.string().min(1),
-  /** Only for a product that is sent differently. Fees and usual times come from the settings. */
-  shipping: z.string().min(1).optional(),
 });
 
 export const productSchema = z.object({
@@ -126,6 +131,8 @@ export const productSchema = z.object({
   tags: z.array(z.enum(PRODUCT_TAGS)),
   details: productDetailsSchema,
   variants: z.array(variantSchema).min(1),
+  /** Only for nail sets. They are made after the order, so they have no count to run out. */
+  soldOut: z.boolean().optional(),
   /** The admin's own title and text for search results; empty or absent: the shop writes them. */
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -180,6 +187,8 @@ export const discountSchema = z.object({
   value: z.number().int().positive(),
   minOrder: z.number().int().nonnegative(),
   appliesTo: z.enum(['all', 'bundles']).default('all'),
+  /** Only for someone who hasn't ordered before. */
+  firstOrder: z.boolean().default(false),
   status: z.enum(['active', 'paused']).default('active'),
   startsAt: isoDate.optional(),
   endsAt: isoDate.optional(),
@@ -248,6 +257,7 @@ export const cartItemSchema = z
     /** Stock when added; caps the line quantity (a bundle: its scarcest part). Absent for gift cards. */
     stock: z.number().int().min(0).optional(),
     bundleItems: z.array(z.string()).optional(),
+    nailSizes: nailSizesSchema.optional(),
     giftCard: giftCardDetailsSchema.optional(),
   })
   .superRefine((item, ctx) => {
@@ -283,7 +293,6 @@ export const checkoutInputSchema = z.object({
   email: emailAddress(),
   phone: indianMobile,
   shippingAddress: addressSchema,
-  shippingMethod: shippingMethodSchema,
   paymentMethod: paymentMethodSchema,
   paymentDetail: z.string().optional(),
   promoCode: z.string().optional(),
@@ -313,12 +322,10 @@ export const orderSchema = z.object({
     city: z.string().min(1),
   }),
   shippingAddress: addressSchema,
-  shippingMethod: shippingMethodSchema,
   items: z.array(cartItemSchema).min(1),
   subtotal: money,
   discount: money,
   shipping: money,
-  codFee: money,
   total: money,
   promoCode: z.string().optional(),
   etaLabel: z.string().min(1),
@@ -393,13 +400,12 @@ export const customOrderInputSchema = z.object({
 
 export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
 
-/** Typed in, not picked from this device's orders, so a return works from any browser. */
+/** Typed in, not picked from this device's orders, so it works from any browser. */
 export const returnRequestInputSchema = z.object({
   orderNumber,
   email: emailAddress('Enter the email used for the order'),
-  item: z.string().trim().min(2, 'Tell us which set').max(120),
-  resolution: z.enum(RETURN_RESOLUTIONS, { error: 'Choose an exchange or a refund' }),
-  reason: z.enum(RETURN_REASONS, { error: 'Choose a reason' }),
+  item: z.string().trim().min(2, 'Tell us which item').max(120),
+  reason: z.enum(RETURN_REASONS, { error: 'Choose what happened' }),
   notes: z.string().trim().max(500).optional(),
 });
 
@@ -453,14 +459,6 @@ export const savedAddressSchema = addressSchema.extend({
   isDefault: z.boolean().default(false),
 });
 
-export const handSizesSchema = z.object({
-  thumb: z.number().int().min(0).max(9),
-  index: z.number().int().min(0).max(9),
-  middle: z.number().int().min(0).max(9),
-  ring: z.number().int().min(0).max(9),
-  pinky: z.number().int().min(0).max(9),
-});
-
 export const savedProfileSchema = z.object({
   leftHand: handSizesSchema,
   rightHand: handSizesSchema,
@@ -492,25 +490,16 @@ export const settingsSchema = z.object({
   shipping: z.object({
     freeShippingThreshold: rupees,
     standardFee: rupees,
-    expressFee: rupees,
-    codFee: rupees,
-    dispatchWindowHours: wholeNumber,
+    /** Business days to make and pack an order. The default is for settings saved before it existed. */
+    dispatchDays: dayRange.default({ min: 3, max: 5 }),
     standardEtaDays: dayRange,
-    expressEtaDays: dayRange,
     shipsFrom: settingText,
     courier: settingText,
   }),
   returns: z.object({
-    windowDays: wholeNumber,
+    cancelWindowHours: wholeNumber.default(24), // settings saved before this existed
     damagedReportWindowHours: wholeNumber,
-    waxSealIntact: z.boolean(),
     refundTimeline: settingText,
-    pickupWindowHours: wholeNumber,
-  }),
-  taxes: z.object({
-    gstPercent: z.number({ error: 'Enter a number' }).nonnegative('Enter 0 or more').max(100),
-    pricesIncludeGst: z.boolean(),
-    taxLabel: settingText,
   }),
   contact: z.object({
     supportEmail: z.email('Enter a valid email address'),
@@ -527,7 +516,7 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-/** The settings plus how the shopper can pay, which is set on the server and not in the admin. */
+/** The settings plus what the backend works out itself: how to pay, and which pages have content. */
 export const shopSettingsSchema = settingsSchema.extend({
   payments: z.object({
     methods: z.array(paymentMethodSchema),
@@ -535,6 +524,13 @@ export const shopSettingsSchema = settingsSchema.extend({
     demo: z.boolean(),
     /** Whether gift cards are on sale. */
     giftCards: z.boolean(),
+  }),
+  /** Which kinds of pages have something to show. */
+  has: z.object({
+    collections: z.boolean(),
+    bundles: z.boolean(),
+    bestsellers: z.boolean(),
+    sale: z.boolean(),
   }),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;

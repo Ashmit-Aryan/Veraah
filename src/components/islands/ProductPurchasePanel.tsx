@@ -15,9 +15,11 @@ import {
   getVariantAddData,
   titleCase,
 } from '@/lib/product-card';
-import { closestVariant, type OptionKey } from '@/lib/product-options';
-import type { Product } from '@/lib/schemas';
+import { closestVariant, needsNailSizes, type OptionKey } from '@/lib/product-options';
+import { nailSizesSchema, type Product } from '@/lib/schemas';
 import AddToBagButton from './AddToBagButton';
+import { focusFirstInvalid } from './formKit';
+import NailSizesPicker, { NO_SIZES } from './NailSizesPicker';
 import NotifyMeForm from './NotifyMeForm';
 import StickyAddToBag from './StickyAddToBag';
 import { useCtaVisible } from './useCtaVisible';
@@ -33,6 +35,8 @@ export default function ProductPurchasePanel({ product }: Props) {
   const [variant, setVariant] = useState(() => getDefaultVariant(product));
   const [switched, setSwitched] = useState(false); // choosing one option changed another
   const [qty, setQty] = useState(1);
+  const [picked, setPicked] = useState(NO_SIZES);
+  const [showMissing, setShowMissing] = useState(false);
   // Show the sticky bar only while the panel's own button is off screen.
   const [ctaRef, ctaVisible] = useCtaVisible<HTMLDivElement>();
 
@@ -40,6 +44,26 @@ export default function ProductPurchasePanel({ product }: Props) {
   const limit = Math.max(1, Math.min(MAX_ITEMS_PER_ORDER, variant.stock));
   const quantity = Math.min(qty, limit);
   const { price, compareAtPrice: compareAt } = variant;
+  const custom = needsNailSizes(product, variant);
+  const sizes = nailSizesSchema.safeParse(picked);
+
+  const addButton = (label: string, className: string) =>
+    custom && !sizes.success ? (
+      <button
+        type="button"
+        className={`btn btn-primary min-h-[44px] w-full ${className}`}
+        onClick={() => focusFirstInvalid(() => setShowMissing(true))}
+      >
+        {label}
+      </button>
+    ) : (
+      <AddToBagButton
+        {...getVariantAddData(product, variant, sizes.data)}
+        qty={quantity}
+        label={label}
+        className={className}
+      />
+    );
 
   const groups: { key: OptionKey; legend: string; values: string[] }[] = [
     { key: 'shape', legend: 'Shape', values: product.shapes },
@@ -89,6 +113,9 @@ export default function ProductPurchasePanel({ product }: Props) {
               </div>
             </fieldset>
           ))}
+        {custom && !soldOut && (
+          <NailSizesPicker picked={picked} onChange={setPicked} showMissing={showMissing} />
+        )}
       </div>
 
       <div className="mt-lg font-body text-small text-charcoal-muted" aria-live="polite">
@@ -102,9 +129,11 @@ export default function ProductPurchasePanel({ product }: Props) {
           SKU {variant.sku} ·{' '}
           {soldOut
             ? 'Sold out'
-            : variant.stock <= LOW_STOCK
-              ? `Only ${variant.stock} left`
-              : 'In stock'}
+            : product.category === 'sets'
+              ? 'Made to order'
+              : variant.stock <= LOW_STOCK
+                ? `Only ${variant.stock} left`
+                : 'In stock'}
         </p>
       </div>
 
@@ -139,12 +168,10 @@ export default function ProductPurchasePanel({ product }: Props) {
                 <Plus size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
               </button>
             </div>
-            <AddToBagButton
-              {...getVariantAddData(product, variant)}
-              qty={quantity}
-              label={`Add to bag — ${formatINR(price * quantity)}`}
-              className="order-3 col-span-3 sm:order-2 sm:col-span-1"
-            />
+            {addButton(
+              `Add to bag — ${formatINR(price * quantity)}`,
+              'order-3 col-span-3 sm:order-2 sm:col-span-1',
+            )}
             <WishlistButton
               slug={product.slug}
               name={product.name}
@@ -156,17 +183,12 @@ export default function ProductPurchasePanel({ product }: Props) {
 
       <p className="mt-md font-body text-small text-charcoal-muted tabular-nums">
         {formatINR(price)}
-        {compareAt ? ` (was ${formatINR(compareAt)})` : ''} each · inclusive of all taxes
+        {compareAt ? ` (was ${formatINR(compareAt)})` : ''} each
       </p>
 
       {!soldOut && (
         <StickyAddToBag hidden={ctaVisible} name={product.name} price={price * quantity}>
-          <AddToBagButton
-            {...getVariantAddData(product, variant)}
-            qty={quantity}
-            label="Add to bag"
-            className="!w-auto px-lg"
-          />
+          {addButton('Add to bag', '!w-auto px-lg')}
         </StickyAddToBag>
       )}
     </div>

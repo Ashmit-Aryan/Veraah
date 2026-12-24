@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { productSchema, type Product } from '@/lib/schemas';
 import { routesFor } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
+import { submitReturn } from '../src/forms.ts';
 import { seedCatalogue } from '../src/seed.ts';
-import { eveningDuo, OXBLOOD, oxblood, start } from './helpers.ts';
+import { eveningDuo, OXBLOOD, oxblood, PUSHER, pusher, start } from './helpers.ts';
 
 const config: Config = { ...loadConfig({}), payments: 'off' };
 
@@ -145,7 +146,10 @@ test('a new product stays out of the shop until it is complete, then sells', asy
   const made = await as('POST', '/admin/products', { shapes: ['oval'], lengths: ['short'] });
   assert.equal(made.status, 201);
   const draft: Product & { status: string } = made.body;
-  assert.equal(draft.variants.length, 4);
+  assert.deepEqual(
+    draft.variants.map((v) => v.sizeSet),
+    ['XS', 'S', 'M', 'L', 'Custom'],
+  );
   assert.equal((await call('GET', `/products/${draft.slug}`)).status, 404);
   assert.notEqual((await as('POST', '/admin/products', {})).body.slug, draft.slug);
 
@@ -178,25 +182,29 @@ test('a new product stays out of the shop until it is complete, then sells', asy
   assert.equal(shown.shortDescription, 'A deep green set with a glassy finish.');
   const variant = shown.variants[0]!;
   const items = [oxblood({ key: variant.id, variantId: variant.id, unitPrice: 1499 })];
+  assert.equal((await place({ items })).status, 201, 'it is made to order: nothing to count first');
+  const soldOut = form(draft, { ...text, images, soldOut: true });
+  assert.equal((await as('PUT', '/admin/products/monsoon-jade', soldOut)).status, 200);
   assert.equal((await place({ items })).body.code, 'sold-out');
-  await as('POST', `/admin/stock/${encodeURIComponent(variant.id)}`, { stock: 1 });
-  assert.equal((await place({ items })).status, 201);
 });
 
 test('stock: a sale made meanwhile is not overwritten, and changes are logged', async (t) => {
   const { call, admin, place, stockOf, db } = await start(t);
   const as = await admin();
-  const path = `/admin/stock/${encodeURIComponent(OXBLOOD)}`;
-  await place();
+  const path = `/admin/stock/${encodeURIComponent(PUSHER)}`;
+  await place({ items: [pusher()] });
   const late = await as('POST', path, { from: 12, stock: 20 });
   assert.equal(late.status, 409);
   assert.equal(late.body.stock, 11);
-  assert.equal(stockOf(OXBLOOD), 11);
+  assert.equal(stockOf(PUSHER), 11);
   assert.equal((await as('POST', path, { from: 11, stock: 0 })).body.stock, 0);
   assert.equal((await as('POST', path, { stock: -1 })).status, 400);
   assert.equal((await as('POST', '/admin/stock/nope', { stock: 1 })).status, 404);
+  const set = await as('POST', `/admin/stock/${encodeURIComponent(OXBLOOD)}`, { stock: 1 });
+  assert.equal(set.status, 409);
+  assert.match(set.body.error, /made to order/);
 
-  const alert = { productSlug: 'velvet-oxblood', variantId: OXBLOOD, email: 'Rhea@example.com' };
+  const alert = { productSlug: 'cuticle-pusher', variantId: PUSHER, email: 'Rhea@example.com' };
   assert.equal((await call('POST', '/notify-me', alert)).status, 201);
   assert.equal((await call('POST', '/notify-me', alert)).status, 201);
   await as('POST', path, { stock: 3 });
@@ -212,26 +220,27 @@ test('stock: a sale made meanwhile is not overwritten, and changes are logged', 
       [11, 0],
     ],
   );
-  assert.match(log[0].label, /^Velvet Oxblood · /);
+  assert.match(log[0].label, /^Cuticle Pusher/);
 });
 
-test('people waiting for a set hear about it when it is restocked while off sale', async (t) => {
-  const { call, admin, setStock, db } = await start(t);
+test('people waiting for a sold-out set hear about it once it can be bought again', async (t) => {
+  const { call, admin, db } = await start(t);
   const as = await admin();
-  setStock(OXBLOOD, 0);
-  const alert = { productSlug: 'velvet-oxblood', variantId: OXBLOOD, email: 'rhea@example.com' };
-  await call('POST', '/notify-me', alert);
   const product = (await as('GET', '/admin/products')).body.find(
     (p: Product) => p.slug === 'velvet-oxblood',
   );
-  const save = (status: string) =>
-    as('PUT', '/admin/products/velvet-oxblood', form(product, { status }));
+  const save = (patch: object) =>
+    as('PUT', '/admin/products/velvet-oxblood', form(product, { soldOut: false, ...patch }));
   const told = () => db.prepare("SELECT 1 FROM outbox WHERE subject LIKE '%back in stock'").all();
-  await save('draft');
-  await as('POST', `/admin/stock/${encodeURIComponent(OXBLOOD)}`, { stock: 9 });
+  await save({ soldOut: true });
+  const shown = (await call('GET', '/products/velvet-oxblood')).body as Product;
+  assert.ok(shown.variants.every((v) => v.stock === 0));
+  const alert = { productSlug: 'velvet-oxblood', variantId: OXBLOOD, email: 'rhea@example.com' };
+  await call('POST', '/notify-me', alert);
+  await save({ status: 'draft' });
   assert.equal(told().length, 0, 'not while it can’t be bought');
-  await save('active');
-  await save('active');
+  await save({ status: 'active' });
+  await save({ status: 'active' });
   assert.equal(told().length, 1);
 });
 
@@ -280,22 +289,22 @@ test('settings change what the shop says and charges, and nonsense is refused', 
     assert.equal(status, 400);
     assert.ok(field in body.fields, JSON.stringify(body));
   };
-  await refused({ shipping: { ...shipping, codFee: -5 } }, 'shipping.codFee');
+  await refused({ shipping: { ...shipping, standardFee: -5 } }, 'shipping.standardFee');
   const standardEtaDays = { min: 9, max: 2 };
   await refused({ shipping: { ...shipping, standardEtaDays } }, 'shipping.standardEtaDays.max');
   const instagramUrl = 'javascript:alert(1)';
   await refused({ contact: { ...settings.contact, instagramUrl } }, 'contact.instagramUrl');
   await refused({ announcement: { show: true, text: 'x'.repeat(121) } }, 'announcement.text');
-  assert.equal((await call('GET', '/settings')).body.shipping.codFee, 50);
+  assert.equal((await call('GET', '/settings')).body.shipping.standardFee, 120);
 });
 
 test('bundles are built, edited, priced and taken off sale by the admin', async (t) => {
-  const { call, admin, place, stockOf } = await start(t);
+  const { call, admin, place } = await start(t);
   const as = await admin();
   const pick = async (slug: string, qty: number) => {
     const { variants } = (await call('GET', `/products/${slug}`)).body as Product;
-    const { id, price, shape, length, sizeSet } = variants[0]!;
-    return { id, price, item: { productSlug: slug, shape, length, sizeSet, qty } };
+    const { price, shape, length, sizeSet } = variants[0]!;
+    return { price, item: { productSlug: slug, shape, length, sizeSet, qty } };
   };
   const [pearl, silk] = [await pick('swan-lake-pearl', 2), await pick('champagne-silk', 1)];
   const worth = pearl.price * 2 + silk.price;
@@ -315,9 +324,7 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
   assert.match(shown.contents[0], /× 2$/);
 
   const line = eveningDuo({ key: 'bundle:wedding-guest', unitPrice: worth - 500 });
-  const stock = [stockOf(pearl.id), stockOf(silk.id)];
   assert.equal((await place({ items: [line] })).status, 201);
-  assert.deepEqual([stockOf(pearl.id), stockOf(silk.id)], [stock[0]! - 2, stock[1]! - 1]);
 
   const edited = {
     ...bundle,
@@ -343,6 +350,7 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
   await refused({ price: worth }, 'price');
   await refused({ image: { src: 'https://cdn.example.com/a.jpg', alt: 'x' } }, 'image.src');
   await refused({ items: [pearl.item] }, 'items');
+  await refused({ items: [pearl.item, { ...silk.item, sizeSet: 'Custom' }] }, 'items.1');
   await refused({ items: [pearl.item, pearl.item] }, 'items');
   await refused({ items: [pearl.item, { ...silk.item, productSlug: 'nope' }] }, 'items.1');
   assert.equal((await as('PATCH', '/admin/bundles/nope', { price: 1999 })).status, 404);
@@ -351,13 +359,12 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
 test('an order goes from new to delivered; what the shopper sees follows', async (t) => {
   const { call, admin, place, db } = await start(t);
   const as = await admin();
-  const { body: order } = await place({ paymentMethod: 'cod', notes: 'Ring the bell' });
+  const { body: order } = await place({ notes: 'Ring the bell' });
   const path = `/admin/orders/${order.id}`;
   const patch = (body: object) => as('PATCH', path, body);
   assert.match((await as('GET', path)).body.notes, /Ring the bell/);
 
   assert.ok((await patch({ status: 'shipped' })).body.fields.awb);
-  assert.ok((await patch({ status: 'refunded' })).body.fields.status, 'nothing was paid yet');
   await patch({ status: 'packed', notes: 'Fragile' });
   const shipped = await patch({ status: 'shipped', courier: 'Delhivery', awb: 'DL123' });
   assert.equal(shipped.status, 200, JSON.stringify(shipped.body));
@@ -380,27 +387,6 @@ test('an order goes from new to delivered; what the shopper sees follows', async
   assert.equal((await as('GET', '/admin/orders/nope')).status, 404);
 });
 
-test('a delivered order can’t be cancelled, and cash counts as paid only while it is delivered', async (t) => {
-  const { admin, place, db } = await start(t);
-  const as = await admin();
-  const { body: order } = await place({ paymentMethod: 'cod' });
-  const patch = (status: string) =>
-    as('PATCH', `/admin/orders/${order.id}`, { status, courier: 'Delhivery', awb: 'DL1' });
-  await patch('shipped');
-  assert.equal((await patch('delivered')).body.paymentStatus, 'paid');
-  const refused = await patch('cancelled');
-  assert.equal(refused.status, 400);
-  assert.match(refused.body.fields.status, /delivered/);
-
-  // Marked delivered by mistake: the courier never got the cash, so there is nothing to refund.
-  assert.equal((await patch('shipped')).body.paymentStatus, 'pending');
-  assert.ok((await patch('refunded')).body.fields.status);
-  assert.equal((await patch('cancelled')).status, 200, 'refused at the door');
-  const { body } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string };
-  assert.match(body, /has been cancelled/);
-  assert.doesNotMatch(body, /won’t be sent/, 'it was sent');
-});
-
 test('cancelling and refunding give the money and the stock back, once', async (t) => {
   const refunds: [string, number][] = [];
   const { admin, place, stockOf } = await start(t, {
@@ -413,54 +399,51 @@ test('cancelling and refunding give the money and the stock back, once', async (
     },
   });
   const as = await admin();
-  const { body: order } = await place();
+  const { body: order } = await place({ items: [pusher()] });
   const patch = (status: string) => as('PATCH', `/admin/orders/${order.id}`, { status });
   assert.match((await patch('cancelled')).body.fields.status, /Issue refund/, 'it is paid');
-  assert.equal(stockOf(OXBLOOD), 11);
+  assert.equal(stockOf(PUSHER), 11);
 
   const answers = await Promise.all([patch('refunded'), patch('refunded')]);
   assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
   assert.equal((await patch('refunded')).status, 200);
   assert.deepEqual(refunds, [['pay_1', order.total]]);
-  assert.equal(stockOf(OXBLOOD), 12);
+  assert.equal(stockOf(PUSHER), 12);
   assert.ok((await patch('new')).body.fields.status, 'its stock may be sold already');
 
-  const { body: sent } = await place();
+  const { body: sent } = await place({ items: [pusher()] });
   const path = `/admin/orders/${sent.id}`;
   await as('PATCH', path, { status: 'shipped', courier: 'Delhivery', awb: 'DL1' });
   assert.equal((await as('PATCH', path, { status: 'refunded' })).body.paymentStatus, 'refunded');
-  assert.equal(stockOf(OXBLOOD), 11, 'it has left; the team counts it in when it comes back');
+  assert.equal(stockOf(PUSHER), 11, 'it has left; the team counts it in when it comes back');
 });
 
 test('what was sent never goes back into stock by itself, even if the status is moved back', async (t) => {
   const { admin, place, stockOf } = await start(t);
   const as = await admin();
-  for (const [paymentMethod, sent, closed, left] of [
-    ['cod', 'shipped', 'cancelled', 11],
-    ['upi', 'delivered', 'refunded', 10],
+  for (const [sent, left] of [
+    ['shipped', 11],
+    ['delivered', 10],
   ] as const) {
-    const { body: order } = await place({ paymentMethod });
-    for (const status of [sent, 'packed', closed]) {
+    const { body: order } = await place({ items: [pusher()] });
+    for (const status of [sent, 'packed', 'refunded']) {
       const change = { status, courier: 'Delhivery', awb: 'DL1' };
       assert.equal((await as('PATCH', `/admin/orders/${order.id}`, change)).status, 200);
     }
-    assert.equal(stockOf(OXBLOOD), left);
+    assert.equal(stockOf(PUSHER), left);
   }
 });
 
-test('cash is paid back by hand, and the email says so', async (t) => {
+test('a delivered order is refunded, not cancelled, and the email says how and when', async (t) => {
   const { admin, place, db } = await start(t);
   const as = await admin();
-  const lastEmail = () =>
-    (db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string }).body;
-  const { body: cash } = await place({ paymentMethod: 'cod' });
-  await as('PATCH', `/admin/orders/${cash.id}`, { status: 'delivered' });
-  await as('PATCH', `/admin/orders/${cash.id}`, { status: 'refunded' });
-  assert.match(lastEmail(), /write to you to arrange/);
-  assert.doesNotMatch(lastEmail(), /have refunded/);
-  const { body: online } = await place();
-  await as('PATCH', `/admin/orders/${online.id}`, { status: 'refunded' });
-  assert.match(lastEmail(), /have refunded ₹1,378/);
+  const { body: order } = await place();
+  const patch = (status: string) => as('PATCH', `/admin/orders/${order.id}`, { status });
+  await patch('delivered');
+  assert.match((await patch('cancelled')).body.fields.status, /delivered/);
+  assert.equal((await patch('refunded')).status, 200);
+  const { body } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string };
+  assert.match(body, /have refunded ₹1,399 .* the way you paid.*7–10 business days/);
 });
 
 test('when the refund fails, the order does not say it was refunded', async (t) => {
@@ -491,8 +474,8 @@ test('the lists: orders are filtered, customers added up, notes kept', async (t)
   await place();
   const ids = async (query: string) =>
     (await as('GET', `/admin/orders?${query}`)).body.map((o: { id: string }) => o.id);
-  assert.deepEqual(await ids(''), ['VRH-2051', 'VRH-2050', 'VRH-2049']);
-  assert.deepEqual(await ids('q=rhea&status=new'), ['VRH-2050', 'VRH-2049']);
+  assert.deepEqual(await ids(''), ['VRH-1003', 'VRH-1002', 'VRH-1001']);
+  assert.deepEqual(await ids('q=rhea&status=new'), ['VRH-1002', 'VRH-1001']);
   assert.deepEqual(await ids('status=shipped'), []);
   assert.deepEqual(await ids('from=2099-01-01'), []);
   assert.equal((await as('GET', '/admin/orders?status=nope')).status, 400);
@@ -504,10 +487,10 @@ test('the lists: orders are filtered, customers added up, notes kept', async (t)
   const customers = (await as('GET', '/admin/customers')).body;
   assert.equal(customers.length, 2);
   assert.equal(customers[0].note, 'Prefers size S');
-  assert.equal(customers[0].spend, 1378 * 2);
+  assert.equal(customers[0].spend, 1399 * 2);
 
   const summary = (await as('GET', '/admin/summary?days=7')).body;
-  assert.equal(summary.revenue, 1378 * 3);
+  assert.equal(summary.revenue, 1399 * 3);
   assert.equal(summary.series.length, 7);
   assert.deepEqual(summary.topProducts, [{ name: 'Velvet Oxblood', units: 3 }]);
   assert.ok(summary.lowStock.every((v: { stock: number }) => v.stock <= 5));
@@ -555,20 +538,14 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   assert.equal((await call('POST', '/contact', contact)).status, 201);
 
   const { body: order } = await place();
-  const wanted = {
-    orderNumber: order.id,
-    email,
-    item: 'Velvet Oxblood',
-    resolution: 'refund',
-    reason: 'wrong-size',
-  };
+  const wanted = { orderNumber: order.id, email, item: 'Velvet Oxblood', reason: 'damaged' };
   const early = await call('POST', '/returns', wanted);
-  assert.equal(early.status, 409, 'not before it is delivered');
-  assert.match(early.body.error, /once it is delivered/);
+  assert.equal(early.status, 409, 'not before it is sent');
   await as('PATCH', `/admin/orders/${order.id}`, { status: 'delivered' });
   const back = await call('POST', '/returns', wanted);
   assert.equal(back.status, 201, JSON.stringify(back.body));
   assert.match(back.body.reference, /^RET-[0-9A-Z]{7}$/);
+  assert.match(back.body.message, /opening video and photos to care@veraah\.in/);
   assert.equal((await call('POST', '/returns', { ...wanted, email: 'x@example.com' })).status, 404);
 
   const custom = {
@@ -610,6 +587,31 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   assert.equal((await as('GET', '/admin/summary')).body.openMessages, 2);
   await as('PATCH', `/admin/messages/${messages[0].id}`, { status: 'done' });
   assert.equal((await as('GET', '/admin/summary')).body.openMessages, 1);
+});
+
+test('problems with an order: cancel within a day, report damage within two, a lost parcel any time', async (t) => {
+  const { admin, place, db } = await start(t);
+  const as = await admin();
+  const { body: order } = await place();
+  const later = (hours: number) => new Date(Date.now() + hours * 3_600_000);
+  const report = (reason: string, hours: number) => () =>
+    submitReturn(
+      db,
+      { orderNumber: order.id, email: order.customer.email, item: 'Velvet Oxblood', reason },
+      later(hours),
+    );
+  assert.match(report('cancel', 23)().reference, /^RET-/);
+  assert.throws(report('cancel', 25), /already making/);
+  assert.throws(report('not-arrived', 25), /haven’t sent/);
+
+  const path = `/admin/orders/${order.id}`;
+  await as('PATCH', path, { status: 'shipped', courier: 'Delhivery', awb: 'DL1' });
+  assert.throws(report('cancel', 1), /already been sent/);
+  assert.match(report('wrong-item', 99)().reference, /^RET-/, 'not marked as delivered yet');
+  await as('PATCH', path, { status: 'delivered' });
+  assert.match(report('damaged', 47)().reference, /^RET-/);
+  assert.throws(report('damaged', 49), /within 48 hours of delivery/);
+  assert.match(report('not-arrived', 200)().reference, /^RET-/);
 });
 
 test('a product is deleted once no bundle holds it; its orders stay', async (t) => {
@@ -681,23 +683,21 @@ test('variants are added and deleted one at a time, and the last one stays', asy
     as('POST', '/admin/products/swan-lake-pearl/variants', {
       shape: 'squoval',
       length: 'long',
-      sizeSet: '24-Nail Full Set',
+      sizeSet: 'M',
       price: 1599,
-      stock: 4,
       ...patch,
     });
   assert.deepEqual((await pearl()).lengths, ['short', 'medium']);
   const made = await add({});
   assert.equal(made.status, 201, JSON.stringify(made.body));
   assert.deepEqual((await pearl()).lengths, ['short', 'medium', 'long']);
-  assert.deepEqual((await pearl()).variants.at(-1), made.body);
+  assert.deepEqual({ ...(await pearl()).variants.at(-1), stock: 0 }, made.body);
   assert.equal((await add({})).status, 409);
   const square = await add({ shape: 'square' });
   assert.equal(square.status, 201);
   assert.notEqual(square.body.sku, made.body.sku); // both shapes start with an S
   assert.ok((await add({ sizeSet: 'S', price: 0 })).body.fields.price);
-  assert.ok((await add({ sizeSet: 'S', stock: -1 })).body.fields.stock);
-  const tool = { shape: 'oval', length: 'short', sizeSet: 'S', price: 99, stock: 1 };
+  const tool = { shape: 'oval', length: 'short', sizeSet: 'S', price: 99 };
   assert.equal((await as('POST', '/admin/products/cuticle-pusher/variants', tool)).status, 400);
 
   const remove = (id: string) => as('DELETE', `/admin/variants/${encodeURIComponent(id)}`);

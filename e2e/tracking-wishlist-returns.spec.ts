@@ -36,28 +36,29 @@ test('wishlist: saved sets at today’s prices; the heart removes them', async (
   await expect(page.locator('main [tabindex="-1"]')).toBeFocused(); // focus is not dropped
 });
 
-test('return request: plain errors, then a reference', async ({ page }) => {
+test('a problem with an order: plain errors, then a reference and where to send the video', async ({
+  page,
+}) => {
   const email = newEmail();
   const number = await buyOneSet(page, email);
   await open(page, `/returns/?order=${number}`);
   await expect(page.getByLabel('Order number')).toHaveValue(number);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByLabel('Email used for the order')).toBeFocused();
-  await expect(page.locator('#return-reason-error')).toHaveText('Choose a reason');
+  await expect(page.locator('#return-reason-error')).toHaveText('Choose what happened');
 
   await page.getByLabel('Email used for the order').fill('someone@example.com');
-  await page.getByLabel('Which set?').fill('Velvet Oxblood, size M');
-  await page.getByLabel('Reason').selectOption({ label: 'Wrong size' });
-  await page
-    .getByLabel('What would you like?')
-    .selectOption({ label: 'Exchange for another size' });
+  await page.getByLabel('Which item?').fill('Velvet Oxblood, size M');
+  await page.getByLabel('What happened?').selectOption('damaged');
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('alert')).toContainText('couldn’t find that order');
   await page.getByLabel('Email used for the order').fill(email);
   await page.getByRole('button', { name: 'Send request' }).click();
-  await expect(page.getByRole('alert')).toContainText('once it is delivered');
+  await expect(page.getByRole('alert')).toContainText('haven’t sent order');
   await deliver(number);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('status')).toContainText(/Your reference is #RET-[0-9A-Z]+\./);
-  await expect(page.getByRole('status')).toContainText('pickup within 48 hours');
+  await expect(page.getByRole('status')).toContainText(
+    'opening video and photos to care@veraah.in',
+  );
 });

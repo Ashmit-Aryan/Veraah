@@ -70,6 +70,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
   const activeCount = activeFilterCount(filters);
   const noun = filters.category === 'tools' ? 'tool' : 'set';
   const showAttributes = filters.category === 'sets';
+  const nothingYet = inCategory.length === 0; // no filter to blame
 
   const panel = (
     <CatalogFilterPanel
@@ -118,10 +119,10 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
           <p aria-live="polite" className="font-body text-small text-charcoal-muted">
             Showing {shown.length} of {pluralize(matches.length, noun)}
           </p>
-          <div className="flex items-center gap-sm">
+          <div className="flex max-w-full items-center gap-sm">
             <button
               type="button"
-              className="btn btn-secondary min-h-[44px] lg:hidden"
+              className="btn btn-secondary min-h-[44px] shrink-0 lg:hidden"
               aria-haspopup="dialog"
               onClick={() => setSheetOpen(true)}
             >
@@ -133,7 +134,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
             </label>
             <select
               id="catalog-sort"
-              className="field-input w-auto"
+              className="field-input w-auto min-w-0"
               value={filters.sort}
               onChange={(event) => update({ ...filters, sort: event.target.value as SortKey })}
             >
@@ -157,14 +158,18 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
               className="h-32 w-auto"
             />
             <h2 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-              No {noun}s match those filters
+              {nothingYet ? 'New ones are on their way' : `No ${noun}s match those filters`}
             </h2>
             <p className="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-              Try clearing a filter to explore the full hand-painted range.
+              {nothingYet
+                ? `There are no ${noun}s here yet. Please come back soon.`
+                : 'Try clearing a filter to explore the full hand-painted range.'}
             </p>
-            <button type="button" className="btn btn-primary mt-lg" onClick={clearFilters}>
-              Clear filters
-            </button>
+            {!nothingYet && (
+              <button type="button" className="btn btn-primary mt-lg" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
           <>

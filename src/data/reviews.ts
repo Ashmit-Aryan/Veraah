@@ -41,7 +41,7 @@ const seeds: Seed[] = [
     body: 'Unboxing felt like receiving a handwritten letter. The wax seal and keepsake case are gorgeous.',
     shape: 'almond',
     length: 'long',
-    sizeSet: '24-Nail Full Set',
+    sizeSet: 'Custom',
     createdAt: '2026-11-21',
   },
   {

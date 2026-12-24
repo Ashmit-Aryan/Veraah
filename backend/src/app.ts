@@ -119,14 +119,23 @@ export function routesFor({
       handle: ({ params }) => found(shopBundles(db).find((b) => b.slug === params.slug)),
     },
     'GET /settings': {
-      handle: () => ({
-        ...getSettings(db),
-        payments: {
-          methods: payments ? PAYMENT_METHODS : ['cod'],
-          demo: payments === demoPayments,
-          giftCards: giftCardsOpen(payments),
-        },
-      }),
+      handle: () => {
+        const sets = shopProducts(db).filter((p) => p.category === 'sets');
+        return {
+          ...getSettings(db),
+          payments: {
+            methods: payments ? PAYMENT_METHODS : [],
+            demo: payments === demoPayments,
+            giftCards: giftCardsOpen(payments),
+          },
+          has: {
+            collections: allCollections(db).length > 0,
+            bundles: shopBundles(db).length > 0,
+            bestsellers: sets.some((p) => p.tags.includes('bestseller')),
+            sale: sets.some((p) => p.tags.includes('sale')),
+          },
+        };
+      },
     },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
     'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },

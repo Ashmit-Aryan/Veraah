@@ -22,8 +22,16 @@ describe('product options', () => {
     });
   });
 
+  it('starts from Custom, which needs sizes first, only when there is nothing else', () => {
+    const [custom] = velvet.variants.filter((v) => v.sizeSet === 'Custom');
+    const [xs] = velvet.variants;
+    expect(getDefaultVariant({ ...velvet, variants: [custom!, xs!] })).toBe(xs);
+    expect(getDefaultVariant({ ...velvet, variants: [custom!] })).toBe(custom);
+  });
+
   it('finds the variant for a selection, including sold-out ones', () => {
-    const soldOut = findVariant(velvet, { shape: 'coffin', length: 'long', sizeSet: 'XS' });
+    const mist = products.find((p) => p.slug === 'lavender-mist')!;
+    const soldOut = findVariant(mist, { shape: 'oval', length: 'short', sizeSet: 'XS' });
     expect(soldOut?.stock).toBe(0);
     expect(findVariant(velvet, { shape: 'almond', length: 'medium', sizeSet: 'M' })?.stock).toBe(
       12,

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
-import { DAMAGED_REMEDY, POLICY_SLUGS, policyPages } from '../src/lib/policies';
+import { POLICY_SLUGS, policyPages } from '../src/lib/policies';
 import type { ShopSettings } from '../src/lib/schemas';
 import { FINGERS, MEASURE_STEPS, SET_FITS, SIZE_CHART } from '../src/lib/sizing';
 import { changedSettings, settings } from './setup';
@@ -57,39 +57,29 @@ describe('policy pages', () => {
   it('states the fees, times and windows that are set now', () => {
     const { shipping, returns } = changedSettings;
     const text = textOf('shipping-policy');
-    for (const amount of [
-      shipping.standardFee,
-      shipping.freeShippingThreshold,
-      shipping.expressFee,
-      shipping.codFee,
-    ]) {
+    for (const amount of [shipping.standardFee, shipping.freeShippingThreshold]) {
       expect(text).toContain(formatINR(amount));
     }
     expect(text).toContain(shipping.shipsFrom);
-    expect(text).toContain(`${shipping.dispatchWindowHours} hours`);
+    expect(text).toContain(`${shipping.dispatchDays.min} to ${shipping.dispatchDays.max}`);
     expect(text).toContain(`${shipping.standardEtaDays.min} to ${shipping.standardEtaDays.max}`);
 
     const returnsText = textOf('returns-policy');
-    expect(returnsText).toContain(`${returns.windowDays} days`);
+    expect(returnsText).toContain(`${returns.cancelWindowHours} hours`);
     expect(returnsText).toContain(returns.refundTimeline);
-    expect(returnsText).toContain(`${returns.pickupWindowHours} hours`);
+    expect(returnsText).toContain(`${returns.damagedReportWindowHours} hours`);
   });
 
   it('names only the ways to pay that are open', () => {
-    expect(textOf('terms-of-service')).toContain('UPI, card, wallet or cash on delivery');
+    expect(textOf('terms-of-service')).toContain('by UPI, card or wallet');
     const off: ShopSettings = {
       ...settings,
-      payments: { methods: ['cod'], demo: false, giftCards: false },
+      payments: { methods: [], demo: false, giftCards: false },
     };
-    expect(textOf('terms-of-service', off)).toContain('You can pay by cash on delivery');
+    expect(textOf('terms-of-service', off)).toContain('You pay online when you order.');
     for (const slug of ['shipping-policy', 'privacy-policy']) {
       expect(textOf(slug), slug).toMatch(/gift card/i);
       expect(textOf(slug, off), slug).not.toMatch(/gift card/i);
     }
-  });
-
-  it('makes the same promise for a damaged set on the shipping and returns pages', () => {
-    expect(textOf('shipping-policy')).toContain(DAMAGED_REMEDY);
-    expect(textOf('returns-policy')).toContain(DAMAGED_REMEDY);
   });
 });

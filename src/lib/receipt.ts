@@ -1,6 +1,6 @@
 /**
- * A downloadable receipt for an order, as a small standalone HTML file. It is a receipt, not a GST
- * tax invoice (no seller GSTIN or tax breakup); add those before calling it an invoice. Names and addresses are
+ * A downloadable receipt for an order, as a small standalone HTML file. It is a receipt, not a tax
+ * invoice (no seller details or tax breakup); add those before calling it one. Names and addresses are
  * typed by shoppers, so every value is escaped before it goes into the markup.
  */
 import { paymentText } from '@/lib/account';
@@ -47,7 +47,7 @@ small{color:GrayText}
 </style>
 </head>
 <body>
-<h1>Veraah Atelier</h1>
+<h1>Veraah</h1>
 <p><strong>Receipt for order ${e(order.id)}</strong><br>
 ${e(formatDate(order.createdAt))}<br>
 ${e(order.paymentLabel)} · ${paymentText(order)}</p>
@@ -60,8 +60,7 @@ ${e(a.firstName)} ${e(a.lastName)}<br>${e(a.street)}<br>${e(a.city)}, ${e(a.stat
 ${line('Subtotal', order.subtotal)}
 ${order.discount > 0 ? `<tr><td colspan="3">Discount${order.promoCode ? ` (${e(order.promoCode)})` : ''}</td><td class="n">−${e(formatINR(order.discount))}</td></tr>` : ''}
 ${line('Shipping', order.shipping)}
-${line('Cash on Delivery fee', order.codFee)}
-<tr><th colspan="3">Total (prices include GST)</th><th class="n">${e(formatINR(order.total))}</th></tr>
+<tr><th colspan="3">Total</th><th class="n">${e(formatINR(order.total))}</th></tr>
 </tfoot>
 </table>
 </body>

@@ -1,7 +1,7 @@
 /**
  * The four policy pages. Fees, windows and times come from the settings the admin can change, so
- * these pages can never disagree with what checkout charges. Draft copy: the business and a lawyer
- * should review it before launch (see the notes in the README).
+ * these pages can never disagree with what checkout charges. The rules are the owner's; a lawyer
+ * should check the wording before launch (PLACEHOLDERS.md).
  */
 import { formatINR } from '@/lib/format';
 import { storeConfig } from '@/lib/config';
@@ -21,14 +21,13 @@ export interface Policy {
   sections: PolicySection[];
 }
 
-/** The one promise for a damaged or wrong set; the shipping and returns pages both use it. */
-export const DAMAGED_REMEDY = 'replace it or refund you';
 const days = (range: { min: number; max: number }) => `${range.min} to ${range.max} business days`;
+const FORM = 'the “Cancel or report a problem” form, under Help at the foot of every page';
 
 const shippingPolicy = ({ shipping, returns, payments }: ShopSettings): Policy => ({
   slug: 'shipping-policy',
   title: 'Shipping policy',
-  lead: 'How Veraah sets are packed, dispatched and delivered across India.',
+  lead: 'How Veraah sets are made, packed and delivered across India.',
   sections: [
     {
       id: 'where-we-ship',
@@ -39,82 +38,97 @@ const shippingPolicy = ({ shipping, returns, payments }: ShopSettings): Policy =
     },
     {
       id: 'dispatch',
-      heading: 'Dispatch',
+      heading: 'Making your order',
       paragraphs: [
-        `Orders are packed and handed to the courier (${shipping.courier}) within ${shipping.dispatchWindowHours} hours. Made-to-order sets, such as the Atelier Keepsake, take longer, and their product page says so.`,
-      ],
-    },
-    {
-      id: 'shipping-fees',
-      heading: 'Shipping fees',
-      paragraphs: ['Prices include GST. Shipping is added at checkout.'],
-      list: [
-        `Standard shipping is ${formatINR(shipping.standardFee)}, and free when your sets and tools come to ${formatINR(shipping.freeShippingThreshold)} or more.`,
-        `Express shipping is ${formatINR(shipping.expressFee)}.`,
-        `Cash on Delivery adds ${formatINR(shipping.codFee)}.`,
-        ...(payments.giftCards
-          ? [
-              'Gift cards are delivered by email, so they cost nothing to ship and do not count towards free shipping.',
-            ]
-          : []),
+        `We make nail sets after you order them. Making and packing an order takes ${days(shipping.dispatchDays)}. We then give it to the courier (${shipping.courier}) and email you the tracking number.`,
       ],
     },
     {
       id: 'delivery-times',
       heading: 'Delivery times',
       paragraphs: [
-        `Standard delivery takes ${days(shipping.standardEtaDays)} after dispatch. Express delivery takes ${days(shipping.expressEtaDays)} after dispatch. Weekends and public holidays are not counted.`,
+        `Delivery takes ${days(shipping.standardEtaDays)} after we send your order. Weekends and public holidays are not counted.`,
+      ],
+    },
+    {
+      id: 'shipping-fees',
+      heading: 'Delivery fee',
+      paragraphs: [
+        `Delivery is ${formatINR(shipping.standardFee)}, and free when your sets and tools come to ${formatINR(shipping.freeShippingThreshold)} or more. The fee is added at checkout.`,
+        ...(payments.giftCards
+          ? [
+              'Gift cards are delivered by email, so they cost nothing to ship and do not count towards free delivery.',
+            ]
+          : []),
       ],
     },
     {
       id: 'damaged-parcels',
-      heading: 'Damaged parcels',
+      heading: 'Damaged or lost parcels',
       paragraphs: [
-        `If your parcel arrives damaged, tell us within ${returns.damagedReportWindowHours} hours of delivery, with a photo of the parcel and the set. We will ${DAMAGED_REMEDY}.`,
+        `Please film yourself opening the parcel. If something is damaged or wrong, tell us within ${returns.damagedReportWindowHours} hours of delivery. Our cancellation and refund policy says what we do then, and what happens if a parcel never arrives.`,
       ],
     },
   ],
 });
 
-const returnsPolicy = ({ returns }: ShopSettings): Policy => ({
+const returnsPolicy = ({ returns, contact }: ShopSettings): Policy => ({
   slug: 'returns-policy',
-  title: 'Returns policy',
-  lead: `How returns and exchanges work: unopened sets within ${returns.windowDays} days of delivery, and what happens if a set arrives damaged.`,
+  title: 'Cancellation and refund policy',
+  lead: `You can cancel within ${returns.cancelWindowHours} hours. We replace an order that arrives damaged or wrong. We do not take back or exchange anything for another reason.`,
   sections: [
     {
-      id: 'return-window',
-      heading: 'Return window',
+      id: 'cancelling',
+      heading: 'Cancelling an order',
       paragraphs: [
-        `You can return or exchange a set within ${returns.windowDays} days of delivery if it is unopened${returns.waxSealIntact ? ' and its wax seal is intact' : ''}.`,
-        'For hygiene, we cannot take back sets that have been opened or worn.',
+        `You can cancel an order within ${returns.cancelWindowHours} hours of placing it. You get all your money back, with the delivery fee. After that we have started on your order, so we cannot cancel it.`,
+        `To cancel, use ${FORM}, or write to ${contact.supportEmail}.`,
       ],
     },
     {
-      id: 'how-to-return',
-      heading: 'How to return',
+      id: 'no-returns',
+      heading: 'No returns or exchanges',
       paragraphs: [
-        `Use the Start a return form, under Help at the foot of every page, to tell us the order number and what you would like to do. Once we approve the request, we schedule a pickup within ${returns.pickupWindowHours} hours.`,
+        'We make each set after you order it, and nails are worn on the skin. So we cannot take back or exchange a set because it does not fit or you no longer want it. Please measure your nails with our sizing guide before you order.',
+        'Tools, such as the sizing kit, cannot be returned or exchanged either, unless they arrive damaged or wrong.',
+      ],
+    },
+    {
+      id: 'damaged',
+      heading: 'If your order arrives damaged',
+      paragraphs: ['We send you a replacement, free of charge.'],
+    },
+    {
+      id: 'wrong',
+      heading: 'If you get the wrong item',
+      paragraphs: [
+        'We collect the wrong item from you and send you the right one. Both are free of charge.',
+      ],
+    },
+    {
+      id: 'how-to-report',
+      heading: 'How to report a damaged or wrong item',
+      paragraphs: [
+        `Tell us within ${returns.damagedReportWindowHours} hours of delivery, through ${FORM}. Then email us at ${contact.supportEmail}:`,
+      ],
+      list: [
+        'a video of you opening the parcel',
+        'photos of the damage, or of the wrong item',
+        'your order number',
+      ],
+    },
+    {
+      id: 'cannot-replace',
+      heading: 'If we cannot replace it, or it never arrives',
+      paragraphs: [
+        'You choose: another set, or all your money back. If your parcel does not arrive, tell us and we will check with the courier first.',
       ],
     },
     {
       id: 'refunds',
       heading: 'Refunds',
       paragraphs: [
-        `After we inspect the returned set, your refund goes back to the way you paid, in ${returns.refundTimeline}. Shipping fees are not refunded unless the set was damaged or wrong.`,
-      ],
-    },
-    {
-      id: 'damaged-or-wrong',
-      heading: 'Damaged or wrong sets',
-      paragraphs: [
-        `Report a damaged or wrong set within ${returns.damagedReportWindowHours} hours of delivery, with a photo. We will ${DAMAGED_REMEDY}, at no cost to you.`,
-      ],
-    },
-    {
-      id: 'sizing-exchanges',
-      heading: 'Sizing exchanges',
-      paragraphs: [
-        'Not the right fit? Use the sizing guide first, then exchange an unopened set for another size within the return window.',
+        `We send a refund to the way you paid. It arrives in ${returns.refundTimeline} after we agree to it.`,
       ],
     },
   ],
@@ -131,7 +145,7 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
       paragraphs: ['We collect only what we need to take and deliver your order.'],
       list: [
         'Your name, email address, phone number and delivery address.',
-        'The items you order, and the payment method you choose. We never keep full card numbers.',
+        'The items you order, with your nail sizes if you choose Custom, and the payment method you choose. We never keep full card numbers.',
         'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
@@ -140,7 +154,7 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
           : []),
         'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date.',
         'For a review: your name, city, rating and words. Your name and city are published with the review.',
-        'For a return: your order number, email, the set and your reason.',
+        'For a problem with an order: your order number, email, the item, what happened, and the video and photos you email us.',
       ],
     },
     {
@@ -184,7 +198,6 @@ const WAYS_TO_PAY: Record<PaymentMethod, string> = {
   upi: 'UPI',
   card: 'card',
   wallet: 'wallet',
-  cod: 'cash on delivery where it is available for your PIN code',
 };
 /** "UPI, card or wallet" */
 const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
@@ -205,21 +218,23 @@ const termsOfService = ({ payments }: ShopSettings): Policy => ({
       id: 'orders-and-prices',
       heading: 'Orders and prices',
       paragraphs: [
-        'All prices are in Indian rupees and include GST. An order is confirmed when you receive a confirmation from us. We may cancel an order, with a full refund, if an item is out of stock or a price was shown by mistake.',
+        'All prices are in Indian rupees. An order is confirmed when you receive a confirmation from us. We may cancel an order, with a full refund, if we cannot make it or a price was shown by mistake.',
       ],
     },
     {
       id: 'payments',
       heading: 'Payments',
       paragraphs: [
-        `You can pay by ${either.format(payments.methods.map((method) => WAYS_TO_PAY[method]))}. Cash on delivery orders carry a small fee, shown at checkout.`,
+        payments.methods.length > 0
+          ? `You pay online when you order, by ${either.format(payments.methods.map((method) => WAYS_TO_PAY[method]))}.`
+          : 'You pay online when you order.',
       ],
     },
     {
-      id: 'shipping-and-returns',
-      heading: 'Shipping and returns',
+      id: 'shipping-and-refunds',
+      heading: 'Delivery, cancelling and refunds',
       paragraphs: [
-        'Delivery and returns follow our shipping policy and returns policy, which are part of these terms.',
+        'These follow our shipping policy and our cancellation and refund policy, which are part of these terms.',
       ],
     },
     {

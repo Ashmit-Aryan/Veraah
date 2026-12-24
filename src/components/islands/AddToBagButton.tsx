@@ -4,6 +4,8 @@
  * Astro cards (used directly inside the React ProductCard parity component).
  */
 import { ShoppingBag } from '@/lib/icons';
+import { lineKey } from '@/lib/product-card';
+import type { NailSizes } from '@/lib/schemas';
 import { addItem, limitMessage } from '@/stores/cart';
 import { openCartDrawer, showToast } from '@/stores/ui';
 
@@ -17,6 +19,7 @@ export interface AddToBagButtonProps {
   unitPrice: number;
   compareAtPrice?: number;
   stock: number;
+  nailSizes?: NailSizes;
   /** Units to add (default 1). */
   qty?: number;
   /** Button text (default "Add to bag"). */
@@ -34,6 +37,7 @@ export default function AddToBagButton({
   unitPrice,
   compareAtPrice,
   stock,
+  nailSizes,
   qty = 1,
   label = 'Add to bag',
   className = '',
@@ -43,7 +47,7 @@ export default function AddToBagButton({
   function handleAdd() {
     if (soldOut) return;
     const added = addItem({
-      key: `${productSlug}:${variantId}`,
+      key: lineKey({ productSlug, variantId, nailSizes }),
       kind: 'variant',
       productSlug,
       variantId,
@@ -55,6 +59,7 @@ export default function AddToBagButton({
       compareAtPrice,
       qty,
       stock,
+      ...(nailSizes && { nailSizes }),
     });
     openCartDrawer();
     showToast(

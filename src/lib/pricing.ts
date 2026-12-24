@@ -1,22 +1,19 @@
 /**
- * Pure cart maths: promo codes, shipping, COD fee, totals and delivery
+ * Pure cart maths: promo codes, shipping, totals and delivery
  * estimates. No I/O, so it runs identically in the drawer, cart, checkout and
- * order service, and is unit-tested. Prices are whole rupees and GST-inclusive.
+ * order service, and is unit-tested. Prices are whole rupees.
  * The backend prices every bag and order with these rules; the shop uses them to show a sum at once,
  * until the backend's answer arrives. The codes and shipping settings are passed in, never imported.
  */
 import { formatDate, formatINR, toIsoDate } from '@/lib/format';
-import type { CartItem, Discount, PaymentMethod, ShippingMethod } from '@/lib/schemas';
+import type { CartItem, Discount, PaymentMethod } from '@/lib/schemas';
 
-/** The shipping settings the rules read: rupees, hours and business days. */
+/** The shipping settings the rules read: rupees and business days. */
 export interface ShippingSettings {
   freeShippingThreshold: number;
   standardFee: number;
-  expressFee: number;
-  codFee: number;
-  dispatchWindowHours: number;
+  dispatchDays: { min: number; max: number };
   standardEtaDays: { min: number; max: number };
-  expressEtaDays: { min: number; max: number };
 }
 
 /** What prices a bag: the promo codes and the shipping settings. */
@@ -25,14 +22,11 @@ export interface PricingRules {
   shipping: ShippingSettings;
 }
 
-/** The ways to pay at checkout, in the order shown. The admin's Settings page lists them too. */
-export const paymentOptions = (
-  codFee: number,
-): Array<{ id: PaymentMethod; label: string; note: string }> => [
+/** The ways to pay at checkout, in the order shown. */
+export const PAYMENT_OPTIONS: Array<{ id: PaymentMethod; label: string; note: string }> = [
   { id: 'upi', label: 'UPI (GPay, PhonePe, Paytm)', note: 'Instant' },
   { id: 'card', label: 'Credit / Debit card', note: 'Visa · Mastercard · RuPay' },
   { id: 'wallet', label: 'Wallet', note: 'Paytm · PhonePe · Amazon Pay' },
-  { id: 'cod', label: 'Cash on delivery', note: `+${formatINR(codFee)}` },
 ];
 
 export type DiscountResult =
@@ -46,7 +40,6 @@ export interface Totals {
   /** Set when the saved promo code no longer applies (e.g. cart dropped below the minimum). */
   promoError: string | null;
   shipping: number;
-  codFee: number;
   total: number;
   freeShippingRemaining: number;
   itemCount: number;
@@ -67,6 +60,7 @@ export function evaluateDiscount(
   rawCode: string,
   items: CartItem[],
   discounts: Discount[],
+  orderedBefore = false,
   now = new Date(),
 ): DiscountResult {
   const code = rawCode.trim().toUpperCase();
@@ -82,6 +76,10 @@ export function evaluateDiscount(
     (discount.endsAt && today > discount.endsAt)
   ) {
     return { ok: false, error: `${code} isn’t active right now.` };
+  }
+
+  if (discount.firstOrder && orderedBefore) {
+    return { ok: false, error: `${code} is only for your first order.` };
   }
 
   // Gift cards are money, not merchandise: no discount on them, and they don't count to a minimum.
@@ -108,31 +106,24 @@ export function evaluateDiscount(
 export interface TotalsInput {
   items: CartItem[];
   promoCode?: string | null;
-  shippingMethod?: ShippingMethod;
-  paymentMethod?: PaymentMethod;
+  /** Whether this shopper has ordered before. Known once they give their email address. */
+  orderedBefore?: boolean;
   rules: PricingRules;
 }
 
-export function calculateTotals({
-  items,
-  promoCode,
-  shippingMethod = 'standard',
-  paymentMethod,
-  rules,
-}: TotalsInput): Totals {
+export function calculateTotals({ items, promoCode, orderedBefore, rules }: TotalsInput): Totals {
   const { shipping: shippingPolicy } = rules;
   const subtotal = sum(items);
   const shippable = sum(items, isShippable);
-  const promo = promoCode ? evaluateDiscount(promoCode, items, rules.discounts) : null;
+  const promo = promoCode
+    ? evaluateDiscount(promoCode, items, rules.discounts, orderedBefore)
+    : null;
   const discount = promo?.ok ? promo.discount : 0;
 
-  let shipping = 0;
-  if (shippable > 0) {
-    if (shippingMethod === 'express') shipping = shippingPolicy.expressFee;
-    else if (shippable < shippingPolicy.freeShippingThreshold)
-      shipping = shippingPolicy.standardFee;
-  }
-  const codFee = paymentMethod === 'cod' ? shippingPolicy.codFee : 0;
+  const shipping =
+    shippable > 0 && shippable < shippingPolicy.freeShippingThreshold
+      ? shippingPolicy.standardFee
+      : 0;
 
   return {
     subtotal,
@@ -141,8 +132,7 @@ export function calculateTotals({
     discountLabel: promo?.ok ? promo.label : null,
     promoError: promo && !promo.ok ? promo.error : null,
     shipping,
-    codFee,
-    total: subtotal - discount + shipping + codFee,
+    total: subtotal - discount + shipping,
     // Progress counts shippable merchandise before any discount (gift cards don't ship, so they don't
     // count); a bag of only gift cards already ships free.
     freeShippingRemaining:
@@ -170,22 +160,20 @@ export function addBusinessDays(from: Date, days: number): Date {
   return new Date(result.getTime() - IST_OFFSET_MS);
 }
 
-/** "22 Dec 2026 – 24 Dec 2026": dispatch within the policy window, then courier days. */
+/** "22 Dec 2026 – 28 Dec 2026": the days to make it, then the courier's days. */
 export function deliveryWindowLabel(
   orderedAt: Date,
-  method: ShippingMethod,
-  shippingPolicy: ShippingSettings,
+  { dispatchDays, standardEtaDays }: ShippingSettings,
 ): string {
-  const eta = method === 'express' ? shippingPolicy.expressEtaDays : shippingPolicy.standardEtaDays;
-  const dispatch = new Date(orderedAt.getTime() + shippingPolicy.dispatchWindowHours * 3_600_000);
-  return `${formatDate(addBusinessDays(dispatch, eta.min))} – ${formatDate(addBusinessDays(dispatch, eta.max))}`;
+  const after = (end: 'min' | 'max') =>
+    formatDate(addBusinessDays(orderedAt, dispatchDays[end] + standardEtaDays[end]));
+  return `${after('min')} – ${after('max')}`;
 }
 
 export type DeliveryEstimate =
-  | { ok: true; serviceable: boolean; etaLabel: string; codAvailable: boolean }
-  | { ok: false; error: string };
+  { ok: true; serviceable: boolean; etaLabel: string } | { ok: false; error: string };
 
-/** shortcut: no courier is asked. Indian PIN codes start 1–8; every serviceable PIN supports COD. Ask the courier once there is one. */
+/** shortcut: no courier is asked. Indian PIN codes start 1–8. Ask the courier once there is one. */
 export function estimateDeliveryForPin(
   pin: string,
   shippingPolicy: ShippingSettings,
@@ -196,14 +184,12 @@ export function estimateDeliveryForPin(
       ok: true,
       serviceable: false,
       etaLabel: 'We don’t deliver to this PIN code yet.',
-      codAvailable: false,
     };
   }
-  const { min, max } = shippingPolicy.standardEtaDays;
+  const { standardEtaDays: eta, dispatchDays: make } = shippingPolicy;
   return {
     ok: true,
     serviceable: true,
-    etaLabel: `Delivers in ${min}–${max} business days after dispatch (we dispatch within ${shippingPolicy.dispatchWindowHours} hours).`,
-    codAvailable: true,
+    etaLabel: `We make and send your order in ${make.min}–${make.max} business days. Delivery then takes ${eta.min}–${eta.max} business days.`,
   };
 }
