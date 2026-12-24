@@ -58,6 +58,7 @@ import {
   updatePost,
 } from './content.ts';
 import type { Db } from './db.ts';
+import { delhivery, deliveryTo, type Courier } from './delivery.ts';
 import {
   allCustomRequests,
   allMessages,
@@ -84,6 +85,7 @@ import {
 import {
   allCustomers,
   allOrders,
+  bookParcel,
   orderById,
   ordersOf,
   patchOrder,
@@ -100,11 +102,12 @@ import { getSettings, saveSettings } from './settings.ts';
 export interface AppOptions {
   db: Db;
   config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'> &
-    Partial<Pick<Config, 'smtpUrl'>>;
+    Partial<Pick<Config, 'smtpUrl' | 'delhivery'>>;
   onWrite?(): void;
   log?(line: string): void;
   /** For tests. */
   payments?: Payments;
+  courier?: Courier;
 }
 
 function found<T>(record: T | undefined): T {
@@ -126,7 +129,8 @@ export function routesFor({
   db,
   config,
   payments: given,
-}: Pick<AppOptions, 'db' | 'config' | 'payments'>): Routes {
+  courier = config.delhivery && delhivery(config.delhivery),
+}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier'>): Routes {
   const payments = given ?? (config.payments === 'demo' ? demoPayments : null);
 
   const shop: Routes = {
@@ -154,6 +158,7 @@ export function routesFor({
             demo: payments === demoPayments,
             giftCards: giftCardsOpen(payments),
           },
+          booksParcels: courier !== undefined,
           has: {
             collections: allCollections(db).length > 0,
             bundles: shopBundles(db).length > 0,
@@ -169,12 +174,20 @@ export function routesFor({
     'GET /lookbook': { handle: () => shopLooks(db) },
     'GET /instagram': { handle: () => instagramTiles(db) },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
+    'GET /delivery/:pin': {
+      limit: 60,
+      handle: ({ params }) => deliveryTo(params.pin!, getSettings(db).shipping, courier ?? null),
+    },
     'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
     'POST /orders': {
       status: 201,
       limit: 30,
       handle: ({ body, user, header }) =>
-        placeOrder(db, payments, body, { user, idempotencyKey: header('idempotency-key') }),
+        placeOrder(db, payments, body, {
+          user,
+          idempotencyKey: header('idempotency-key'),
+          courier,
+        }),
     },
     'POST /reviews': {
       status: 201,
@@ -325,6 +338,10 @@ export function routesFor({
     'GET /admin/orders/:id': { handle: ({ params }) => orderById(db, params.id!) },
     'PATCH /admin/orders/:id': {
       handle: ({ params, body }) => patchOrder(db, payments, params.id!, body),
+    },
+    'POST /admin/orders/:id/parcel': {
+      status: 201,
+      handle: ({ params, body }) => bookParcel(db, courier ?? null, params.id!, body),
     },
 
     'GET /admin/customers': { handle: () => allCustomers(db) },

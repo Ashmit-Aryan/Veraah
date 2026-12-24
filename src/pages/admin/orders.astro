@@ -11,5 +11,5 @@ import AdminOrders from '@/components/admin/AdminOrders';
       Find orders, update their status and tracking, refund and keep notes.
     </p>
   </header>
-  <AdminOrders client:load />
+  <AdminOrders client:load booksParcels={Astro.locals.settings.booksParcels} />
 </AdminLayout>

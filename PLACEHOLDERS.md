@@ -46,7 +46,7 @@ is right.
 **Orders**
 
 - [x] Paid online only, no cash on delivery. The shop stays closed until online payment works
-- [x] Standard delivery only: ₹100, free from ₹1,499, by Delhivery / BlueDart
+- [x] Standard delivery only: ₹100, free from ₹1,499, by Delhivery
 - [x] Made in 3 to 5 business days, sent from Noida, then 3 to 5 business days on the way
 - [x] Cancelling: within 24 hours of ordering, for all the money
 - [x] No returns and no exchanges, so no "Custom fit guarantee" on Home
@@ -71,6 +71,17 @@ is right.
 - [x] The photo of a hand on Home stays. **Be careful:** it is made by AI and shows nails you don't sell, which
       can count as a misleading advert. A real photo is safer
 
+**Your business**
+
+- [x] You are the seller, as a sole owner. You read `care@veraah.in` every day, and you are the person for
+      complaints
+- [x] You answer in English and Hindi
+- [ ] The shop shows your address and a new business number. You type both in the admin, see part 6
+- [ ] Orders are kept for 8 years and messages for 1 year. I add it to the privacy policy
+- [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
+- [ ] You read the policies and the other texts yourself first, then decide about a lawyer
+- [x] Payment stays a demo for now, and the server comes later
+
 **New in the admin**
 
 - [x] Upload photos from your phone or computer. Google Drive links keep working
@@ -79,8 +90,8 @@ is right.
 - [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
 - [x] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
-**Still needed from you before opening:** the business name and address to show, a phone number, a named person
-for complaints, and a lawyer to read the four policies.
+**Still needed from you before opening:** the business name and address to show, a phone number, and your answers
+about the policies.
 
 ## 0. Begin here: the shop on your computer
 
@@ -93,8 +104,8 @@ It is empty and waits for you. An update never changes what is already saved, so
       Noida, and refunds say 5 to 7 days instead of 7 to 10. The discount code and the 4 tools are missing.
   - **Fix:** The easy way, as nothing else is saved yet: stop the shop, rename `backend/data/veraah.db` to
     `veraah-old.db`, and start again. A new database has all of it right, and makes your admin login from
-    `backend/.env`. If you have added sets by then, don't do this: change the settings in Admin → Settings,
-    and add the code in Admin → Discounts
+    `backend/.env`. If you have added sets by then, don't do this: change the settings in Admin → Settings
+    (also Couriers, to "Delhivery"), and add the code in Admin → Discounts
 - [ ] **Emails are real, also from your computer.** The link that stops the newsletter only works for others once
       the shop is online.
   - **Fix:** Until then, keep only your own address in Admin → Newsletter, "Who gets it"
@@ -114,9 +125,21 @@ It is empty and waits for you. An update never changes what is already saved, so
   | M   | 1 (17 mm) | 5 (13 mm) | 4 (14 mm) | 6 (12 mm) | 8 (10 mm)     |
   | L   | 0 (18 mm) | 4 (14 mm) | 3 (15 mm) | 5 (13 mm) | 7 (11 mm)     |
 
-- [ ] **[Claude] The PIN code check asks no courier.** It says yes to every PIN code starting with 1 to 8.
-  - **Fix:** Ask your courier for the list of PIN codes it serves. Send it to me, and I change
-    `src/lib/pricing.ts`
+- [ ] **Delhivery is built in, but not connected yet.** Until then the shop says yes to every PIN code starting
+      with 1 to 8, and you type tracking numbers yourself. It is tested with pretend answers only, not with
+      Delhivery itself.
+  - **Fix:** Open an account at one.delhivery.com, add your pickup address and put money in its wallet. Copy
+    the key from Settings → API Setup. Type both into `backend/.env`: the key at `DELHIVERY_TOKEN`, and the
+    name of your pickup place, letter for letter, at `DELHIVERY_PICKUP`. Start the backend again
+  - PIN codes are then checked for real at once. Booking waits for real payment: an order paid with pretend money
+    never books a real parcel. To try booking earlier, ask Delhivery for a **test** key and set
+    `DELHIVERY_TEST=true`
+  - For a paid order, Admin → Orders has "Book with Delhivery". It fills in the tracking number. You print the label and ask
+    for the pickup in Delhivery One
+- [ ] **Ask Delhivery about the nail glue.** Every box has some in it. Planes may refuse glue, so the shop books
+      by road.
+  - **Fix:** Ask them if that is right, how to pack it, and which tax details they need from you. Tell me what
+    they say
 - [ ] **Your sets, prices and tools.** The live shop opens empty.
   - **Fix:** Admin → Products → New set, for each set you make: name, texts, price, photo, shapes and lengths.
     Every set gets XS, S, M, L and Custom by itself. Then choose Published
@@ -167,35 +190,31 @@ You confirmed the others (see above).
 A lawyer should read this part. These are questions, not legal advice.
 
 - [x] `veraah.in` and `care@veraah.in` are yours (you said so on 2026-12-23).
-- [ ] **Who reads the `care@veraah.in` inbox every day?** The shop promises an answer within 24 hours, Monday
-      to Saturday, and damage reports come in there.
-  - **Fix:** Choose a person
 - [ ] **Missing: who the seller is.** The site shows no legal business name, address, phone number or GSTIN.
-  - **Fix:** Send me the legal name, address and phone number you want to show, and the GSTIN if you have one.
-    I add them to the foot of the page, the Contact page and the terms
+  - **Fix:** Don't send me your address: this project is public, and old versions stay readable. I first build
+    fields for the name, address and phone number in Admin → Settings. Then you type them there, and they show at
+    the foot of the page, on the Contact page and in the terms
 - [ ] **Missing: a grievance officer.** India's e-commerce rules ask for a named person who confirms a
       complaint within 48 hours and settles it within a month ([summary][ecom]).
-  - **Fix:** Choose a person (it can be you) and send me the name, email and phone number to show. I add them
-    to the Contact page and the policies
+  - **Fix:** It is you. You type your name and the new number in Admin → Settings too, once I have built the
+    fields
 - [ ] **Missing: label details online.** Shops must show what is on the pack: maker and address, country of
       origin, quantity, full price and who to contact ([list][label]).
-  - **Fix:** Send me what is printed on your pack. I add it to each product page. Ask the lawyer whether the
-    list is complete
+  - **Fix:** Ask your supplier in which country the tips, glue and tabs are made. Send me that and what is
+    printed on your pack. I add it to each product page
 - [ ] **[Claude] The four policies** are my draft, longer than the short page in your design: shipping,
       cancelling and refunds, privacy, terms. The rules in them are yours now; the wording is mine. Ask about "no
       returns" too: the law can give a buyer more than the policy says.
   - **Fix:** Give the four policy pages to a lawyer and send me the corrected text. I change
     `src/lib/policies.ts`
 - [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
-- [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data, your payment provider's name,
+- [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data (decided), your payment provider's name,
       and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
-  - **Fix:** Decide how long you keep orders and messages, and ask the lawyer. Send me the answers, and I
-    change `src/lib/policies.ts`
+  - **Fix:** Nothing now. I add each one when it is settled, in `src/lib/policies.ts`
 - [ ] **[Claude]** "Last updated 23 December 2026" on the policies.
   - **Fix:** Nothing for you to do. I change the date in `src/data/store-config.ts` when the policies change
 - [ ] **[Claude]** The security contact file says you read English and Hindi, and expires on 31 December 2027.
-  - **Fix:** Tell me which languages you read. I change `public/.well-known/security.txt`. Ask me to renew it
-    before that date
+  - **Fix:** The languages are right. Ask me to renew it before that date
 
 [ecom]: https://www.lkslaw.com/insights/news/e-commerce-consumer-protection-e-commerce-rules-2020-notified
 [label]: https://ssrana.in/articles/compliances-for-website-e-commerce-website/
@@ -235,7 +254,8 @@ A lawyer should read this part. These are questions, not legal advice.
 
 ## 8. Pretend or missing services
 
-- [ ] **Online payment is pretend.** Until it is real, the live shop shows everything but takes no orders.
+- [ ] **Online payment is pretend.** You want a demo for now: `PAYMENTS=demo` in `backend/.env`, only on your own
+      computer. Until it is real, the live shop shows everything but takes no orders.
   - **Fix:** Open an account with Razorpay, Cashfree or another; they check your business papers and bank
     account. Get its **test** keys and type them into `backend/.env`. Then tell me, and I build the
     connection. Keys alone are not enough

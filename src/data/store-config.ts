@@ -40,7 +40,7 @@ export const storeConfig = {
       dispatchDays: { min: 3, max: 5 }, // business days to make and pack an order
       standardEtaDays: { min: 3, max: 5 }, // business days after dispatch
       shipsFrom: 'our atelier in Noida',
-      courier: 'Delhivery / BlueDart',
+      courier: 'Delhivery',
     },
     returns: {
       cancelWindowHours: 24, // an order can be cancelled this long after it was placed

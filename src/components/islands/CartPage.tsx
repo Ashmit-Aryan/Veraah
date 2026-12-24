@@ -2,13 +2,12 @@
  * CartPage — /cart/. Line items, promo code, PIN delivery estimate and the summary. The figures
  * come from `useQuote`, like the checkout's.
  */
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { Check, CircleAlert } from '@/lib/icons';
-import { messageOf, validateDiscount } from '@/lib/api';
+import { checkDelivery, messageOf, validateDiscount } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import {
-  estimateDeliveryForPin,
   itemsInOrder,
   MAX_ITEMS_PER_ORDER,
   type DeliveryEstimate,
@@ -39,6 +38,8 @@ export default function CartPage({
   const [applying, setApplying] = useState(false);
   const [pin, setPin] = useState('');
   const [estimate, setEstimate] = useState<DeliveryEstimate | null>(null);
+  const [checkingPin, setCheckingPin] = useState(false);
+  const typedPin = useRef('');
 
   if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
 
@@ -88,9 +89,19 @@ export default function CartPage({
     }
   }
 
-  function checkPin(event: SyntheticEvent<HTMLFormElement>) {
+  async function checkPin(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    setEstimate(estimateDeliveryForPin(pin, shipping));
+    if (pin.length !== 6) {
+      setEstimate({ ok: false, error: 'Enter a valid 6-digit PIN code.' });
+      return;
+    }
+    setCheckingPin(true);
+    const answer = await checkDelivery(pin).catch((failure: unknown): DeliveryEstimate => ({
+      ok: false,
+      error: messageOf(failure),
+    }));
+    setCheckingPin(false);
+    if (typedPin.current === pin) setEstimate(answer); // not for a PIN code that has changed since
   }
 
   const appliedError = cart.promoCode ? totals.promoError : null;
@@ -304,6 +315,7 @@ export default function CartPage({
                 onChange={(event) => {
                   const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
                   setPin(digits);
+                  typedPin.current = digits;
                   if (digits !== pin) setEstimate(null);
                 }}
               />
@@ -316,7 +328,13 @@ export default function CartPage({
               role="status"
               className={`mt-xs font-body text-small ${estimate && (!estimate.ok || !estimate.serviceable) ? 'text-error' : 'text-charcoal-muted'}`}
             >
-              {estimate ? (estimate.ok ? estimate.etaLabel : estimate.error) : ''}
+              {checkingPin
+                ? 'Checking…'
+                : estimate
+                  ? estimate.ok
+                    ? estimate.etaLabel
+                    : estimate.error
+                  : ''}
             </p>
           </form>
 

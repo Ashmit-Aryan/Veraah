@@ -38,12 +38,14 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /collections/:slug` | One of them                                                                                             |
 | `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing          |
 | `GET /bundles/:slug`     | One of them                                                                                             |
-| `GET /settings`          | `{ shipping, returns, contact, payments, announcement, has }`. `shipping` holds the fees                |
+| `GET /settings`          | `{ shipping, returns, contact, payments, announcement, has, booksParcels }`. `shipping` holds the fees  |
+| `GET /delivery/:pin`     | `{ ok, serviceable, etaLabel }`: whether we deliver there, as Delhivery says, and how long it takes     |
 | `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                               |
 | `GET /health`            | `{ ok: true }`, for the host's checks                                                                   |
 
 `payments` is `{ methods, demo, giftCards }`: the ways to pay that are open, whether online payment is
 pretend, and whether gift cards are on sale (only while it is, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
+`booksParcels` is true when Delhivery is connected (`DELHIVERY_TOKEN` in `backend/.env`).
 `has` is `{ collections, bundles, bestsellers, sale, journal, lookbook }`: false while there are none, so the shop hides their pages.
 
 Nail sets are made to order. Their variants' `stock` is 1000, or 0 when the team marked the set as sold out
@@ -158,6 +160,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `GET /admin/orders?status=&q=&from=`  | Orders, newest first, with `notes`. `q` searches number, name, email and city                                     |
 | `GET /admin/orders/:id`               | One order                                                                                                         |
 | `PATCH /admin/orders/:id`             | `{ status?, courier?, awb?, notes? }`, see below                                                                  |
+| `POST /admin/orders/:id/parcel`       | `{ grams }` → 201 and the order: books the parcel, see below                                                      |
 | `GET /admin/customers`                | One per email: orders, spend, sizes, `note`                                                                       |
 | `PUT /admin/customers/note`           | `{ email, note }`                                                                                                 |
 | `GET /admin/reviews`                  | All reviews, with `reply`                                                                                         |
@@ -192,3 +195,8 @@ with `savings` 0.
 its items back in stock; one that was ever marked shipped or delivered doesn't, even if its status is moved
 back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
 would keep the money. Refunding sends the money back first and only then says so. The shopper is emailed when the order is shipped, cancelled or refunded.
+
+**A parcel.** Booking gives a paid order its Delhivery tracking number; its status stays, until the team marks
+it as shipped. 409 says why it wasn't booked, in Delhivery's words when it refused. 502 means that its answer
+wasn't clear: look in Delhivery One before trying again. An order paid with pretend money is only booked with
+`DELHIVERY_TEST=true`. When Delhivery doesn't answer about a PIN code, the shop guesses, so it can still sell.

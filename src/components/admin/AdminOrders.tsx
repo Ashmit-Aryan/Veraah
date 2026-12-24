@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
-import { getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
+import { bookParcel, getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
 import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
@@ -18,15 +18,16 @@ import { useSave } from './useSave';
 
 const COURIERS = ['Delhivery', 'BlueDart', 'India Post', 'Shiprocket'];
 
-export default function AdminOrders() {
+/** `booksParcels`: a courier is connected (Delhivery). */
+export default function AdminOrders({ booksParcels }: { booksParcels: boolean }) {
   return (
     <AdminGate>
-      <Orders />
+      <Orders booksParcels={booksParcels} />
     </AdminGate>
   );
 }
 
-function Orders() {
+function Orders({ booksParcels }: { booksParcels: boolean }) {
   const loaded = useLoad('orders', getAdminOrders);
   const search = useUrlSearch();
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -125,6 +126,7 @@ function Orders() {
               <OrderDetail
                 key={selected.id}
                 order={selected}
+                booksParcels={booksParcels}
                 onClose={() => select(null)}
                 onSaved={loaded.reload}
               />
@@ -142,10 +144,12 @@ function Orders() {
 
 function OrderDetail({
   order,
+  booksParcels,
   onClose,
   onSaved,
 }: {
   order: AdminOrder;
+  booksParcels: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -157,6 +161,8 @@ function OrderDetail({
   const [notes, setNotes] = useState(order.notes);
   const [refunding, setRefunding] = useState(false);
   const [trackingError, setTrackingError] = useState('');
+  const [grams, setGrams] = useState('');
+  const [gramsError, setGramsError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const a = order.shippingAddress;
   const closed = order.status === 'cancelled' || order.status === 'refunded';
@@ -198,6 +204,17 @@ function OrderDetail({
   const markShipped = () => {
     if (blocked('shipped')) return;
     void store({ ...typed, status: 'shipped' }, `${order.id} marked as shipped`);
+  };
+  const waiting = order.status === 'new' || order.status === 'packed';
+  const book = async () => {
+    const problems = await send(async () => {
+      const { tracking } = await bookParcel(order.id, Number(grams));
+      setCourier(tracking!.courier);
+      setAwb(tracking!.awb);
+    }, `${order.id} booked`);
+    setGramsError(problems?.grams ?? '');
+    if (problems?.grams) document.getElementById('order-grams')?.focus();
+    if (!problems) onSaved();
   };
   const refund = () => {
     setRefunding(false);
@@ -286,6 +303,49 @@ function OrderDetail({
 
       <fieldset className="grid gap-sm sm:grid-cols-2">
         <legend className="mb-xs font-body text-small font-medium text-burgundy">Tracking</legend>
+        {booksParcels && waiting && !order.tracking && (
+          <div className="sm:col-span-2">
+            <label htmlFor="order-grams" className="field-label">
+              Weight of the packed box, in grams
+            </label>
+            <div className="flex gap-sm">
+              <input
+                id="order-grams"
+                className="field-input min-w-0"
+                inputMode="numeric"
+                value={grams}
+                aria-invalid={gramsError ? true : undefined}
+                aria-describedby={gramsError ? 'order-grams-error' : 'order-grams-help'}
+                onChange={(event) => setGrams(event.target.value.replace(/\D/g, ''))}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary shrink-0"
+                onClick={() => void book()}
+                disabled={saving}
+              >
+                Book with Delhivery
+              </button>
+            </div>
+            {gramsError ? (
+              <p id="order-grams-error" className="field-error">
+                {gramsError}
+              </p>
+            ) : (
+              <p id="order-grams-help" className="mt-xs text-small text-charcoal-muted">
+                This fills in the tracking number. Or type one yourself below.
+              </p>
+            )}
+          </div>
+        )}
+        {booksParcels &&
+          order.tracking?.courier === 'Delhivery' &&
+          order.status !== 'delivered' && (
+            <p className="font-body text-small text-charcoal-muted sm:col-span-2">
+              Print the label and ask for the pickup in Delhivery One. If this order is cancelled or
+              refunded, cancel the parcel there too.
+            </p>
+          )}
         <div>
           <label htmlFor="order-courier" className="field-label">
             Courier

@@ -31,6 +31,12 @@ const schema = z.object({
       .optional(),
   ),
   PAYMENTS: z.enum(['off', 'demo']).default('off'),
+  DELHIVERY_TOKEN: optional,
+  DELHIVERY_PICKUP: optional,
+  DELHIVERY_TEST: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   SMTP_URL: optional,
   EMAIL_FROM: z.string().default('Veraah <care@veraah.in>'),
   TRUST_PROXY: z
@@ -51,6 +57,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       'Check backend/.env:\nPAYMENTS=demo would mark unpaid orders as paid on a live shop. Use off.',
     );
   }
+  const { DELHIVERY_TOKEN: token, DELHIVERY_PICKUP: pickup, DELHIVERY_TEST: test } = data;
+  if (Boolean(token) !== Boolean(pickup)) {
+    throw new Error('Check backend/.env:\nDELHIVERY_TOKEN and DELHIVERY_PICKUP need each other.');
+  }
   return {
     host: data.HOST,
     port: data.PORT,
@@ -64,6 +74,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     adminEmail: data.ADMIN_EMAIL,
     adminPassword: data.ADMIN_PASSWORD,
     payments: data.PAYMENTS,
+    delhivery: token && pickup ? { token, pickup, test } : undefined,
     smtpUrl: data.SMTP_URL,
     emailFrom: data.EMAIL_FROM,
     trustProxy: data.TRUST_PROXY,

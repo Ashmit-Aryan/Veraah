@@ -90,3 +90,34 @@ describe('CartPage when the backend refuses the bag', () => {
     expect(document.body.textContent).toContain('One order can hold up to 10 items');
   });
 });
+
+describe('CartPage PIN check', () => {
+  afterEach(() => {
+    cleanup();
+    clearCart();
+  });
+
+  it('shows the courier’s answer, but not for a PIN code that was changed meanwhile', async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', (url: string | URL | Request) =>
+      String(url).includes('delivery/')
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : new Promise<Response>(() => {}),
+    );
+    cartStore.set({ ...cartStore.get(), items: [line({})] });
+    render(<CartPage suggestions={[]} shipping={settings.shipping} />);
+    const pin = screen.getByLabelText('Estimate delivery by PIN code');
+    const check = async (typed: string, etaLabel: string, next = typed) => {
+      fireEvent.change(pin, { target: { value: typed } });
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      await screen.findByText('Checking…');
+      fireEvent.change(pin, { target: { value: next } });
+      answer(Response.json({ ok: true, serviceable: false, etaLabel }));
+      await vi.waitFor(() => expect(screen.queryByText('Checking…')).toBeNull());
+    };
+    await check('190001', 'Not there yet.');
+    expect(document.body.textContent).toContain('Not there yet.');
+    await check('190002', 'Too late.', '400050');
+    expect(document.body.textContent).not.toContain('Too late.');
+  });
+});

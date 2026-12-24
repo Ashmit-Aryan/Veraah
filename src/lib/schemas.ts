@@ -584,6 +584,8 @@ export const shopSettingsSchema = settingsSchema.extend({
     /** Whether gift cards are on sale. */
     giftCards: z.boolean(),
   }),
+  /** A courier is connected, so the admin can book parcels. */
+  booksParcels: z.boolean(),
   /** Which kinds of pages have something to show. */
   has: z.object({
     collections: z.boolean(),

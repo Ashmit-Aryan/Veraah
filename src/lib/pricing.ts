@@ -173,13 +173,14 @@ export function deliveryWindowLabel(
 export type DeliveryEstimate =
   { ok: true; serviceable: boolean; etaLabel: string } | { ok: false; error: string };
 
-/** shortcut: no courier is asked. Indian PIN codes start 1–8. Ask the courier once there is one. */
+/** `served` is the courier's answer. Without one it is a guess: Indian PIN codes start 1–8. */
 export function estimateDeliveryForPin(
   pin: string,
   shippingPolicy: ShippingSettings,
+  served = /^[1-8]/.test(pin),
 ): DeliveryEstimate {
   if (!/^\d{6}$/.test(pin)) return { ok: false, error: 'Enter a valid 6-digit PIN code.' };
-  if (!/^[1-8]/.test(pin)) {
+  if (!served) {
     return {
       ok: true,
       serviceable: false,
