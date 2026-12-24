@@ -56,7 +56,7 @@ test('the right pages carry the right structured data', async ({ request }) => {
     expect.arrayContaining(['Product', 'BreadcrumbList']),
   );
   expect(await types('/sizing-guide/')).toContain('BreadcrumbList');
-  expect(await types('/journal/lasting-two-weeks/')).toEqual(
+  expect(await types('/journal/before-you-start/')).toEqual(
     expect.arrayContaining(['Article', 'BreadcrumbList']),
   );
 });

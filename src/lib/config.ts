@@ -98,7 +98,9 @@ export const isOpenPage = (href: string, { payments, has }: ShopSettings): boole
     (href === '/collections/' && !has.collections) ||
     (href === '/bundles/' && !has.bundles) ||
     (href === '/bestsellers/' && !has.bestsellers) ||
-    (href === '/sale/' && !has.sale)
+    (href === '/sale/' && !has.sale) ||
+    (href === '/journal/' && !has.journal) ||
+    (href === '/lookbook/' && !has.lookbook)
   );
 
 export { isPrivatePath, PRIVATE_PATHS } from './private-paths.mjs';

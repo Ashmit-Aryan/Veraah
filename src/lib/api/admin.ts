@@ -2,12 +2,14 @@
 import { z } from 'zod';
 import type { DiscountForm, ProductForm } from '@/lib/admin';
 import {
+  adminPostSchema,
   bundleSchema,
   collectionSchema,
   contactInputSchema,
   customOrderInputSchema,
   discountSchema,
   imageRefSchema,
+  lookSchema,
   ORDER_STATUSES,
   orderSchema,
   productSchema,
@@ -15,8 +17,11 @@ import {
   reviewSchema,
   settingsSchema,
   type BundleItem,
+  type AdminPost,
   type Collection,
   type ImageRef,
+  type InstagramTile,
+  type Look,
   type Product,
   type Settings,
   type Variant,
@@ -64,6 +69,23 @@ export const getAdminSummary = () => admin('summary', summarySchema);
 /** `jpeg` is what `shrinkPhoto` gives. The answer is the photo's address in the shop. */
 export const uploadPhoto = (jpeg: string) =>
   admin('photos', z.object({ src: z.string() }), { method: 'POST', body: { jpeg } });
+
+/* Journal, lookbook and Instagram ------------------------------------------------------------- */
+
+export const getAdminPosts = () => admin('posts', z.array(adminPostSchema));
+export type PostForm = Pick<AdminPost, 'title' | 'text' | 'cover' | 'products' | 'status'>;
+/** `slug` is null for a new post. */
+export const savePost = (slug: string | null, body: PostForm) =>
+  slug === null
+    ? admin('posts', adminPostSchema, { method: 'POST', body })
+    : admin(`posts/${part(slug)}`, adminPostSchema, { method: 'PUT', body });
+export const deletePost = (slug: string) => remove(`posts/${part(slug)}`);
+
+/** Every look, also those whose set isn't on sale. */
+export const getAdminLooks = () => admin('lookbook', z.array(lookSchema));
+export const saveLooks = (body: Look[]) => admin('lookbook', saved, { method: 'PUT', body });
+export const saveInstagramTiles = (body: InstagramTile[]) =>
+  admin('instagram', saved, { method: 'PUT', body });
 
 /* Products and stock ------------------------------------------------------------------------- */
 

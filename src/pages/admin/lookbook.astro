@@ -1,0 +1,18 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminLookbook from '@/components/admin/AdminLookbook';
+---
+
+<AdminLayout title="Admin · Lookbook and Instagram" active="lookbook">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">
+      Lookbook and Instagram
+    </h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Photos of your sets being worn, and the Instagram posts you want to show on Home. Use only
+      photos you may use, and ask the person in them first.
+    </p>
+  </header>
+  <AdminLookbook client:load />
+</AdminLayout>

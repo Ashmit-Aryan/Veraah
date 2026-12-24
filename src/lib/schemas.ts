@@ -82,6 +82,51 @@ export const imageRefSchema = z.object({
 
 export type ImageRef = z.infer<typeof imageRefSchema>;
 
+/* Journal, lookbook and Instagram -------------------------------------------------------------- */
+
+/** A Journal post in the shop. How `text` is written: src/lib/post-text.ts. */
+export const postSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  text: z.string(),
+  cover: imageRefSchema,
+  /** The products under the post. */
+  products: z.array(z.string()),
+  /** The day it was first published, YYYY-MM-DD. */
+  publishedAt: z.string(),
+});
+export type Post = z.infer<typeof postSchema>;
+
+/** The same in the admin, where a draft may still miss its cover and date. */
+export const adminPostSchema = postSchema.extend({
+  cover: imageRefSchema.nullable(),
+  publishedAt: z.string().nullable(),
+  status: z.enum(['draft', 'published']),
+});
+export type AdminPost = z.infer<typeof adminPostSchema>;
+
+/** A photo in the lookbook, and the set it shows. */
+export const lookSchema = z.object({
+  photo: z.string(),
+  title: z.string().trim().min(2, 'Enter a title').max(60, 'Keep it to 60 characters'),
+  productSlug: z.string().min(1, 'Choose the set in the photo'),
+});
+export type Look = z.infer<typeof lookSchema>;
+
+/** A photo on Home that opens its Instagram post. */
+export const instagramTileSchema = z.object({
+  photo: z.string(),
+  alt: z.string().trim().min(2, 'Say what the photo shows').max(200, 'Keep it to 200 characters'),
+  url: z
+    .string()
+    .trim()
+    .regex(
+      /^https:\/\/(www\.)?instagram\.com\/([\w.]+\/)?(p|reel|tv)\/[\w-]+/,
+      'Paste the link of one Instagram post',
+    ),
+});
+export type InstagramTile = z.infer<typeof instagramTileSchema>;
+
 /* ==========================================================================
    Catalogue
    ========================================================================== */
@@ -531,6 +576,8 @@ export const shopSettingsSchema = settingsSchema.extend({
     bundles: z.boolean(),
     bestsellers: z.boolean(),
     sale: z.boolean(),
+    journal: z.boolean(),
+    lookbook: z.boolean(),
   }),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;

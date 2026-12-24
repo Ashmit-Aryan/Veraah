@@ -90,8 +90,6 @@ export default defineConfig({
   // may only call this site and the backend. `style` attributes (star ratings, progress bars) are
   // allowed because they cannot run code. The other security headers, and frame-ancestors, are in
   // src/middleware.ts.
-  // No Markdown code blocks are used; Shiki's inline styles would clash with the CSP below.
-  markdown: { syntaxHighlight: false },
   security: {
     csp: {
       directives: [

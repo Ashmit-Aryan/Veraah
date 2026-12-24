@@ -26,22 +26,25 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 
 ## The shop
 
-| Address                  | Gives                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `GET /products`          | Products on sale (`productSchema`)                                                             |
-| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on      |
-| `GET /photos/:id`        | An uploaded photo, as a JPG. The shop shows it at `/photos/:id.jpg`                            |
-| `GET /collections`       | Collections (`collectionSchema`)                                                               |
-| `GET /collections/:slug` | One of them                                                                                    |
-| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
-| `GET /bundles/:slug`     | One of them                                                                                    |
-| `GET /settings`          | `{ shipping, returns, contact, payments, announcement, has }`. `shipping` holds the fees       |
-| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                      |
-| `GET /health`            | `{ ok: true }`, for the host's checks                                                          |
+| Address                  | Gives                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `GET /products`          | Products on sale (`productSchema`)                                                                      |
+| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on               |
+| `GET /posts`             | The published Journal posts, newest first (`postSchema`). How `text` is written: `src/lib/post-text.ts` |
+| `GET /lookbook`          | `[{ photo, title, productSlug }]`, only sets on sale                                                    |
+| `GET /instagram`         | `[{ photo, alt, url }]`, the tiles on Home                                                              |
+| `GET /photos/:id`        | An uploaded photo, as a JPG. The shop shows it at `/photos/:id.jpg`                                     |
+| `GET /collections`       | Collections (`collectionSchema`)                                                                        |
+| `GET /collections/:slug` | One of them                                                                                             |
+| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing          |
+| `GET /bundles/:slug`     | One of them                                                                                             |
+| `GET /settings`          | `{ shipping, returns, contact, payments, announcement, has }`. `shipping` holds the fees                |
+| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                               |
+| `GET /health`            | `{ ok: true }`, for the host's checks                                                                   |
 
 `payments` is `{ methods, demo, giftCards }`: the ways to pay that are open, whether online payment is
 pretend, and whether gift cards are on sale (only while it is, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
-`has` is `{ collections, bundles, bestsellers, sale }`: false while there are none, so the shop hides their pages.
+`has` is `{ collections, bundles, bestsellers, sale, journal, lookbook }`: false while there are none, so the shop hides their pages.
 
 Nail sets are made to order. Their variants' `stock` is 1000, or 0 when the team marked the set as sold out
 (`soldOut`). Tools have a real count.
@@ -116,46 +119,53 @@ so it never reaches a server log, and sends it with the new password.
 
 Every address here needs an admin's cookie. Changes show in the shop's addresses above at once.
 
-| Address                               | Takes and gives                                                                                   |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `GET /admin/summary?days=`            | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out      |
-| `POST /admin/photos`                  | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection        |
-| `GET /admin/products`                 | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`          |
-| `POST /admin/products`                | `{ shapes?, lengths? }` → 201, an empty draft with its variants                                   |
-| `PUT /admin/products/:slug`           | The editor's form (`productFormSchema`), see below                                                |
-| `DELETE /admin/products/:slug`        | Its variants and reviews go too. 409 while a bundle holds it                                      |
-| `POST /admin/products/:slug/variants` | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                            |
-| `DELETE /admin/variants/:variantId`   | 409 for a product's last one, or while a bundle holds it                                          |
-| `GET /admin/options`                  | `{ colour, finish }`: the names a product can have                                                |
-| `POST /admin/options/:kind`           | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`        |
-| `DELETE /admin/options/:kind/:name`   | Both lists. 409 while a product has it                                                            |
-| `POST /admin/collections`             | `{ title, mood, description, story, image }` → 201. The title makes its address                   |
-| `PUT /admin/collections/:slug`        | The same. Its address stays                                                                       |
-| `DELETE /admin/collections/:slug`     | Its products stay, without it                                                                     |
-| `POST /admin/stock/:variantId`        | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409. Tools only |
-| `GET /admin/stock-log`                | The last 100 changes: `{ at, variantId, label, from, to }`                                        |
-| `GET /admin/bundles`                  | All bundles, with `status`                                                                        |
-| `POST /admin/bundles`                 | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                     |
-| `PUT /admin/bundles/:slug`            | The same without `slug`: a bundle's address can't change                                          |
-| `PATCH /admin/bundles/:slug`          | `{ price?, status? }`                                                                             |
-| `DELETE /admin/bundles/:slug`         | The products in it stay                                                                           |
-| `GET /admin/discounts`                | All promo codes, newest first                                                                     |
-| `POST /admin/discounts`               | `discountFormSchema` → 201                                                                        |
-| `PATCH /admin/discounts/:code`        | `{ status }`: `active` or `paused`                                                                |
-| `DELETE /admin/discounts/:code`       | Orders placed with it keep their discount                                                         |
-| `PUT /admin/settings`                 | The whole of `GET /settings`, changed                                                             |
-| `GET /admin/orders?status=&q=&from=`  | Orders, newest first, with `notes`. `q` searches number, name, email and city                     |
-| `GET /admin/orders/:id`               | One order                                                                                         |
-| `PATCH /admin/orders/:id`             | `{ status?, courier?, awb?, notes? }`, see below                                                  |
-| `GET /admin/customers`                | One per email: orders, spend, sizes, `note`                                                       |
-| `PUT /admin/customers/note`           | `{ email, note }`                                                                                 |
-| `GET /admin/reviews`                  | All reviews, with `reply`                                                                         |
-| `PATCH /admin/reviews/:id`            | `{ status?, reply? }`: `published`, `pending` or `hidden`                                         |
-| `GET /admin/custom-requests`          | Custom order requests                                                                             |
-| `PATCH /admin/custom-requests/:id`    | `{ quote, message }` emails the customer a price; or `{ status }`                                 |
-| `GET /admin/messages`                 | Contact messages and reported problems (`kind`)                                                   |
-| `PATCH /admin/messages/:id`           | `{ status }`: `open` or `done`                                                                    |
-| `GET /admin/newsletter`               | `[{ email, createdAt }]`                                                                          |
+| Address                               | Takes and gives                                                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary?days=`            | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out                      |
+| `GET /admin/posts`                    | All posts, with `status`; the drafts first                                                                        |
+| `POST /admin/posts`                   | `{ title, text, cover, products, status }` → 201. `status` is `draft` or `published`; the title makes its address |
+| `PUT /admin/posts/:slug`              | The same. Its address and its first date stay                                                                     |
+| `DELETE /admin/posts/:slug`           | `{ ok: true }`                                                                                                    |
+| `GET /admin/lookbook`                 | Every look, also those whose set isn't on sale                                                                    |
+| `PUT /admin/lookbook`                 | The whole list, in order, up to 60                                                                                |
+| `PUT /admin/instagram`                | The whole list, in order, up to 6                                                                                 |
+| `POST /admin/photos`                  | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                        |
+| `GET /admin/products`                 | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`                          |
+| `POST /admin/products`                | `{ shapes?, lengths? }` → 201, an empty draft with its variants                                                   |
+| `PUT /admin/products/:slug`           | The editor's form (`productFormSchema`), see below                                                                |
+| `DELETE /admin/products/:slug`        | Its variants and reviews go too. 409 while a bundle holds it                                                      |
+| `POST /admin/products/:slug/variants` | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                                            |
+| `DELETE /admin/variants/:variantId`   | 409 for a product's last one, or while a bundle holds it                                                          |
+| `GET /admin/options`                  | `{ colour, finish }`: the names a product can have                                                                |
+| `POST /admin/options/:kind`           | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`                        |
+| `DELETE /admin/options/:kind/:name`   | Both lists. 409 while a product has it                                                                            |
+| `POST /admin/collections`             | `{ title, mood, description, story, image }` → 201. The title makes its address                                   |
+| `PUT /admin/collections/:slug`        | The same. Its address stays                                                                                       |
+| `DELETE /admin/collections/:slug`     | Its products stay, without it                                                                                     |
+| `POST /admin/stock/:variantId`        | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409. Tools only                 |
+| `GET /admin/stock-log`                | The last 100 changes: `{ at, variantId, label, from, to }`                                                        |
+| `GET /admin/bundles`                  | All bundles, with `status`                                                                                        |
+| `POST /admin/bundles`                 | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                                     |
+| `PUT /admin/bundles/:slug`            | The same without `slug`: a bundle's address can't change                                                          |
+| `PATCH /admin/bundles/:slug`          | `{ price?, status? }`                                                                                             |
+| `DELETE /admin/bundles/:slug`         | The products in it stay                                                                                           |
+| `GET /admin/discounts`                | All promo codes, newest first                                                                                     |
+| `POST /admin/discounts`               | `discountFormSchema` → 201                                                                                        |
+| `PATCH /admin/discounts/:code`        | `{ status }`: `active` or `paused`                                                                                |
+| `DELETE /admin/discounts/:code`       | Orders placed with it keep their discount                                                                         |
+| `PUT /admin/settings`                 | The whole of `GET /settings`, changed                                                                             |
+| `GET /admin/orders?status=&q=&from=`  | Orders, newest first, with `notes`. `q` searches number, name, email and city                                     |
+| `GET /admin/orders/:id`               | One order                                                                                                         |
+| `PATCH /admin/orders/:id`             | `{ status?, courier?, awb?, notes? }`, see below                                                                  |
+| `GET /admin/customers`                | One per email: orders, spend, sizes, `note`                                                                       |
+| `PUT /admin/customers/note`           | `{ email, note }`                                                                                                 |
+| `GET /admin/reviews`                  | All reviews, with `reply`                                                                                         |
+| `PATCH /admin/reviews/:id`            | `{ status?, reply? }`: `published`, `pending` or `hidden`                                                         |
+| `GET /admin/custom-requests`          | Custom order requests                                                                                             |
+| `PATCH /admin/custom-requests/:id`    | `{ quote, message }` emails the customer a price; or `{ status }`                                                 |
+| `GET /admin/messages`                 | Contact messages and reported problems (`kind`)                                                                   |
+| `PATCH /admin/messages/:id`           | `{ status }`: `open` or `done`                                                                                    |
+| `GET /admin/newsletter`               | `[{ email, createdAt }]`                                                                                          |
 
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null

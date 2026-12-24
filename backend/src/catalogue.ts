@@ -254,7 +254,7 @@ const nextPosition = (db: Db, table: 'products' | 'collections' | 'bundles' | 'd
   one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
 
 /** A picture from the shop itself or from Google Drive: the pages refuse to load any other. */
-const photoSchema = imageRefSchema.extend({
+export const photoSchema = imageRefSchema.extend({
   src: z
     .string()
     .transform(photoAddress)

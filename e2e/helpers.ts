@@ -2,9 +2,11 @@ import { readdirSync } from 'node:fs';
 import { randomInt, randomUUID } from 'node:crypto';
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
+import { samplePosts } from '../backend/tests/sample-content';
 import { bundles } from '../src/data/bundles';
 import { collections } from '../src/data/collections';
 import { products } from '../src/data/products';
+import { slugOf } from '../src/lib/admin';
 import { POLICY_SLUGS } from '../src/lib/policies';
 import { pagePaths } from '../src/lib/sitemap';
 
@@ -12,7 +14,8 @@ const files = (folder: string) => readdirSync(folder, { recursive: true, encodin
 const slugs = (folder: string, records: { slug: string }[]) =>
   records.map(({ slug }) => `/${folder}/${slug}/`);
 
-/** Every page of the shop and the admin. The test backend starts with the records in src/data. */
+/** Every page of the shop and the admin. The test backend starts with the records in src/data and
+ * backend/tests/sample-content.ts. */
 export const PAGES = [
   ...pagePaths(
     files('src/pages')
@@ -25,7 +28,9 @@ export const PAGES = [
   ...POLICY_SLUGS.map((slug) => `/policies/${slug}/`),
   ...slugs(
     'journal',
-    files('src/content/journal').map((f) => ({ slug: f.replace(/\.md$/, '') })),
+    samplePosts
+      .filter(({ status }) => status === 'published')
+      .map(({ title }) => ({ slug: slugOf(title) })),
   ),
 ].filter((path) => path !== '/500/'); // only shown when something is broken
 

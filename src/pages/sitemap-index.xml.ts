@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
-import { getBundles, getCollections, getProducts } from '@/lib/api';
+import { getBundles, getCollections, getPosts, getProducts } from '@/lib/api';
 import { allowIndexing, isOpenPage, siteUrl } from '@/lib/config';
-import { getPosts } from '@/lib/journal';
 import { POLICY_SLUGS } from '@/lib/policies';
 import { pagePaths, renderSitemap } from '@/lib/sitemap';
 
@@ -20,7 +19,7 @@ export const GET: APIRoute = async ({ locals }) => {
     ...products.map((p) => `/products/${p.slug}/`),
     ...collections.map((c) => `/collections/${c.slug}/`),
     ...bundles.map((b) => `/bundles/${b.slug}/`),
-    ...posts.map((p) => `/journal/${p.id}/`),
+    ...posts.map((p) => `/journal/${p.slug}/`),
     ...POLICY_SLUGS.map((slug) => `/policies/${slug}/`),
   ]);
   return new Response(body, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });

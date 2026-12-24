@@ -1,5 +1,4 @@
 ---
-import { render } from 'astro:content';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import JournalCard from '@/components/sections/JournalCard.astro';
@@ -7,30 +6,31 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Prose from '@/components/ui/Prose.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { getProduct } from '@/lib/api';
+import PostText from '@/components/ui/PostText';
+import { getPosts, getProduct } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate, readingTime } from '@/lib/format';
-import { getPosts, relatedPosts } from '@/lib/journal';
+import { postSummary } from '@/lib/post-text';
 import { articleJsonLd, jsonLdHtml } from '@/lib/seo';
 
 const posts = await getPosts();
-const post = posts.find(({ id }) => id === Astro.params.slug);
+const post = posts.find(({ slug }) => slug === Astro.params.slug);
 if (!post) return new Response(null, { status: 404 }); // shows the 404 page
-const { Content } = await render(post);
-const products = (await Promise.all(post.data.relatedProducts.map(getProduct))).filter(
+const products = (await Promise.all(post.products.map(getProduct))).filter(
   (product) => product !== null,
 );
-const readNext = relatedPosts(posts, post);
+const readNext = posts.filter((other) => other !== post).slice(0, 2);
+const description = postSummary(post.text) || post.title;
 const site = Astro.site ?? new URL(storeConfig.site.url);
 ---
 
-<StorefrontLayout title={post.data.title} description={post.data.description} ogType="article">
+<StorefrontLayout title={post.title} description={description} ogType="article">
   <script
     slot="head"
     type="application/ld+json"
     set:html={jsonLdHtml(
       articleJsonLd(
-        { ...post.data, image: post.data.cover.src, path: `/journal/${post.id}/` },
+        { ...post, description, image: post.cover.src, path: `/journal/${post.slug}/` },
         site,
       ),
     )}
@@ -40,20 +40,20 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
       items={[
         { label: 'Home', href: '/' },
         { label: 'Journal', href: '/journal/' },
-        { label: post.data.title },
+        { label: post.title },
       ]}
     />
     <header class="mx-auto mt-lg max-w-prose">
-      <Eyebrow>{post.data.category}</Eyebrow>
-      <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{post.data.title}</h1>
+      <Eyebrow>Journal</Eyebrow>
+      <h1 class="mt-sm font-display text-h1-mobile text-burgundy sm:text-h1">{post.title}</h1>
       <p class="mt-sm font-body text-small text-charcoal-muted">
-        <time datetime={post.data.publishedAt}>{formatDate(post.data.publishedAt)}</time>
-        {` · ${readingTime(post.body ?? '')} min read`}
+        <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+        {` · ${readingTime(post.text)} min read`}
       </p>
     </header>
     <img
-      src={post.data.cover.src}
-      alt={post.data.cover.alt}
+      src={post.cover.src}
+      alt={post.cover.alt}
       width="800"
       height="450"
       loading="eager"
@@ -61,7 +61,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
       class="mx-auto mt-xl aspect-video h-auto w-full max-w-[56rem] rounded-xs border border-blush-mauve object-cover"
     />
     <Prose class="mx-auto mt-xl">
-      <Content />
+      <PostText text={post.text} />
     </Prose>
     <p class="mx-auto mt-xl max-w-prose">
       <a
@@ -76,7 +76,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   {products.length > 0 && (
     <section class="section-y bg-parchment" aria-labelledby="shop-title">
       <div class="container-page">
-        <SectionHeading id="shop-title" eyebrow="Shop the story" title="Sets in this letter" />
+        <SectionHeading id="shop-title" eyebrow="Shop the story" title="In this letter" />
         <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
           {products.map((product) => (
             <li>

@@ -48,10 +48,10 @@ Milestone (h) part 3 adds reviews and custom orders:
 
 Milestone (h) part 2 adds the editorial pages:
 
-- **Journal:** a Markdown content collection (`src/content.config.ts`, posts in `src/content/journal/`, three draft posts). `/journal/` shows the newest post large, then the rest. `/journal/[slug]/` has the post, its read time, the sets it mentions (`relatedProducts` in the frontmatter; a missing slug fails the build), two "Read next" posts (same category first) and Article structured data.
+- **Journal:** posts come from the admin. `/journal/` shows the newest post large, then the rest. `/journal/[slug]/` has the post, its read time, its products, two "Read next" posts and Article structured data. The text is plain text with a few marks (`src/lib/post-text.ts`), which `PostText.tsx` turns into elements, never HTML. Without a published post, both pages answer 404 and no link leads there.
 - **Care guide** (`/care-guide/`): four illustrated care steps from `CARE_STEPS` in `src/lib/guide.ts`, linked from the application guide.
-- **Lookbook** (`/lookbook/`): six looks (`src/data/lookbook.ts`, served by `getLooks()`) in a masonry grid; each look links to the set it wears.
-- Trimmed from the plan, on purpose: the lookbook pop-up (each look links to its product page instead), the Journal category chips (a filter over three posts adds nothing) and a second newsletter form on articles (the footer already has one on every page). Post covers and looks reuse the placeholder product art until real photography arrives.
+- **Lookbook** (`/lookbook/`): the photos the admin chose, each linking to its set. A look leaves the page while its set isn't on sale, and an empty lookbook is hidden like the Journal.
+- Trimmed from the plan, on purpose: the lookbook pop-up (each look links to its product page instead), the Journal category chips and a second newsletter form on articles (the footer already has one on every page).
 - Tests: `e2e/journal-lookbook-care.spec.ts`, and the Article structured-data check in `e2e/seo.spec.ts`.
 
 Milestone (h) part 1 starts the Phase 2 storefront:
@@ -126,7 +126,7 @@ Milestone (d) adds the catalogue pages:
 - **`/products/[slug]/`** (10 products): shape / length / size chips, quantity, Add to bag (opens the drawer + toast), wishlist, Notify me for sold-out variants, a mobile sticky Add to bag bar, four accordions, Complete the look (tools), You may also like, breadcrumbs and Product JSON-LD. Tools get a simplified panel (groups with one option are hidden).
 - Not built yet: a multi-image gallery (each product has one placeholder image), the reviews block (reviews arrive with milestone h) and loading skeletons (data is synchronous).
 
-Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, 6-tile Instagram grid, newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, `instagram.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
+Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sections in order: announcement bar, navbar, split hero, 3 collection tiles, 4 bestsellers, Oxblood brand-story band, Blush apply strip, sizing teaser, testimonials, Instagram grid (hidden while empty), newsletter band and footer. Sections live in `src/components/sections/`. Data: `src/data/products.ts` (6 sets + 4 tools; variants generated from shapes × lengths × sizes), `collections.ts`, `testimonials.ts`, served through `getProducts`, `getCollections`, `getTestimonials` and `getInstagramTiles` in `src/lib/api`. Product and collection art are generated SVG placeholders in `public/images/`; hero, sizing and Instagram imagery use the brand PNGs through `astro:assets`. Copy flagged as draft still needs business confirmation: the 10% newsletter offer, the Atelier Keepsake made-to-order dispatch wording, and the sizing-kit "credited back" offer (left out of the sizing teaser until confirmed).
 
 The **admin** at `/admin/` reads and saves through the backend. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`; what you save shows in the shop on the next visit (a shared cache in front of it may keep a page for 30 seconds).
 
@@ -138,7 +138,9 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
-- **Content** is read-only: journal posts and FAQ answers live in the code.
+- **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
+- **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
+- **Content** is read-only: the FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
 - **Photos** of products and collections: upload a file, or paste a Google Drive link (`src/lib/drive-photo.ts`). The browser makes an upload a JPG of at most 1200 px (`src/lib/shrink-photo.ts`), which also drops its hidden details, such as where it was taken. The backend keeps it in the database, and the shop shows it at `/photos/<id>.jpg`.
 - Not in the admin yet: more than one photo per product, a picture of a bundle's own (it takes its first item's), "was" prices, tags, and the "What's in the box" texts.

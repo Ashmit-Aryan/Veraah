@@ -5,14 +5,13 @@ import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getLooks } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 
-const ASPECT = { portrait: 'aspect-[4/5]', square: 'aspect-square', tall: 'aspect-[2/3]' };
-
 const tiles = await getLooks();
+if (tiles.length === 0) return new Response(null, { status: 404 }); // nothing yet: shows the 404 page
 ---
 
 <StorefrontLayout
   title="Lookbook"
-  description="Veraah press-on nail sets worn for sangeets, weddings, evenings out and everyday. Tap a look to shop the set."
+  description="Veraah press-on nail sets in photos. Tap a photo to see the set."
 >
   <section class="container-page pt-lg pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Lookbook' }]} />
@@ -23,22 +22,21 @@ const tiles = await getLooks();
       headingLevel="h1"
     />
     <p class="mb-xl max-w-prose font-body text-body text-charcoal-muted">
-      Six looks for the moments that matter. Each one links to the set it wears.
+      Each photo links to the set in it.
     </p>
     <ul class="columns-2 gap-base lg:columns-3 lg:gap-lg">
       {tiles.map(({ look, product }, index) => (
         <li class="mb-base break-inside-avoid lg:mb-lg">
           <a href={`/products/${product.slug}/`} class="group block">
             <img
-              src={product.images[0]!.src}
+              src={look.photo}
               alt={`${look.title}: ${product.name} press-on nails`}
               width="800"
               height="1000"
               loading={index < 2 ? 'eager' : 'lazy'}
-              class={`${ASPECT[look.aspect]} h-auto w-full rounded-xs border border-blush-mauve object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.02]`}
+              class="h-auto w-full rounded-xs border border-blush-mauve transition-transform duration-500 ease-brand group-hover:scale-[1.02]"
             />
-            <p class="mt-sm font-body text-small text-charcoal-muted">{look.occasion}</p>
-            <h2 class="font-display text-h3-mobile text-burgundy group-hover:underline sm:text-h3">
+            <h2 class="mt-sm font-display text-h3-mobile text-burgundy group-hover:underline sm:text-h3">
               {look.title}
             </h2>
             <p class="font-body text-small text-charcoal">

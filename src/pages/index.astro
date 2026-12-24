@@ -70,6 +70,6 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   <ApplyStrip />
   <SizingTeaser kit={sizingKit} />
   {lovedBy.length > 0 && <Testimonials reviews={lovedBy} />}
-  <InstagramGrid tiles={tiles} />
+  {tiles.length > 0 && <InstagramGrid tiles={tiles} />}
   <NewsletterBand />
 </StorefrontLayout>
