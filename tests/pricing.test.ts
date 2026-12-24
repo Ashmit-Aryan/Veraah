@@ -146,6 +146,9 @@ describe('delivery', () => {
       ok: true,
       serviceable: true,
     });
+    // The courier's own answer wins over the guess, both ways.
+    expect(estimateDeliveryForPin('400050', shipping, false)).toMatchObject({ serviceable: false });
+    expect(estimateDeliveryForPin('900001', shipping, true)).toMatchObject({ serviceable: true });
     expect(estimateDeliveryForPin('900001', shipping)).toMatchObject({
       ok: true,
       serviceable: false,

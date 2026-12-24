@@ -1,6 +1,6 @@
 /** Pricing a bag. The backend decides; promo codes are only ever checked there. */
 import { z } from 'zod';
-import type { DiscountResult, Totals } from '@/lib/pricing';
+import type { DeliveryEstimate, DiscountResult, Totals } from '@/lib/pricing';
 import { cartItemSchema, type CartItem } from '@/lib/schemas';
 import { request } from './http';
 
@@ -37,6 +37,13 @@ export interface QuoteInput {
 
 export const getQuote = (input: QuoteInput) =>
   request('quote', quoteSchema, { method: 'POST', body: input });
+
+const deliverySchema: z.ZodType<DeliveryEstimate> = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), serviceable: z.boolean(), etaLabel: z.string() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+/** Whether we deliver to a PIN code, and how long it takes. The backend asks the courier. */
+export const checkDelivery = (pin: string) => request(`delivery/${pin}`, deliverySchema);
 
 export async function validateDiscount(
   promoCode: string,

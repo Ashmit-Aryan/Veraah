@@ -22,6 +22,16 @@ test('a live shop gets secure cookies and refuses pretend payments', () => {
   assert.throws(() => loadConfig({ SHOP_ORIGINS: mixed, PAYMENTS: 'demo' }), /unpaid orders/);
 });
 
+test('Delhivery needs its key and its pickup place, and is off without them', () => {
+  assert.equal(loadConfig({ DELHIVERY_TOKEN: '' }).delhivery, undefined);
+  assert.deepEqual(loadConfig({ DELHIVERY_TOKEN: 'key', DELHIVERY_PICKUP: 'Noida' }).delhivery, {
+    token: 'key',
+    pickup: 'Noida',
+    test: false,
+  });
+  assert.throws(() => loadConfig({ DELHIVERY_TOKEN: 'key' }), /need each other/);
+});
+
 test('a bad value stops it from starting, and says which one without repeating it', () => {
   assert.throws(
     () => loadConfig({ ADMIN_PASSWORD: 'hunter2' }),

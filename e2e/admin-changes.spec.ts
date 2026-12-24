@@ -410,6 +410,29 @@ test('an order bought in the shop arrives, and its tracking reaches the shopper'
   expect(emails.some((e) => e.body.includes('5550 1234 0001'))).toBe(true);
 });
 
+test('a parcel is booked with Delhivery from the order, which is then marked as shipped', async ({
+  page,
+  visitor,
+}) => {
+  const number = await buyOneSet(visitor);
+  await open(page, `/admin/orders/?order=${number}`);
+  const book = page.getByRole('button', { name: 'Book with Delhivery' });
+  await book.click();
+  await expect(page.locator('#order-grams-error')).toHaveText('Weigh the packed box first');
+  await expect(page.getByLabel('Weight of the packed box, in grams')).toBeFocused();
+  const { violations } = await new AxeBuilder({ page }).include('#order-detail').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await page.getByLabel('Weight of the packed box, in grams').fill('180');
+  await book.click();
+  await says(page, `${number} booked`);
+  await expect(page.locator('#order-awb')).toHaveValue(`TEST${number.slice(4)}`);
+  await expect(page.locator('#order-courier')).toHaveValue('Delhivery');
+  await expect(book).toHaveCount(0);
+  await expect(page.getByText('Print the label and ask for the pickup')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as shipped' }).click();
+  await says(page, `${number} marked as shipped`);
+});
+
 test('orders: ship with tracking, refund after confirming, and the customer is told', async ({
   page,
 }) => {

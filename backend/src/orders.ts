@@ -11,7 +11,6 @@ import { giftCardLine } from '@/lib/gift-card';
 import {
   calculateTotals,
   deliveryWindowLabel,
-  estimateDeliveryForPin,
   itemsInOrder,
   MAX_ITEMS_PER_ORDER,
 } from '@/lib/pricing';
@@ -36,6 +35,7 @@ import {
   takeStock,
 } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
+import { deliveryTo, type Courier } from './delivery.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
 import { giftCardsOpen, isDemoPayment, type Payments } from './payments.ts';
@@ -309,7 +309,11 @@ export async function placeOrder(
   db: Db,
   payments: Payments | null,
   body: unknown,
-  { user, idempotencyKey }: { user: User | null; idempotencyKey: string | undefined },
+  {
+    user,
+    idempotencyKey,
+    courier = null,
+  }: { user: User | null; idempotencyKey: string | undefined; courier?: Courier | null },
   now = new Date(),
 ): Promise<Order> {
   const { expectedTotal, ...input } = orderInputSchema.parse(body);
@@ -331,6 +335,10 @@ export async function placeOrder(
       code: 'unavailable',
     });
   }
+
+  // Asked before the order is saved: a transaction can't wait for the courier.
+  const { shipping } = getSettings(db);
+  const delivery = ships ? await deliveryTo(input.shippingAddress.pin, shipping, courier) : null;
 
   // 1. Price it, take the stock and save the order, all or nothing.
   const { order, repeated } = tx(db, () => {
@@ -361,16 +369,12 @@ export async function placeOrder(
       );
     }
 
-    const { shipping } = getSettings(db);
-    if (ships) {
-      const delivery = estimateDeliveryForPin(input.shippingAddress.pin, shipping);
-      if (!delivery.ok || !delivery.serviceable) {
-        throw fieldError(
-          'shippingAddress.pin',
-          delivery.ok ? delivery.etaLabel : delivery.error,
-          409,
-        );
-      }
+    if (delivery && !(delivery.ok && delivery.serviceable)) {
+      throw fieldError(
+        'shippingAddress.pin',
+        delivery.ok ? delivery.etaLabel : delivery.error,
+        409,
+      );
     }
     takeStockFor(db, items);
 
@@ -637,6 +641,62 @@ export async function patchOrder(
     }
     return orderById(db, id);
   });
+}
+
+const parcelSchema = z.object({
+  grams: z
+    .number('Weigh the packed box first')
+    .int('Use whole grams')
+    .min(1, 'Weigh the packed box first')
+    .max(20_000, 'That is more than 20 kg'),
+});
+/** A second click while the courier is still answering. */
+const beingBooked = new Set<string>();
+
+function whyNotBook(row: OrderRow, order: Order, courier: Courier): string | null {
+  if (row.refunding) return 'A refund for this order is under way.';
+  if (order.status !== 'new' && order.status !== 'packed') {
+    return `This order is already ${order.status}.`;
+  }
+  if (order.paymentStatus !== 'paid') return 'This order isn’t paid.';
+  if (order.tracking) return 'This order already has a tracking number.';
+  if (order.items.every((item) => item.kind === 'gift-card')) return 'Gift cards go by email.';
+  // Made-up orders (`npm run task demo`) have no payment at all.
+  if (!courier.test && (!row.payment_id || isDemoPayment(row.payment_id))) {
+    return 'This order was paid with pretend money, so no real parcel is booked.';
+  }
+  if (beingBooked.has(order.id)) return 'This parcel is being booked. Please wait a moment.';
+  return null;
+}
+
+/** Books the parcel and saves its tracking number. The order is only "shipped" once the team says so. */
+export async function bookParcel(
+  db: Db,
+  courier: Courier | null,
+  id: string,
+  input: unknown,
+): Promise<AdminOrder> {
+  const { grams } = parcelSchema.parse(input);
+  if (!courier) throw new HttpError(503, 'No courier is connected yet.');
+  const row = rowById(db, id);
+  const order = orderIn(row);
+  const problem = whyNotBook(row, order, courier);
+  if (problem) throw new HttpError(409, problem);
+
+  beingBooked.add(id);
+  try {
+    const awb = await courier.book(order, grams);
+    // Read again, and saved whatever changed meanwhile: the parcel exists now.
+    return tx(db, () => {
+      saveOrder(db, {
+        ...orderIn(rowById(db, id)),
+        tracking: { courier: courier.name, awb },
+      });
+      return orderById(db, id);
+    });
+  } finally {
+    beingBooked.delete(id);
+  }
 }
 
 /* Customers ---------------------------------------------------------------------------------- */

@@ -207,6 +207,9 @@ export interface OrderEdit {
 }
 export const patchOrder = (id: string, body: OrderEdit) =>
   admin(`orders/${part(id)}`, saved, { method: 'PATCH', body });
+/** Books the parcel with the courier. The answer is the order, with its tracking number. */
+export const bookParcel = (id: string, grams: number) =>
+  admin(`orders/${part(id)}/parcel`, adminOrderSchema, { method: 'POST', body: { grams } });
 
 const customerSchema = z.object({
   email: z.string(),

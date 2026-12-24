@@ -236,7 +236,9 @@ test('the PIN result stays when a non-digit is typed, and a pasted +91 number ke
   await expect(page.getByText(/Delivery then takes/)).toBeVisible();
   await pin.press('Backspace'); // a different PIN: the old result goes
   await expect(page.getByText(/Delivery then takes/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Check' })).toBeEnabled();
+  await pin.fill('190001'); // the tests' courier doesn't go there
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByText('We don’t deliver to this PIN code yet.')).toBeVisible();
 
   await open(page, '/checkout/');
   await page.getByLabel('Mobile number').fill('+91 98765 43210');

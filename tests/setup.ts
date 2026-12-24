@@ -16,6 +16,7 @@ export const settings: ShopSettings = {
   contact: brand,
   announcement: { show: true, text: '' },
   payments: { methods: [...PAYMENT_METHODS], demo: true, giftCards: true },
+  booksParcels: true,
   has: {
     collections: true,
     bundles: true,

@@ -21,7 +21,16 @@ saveLooks(db, sampleLooks);
 saveInstagramTiles(db, sampleTiles);
 await setAdmin(db, ADMIN_EMAIL!, ADMIN_PASSWORD!);
 
-const routes = routesFor({ db, config: { payments: 'demo', smtpUrl: 'smtp://not-used' } as never });
+const routes = routesFor({
+  db,
+  config: { payments: 'demo', smtpUrl: 'smtp://not-used' } as never,
+  courier: {
+    name: 'Delhivery',
+    test: true,
+    serves: async (pin) => pin !== '190001',
+    book: async (order) => `TEST${order.id.slice(4)}`,
+  },
+});
 for (const route of Object.values(routes)) delete route.limit;
 // Stands in for a mailbox, e.g. to follow the link in a password email.
 routes['GET /test/emails'] = {
