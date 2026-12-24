@@ -134,7 +134,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PUT /admin/instagram`                | The whole list, in order, up to 6                                                                                 |
 | `POST /admin/photos`                  | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                        |
 | `GET /admin/products`                 | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`                          |
-| `POST /admin/products`                | `{ shapes?, lengths? }` → 201, an empty draft with its variants                                                   |
+| `POST /admin/products`                | `{ shapes?, lengths? }` for a set or `{ category: 'tools' }` → 201, an empty draft with its variants              |
 | `PUT /admin/products/:slug`           | The editor's form (`productFormSchema`), see below                                                                |
 | `DELETE /admin/products/:slug`        | Its variants and reviews go too. 409 while a bundle holds it                                                      |
 | `POST /admin/products/:slug/variants` | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                                            |

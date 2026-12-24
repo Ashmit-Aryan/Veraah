@@ -33,7 +33,8 @@ is right.
 - [x] The live shop opens with no nail sets, collections or bundles: all of them were invented. You add your
       own in the admin. The invented journal posts, lookbook and Instagram photos
       are gone too
-- [x] The 4 tools (sizing kit, tabs, glue, cuticle pusher) start as hidden drafts until you set their prices
+- [x] Of the 4 tools only the sizing kit stays, as a hidden draft until you publish it. You add your own with
+      Admin → Products → New tool
 - [x] Nail sets are made to order: no stock is counted. You hide a set, or mark it sold out. Tools are counted,
       and start at 0
 - [x] Sizes are XS, S, M, L and Custom, 10 nails each. There is no 24-nail full set
@@ -53,7 +54,7 @@ is right.
 - [x] Damaged: a replacement. Wrong item: you collect it and send the right one. If you can't replace it, or it
       never arrives: the money back or another set, as the customer chooses
 - [x] Proof: an opening video and photos, within 48 hours
-- [x] Money goes back in 7 to 10 business days, to the way they paid
+- [x] Money goes back in 7 to 10 business days, to the source account (the one they paid from)
 - [x] `VERAAH10`: 10% off a customer's first order only, from ₹599. No other codes
 - [x] Order numbers start at VRH-1001
 - [x] No words about GST in the shop or on the receipt for now
@@ -79,7 +80,8 @@ is right.
 - [ ] The shop shows your address and a new business number. You type both in the admin, see part 6
 - [ ] Orders are kept for 8 years and messages for 1 year. I add it to the privacy policy
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
-- [ ] You read the policies and the other texts yourself first, then decide about a lawyer
+- [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
+- [ ] Whether a lawyer reads the policies too: your choice
 - [x] Payment stays a demo for now, and the server comes later
 
 **New in the admin**
@@ -90,8 +92,7 @@ is right.
 - [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
 - [x] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
-**Still needed from you before opening:** the business name and address to show, a phone number, and your answers
-about the policies.
+**Still needed from you before opening:** the business name and address to show, and a phone number.
 
 ## 0. Begin here: the shop on your computer
 
@@ -101,11 +102,11 @@ It is empty and waits for you. An update never changes what is already saved, so
       format, and the old version can't open it.
   - **Fix:** In the project folder: `git pull --ff-only`, then `./start.sh`
 - [ ] **Old settings, no `VERAAH10` and no tools.** Delivery is ₹79 instead of ₹100, sent from Mumbai instead of
-      Noida, and refunds say 5 to 7 days instead of 7 to 10. The discount code and the 4 tools are missing.
+      Noida, and refunds say 5 to 7 days instead of 7 to 10. The discount code and the sizing kit are missing.
   - **Fix:** The easy way, as nothing else is saved yet: stop the shop, rename `backend/data/veraah.db` to
     `veraah-old.db`, and start again. A new database has all of it right, and makes your admin login from
     `backend/.env`. If you have added sets by then, don't do this: change the settings in Admin → Settings
-    (also Couriers, to "Delhivery"), and add the code in Admin → Discounts
+    (also Couriers, to "Delhivery"), and add the code in Admin → Discounts. Make the sizing kit with New tool, with the URL slug `sizing-kit`: Home and the sizing guide find it by that
 - [ ] **Emails are real, also from your computer.** The link that stops the newsletter only works for others once
       the shop is online.
   - **Fix:** Until then, keep only your own address in Admin → Newsletter, "Who gets it"
@@ -141,16 +142,19 @@ It is empty and waits for you. An update never changes what is already saved, so
   - **Fix:** Ask them if that is right, how to pack it, and which tax details they need from you. Tell me what
     they say
 - [ ] **Your sets, prices and tools.** The live shop opens empty.
-  - **Fix:** Admin → Products → New set, for each set you make: name, texts, price, photo, shapes and lengths.
+  - **Fix:** Admin → Products → New set, for each set you make: name, texts, price, photo, shapes and lengths. Change "URL slug" too, for example `rose-french`: it is the page's address, and it doesn't follow the name.
     Every set gets XS, S, M, L and Custom by itself. Then choose Published
+  - New tool, for each tool you sell: name, URL slug, texts, price, photo and what is in the box. Then type how many you
+    have in Admin → Inventory
 
-## 2. Prices of the tools
+## 2. The sizing kit
 
-They are hidden drafts. The prices are not confirmed: the kit's is from your design, I made up the rest.
+It is a hidden draft. The price is from your design.
 
-- [ ] Sizing Kit ₹199, Adhesive Tabs (24-pack) ₹149, Brush-On Nail Glue ₹199, Cuticle Pusher ₹99
-  - **Fix:** Admin → Products, choose one, change "Base price", choose Published, Save changes. Then type how
-    many you have in Admin → Inventory
+- [ ] Sizing Kit ₹199. **Publish it before you open:** the foot of the page, the FAQ and the custom order form
+      speak of it, and until then nobody can buy it.
+  - **Fix:** Admin → Products, choose it, check "Base price" and the texts, choose Published, Save changes. Then
+    type how many you have in Admin → Inventory
 
 ## 3. Delivery, cancelling and refunds
 
@@ -161,7 +165,7 @@ checkout follow by themselves.
 
 Best: JPG or WebP, 1200 px or more, 4:5 for products.
 
-- [ ] The 4 tools have drawings, and your own sets need photos.
+- [ ] The sizing kit has a drawing, and your own sets and tools need photos.
   - **Fix:** Admin → Products, choose one, "Upload a photo", then Save changes. A Google Drive link works
     too, but Google may refuse photos on a busy day, so an upload is safer
 - [ ] The lookbook is empty, so its page is hidden.
@@ -202,11 +206,10 @@ A lawyer should read this part. These are questions, not legal advice.
       origin, quantity, full price and who to contact ([list][label]).
   - **Fix:** Ask your supplier in which country the tips, glue and tabs are made. Send me that and what is
     printed on your pack. I add it to each product page
-- [ ] **[Claude] The four policies** are my draft, longer than the short page in your design: shipping,
-      cancelling and refunds, privacy, terms. The rules in them are yours now; the wording is mine. Ask about "no
-      returns" too: the law can give a buyer more than the policy says.
-  - **Fix:** Give the four policy pages to a lawyer and send me the corrected text. I change
-    `src/lib/policies.ts`
+- [x] The four policies: you read them and they are fine.
+- [ ] **Optional: a lawyer for the four policies.** I wrote them, and I am not a lawyer. "No returns" is the part
+      to ask about: the law can give a buyer more than the policy says.
+  - **Fix:** Send me the corrected text. I change `src/lib/policies.ts`
 - [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
 - [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data (decided), your payment provider's name,
       and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
@@ -222,23 +225,9 @@ A lawyer should read this part. These are questions, not legal advice.
 
 ## 7. Words customers read
 
-- [ ] **[Claude]** The rest of About: the headline, most of the story and the three values.
-  - **Fix:** Read the About page and send me what is wrong or missing. I change `src/pages/about.astro`
-- [ ] **[Design]** Home: the big headline, "A love letter to your hands", and the three steps.
-  - **Fix:** Read the Home page. If you like it, tick this. If not, send me your words for
-    `src/components/sections/`
-- [ ] **[Claude]** The descriptions of the 4 tools.
-  - **Fix:** Admin → Products, choose one, change "Short line" and "Description", Save changes
-- [ ] **[Claude]** FAQ: 23 answers. The facts are yours, the words are mine.
-  - **Fix:** Read the FAQ page and send me every answer that is wrong. I change `src/lib/faq.ts`
-- [ ] **[Claude]** The guide's 12 steps (they follow your card) and the 4 care steps.
-  - **Fix:** Follow the steps once with a real set and send me what doesn't work. I change `src/lib/guide.ts`
+- [x] You read About, Home, the FAQ, the guides and the 7 emails, and they are fine.
 - [ ] The Journal is empty, so it is hidden.
   - **Fix:** Admin → Journal → New post. Save it as a draft as often as you like, then choose Published
-- [ ] **[Claude]** Every email to customers: order, shipped, cancelled, refund, custom quote, back in stock,
-      new password.
-  - **Fix:** Ask me to show you all the emails, and send me your changes. They are in `backend/src/orders.ts`,
-    `backend/src/forms.ts`, `backend/src/catalogue.ts` and `backend/src/auth.ts`
 - [ ] **[Claude]** What Google and shared links show: a title and a description on each page.
   - **Fix:** Products: Admin → Products, "Page title" and "Meta description". For Home
     (`src/data/store-config.ts`) and the other pages (`src/pages/`), send me your words
@@ -319,7 +308,7 @@ Work for me, in the order I would do it:
    their amounts, how long they last and their terms.
 3. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
 4. More in the admin: more than one photo per product, a bundle's own photo, "was"
-   prices, labels such as Bestseller, what is in the box, and adding tools.
+   prices, labels such as Bestseller, and what is in the box of a set.
 5. Confirming email addresses, and letting shoppers download or delete their account. Until then anyone can
    type someone else's address into the newsletter form; you can remove it in Admin → Newsletter.
 6. The newsletter: photos in it, and a "send me a test" button.

@@ -91,7 +91,7 @@ export const saveInstagramTiles = (body: InstagramTile[]) =>
 /* Products and stock ------------------------------------------------------------------------- */
 
 /** Looser than the shop's product: a draft may still miss its texts and photo. */
-const adminProductSchema = productSchema.omit({ details: true }).extend({
+const adminProductSchema = productSchema.extend({
   shortDescription: z.string(),
   description: z.string(),
   images: z.array(imageRefSchema),
@@ -103,14 +103,16 @@ export type AdminProduct = z.infer<typeof adminProductSchema>;
 
 export const getAdminProducts = () => admin('products', z.array(adminProductSchema));
 
-export const createAdminProduct = (input: Pick<Product, 'shapes' | 'lengths'>) =>
-  admin('products', adminProductSchema, { method: 'POST', body: input });
+export const createAdminProduct = (
+  input: Pick<Product, 'shapes' | 'lengths'> | { category: 'tools' },
+) => admin('products', adminProductSchema, { method: 'POST', body: input });
 
 export type ProductEdit = ProductForm &
   Pick<Product, 'colorFamily' | 'finish'> & {
     variantPrices: Record<string, number>;
     images?: ImageRef[];
     shortDescription?: string;
+    details?: Product['details'];
   };
 export const saveAdminProduct = (slug: string, body: ProductEdit) =>
   admin(`products/${part(slug)}`, adminProductSchema, { method: 'PUT', body });

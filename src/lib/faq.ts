@@ -148,7 +148,7 @@ export const faqEntries = ({ shipping, returns, contact }: ShopSettings): FaqEnt
     id: 'refund-time',
     category: 'returns',
     question: 'When will I get my refund?',
-    answer: `Your refund goes back to the way you paid, in ${returns.refundTimeline} after we agree to it.`,
+    answer: `Your refund goes back to the source account, the one you paid from, in ${returns.refundTimeline} after we agree to it.`,
   },
   {
     id: 'reuse',

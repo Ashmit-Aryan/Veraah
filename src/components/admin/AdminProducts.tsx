@@ -60,7 +60,7 @@ function Products() {
         return (
           <div className="grid gap-lg lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-md">
-              <NewSet
+              <NewProduct
                 onCreated={(id) => {
                   loaded.reload();
                   select(id);
@@ -152,7 +152,7 @@ function Products() {
               </div>
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
-                Choose a product to edit, or start a new set.
+                Choose a product to edit, or start a new one.
               </p>
             )}
           </div>
@@ -197,32 +197,43 @@ function Options<T extends string>({
   );
 }
 
-/** Starts a draft with every combination of the chosen shapes and lengths, in every size. */
-function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
+/** Starts a draft: a tool, or a set with every combination of the chosen shapes and lengths, in every size. */
+function NewProduct({ onCreated }: { onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [shapes, setShapes] = useState<Product['shapes']>([...SHAPES.slice(0, 2)]);
   const [lengths, setLengths] = useState<Product['lengths']>([...LENGTHS.slice(0, 2)]);
   const { save, saving } = useSave();
-  const create = async () => {
+  const create = async (input: Parameters<typeof createAdminProduct>[0], done: string) => {
     let id = '';
     const failed = await save(async () => {
-      ({ id } = await createAdminProduct({ shapes, lengths }));
-    }, 'Draft set added');
+      ({ id } = await createAdminProduct(input));
+    }, done);
     if (failed) return;
     setOpen(false);
     onCreated(id);
   };
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-primary self-start"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-        New set
-      </button>
+      <div className="flex flex-wrap gap-sm">
+        <button
+          type="button"
+          className="btn btn-primary"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+          New set
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={saving}
+          onClick={() => void create({ category: 'tools' }, 'Draft tool added')}
+        >
+          <Plus size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+          New tool
+        </button>
+      </div>
       {open && (
         <div className={`${card} flex flex-col gap-md`}>
           <Options label="Shapes" all={SHAPES} chosen={shapes} onChange={setShapes} />
@@ -234,7 +245,7 @@ function NewSet({ onCreated }: { onCreated: (id: string) => void }) {
             type="button"
             className="btn btn-secondary self-start"
             disabled={saving}
-            onClick={() => void create()}
+            onClick={() => void create({ shapes, lengths }, 'Draft set added')}
           >
             Create draft
           </button>
@@ -250,7 +261,13 @@ const inShop = ({ status, category, soldOut }: AdminProduct): keyof typeof IN_SH
   status === 'active' && category === 'sets' && soldOut ? 'sold-out' : status;
 
 type Field =
-  keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'photo' | 'photoAlt';
+  | keyof ProductForm
+  | 'shortDescription'
+  | 'colorFamily'
+  | 'finish'
+  | 'photo'
+  | 'photoAlt'
+  | 'inTheBox';
 
 function ProductEditor({
   product,
@@ -279,6 +296,7 @@ function ProductEditor({
     shortDescription: product.shortDescription,
     photo: photo?.src ?? '',
     photoAlt: photo?.alt ?? '',
+    inTheBox: product.details.inTheBox,
   });
   const [prices, setPrices] = useState<Record<string, string>>({}); // only those typed since the last save
   /** What will be saved, so it is what the table shows: a variant at the base price follows it. */
@@ -320,6 +338,11 @@ function ProductEditor({
       focusFirstInvalid(undefined, element);
       return;
     }
+    if (!form.inTheBox.trim()) {
+      setErrors({ inTheBox: 'Write what the customer gets' });
+      focusFirstInvalid(undefined, element);
+      return;
+    }
     setErrors({});
     if (badPrice) return;
     const newPhoto = { src: photoAddress(form.photo), alt: form.photoAlt.trim() };
@@ -332,7 +355,9 @@ function ProductEditor({
         shortDescription: form.shortDescription.trim() || undefined,
         colorFamily: form.colorFamily,
         finish: form.finish,
-        ...(product.category === 'sets' && { soldOut: form.status === 'sold-out' }),
+        ...(product.category === 'sets'
+          ? { soldOut: form.status === 'sold-out' }
+          : { details: { ...product.details, inTheBox: form.inTheBox.trim() } }),
         variantPrices: Object.fromEntries(
           variantNumbers.filter(([, price]) => price !== parsed.data.price),
         ),
@@ -388,6 +413,15 @@ function ProductEditor({
         <textarea {...field('description')} rows={4} className="field-input" />
         {error('description')}
       </div>
+      {product.category === 'tools' && (
+        <div>
+          <label htmlFor="product-inTheBox" className="field-label">
+            What’s in the box
+          </label>
+          <input {...field('inTheBox')} className="field-input" />
+          {error('inTheBox')}
+        </div>
+      )}
       <div className="grid gap-md sm:grid-cols-2">
         <div>
           <label htmlFor="product-price" className="field-label">

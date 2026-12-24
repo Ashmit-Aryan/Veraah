@@ -444,7 +444,7 @@ test('a delivered order is refunded, not cancelled, and the email says how and w
   assert.match((await patch('cancelled')).body.fields.status, /delivered/);
   assert.equal((await patch('refunded')).status, 200);
   const { body } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as { body: string };
-  assert.match(body, /have refunded ₹1,399 .* the way you paid.*7–10 business days/);
+  assert.match(body, /have refunded ₹1,399 .* source account.*7–10 business days/);
 });
 
 test('when the refund fails, the order does not say it was refunded', async (t) => {
@@ -674,6 +674,39 @@ test('a new set gets an address and SKUs of its own after another was deleted', 
   assert.notEqual(third.slug, second.slug);
   const skus = [...second.variants, ...third.variants].map((v) => v.sku);
   assert.equal(new Set(skus).size, skus.length);
+});
+
+test('a new tool is counted, has one version, and can be put on sale and bought', async (t) => {
+  const { admin, call, place } = await start(t);
+  const as = await admin();
+  const draft: Product = (await as('POST', '/admin/products', { category: 'tools' })).body;
+  assert.deepEqual([draft.category, draft.eyebrow, draft.slug], ['tools', 'Tools', 'new-tool-1']);
+  assert.equal(draft.variants.length, 1);
+  assert.equal(draft.variants[0]!.stock, 0);
+  assert.match(draft.variants[0]!.sku, /^VRH-[0-9A-F]{6}$/);
+  const second: Product = (await as('POST', '/admin/products', { category: 'tools' })).body;
+  assert.equal(second.slug, 'new-tool-2');
+  assert.equal((await as('POST', '/admin/products', { category: 'hats' })).status, 400);
+
+  const patch = {
+    name: 'Nail File',
+    slug: 'nail-file',
+    description: 'A fine file for the edges.',
+    images: [{ src: '/images/products/cuticle-pusher.svg', alt: 'x' }],
+    details: { ...draft.details, inTheBox: 'Two nail files.' },
+    status: 'active',
+  };
+  const saved = await as('PUT', `/admin/products/${draft.slug}`, form(draft, patch));
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const shown: Product = (await call('GET', '/products/nail-file')).body;
+  assert.equal(shown.details.inTheBox, 'Two nail files.');
+
+  const { id, price } = shown.variants[0]!;
+  const item = pusher({ key: id, variantId: id, productSlug: 'nail-file', unitPrice: price });
+  assert.equal((await place({ items: [item] })).status, 409, 'none in stock');
+  await as('POST', `/admin/stock/${encodeURIComponent(id)}`, { stock: 1, from: 0 });
+  assert.equal((await place({ items: [item] })).status, 201);
+  assert.equal((await place({ items: [item] })).status, 409, 'the last one is sold');
 });
 
 test('variants are added and deleted one at a time, and the last one stays', async (t) => {
