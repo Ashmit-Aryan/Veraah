@@ -195,6 +195,21 @@ const MIGRATIONS = [
     jpeg BLOB NOT NULL
   ) STRICT;
   `,
+  `
+  -- "data" is the post as the admin sees it. A post never published has no date.
+  CREATE TABLE posts (
+    id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    published_at TEXT,
+    data TEXT NOT NULL
+  ) STRICT;
+
+  -- The lookbook and the Instagram tiles, each saved as one list.
+  CREATE TABLE lists (
+    name TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  ) STRICT;
+  `,
 ];
 
 export function openDb(file: string): Db {

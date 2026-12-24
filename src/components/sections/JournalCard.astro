@@ -1,7 +1,8 @@
 ---
-/** A Journal post teaser: cover, category, title, description and date. */
-import type { Post } from '@/lib/journal';
+/** A Journal post teaser: cover, date, title and the start of its text. */
 import { formatDate } from '@/lib/format';
+import { postSummary } from '@/lib/post-text';
+import type { Post } from '@/lib/schemas';
 
 interface Props {
   post: Post;
@@ -11,7 +12,7 @@ interface Props {
 
 const { post, featured = false, headingLevel = 'h2' } = Astro.props;
 const Heading = headingLevel;
-const href = `/journal/${post.id}/`;
+const href = `/journal/${post.slug}/`;
 ---
 
 <article
@@ -24,7 +25,7 @@ const href = `/journal/${post.id}/`;
     class="block overflow-hidden rounded-xs border border-blush-mauve"
   >
     <img
-      src={post.data.cover.src}
+      src={post.cover.src}
       alt=""
       width="800"
       height="450"
@@ -34,16 +35,17 @@ const href = `/journal/${post.id}/`;
   </a>
   <div class={featured ? '' : 'mt-md'}>
     <p class="font-body text-small text-charcoal-muted">
-      {post.data.category} ·{' '}
-      <time datetime={post.data.publishedAt}>{formatDate(post.data.publishedAt)}</time>
+      <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
     </p>
     <Heading
       class={`mt-xs font-display text-burgundy ${featured ? 'text-h2-mobile sm:text-h2' : 'text-h3-mobile sm:text-h3'}`}
     >
       <a href={href} class="inline-flex min-h-[44px] items-center hover:underline">
-        {post.data.title}
+        {post.title}
       </a>
     </Heading>
-    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">{post.data.description}</p>
+    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
+      {postSummary(post.text)}
+    </p>
   </div>
 </article>

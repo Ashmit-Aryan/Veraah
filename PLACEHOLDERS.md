@@ -31,8 +31,8 @@ is right.
 **Products**
 
 - [x] The live shop opens with no nail sets, collections or bundles: all of them were invented. You add your
-      own in the admin. The 3 invented journal posts go when the journal
-      moves to the admin; until then two of them still promise a wax seal and "two weeks"
+      own in the admin. The invented journal posts, lookbook and Instagram photos
+      are gone too
 - [x] The 4 tools (sizing kit, tabs, glue, cuticle pusher) start as hidden drafts until you set their prices
 - [x] Nail sets are made to order: no stock is counted. You hide a set, or mark it sold out. Tools are counted,
       and start at 0
@@ -41,8 +41,7 @@ is right.
       fingers
 - [x] In every box: 10 nails, an application kit (small nail glue, sticky tabs, cuticle pusher, alcohol pad), a
       surprise freebie and a handwritten thank-you card
-- [ ] The box is closed with a sticker seal, and the nails are in a self-adhesive plastic pack. No wax seal (done, except in one
-      invented journal post that goes in the next part)
+- [x] The box is closed with a sticker seal, and the nails are in a self-adhesive plastic pack. No wax seal
 
 **Orders**
 
@@ -64,8 +63,7 @@ is right.
 
 - [x] The name is "Veraah", without "Atelier". Instagram is `@veraahh`
 - [x] Hand-painted, gel, reusable and made in small batches are true
-- [ ] How long nails stay on is not tested: no numbers until you test it (done, except
-      in one invented journal post that goes in the next part)
+- [x] How long nails stay on is not tested: no numbers until you test it
 - [x] The guide follows your instruction card
 - [x] About shows the quote from your design as your note
 - [x] You answer within 24 hours, Monday to Saturday
@@ -76,9 +74,9 @@ is right.
 **New in the admin**
 
 - [x] Upload photos from your phone or computer. Google Drive links keep working
-- [ ] Journal: write posts with photos and products, save as draft, publish
-- [ ] Lookbook: photo, title and set. The page is hidden until it has a photo
-- [ ] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
+- [x] Journal: write posts with photos and products, save as draft, publish
+- [x] Lookbook: photo, title and set. The page is hidden until it has a photo
+- [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
 - [ ] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
 **Still needed from you before opening:** the business name and address to show, a phone number, a named person
@@ -126,13 +124,10 @@ Best: JPG or WebP, 1200 px or more, 4:5 for products.
 - [ ] The 4 tools have drawings, and your own sets need photos.
   - **Fix:** Admin → Products, choose one, "Upload a photo", then Save changes. A Google Drive link works
     too, but Google may refuse photos on a busy day, so an upload is safer
-- [ ] **[Claude]** Lookbook: 6 looks titled "Worn in the wild" show those drawings, worn by nobody.
-  - **Fix:** Send me 6 photos of the sets being worn, or say "hide the lookbook". I change
-    `src/data/lookbook.ts`
-- [ ] **[Claude]** "From our atelier" on Home: 6 tiles that look like Instagram posts but aren't.
-  - **Fix:** Send me 6 pictures from your real Instagram, or say "remove it". I change `src/data/instagram.ts`
-- [ ] **[Claude]** Journal: the 3 covers are product drawings.
-  - **Fix:** Send me 3 photos. I change the cover in each post in `src/content/journal/`
+- [ ] The lookbook is empty, so its page is hidden.
+  - **Fix:** Admin → Lookbook, "Add a photo" for each photo of a set being worn. Ask the person in it first
+- [ ] Home shows no Instagram photos yet.
+  - **Fix:** Admin → Lookbook, "Instagram on Home": add up to 6 photos with the link of each post
 - [ ] **[Claude]** The drawn steps for sizing, applying, removing and care.
   - **Fix:** Look at them on the sizing, guide and care pages. If they are fine, just tick this. If not, send
     me your own for `public/illustrations/`
@@ -202,11 +197,8 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Read the FAQ page and send me every answer that is wrong. I change `src/lib/faq.ts`
 - [ ] **[Claude]** The guide's 12 steps (they follow your card) and the 4 care steps.
   - **Fix:** Follow the steps once with a real set and send me what doesn't work. I change `src/lib/guide.ts`
-- [ ] **[Claude]** 3 Journal posts, **dated October and November 2026, before the shop existed**.
-  - **Fix:** Read the three posts. Tell me to keep, change or remove each one. I put the opening day as the
-    date in `src/content/journal/`
-- [ ] **[Claude]** 6 lookbook titles.
-  - **Fix:** Send me titles that fit your 6 photos (part 4). I change `src/data/lookbook.ts`
+- [ ] The Journal is empty, so it is hidden.
+  - **Fix:** Admin → Journal → New post. Save it as a draft as often as you like, then choose Published
 - [ ] **[Claude]** Every email to customers: order, shipped, cancelled, refund, custom quote, back in stock,
       new password.
   - **Fix:** Ask me to show you all the emails, and send me your changes. They are in `backend/src/orders.ts`,

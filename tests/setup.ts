@@ -16,7 +16,14 @@ export const settings: ShopSettings = {
   contact: brand,
   announcement: { show: true, text: '' },
   payments: { methods: [...PAYMENT_METHODS], demo: true, giftCards: true },
-  has: { collections: true, bundles: true, bestsellers: true, sale: true },
+  has: {
+    collections: true,
+    bundles: true,
+    bestsellers: true,
+    sale: true,
+    journal: true,
+    lookbook: true,
+  },
 };
 /** Settings nobody wrote in the code: a page that shows them has read them, not a copy. */
 export const changedSettings: ShopSettings = {

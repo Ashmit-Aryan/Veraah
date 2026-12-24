@@ -196,7 +196,8 @@ test('a database from before the admin’s own colours and announcement still wo
   run(db, "UPDATE products SET price = 1777 WHERE slug = 'velvet-oxblood'");
   // Back to how the first version left it.
   run(db, "UPDATE settings SET data = json_remove(data, '$.announcement')");
-  db.exec('DROP TABLE options; DROP TABLE photos; PRAGMA user_version = 1');
+  db.exec('DROP TABLE options; DROP TABLE photos; DROP TABLE posts; DROP TABLE lists');
+  db.exec('PRAGMA user_version = 1');
   db.close();
 
   db = openDb(file);
@@ -216,7 +217,14 @@ test('a real shop opens without the made-up catalogue', async (t) => {
   assert.deepEqual((await call('GET', '/products')).body, []);
   assert.deepEqual((await call('GET', '/collections')).body, []);
   assert.deepEqual((await call('GET', '/bundles')).body, []);
-  const none = { collections: false, bundles: false, bestsellers: false, sale: false };
+  const none = {
+    collections: false,
+    bundles: false,
+    bestsellers: false,
+    sale: false,
+    journal: false,
+    lookbook: false,
+  };
   assert.deepEqual((await call('GET', '/settings')).body.has, none, 'no links to empty pages');
 
   const tools = allProducts(db);

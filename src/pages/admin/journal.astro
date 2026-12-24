@@ -1,0 +1,16 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminJournal from '@/components/admin/AdminJournal';
+---
+
+<AdminLayout title="Admin · Journal" active="journal">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Content</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Journal</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Write your own posts. A draft is only for you. A published post shows in the shop at once, and
+      so does what you change in it later.
+    </p>
+  </header>
+  <AdminJournal client:load />
+</AdminLayout>

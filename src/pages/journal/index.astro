@@ -3,9 +3,10 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import JournalCard from '@/components/sections/JournalCard.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { getPosts } from '@/lib/journal';
+import { getPosts } from '@/lib/api';
 
 const [featured, ...rest] = await getPosts();
+if (!featured) return new Response(null, { status: 404 }); // no post yet: shows the 404 page
 ---
 
 <StorefrontLayout
@@ -20,7 +21,7 @@ const [featured, ...rest] = await getPosts();
       title="Letters from the atelier"
       headingLevel="h1"
     />
-    {featured && <JournalCard post={featured} featured />}
+    <JournalCard post={featured} featured />
     {rest.length > 0 && (
       <ul class="mt-2xl grid gap-xl border-t border-blush-mauve pt-2xl sm:grid-cols-2">
         {rest.map((post) => (

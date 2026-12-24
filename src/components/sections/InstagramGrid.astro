@@ -1,7 +1,6 @@
 ---
-/** Home Instagram grid: six tiles linking to the brand profile. */
-import { Image } from 'astro:assets';
-import type { InstagramTile } from '@/lib/api';
+/** Home Instagram grid: up to six photos the owner chose, each linking to its post. */
+import type { InstagramTile } from '@/lib/schemas';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 
@@ -11,8 +10,6 @@ interface Props {
 
 const { tiles } = Astro.props;
 const { instagramHandle, instagramUrl } = Astro.locals.settings.contact;
-const imageClass =
-  'aspect-square h-full w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100';
 ---
 
 <section class="section-y" aria-labelledby="instagram-title">
@@ -27,31 +24,20 @@ const imageClass =
       {tiles.map((tile) => (
         <li>
           <a
-            href={instagramUrl}
+            href={tile.url}
             target="_blank"
             rel="noopener noreferrer"
             class="group block overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
           >
-            {typeof tile.image === 'string' ? (
-              <img
-                src={tile.image}
-                alt={tile.alt}
-                width="400"
-                height="400"
-                loading="lazy"
-                decoding="async"
-                class={imageClass}
-              />
-            ) : (
-              <Image
-                src={tile.image}
-                alt={tile.alt}
-                width={400}
-                height={400}
-                fit="cover"
-                class={imageClass}
-              />
-            )}
+            <img
+              src={tile.photo}
+              alt={tile.alt}
+              width="400"
+              height="400"
+              loading="lazy"
+              decoding="async"
+              class="aspect-square h-full w-full object-cover transition-transform duration-500 ease-brand group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
             <span class="sr-only"> (opens Instagram in a new tab)</span>
           </a>
         </li>

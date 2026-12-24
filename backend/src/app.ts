@@ -44,6 +44,19 @@ import {
   updateProduct,
 } from './catalogue.ts';
 import type { Config } from './config.ts';
+import {
+  allLooks,
+  allPosts,
+  createPost,
+  deletePost,
+  hasPosts,
+  instagramTiles,
+  saveInstagramTiles,
+  saveLooks,
+  shopLooks,
+  shopPosts,
+  updatePost,
+} from './content.ts';
 import type { Db } from './db.ts';
 import {
   allCustomRequests,
@@ -135,10 +148,15 @@ export function routesFor({
             bundles: shopBundles(db).length > 0,
             bestsellers: sets.some((p) => p.tags.includes('bestseller')),
             sale: sets.some((p) => p.tags.includes('sale')),
+            journal: hasPosts(db),
+            lookbook: shopLooks(db).length > 0,
           },
         };
       },
     },
+    'GET /posts': { handle: () => shopPosts(db) },
+    'GET /lookbook': { handle: () => shopLooks(db) },
+    'GET /instagram': { handle: () => instagramTiles(db) },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
     'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
     'POST /orders': {
@@ -219,6 +237,15 @@ export function routesFor({
       },
     },
 
+    'GET /admin/posts': { handle: () => allPosts(db) },
+    'POST /admin/posts': { status: 201, handle: ({ body }) => createPost(db, body) },
+    'PUT /admin/posts/:slug': {
+      handle: ({ params, body }) => updatePost(db, params.slug!, body),
+    },
+    'DELETE /admin/posts/:slug': { handle: ({ params }) => deletePost(db, params.slug!) },
+    'GET /admin/lookbook': { handle: () => allLooks(db) },
+    'PUT /admin/lookbook': { handle: ({ body }) => saveLooks(db, body) },
+    'PUT /admin/instagram': { handle: ({ body }) => saveInstagramTiles(db, body) },
     'POST /admin/photos': {
       status: 201,
       bodyLimit: PHOTO_BODY_LIMIT,

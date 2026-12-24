@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 /**
  * What the admin saves reaches the shop. These tests change records every test shares, so they run
  * last and one at a time (the `admin-changes` project in playwright.config.ts). `page` is the admin;
@@ -208,6 +209,94 @@ test('an uploaded photo is made smaller and shows in the shop', async ({ page, v
   for (const wrong of ['/photos/nope.jpg', '/photos/nope/', '/photos/']) {
     expect((await visitor.request.get(wrong)).status(), wrong).toBe(404);
   }
+});
+
+test('journal: write a post with the buttons and a photo, publish it, then hide it', async ({
+  page,
+  visitor,
+}) => {
+  await open(page, '/admin/journal/');
+  await page.getByRole('button', { name: 'New post' }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Hello from Noida');
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
+  await text.fill('First words.');
+  await page.getByRole('button', { name: 'Heading' }).click();
+  await page.keyboard.type('Why I paint'); // the example is selected, so typing replaces it
+  await page.getByRole('button', { name: 'Photo', exact: true }).click();
+  const photo = page.getByRole('group', { name: 'A photo in the text' });
+  await photo.getByLabel('Upload a photo').setInputFiles('public/icon-512.png');
+  await says(page, 'Photo uploaded');
+  await photo.getByLabel('What the photo shows').fill('My [first] brush');
+  await photo.getByRole('button', { name: 'Put it in the text' }).click();
+  const preview = page.getByRole('region', { name: 'How it will look' });
+  await expect(preview.getByRole('heading', { name: 'Why I paint' })).toBeVisible();
+  await expect(preview.getByRole('img')).toHaveJSProperty('naturalWidth', 512);
+  await page.getByRole('button', { name: 'Save post' }).click();
+  await says(page, 'Draft saved');
+  expect((await visitor.request.get('/journal/hello-from-noida/')).status()).toBe(404);
+
+  await page.getByRole('button', { name: 'Published' }).click();
+  await page.getByRole('button', { name: 'Save post' }).click();
+  await expect(page.locator('#post-cover-error')).toHaveText(
+    'Add a cover photo before you publish',
+  );
+  const cover = page.getByRole('group', { name: 'Cover photo' });
+  await cover.getByLabel('Google Drive link').fill('/images/products/velvet-oxblood.svg');
+  await cover.getByLabel('What the cover shows').fill('Dark red nails');
+  await page.getByLabel('Velvet Oxblood').check();
+  const { violations } = await new AxeBuilder({ page }).include('#post-editor').analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole('button', { name: 'Save post' }).click();
+  await says(page, 'It is in the shop');
+
+  await open(visitor, '/journal/');
+  await visitor.getByRole('link', { name: 'Hello from Noida' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Why I paint' })).toBeVisible();
+  await expect(visitor.getByRole('img', { name: 'My first brush' })).toBeVisible();
+  await expect(visitor.locator('section[aria-labelledby="shop-title"] h3')).toHaveText([
+    'Velvet Oxblood',
+  ]);
+
+  await page.getByRole('button', { name: 'Back to all posts' }).click();
+  await page.getByRole('button', { name: 'Edit Hello from Noida' }).click();
+  await page.getByRole('button', { name: 'Draft', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Close without saving' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save post' }).click();
+  await says(page, 'Draft saved');
+  expect((await visitor.reload())!.status()).toBe(404);
+});
+
+test('lookbook and Instagram: add, move and remove photos', async ({ page, visitor }) => {
+  await open(page, '/admin/lookbook/');
+  const looks = page.getByRole('form', { name: 'Lookbook' });
+  await looks.getByRole('button', { name: 'Add a photo' }).click();
+  await looks.getByRole('button', { name: 'Save Lookbook' }).click();
+  const added = looks.getByRole('group', { name: 'Photo 4' });
+  await expect(added.getByText('Enter a title')).toBeVisible();
+  await added.getByLabel('Google Drive link').fill('/images/products/lavender-mist.svg');
+  await added.getByLabel(/^Title/).fill('Sunday brunch');
+  await added.getByLabel('The set in the photo').selectOption('Lavender Mist');
+  await added.getByRole('button', { name: 'Move photo 4 up' }).click();
+  await looks.getByRole('button', { name: 'Remove photo 1' }).click();
+  const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+  expect(violations).toEqual([]);
+  await looks.getByRole('button', { name: 'Save Lookbook' }).click();
+  await says(page, 'Saved Lookbook');
+  await open(visitor, '/lookbook/');
+  await expect(visitor.locator('main li h2')).toHaveText([
+    'Morning pheras',
+    'Sunday brunch',
+    'First day back',
+  ]);
+
+  const tiles = page.getByRole('form', { name: 'Instagram on Home' });
+  for (let left = 2; left > 0; left -= 1) {
+    await tiles.getByRole('button', { name: 'Remove photo 1' }).click();
+  }
+  await tiles.getByRole('button', { name: 'Save Instagram' }).click();
+  await says(page, 'Saved Instagram');
+  await open(visitor, '/');
+  await expect(visitor.locator('#instagram-title')).toHaveCount(0); // no empty part on Home
 });
 
 test('stock: many counts are saved with one button, and one a sale changed is not overwritten', async ({

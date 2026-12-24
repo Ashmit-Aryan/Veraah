@@ -5,15 +5,20 @@
  */
 import { setAdmin, userFor } from '../src/auth.ts';
 import { routesFor } from '../src/app.ts';
+import { createPost, saveInstagramTiles, saveLooks } from '../src/content.ts';
 import { openDb } from '../src/db.ts';
 import { waitingEmails } from '../src/email.ts';
 import { createHttpServer } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
+import { sampleLooks, samplePosts, sampleTiles } from './sample-content.ts';
 
 const { PORT, SHOP_ORIGIN, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 const db = openDb(':memory:');
 seedCatalogue(db);
 seedDemo(db);
+for (const post of samplePosts) createPost(db, post);
+saveLooks(db, sampleLooks);
+saveInstagramTiles(db, sampleTiles);
 await setAdmin(db, ADMIN_EMAIL!, ADMIN_PASSWORD!);
 
 const routes = routesFor({ db, config: { payments: 'demo' } as never });
