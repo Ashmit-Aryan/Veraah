@@ -584,7 +584,7 @@ function emailStatus(db: Db, order: Order): void {
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
-      `We have refunded ${formatINR(order.total)} for order ${id}, to the way you paid. It arrives in ${getSettings(db).returns.refundTimeline}.`,
+      `We have refunded ${formatINR(order.total)} for order ${id}, to the source account, the one you paid from. It arrives in ${getSettings(db).returns.refundTimeline}.`,
     ]);
   }
 }

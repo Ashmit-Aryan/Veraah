@@ -1,6 +1,6 @@
 /**
  * Starting data. The first time the server starts, `seedShop` puts in the owner's settings, promo code
- * and tools. The sets, collections, bundles, customers, orders and reviews in the shop's src/data are
+ * and sizing kit. The other tools, the sets, collections, bundles, customers, orders and reviews in the shop's src/data are
  * made up: they are for the tests and `npm run task demo`, because a real shop must not open with them.
  */
 import { demoCustomRequests, demoOrderSeeds, demoPendingReviews } from '@/data/admin';
@@ -54,11 +54,11 @@ const asAdmin = (product: Product, status: Status): AdminProduct => ({
   metaDescription: '',
 });
 
-/** The real shop: the owner adds the sets, and shows a tool once its price and stock are right. */
+/** The real shop: the owner adds the rest, and shows the sizing kit once its price and stock are right. */
 export const seedShop = (db: Db) =>
   fill(db, {
     products: products
-      .filter((p) => p.category === 'tools')
+      .filter((p) => p.slug === 'sizing-kit')
       .map((p) => ({
         ...asAdmin(p, 'draft'),
         variants: p.variants.map((v) => ({ ...v, stock: 0 })),

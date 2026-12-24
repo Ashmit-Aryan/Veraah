@@ -22,8 +22,8 @@ npm start
 
 Open <http://localhost:4500/products>. Then start the shop with `npm run dev` in the main folder (or both at once with `./start.sh` there), and open it
 on `http://localhost:4321`, not `127.0.0.1`: to a browser those are two sites, and you would not stay signed
-in. The first start puts in the settings, the promo code and the four tools (hidden, none in
-stock) from `../src/data`: you add the nail sets in the admin. To look around with made-up sets and orders, run
+in. The first start puts in the settings, the promo code and the sizing kit (hidden, none in
+stock) from `../src/data`: you add the nail sets and other tools in the admin. To look around with made-up sets and orders, run
 `npm run task demo` before the first start. After that the database is what counts: editing those files changes nothing here.
 
 ## Tasks

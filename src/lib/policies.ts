@@ -128,7 +128,7 @@ const returnsPolicy = ({ returns, contact }: ShopSettings): Policy => ({
       id: 'refunds',
       heading: 'Refunds',
       paragraphs: [
-        `We send a refund to the way you paid. It arrives in ${returns.refundTimeline} after we agree to it.`,
+        `We send a refund to the source account, the one you paid from. It arrives in ${returns.refundTimeline} after we agree to it.`,
       ],
     },
   ],

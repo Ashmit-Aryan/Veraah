@@ -34,7 +34,8 @@ export const SET_DETAILS: Product['details'] = {
     'Soak in warm soapy water with oil for 10 to 15 minutes, then lift gently with a cuticle pusher. Do not force them.',
 };
 
-const TOOL_DETAILS: Product['details'] = {
+/** Also what a new tool starts with. */
+export const TOOL_DETAILS: Product['details'] = {
   ...SET_DETAILS,
   inTheBox: 'One tool.',
   howToApply: 'See the application guide for when to use it.',
@@ -80,7 +81,8 @@ function build({ code, stock, details, ...rest }: ProductSeed): Product {
   return { ...product, variants: variantsFor(product, code, stock) };
 }
 
-const TOOL_DEFAULTS = {
+/** A tool comes in one version. These options are never shown. */
+export const TOOL_DEFAULTS = {
   category: 'tools',
   collectionSlugs: [],
   colorFamily: 'assorted',

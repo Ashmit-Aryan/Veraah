@@ -151,6 +151,35 @@ test('a new set starts as a draft that can’t go on sale without a photo', asyn
   );
 });
 
+test('a new tool is made, put on sale and shown in the shop', async ({ page, visitor }) => {
+  await open(page, '/admin/products/');
+  await page.getByRole('button', { name: 'New tool' }).click();
+  await expect(page.getByRole('heading', { name: 'Untitled tool' })).toBeVisible();
+  await page.getByLabel('Name', { exact: true }).fill('Nail File');
+  await page.getByLabel('URL slug').fill('nail-file');
+  await page.getByLabel('Description', { exact: true }).fill('A fine file for the edges.');
+  await page.getByLabel('Google Drive link').fill('/images/products/cuticle-pusher.svg');
+  await page.getByLabel('What the photo shows').fill('A nail file');
+  await page
+    .getByRole('group', { name: 'In the shop' })
+    .getByRole('button', { name: 'Published' })
+    .click();
+  const box = page.getByLabel('What’s in the box');
+  await box.fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#product-inTheBox-error')).toHaveText('Write what the customer gets');
+  await box.fill('Two nail files.');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Nail File');
+
+  await open(visitor, '/shop/?category=tools');
+  await visitor.getByRole('link', { name: 'Nail File' }).first().click();
+  await expect(visitor).toHaveURL(/\/products\/nail-file\/$/);
+  await visitor.getByText("What's in the box").click();
+  await expect(visitor.getByText('Two nail files.')).toBeVisible();
+  await deleteIt(page, 'Nail File');
+});
+
 test('a pasted Google Drive link becomes the product’s photo in the shop', async ({
   page,
   visitor,

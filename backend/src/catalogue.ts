@@ -1,7 +1,7 @@
 /** Products and their options, stock, collections, bundles and promo codes: what the admin edits. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { SET_DETAILS } from '@/data/products';
+import { SET_DETAILS, TOOL_DEFAULTS, TOOL_DETAILS } from '@/data/products';
 import { storeConfig } from '@/data/store-config';
 import {
   bundlePriceError,
@@ -20,6 +20,7 @@ import {
   imageRefSchema,
   lengthSchema,
   LENGTHS,
+  PRODUCT_CATEGORIES,
   productSchema,
   shapeSchema,
   SHAPES,
@@ -180,6 +181,7 @@ const insertVariant = (db: Db, productId: string, v: Variant) =>
   );
 
 const newProductSchema = z.object({
+  category: z.enum(PRODUCT_CATEGORIES).default('sets'),
   shapes: z
     .array(shapeSchema)
     .min(1, 'Choose a shape')
@@ -190,33 +192,37 @@ const newProductSchema = z.object({
     .default([...LENGTHS.slice(0, 2)]),
 });
 
-/** A variant's id and SKU, from the set's id ("set-…") and what it comes in. */
+/** A variant's id and SKU, from the product's id ("set-…" or "tool-…") and what it comes in. */
 const variantOf = (id: string, options: Pick<Variant, 'shape' | 'length' | 'sizeSet'>) => {
   const { shape, length, sizeSet } = options;
   const size = sizeSet === '24-Nail Full Set' ? '24' : sizeSet;
   return {
     ...options,
     id: `${id}:${shape}:${length}:${sizeSet}`,
-    sku: `VRH-${id.slice(4)}-${shape}-${length}-${size}`.toUpperCase(),
+    sku: (id.startsWith('tool-')
+      ? `VRH-${id.slice(5)}`
+      : `VRH-${id.slice(4)}-${shape}-${length}-${size}`
+    ).toUpperCase(),
   };
 };
 
-/** An empty nail set to fill in. It stays a draft, out of the shop, until the admin makes it active. */
+/** An empty nail set or tool to fill in. It stays a draft, out of the shop, until the admin makes it active. */
 export function createProduct(db: Db, input: unknown): AdminProduct {
-  const { shapes, lengths } = newProductSchema.parse(input ?? {});
+  const { category, shapes, lengths } = newProductSchema.parse(input ?? {});
+  const kind = category === 'tools' ? 'tool' : 'set';
   return tx(db, () => {
     const products = allProducts(db);
     let n = 1;
-    while (findProduct(products, `new-set-${n}`)) n += 1;
+    while (findProduct(products, `new-${kind}-${n}`)) n += 1;
     const code = randomUUID().slice(0, 6);
-    const id = `set-${code}`; // the slug can change later; this never does
-    const price = 1499;
+    const id = `${kind}-${code}`; // the slug can change later; this never does
+    const price = kind === 'tool' ? 199 : 1499;
     const { colour, finish } = allOptions(db);
     const product: AdminProduct = {
       id,
-      slug: `new-set-${n}`,
-      name: 'Untitled set',
-      category: 'sets',
+      slug: `new-${kind}-${n}`,
+      name: `Untitled ${kind}`,
+      category,
       collectionSlugs: [],
       shortDescription: '',
       description: '',
@@ -236,9 +242,17 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
       metaTitle: '',
       metaDescription: '',
     };
+    if (kind === 'tool') {
+      Object.assign(product, TOOL_DEFAULTS, {
+        eyebrow: 'Tools',
+        colorFamily: product.colorFamily, // the owner may have deleted the usual ones
+        finish: product.finish,
+        details: TOOL_DETAILS,
+      });
+    }
     product.variants = product.shapes.flatMap((shape) =>
       product.lengths.flatMap((length) =>
-        SIZE_SETS.map((sizeSet) => ({
+        product.sizeSets.map((sizeSet) => ({
           ...variantOf(id, { shape, length, sizeSet }),
           price,
           stock: 0,

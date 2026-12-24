@@ -238,10 +238,11 @@ test('a real shop opens without the made-up catalogue', async (t) => {
   };
   assert.deepEqual((await call('GET', '/settings')).body.has, none, 'no links to empty pages');
 
-  const tools = allProducts(db);
-  assert.equal(tools.length, 4);
-  assert.ok(tools.every((p) => p.category === 'tools' && p.status === 'draft'));
-  assert.ok(tools.every((p) => p.variants.every((v) => v.stock === 0)));
+  const [kit, ...others] = allProducts(db);
+  assert.equal(kit!.slug, 'sizing-kit');
+  assert.equal(kit!.status, 'draft');
+  assert.ok(kit!.variants.every((v) => v.stock === 0));
+  assert.deepEqual(others, []);
 
   // With nothing to copy from, the owner can still make the first set and put it on sale.
   const owner = await admin();
