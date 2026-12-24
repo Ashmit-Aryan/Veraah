@@ -784,3 +784,33 @@ test('collections are made, changed and deleted; their products stay', async (t)
   assert.equal(products.length, 10);
   assert.ok(products.every((p) => !p.collectionSlugs.some((c) => /monsoon|evening/.test(c))));
 });
+
+test('an uploaded photo is kept once, shown to everyone, and can only be a JPG from the admin', async (t) => {
+  const { admin, base, call, db, shopper } = await start(t);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200_000, 7)]);
+  const body = { jpeg: jpg.toString('base64') };
+  assert.equal((await call('POST', '/admin/photos', body)).status, 401);
+  assert.equal((await call('POST', '/admin/photos', body, await shopper())).status, 403);
+
+  const as = await admin();
+  const saved = await as('POST', '/admin/photos', body);
+  assert.equal(saved.status, 201);
+  assert.match(saved.body.src, /^\/photos\/[0-9a-f]{32}\.jpg$/);
+  assert.equal((await as('POST', '/admin/photos', body)).body.src, saved.body.src);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM photos').get()!.n, 1);
+
+  const shown = await fetch(base + saved.body.src.replace('.jpg', ''));
+  assert.equal(shown.headers.get('content-type'), 'image/jpeg');
+  assert.match(shown.headers.get('cache-control')!, /immutable/);
+  assert.ok(Buffer.from(await shown.arrayBuffer()).equals(jpg));
+  assert.equal((await fetch(`${base}/photos/nope`)).status, 404);
+
+  const svg = Buffer.from('<svg onload="alert(1)"/>').toString('base64');
+  for (const jpeg of [svg, '', 'not base64!', undefined]) {
+    assert.equal((await as('POST', '/admin/photos', { jpeg })).status, 400, String(jpeg));
+  }
+  const huge = Buffer.alloc(2_300_000, 0xff).toString('base64');
+  assert.equal((await as('POST', '/admin/photos', { jpeg: huge })).status, 413);
+  // Every other address still takes only a little.
+  assert.equal((await as('POST', '/admin/products', { x: 'x'.repeat(100_001) })).status, 413);
+});

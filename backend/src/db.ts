@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
-type Value = string | number | null;
+type Value = string | number | null | Uint8Array;
 
 /** Each entry moves the database up one version. Never edit one that has run; add another. */
 const MIGRATIONS = [
@@ -187,6 +187,13 @@ const MIGRATIONS = [
     ('colour', 'oxblood'), ('colour', 'rose'), ('colour', 'pearl'),
     ('colour', 'champagne'), ('colour', 'lavender'), ('colour', 'assorted'),
     ('finish', 'glossy'), ('finish', 'pearl-glaze'), ('finish', 'cat-eye');
+  `,
+  `
+  -- Photos uploaded in the admin. The id is made from the picture.
+  CREATE TABLE photos (
+    id TEXT PRIMARY KEY,
+    jpeg BLOB NOT NULL
+  ) STRICT;
   `,
 ];
 

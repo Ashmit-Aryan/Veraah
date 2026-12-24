@@ -258,7 +258,7 @@ const photoSchema = imageRefSchema.extend({
   src: z
     .string()
     .transform(photoAddress)
-    .refine(isPhotoAddress, 'Paste the Google Drive link of one photo'),
+    .refine(isPhotoAddress, 'Upload a photo, or paste the Google Drive link of one'),
 });
 
 /** The product editor's fields, plus the ones a new set needs before it can go on sale. */
