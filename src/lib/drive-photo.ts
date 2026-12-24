@@ -13,6 +13,10 @@ export function photoAddress(typed: string): string {
   return id ? `https://lh3.googleusercontent.com/d/${id}=w1000` : typed.trim();
 }
 
-/** The only pictures the pages may load (astro.config.mjs): the shop's own and Google Drive's. */
+/**
+ * The only pictures the pages may load (astro.config.mjs): the shop's own and Google Drive's. No signs
+ * that mean something in HTML, and no "\": browsers read "/\" as "//", the start of another website.
+ */
 export const isPhotoAddress = (src: string): boolean =>
+  !/["'&<>\\]/.test(src) &&
   /^(?:\/(?!\/)|https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+=w1000$)/.test(src);
