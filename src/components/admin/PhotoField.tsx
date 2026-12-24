@@ -77,7 +77,8 @@ export default function PhotoField({ id, value, error, onChange }: Props) {
 /** The photo as shoppers will see it, or why they won't. */
 function Preview({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
-  if (!isPhotoAddress(src)) return null;
+  // isPhotoAddress refuses these signs too, but the code scan (CodeQL) only sees a check made here.
+  if (/["'&<>]/.test(src) || !isPhotoAddress(src)) return null;
   return failed ? (
     <ErrorText
       alert
