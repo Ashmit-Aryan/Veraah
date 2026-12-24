@@ -3,8 +3,8 @@
 Everything here looks real in the shop, but you have not confirmed it yet. Go through it once: approve or
 replace each line, and tick it. Parts 1 to 8 must be done before you open.
 
-Last updated on 2026-12-24: your answers are in, and I am building them. What they settled is gone from the
-parts below.
+Last updated on 2026-12-24: your answers are in, and the shop does all of them. What they settled is gone from
+the parts below. Part 0 is where to begin.
 
 **Where each thing came from** (checked against your design files on 2026-12-22):
 
@@ -81,6 +81,23 @@ is right.
 
 **Still needed from you before opening:** the business name and address to show, a phone number, a named person
 for complaints, and a lawyer to read the four policies.
+
+## 0. Begin here: the shop on your computer
+
+It is empty and waits for you. An update never changes what is already saved, so it still has old settings.
+
+- [ ] **Bring the project folder up to date** before you start the shop. The database is already in the new
+      format, and the old version can't open it.
+  - **Fix:** In the project folder: `git pull --ff-only`, then `./start.sh`
+- [ ] **Old settings, no `VERAAH10` and no tools.** Delivery is ₹79 instead of ₹100, sent from Mumbai instead of
+      Noida, and refunds say 5 to 7 days instead of 7 to 10. The discount code and the 4 tools are missing.
+  - **Fix:** The easy way, as nothing else is saved yet: stop the shop, rename `backend/data/veraah.db` to
+    `veraah-old.db`, and start again. A new database has all of it right, and makes your admin login from
+    `backend/.env`. If you have added sets by then, don't do this: change the settings in Admin → Settings,
+    and add the code in Admin → Discounts
+- [ ] **Emails are real, also from your computer.** The link that stops the newsletter only works for others once
+      the shop is online.
+  - **Fix:** Until then, keep only your own address in Admin → Newsletter, "Who gets it"
 
 ## 1. Fix these first: they can cost you money or trouble
 
@@ -283,7 +300,9 @@ Work for me, in the order I would do it:
 3. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
 4. More in the admin: more than one photo per product, a bundle's own photo, "was"
    prices, labels such as Bestseller, what is in the box, and adding tools.
-5. Confirming email addresses, and letting shoppers download or delete their account.
+5. Confirming email addresses, and letting shoppers download or delete their account. Until then anyone can
+   type someone else's address into the newsletter form; you can remove it in Admin → Newsletter.
+6. The newsletter: photos in it, and a "send me a test" button.
 
 ## 11. On the day
 
