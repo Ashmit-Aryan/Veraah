@@ -8,7 +8,6 @@ import { formatINR } from '@/lib/format';
 import {
   contactInputSchema,
   customOrderInputSchema,
-  newsletterInputSchema,
   notifyMeInputSchema,
   returnRequestInputSchema,
   type ContactInput,
@@ -108,17 +107,6 @@ export function submitReturn(db: Db, input: unknown, now = new Date()) {
   });
 }
 
-export function subscribe(db: Db, input: unknown) {
-  const { email } = newsletterInputSchema.parse(input);
-  run(
-    db,
-    'INSERT INTO newsletter (email, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING',
-    email.toLowerCase(),
-    new Date().toISOString(),
-  );
-  return { message: `You’re on the list. We’ll write to ${email}.` };
-}
-
 export function notifyMe(db: Db, input: unknown) {
   const { variantId, email } = notifyMeInputSchema.parse(input);
   addStockAlert(db, variantId, email);
@@ -155,12 +143,6 @@ export function patchMessage(db: Db, id: string, input: unknown) {
   if (!row) throw new HttpError(404, 'No such message.');
   return toMessage(row);
 }
-
-export const allSubscribers = (db: Db) =>
-  all<{ email: string; createdAt: string }>(
-    db,
-    'SELECT email, created_at AS createdAt FROM newsletter ORDER BY created_at DESC',
-  );
 
 /* Custom orders ------------------------------------------------------------------------------ */
 

@@ -2,7 +2,7 @@
  * Admin inventory (PLAN C-44): every tool, All / Low stock filter, search, its count and the
  * history. Nail sets are made to order, so they have no count. Any number of counts can be changed first and then saved with one button.
  */
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { getAdminProducts, getStockLog, messageOf, saveStock } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate, pluralize } from '@/lib/format';
@@ -13,7 +13,7 @@ import { useLoad } from '../islands/useLoad';
 import { useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
 import { card, cardTitle, Loaded, td, th } from './parts';
-import { useSave } from './useSave';
+import { useSave, useWarnBeforeLeaving } from './useSave';
 
 const PAGE = 50;
 const threshold = storeConfig.admin.lowStockThreshold;
@@ -313,14 +313,4 @@ function StockCell({
       </button>
     </div>
   );
-}
-
-/** Asks before the page is left while there is something to lose. */
-function useWarnBeforeLeaving(unsaved: boolean) {
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
 }

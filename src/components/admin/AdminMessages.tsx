@@ -1,11 +1,11 @@
-/** Admin messages: contact notes and reported problems, to answer by email and tick off, and the newsletter list. */
+/** Admin messages: contact notes and reported problems, to answer by email and tick off. */
 import { useState } from 'react';
-import { getAdminMessages, getSubscribers, patchMessage, type AdminMessage } from '@/lib/api';
+import { getAdminMessages, patchMessage, type AdminMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { RETURN_REASON_LABELS } from '@/lib/account';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
-import { card, cardTitle, link, Loaded } from './parts';
+import { card, link, Loaded } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminMessages() {
@@ -19,11 +19,11 @@ export default function AdminMessages() {
 const LABELS = { open: 'Open', done: 'Done' };
 
 function Messages() {
-  const loaded = useLoad('messages', () => Promise.all([getAdminMessages(), getSubscribers()]));
+  const loaded = useLoad('messages', getAdminMessages);
   const [status, setStatus] = useState<AdminMessage['status']>('open');
   return (
     <Loaded from={loaded}>
-      {([messages, subscribers]) => {
+      {(messages) => {
         const shown = messages.filter((m) => m.status === status);
         return (
           <div className="flex flex-col gap-lg">
@@ -51,27 +51,6 @@ function Messages() {
                 ))}
               </ul>
             )}
-
-            <section className={card} aria-labelledby="newsletter-title">
-              <h2 id="newsletter-title" className={cardTitle}>
-                Newsletter ({subscribers.length})
-              </h2>
-              {subscribers.length === 0 ? (
-                <p className="mt-sm font-body text-body text-charcoal-muted">Nobody yet.</p>
-              ) : (
-                <ul className="mt-sm max-h-80 divide-y divide-blush-mauve/60 overflow-y-auto">
-                  {subscribers.map((s) => (
-                    <li
-                      key={s.email}
-                      className="flex flex-wrap justify-between gap-sm py-sm font-body text-small"
-                    >
-                      <span className="break-all">{s.email}</span>
-                      <span className="text-charcoal-muted">{formatDate(s.createdAt)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
           </div>
         );
       }}

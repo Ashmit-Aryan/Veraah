@@ -137,7 +137,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
 - **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
-- **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
+- **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
 - **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
 - **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
 - **Content** is read-only: the FAQ answers live in the code.

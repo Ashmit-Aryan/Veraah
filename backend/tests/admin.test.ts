@@ -44,6 +44,7 @@ test('every admin address refuses visitors and shoppers', async (t) => {
       '/contact',
       '/custom-orders',
       '/newsletter',
+      '/newsletter/unsubscribe',
       '/notify-me',
       '/orders',
       '/orders/track',

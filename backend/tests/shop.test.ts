@@ -197,6 +197,11 @@ test('a database from before the admin’s own colours and announcement still wo
   // Back to how the first version left it.
   run(db, "UPDATE settings SET data = json_remove(data, '$.announcement')");
   db.exec('DROP TABLE options; DROP TABLE photos; DROP TABLE posts; DROP TABLE lists');
+  db.exec('DROP TABLE letter_sends; DROP TABLE letters; DROP INDEX newsletter_token');
+  db.exec('ALTER TABLE newsletter DROP COLUMN token');
+  db.exec(
+    "INSERT INTO newsletter VALUES ('a@example.com', '2026-01-01'), ('b@example.com', '2026-01-01')",
+  );
   db.exec('PRAGMA user_version = 1');
   db.close();
 
@@ -207,6 +212,12 @@ test('a database from before the admin’s own colours and announcement still wo
     allProducts(db).every((p) => colour.includes(p.colorFamily) && finish.includes(p.finish)),
   );
   assert.deepEqual(settingsSchema.parse(getSettings(db)).announcement, { show: true, text: '' });
+  const tokens = db
+    .prepare('SELECT DISTINCT token FROM newsletter')
+    .all()
+    .map((row) => row.token);
+  assert.equal(tokens.length, 2, 'who joined before can stop the newsletter too');
+  assert.ok(tokens.every((token) => /^[0-9a-f]{32}$/.test(String(token))));
   db.close();
 });
 

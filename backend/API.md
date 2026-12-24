@@ -86,14 +86,15 @@ is nothing about the person in it. A wrong number and a wrong email get the same
 
 All answer 201 and `{ message }` to show.
 
-| Address               | Takes                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `POST /reviews`       | `reviewInputSchema`. Waits for the admin                                             |
-| `POST /contact`       | `contactInputSchema`                                                                 |
-| `POST /returns`       | `returnRequestInputSchema`. Also gives `reference`. 409 when it is too early or late |
-| `POST /custom-orders` | `customOrderInputSchema`. Also gives `reference`                                     |
-| `POST /newsletter`    | `{ email }`                                                                          |
-| `POST /notify-me`     | `notifyMeInputSchema`: one email when a sold-out variant is back                     |
+| Address                        | Takes                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `POST /reviews`                | `reviewInputSchema`. Waits for the admin                                                                                 |
+| `POST /contact`                | `contactInputSchema`                                                                                                     |
+| `POST /returns`                | `returnRequestInputSchema`. Also gives `reference`. 409 when it is too early or late                                     |
+| `POST /custom-orders`          | `customOrderInputSchema`. Also gives `reference`                                                                         |
+| `POST /newsletter`             | `{ email }`                                                                                                              |
+| `POST /newsletter/unsubscribe` | `{ token }`, from the link at the end of a newsletter. 200, also when it was used before; 400 when the link is cut short |
+| `POST /notify-me`              | `notifyMeInputSchema`: one email when a sold-out variant is back                                                         |
 
 ## Accounts
 
@@ -165,7 +166,14 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PATCH /admin/custom-requests/:id`    | `{ quote, message }` emails the customer a price; or `{ status }`                                                 |
 | `GET /admin/messages`                 | Contact messages and reported problems (`kind`)                                                                   |
 | `PATCH /admin/messages/:id`           | `{ status }`: `open` or `done`                                                                                    |
-| `GET /admin/newsletter`               | `[{ email, createdAt }]`                                                                                          |
+| `GET /admin/newsletter`               | Who signed up: `[{ email, createdAt }]`                                                                           |
+| `POST /admin/newsletter/remove`       | `{ email }` → `{ ok: true }`                                                                                      |
+| `GET /admin/letters`                  | The newsletters (`adminLetterSchema`), newest first, with how many were sent, wait or failed                      |
+| `POST /admin/letters`                 | `{ subject, text }` → 201, a draft                                                                                |
+| `PUT /admin/letters/:id`              | The same. 409 once it was sent                                                                                    |
+| `DELETE /admin/letters/:id`           | A draft only                                                                                                      |
+| `POST /admin/letters/:id/send`        | Sends it to everyone on the list, once. 409 when email isn't set up or nobody signed up                           |
+| `POST /admin/letters/:id/stop`        | Whoever is still waiting doesn't get it                                                                           |
 
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null

@@ -12,6 +12,7 @@ export const PRIVATE_PATHS = [
   '/search',
   '/track-order',
   '/returns',
+  '/unsubscribe',
   '/maintenance',
   '/404',
   '/500',

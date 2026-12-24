@@ -7,7 +7,7 @@ import { setAdmin, userFor } from '../src/auth.ts';
 import { routesFor } from '../src/app.ts';
 import { createPost, saveInstagramTiles, saveLooks } from '../src/content.ts';
 import { openDb } from '../src/db.ts';
-import { waitingEmails } from '../src/email.ts';
+import { letterEmail, waitingEmails, waitingLetters } from '../src/email.ts';
 import { createHttpServer } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
 import { sampleLooks, samplePosts, sampleTiles } from './sample-content.ts';
@@ -21,10 +21,19 @@ saveLooks(db, sampleLooks);
 saveInstagramTiles(db, sampleTiles);
 await setAdmin(db, ADMIN_EMAIL!, ADMIN_PASSWORD!);
 
-const routes = routesFor({ db, config: { payments: 'demo' } as never });
+const routes = routesFor({ db, config: { payments: 'demo', smtpUrl: 'smtp://not-used' } as never });
 for (const route of Object.values(routes)) delete route.limit;
 // Stands in for a mailbox, e.g. to follow the link in a password email.
-routes['GET /test/emails'] = { handle: () => waitingEmails(db) };
+routes['GET /test/emails'] = {
+  handle: () => [
+    ...waitingEmails(db),
+    ...waitingLetters(db, { limit: 1000 }).map((letter) => ({
+      recipient: letter.recipient,
+      subject: letter.subject,
+      body: letterEmail(letter, SHOP_ORIGIN!).text,
+    })),
+  ],
+};
 
 createHttpServer({
   config: { shopOrigins: [SHOP_ORIGIN!], trustProxy: false },

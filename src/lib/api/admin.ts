@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { DiscountForm, ProductForm } from '@/lib/admin';
 import {
+  adminLetterSchema,
   adminPostSchema,
   bundleSchema,
   collectionSchema,
@@ -267,8 +268,25 @@ export const getAdminMessages = () => admin('messages', z.array(messageSchema));
 export const patchMessage = (id: string, next: AdminMessage['status']) =>
   admin(`messages/${part(id)}`, saved, { method: 'PATCH', body: { status: next } });
 
+/* Newsletter --------------------------------------------------------------------------------- */
+
 export const getSubscribers = () =>
   admin('newsletter', z.array(z.object({ email: z.string(), createdAt: z.string() })));
+export const removeSubscriber = (email: string) =>
+  admin('newsletter/remove', saved, { method: 'POST', body: { email } });
+
+export const getLetters = () => admin('letters', z.array(adminLetterSchema));
+/** `id` is null for a new one. */
+export const saveLetter = (id: number | null, body: { subject: string; text: string }) =>
+  admin(id === null ? 'letters' : `letters/${id}`, adminLetterSchema, {
+    method: id === null ? 'POST' : 'PUT',
+    body,
+  });
+export const deleteLetter = (id: number) => remove(`letters/${id}`);
+export const sendLetter = (id: number) =>
+  admin(`letters/${id}/send`, adminLetterSchema, { method: 'POST' });
+export const stopLetter = (id: number) =>
+  admin(`letters/${id}/stop`, adminLetterSchema, { method: 'POST' });
 
 /* Settings ----------------------------------------------------------------------------------- */
 

@@ -188,7 +188,7 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
       id: 'your-choices',
       heading: 'Your choices',
       paragraphs: [
-        'You can ask to see, correct or delete the details we hold about you, or unsubscribe from emails at any time, by contacting us.',
+        'You can ask to see, correct or delete the details we hold about you at any time, by contacting us. To stop the newsletter, use the link at the end of each one, or ask us.',
       ],
     },
   ],

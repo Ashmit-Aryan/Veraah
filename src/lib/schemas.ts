@@ -421,6 +421,20 @@ export const newsletterInputSchema = z.object({
 
 export type NewsletterInput = z.infer<typeof newsletterInputSchema>;
 
+/** A newsletter as the admin sees it: a draft until `startedAt`, then how many got it. */
+export const adminLetterSchema = z.object({
+  id: z.number().int(),
+  subject: z.string(),
+  text: z.string(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  sent: z.number().int(),
+  waiting: z.number().int(),
+  failed: z.number().int(),
+});
+
+export type AdminLetter = z.infer<typeof adminLetterSchema>;
+
 export const notifyMeInputSchema = z.object({
   productSlug: z.string().min(1),
   variantId: z.string().min(1),
