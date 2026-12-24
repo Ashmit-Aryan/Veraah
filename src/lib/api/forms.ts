@@ -17,6 +17,9 @@ const post = <T>(path: string, schema: z.ZodType<T>, body: unknown) =>
 
 export const subscribeNewsletter = (input: NewsletterInput) =>
   post('newsletter', sentSchema, input);
+/** The token is in the link at the end of each newsletter. */
+export const unsubscribeNewsletter = (token: string) =>
+  post('newsletter/unsubscribe', sentSchema, { token });
 export const notifyMe = (input: NotifyMeInput) => post('notify-me', sentSchema, input);
 export const submitContactForm = (input: ContactInput) => post('contact', sentSchema, input);
 /** It waits in the admin until the team publishes it. */

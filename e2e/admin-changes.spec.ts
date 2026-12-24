@@ -788,3 +788,59 @@ test('the announcement bar: own words, hidden, and back to the free shipping lin
   await save();
   await expect(bar).toHaveText(/Complimentary shipping across India above ₹1,499/);
 });
+
+test('newsletter: write it, send it to who signed up, and stop it with the link', async ({
+  page,
+  visitor,
+}) => {
+  const [stays, leaves] = [newEmail(), newEmail()];
+  await open(visitor, '/');
+  for (const email of [stays, leaves]) {
+    await visitor.reload();
+    const form = visitor.locator('footer form');
+    await form.scrollIntoViewIfNeeded(); // it starts working once it is on the screen
+    await expect(visitor.locator('footer astro-island[ssr]')).toHaveCount(0);
+    await form.getByLabel('Letters from the atelier').fill(email);
+    await form.getByRole('button', { name: 'Subscribe' }).click();
+    await expect(form.getByText(email)).toBeVisible();
+  }
+
+  await open(page, '/admin/newsletter/');
+  await page.getByRole('button', { name: 'New newsletter' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#letter-subject-error')).toHaveText('Enter a subject');
+  await page.getByLabel('Subject').fill('New drops');
+  await page.getByLabel('Text', { exact: true }).fill('Three new sets this Friday.');
+  const scan = async () =>
+    expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
+  await scan();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await says(page, 'Draft saved');
+  await expect(page.getByText('Draft, not sent')).toBeVisible();
+  await scan();
+  await page.getByRole('button', { name: 'Send New drops' }).click();
+  const ask = page.getByRole('dialog', { name: 'Send New drops?' });
+  await expect(ask).toContainText(/everyone who signed up: \d+ people/);
+  await ask.getByRole('button', { name: 'Send' }).click();
+  await says(page, 'New drops is on its way');
+  await expect(page.getByText(/^Sent to 0 people · \d+ waiting/)).toBeVisible();
+
+  const [letter] = await emailsTo(visitor.request, leaves);
+  expect(letter!.body).toContain('Three new sets this Friday.');
+  const link = letter!.body.match(/\/unsubscribe\/#\w+/)![0];
+  await open(visitor, link);
+  expect(await emailsTo(visitor.request, leaves)).toHaveLength(1); // opening it changes nothing
+  await visitor.getByRole('button', { name: 'Stop the newsletter' }).click();
+  await expect(visitor.getByRole('status')).toContainText('You’re off the list');
+  expect(await emailsTo(visitor.request, leaves)).toHaveLength(0);
+  expect(await emailsTo(visitor.request, stays)).toHaveLength(1);
+
+  await page.reload();
+  const list = page.getByRole('region', { name: 'Who gets it' });
+  await expect(list).toContainText(stays);
+  await expect(list).not.toContainText(leaves);
+  await list.getByRole('button', { name: `Delete ${stays}` }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await says(page, `${stays} deleted`);
+  await expect(page.getByRole('main')).not.toContainText(stays);
+});

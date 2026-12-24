@@ -1,5 +1,5 @@
 /** Admin journal: every post, and an editor with buttons for the marks of src/lib/post-text.ts. */
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
   deletePost,
@@ -20,7 +20,7 @@ import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, link, Loaded } from './parts';
 import PhotoField from './PhotoField';
-import { useSave } from './useSave';
+import { useSave, useWarnBeforeLeaving } from './useSave';
 
 export default function AdminJournal() {
   return (
@@ -130,13 +130,7 @@ function PostEditor({
   const unsaved = JSON.stringify(form) !== JSON.stringify(savedForm);
   const change = (part: Partial<typeof form>) => setForm((current) => ({ ...current, ...part }));
 
-  // Asks before a closed tab or another page takes an unsaved text with it.
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [unsaved]);
+  useWarnBeforeLeaving(unsaved);
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -77,7 +77,7 @@ is right.
 - [x] Journal: write posts with photos and products, save as draft, publish
 - [x] Lookbook: photo, title and set. The page is hidden until it has a photo
 - [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
-- [ ] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
+- [x] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
 **Still needed from you before opening:** the business name and address to show, a phone number, a named person
 for complaints, and a lawyer to read the four policies.
@@ -206,10 +206,12 @@ A lawyer should read this part. These are questions, not legal advice.
 - [ ] **[Claude]** What Google and shared links show: a title and a description on each page.
   - **Fix:** Products: Admin → Products, "Page title" and "Meta description". For Home
     (`src/data/store-config.ts`) and the other pages (`src/pages/`), send me your words
-- [ ] **[Design]** The newsletter promises early access and care notes, but the shop only **collects**
-      addresses.
-  - **Fix:** Choose a newsletter service and copy the addresses from Admin → Messages into it. Or say "hide
-    it", and I change `src/components/sections/NewsletterBand.astro`
+- [ ] **[Design]** The newsletter promises "early access to limited drops, and nail care notes".
+  - **Fix:** Write one now and then: Admin → Newsletter. It is plain text, without photos. If you promise
+    something else, send me the words. I change `src/components/sections/NewsletterBand.astro`
+- [ ] At most 70 newsletter emails go out a day, because your free Resend plan stops at 100 and order emails
+      need the rest. More people than that means more days.
+  - **Fix:** Nothing now. If you move to a bigger plan, tell me, and I raise it in `backend/src/email.ts`
 - [ ] **[Claude]** "© 2026" at the foot of each page is typed in, so it is old in January.
   - **Fix:** Nothing for you to do. Tell me "fix it", and I make the year change by itself in
     `src/components/shell/Footer.astro`

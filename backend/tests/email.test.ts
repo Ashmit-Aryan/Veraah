@@ -2,8 +2,16 @@
 import assert from 'node:assert/strict';
 import { createServer, type AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
-import { openDb, run } from '../src/db.ts';
-import { queueEmail, startPost, waitingEmails } from '../src/email.ts';
+import { openDb, run, type Db } from '../src/db.ts';
+import { NEWSLETTER_DAY_LIMIT, queueEmail, startPost, waitingEmails } from '../src/email.ts';
+import {
+  allLetters,
+  createLetter,
+  removeSubscriber,
+  sendLetter,
+  subscribe,
+  unsubscribe,
+} from '../src/newsletter.ts';
 
 const LATER = '451 try later';
 const NEVER = '550 not allowed';
@@ -154,4 +162,88 @@ test('old emails are not sent when email is set up later', () => {
   assert.equal(waitingEmails(db).length, 1);
   run(db, "UPDATE outbox SET created_at = '2026-01-01T00:00:00.000Z'");
   assert.equal(waitingEmails(db).length, 0);
+});
+
+/** A newsletter on its way to this many people: p1@example.com and so on. */
+function letterFor(people: number) {
+  const db = openDb(':memory:');
+  for (let i = 1; i <= people; i += 1) subscribe(db, { email: `p${i}@example.com` });
+  const { id } = createLetter(db, { subject: 'New drops', text: 'Hello from Noida' });
+  sendLetter(db, String(id), true);
+  return db;
+}
+const numbers = (db: Db) => {
+  const { sent, waiting, failed } = allLetters(db)[0]!;
+  return { sent, waiting, failed };
+};
+
+test('a newsletter goes to each person once, with their own link to stop it', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  const db = letterFor(3);
+  removeSubscriber(db, { email: 'p2@example.com' }); // left while it was waiting
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  await Promise.all([post.flush(), post.flush()]);
+  await post.flush();
+  assert.equal(state.received.length, 2);
+  assert.deepEqual(numbers(db), { sent: 2, waiting: 0, failed: 0 });
+  const tokens = state.received.map((raw) => {
+    const message = raw.replaceAll('=\r\n', '').replaceAll('\r\n ', ' ');
+    assert.match(message, /Hello from Noida/);
+    const link = /^List-Unsubscribe: <https:\/\/veraah\.test\/unsubscribe\/#([0-9a-f]{32})>\r$/m;
+    const token = link.exec(message)![1]!;
+    assert.ok(message.includes(`To stop it: https://veraah.test/unsubscribe/#${token}`));
+    return token;
+  });
+  assert.notEqual(tokens[0], tokens[1]);
+  unsubscribe(db, { token: tokens[0] });
+  assert.deepEqual(
+    db
+      .prepare('SELECT email FROM newsletter')
+      .all()
+      .map((row) => row.email),
+    ['p3@example.com'],
+  );
+});
+
+test('newsletters leave room for orders: a limit a day, and orders go first', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  const db = letterFor(NEWSLETTER_DAY_LIMIT + 5);
+  queueEmail(db, 'first@example.com', 'Your order', ['Hi']);
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  const round = post.flush();
+  while (state.received.length < 5) await new Promise((resolve) => setTimeout(resolve, 1));
+  queueEmail(db, 'second@example.com', 'Your order', ['Hi']);
+  await post.flush({ onlyNew: true });
+  await round;
+  const to = state.received.map((message) => /^To: (.*)\r$/m.exec(message)![1]);
+  assert.equal(to[0], 'first@example.com');
+  assert.ok(to.indexOf('second@example.com') < 20, 'it doesn’t wait for the whole newsletter');
+  assert.equal(state.received.length, NEWSLETTER_DAY_LIMIT, 'order emails count too');
+
+  queueEmail(db, 'third@example.com', 'Your order', ['Hi']);
+  await post.flush();
+  assert.equal(state.received.length, NEWSLETTER_DAY_LIMIT + 1, 'orders still go out');
+  // The next day the rest goes.
+  run(db, "UPDATE letter_sends SET sent_at = '2026-01-01T00:00:00.000Z' WHERE sent_at IS NOT NULL");
+  await post.flush();
+  assert.deepEqual(numbers(db), { sent: NEWSLETTER_DAY_LIMIT + 5, waiting: 0, failed: 0 });
+});
+
+test('a newsletter stops at “later”, and gives up on an address that is refused', async (t) => {
+  const { state, smtpUrl } = await mailServer(t);
+  const errors = t.mock.method(console, 'error', () => {});
+  const db = letterFor(3);
+  const post = startPost(db, { smtpUrl, from: 'care@veraah.test', shop: 'https://veraah.test' });
+  t.after(() => post.stop());
+  state.refuse = LATER;
+  await post.flush();
+  for (let i = 0; i < 5; i += 1) await post.flush({ onlyNew: true });
+  assert.equal(errors.mock.callCount(), 1, 'it asks again when the timer runs, not before');
+  for (let i = 0; i < 20; i += 1) await post.flush();
+  assert.deepEqual(numbers(db), { sent: 0, waiting: 3, failed: 0 });
+  state.refuse = NEVER;
+  for (let i = 0; i < 8; i += 1) await post.flush();
+  assert.deepEqual(numbers(db), { sent: 0, waiting: 0, failed: 3 });
 });

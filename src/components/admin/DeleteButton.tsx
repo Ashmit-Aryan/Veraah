@@ -1,4 +1,5 @@
-/** A Delete button that asks first, and says in the same window why something can't be deleted. */
+/** A Delete button that asks first, and says in the same window why it can't be done. Also for other
+ * things that can't be undone: give it another `verb` and what to say when it is `done`. */
 import { useState, type ReactNode } from 'react';
 import { messageOf } from '@/lib/api';
 import { showToast } from '@/stores/ui';
@@ -6,6 +7,8 @@ import { ErrorText } from '../islands/formKit';
 import Modal from '../islands/Modal';
 
 interface Props {
+  verb?: string;
+  done?: string;
   name: string;
   /** What else happens when it goes. */
   children: ReactNode;
@@ -13,7 +16,14 @@ interface Props {
   onDeleted: () => void;
 }
 
-export default function DeleteButton({ name, children, action, onDeleted }: Props) {
+export default function DeleteButton({
+  verb = 'Delete',
+  done = 'deleted',
+  name,
+  children,
+  action,
+  onDeleted,
+}: Props) {
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +39,7 @@ export default function DeleteButton({ name, children, action, onDeleted }: Prop
       setDeleting(false);
     }
     setAsking(false);
-    showToast(`${name} deleted`, 'success');
+    showToast(`${name} ${done}`, 'success');
     // This button goes away with what it deleted, so keyboards start again from the page's content.
     requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
     onDeleted();
@@ -40,22 +50,22 @@ export default function DeleteButton({ name, children, action, onDeleted }: Prop
       <button
         type="button"
         className="btn btn-text"
-        aria-label={`Delete ${name}`}
+        aria-label={`${verb} ${name}`}
         onClick={() => {
           setError('');
           setAsking(true);
         }}
       >
-        Delete
+        {verb}
       </button>
       <Modal
         open={asking}
         onClose={() => setAsking(false)}
-        title={`Delete ${name}?`}
+        title={`${verb} ${name}?`}
         footer={
           <>
             <button type="button" className="btn btn-secondary" onClick={() => setAsking(false)}>
-              Keep it
+              {verb === 'Delete' ? 'Keep it' : 'Not now'}
             </button>
             <button
               type="button"
@@ -63,7 +73,7 @@ export default function DeleteButton({ name, children, action, onDeleted }: Prop
               disabled={deleting}
               onClick={() => void remove()}
             >
-              Delete
+              {verb}
             </button>
           </>
         }

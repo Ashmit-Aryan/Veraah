@@ -61,16 +61,26 @@ import type { Db } from './db.ts';
 import {
   allCustomRequests,
   allMessages,
-  allSubscribers,
   notifyMe,
   patchCustomRequest,
   patchMessage,
   submitContact,
   submitCustomOrder,
   submitReturn,
-  subscribe,
 } from './forms.ts';
 import { createHttpServer, HttpError, type Context, type Routes, type User } from './http.ts';
+import {
+  allLetters,
+  allSubscribers,
+  createLetter,
+  deleteLetter,
+  removeSubscriber,
+  sendLetter,
+  stopLetter,
+  subscribe,
+  unsubscribe,
+  updateLetter,
+} from './newsletter.ts';
 import {
   allCustomers,
   allOrders,
@@ -89,7 +99,8 @@ import { getSettings, saveSettings } from './settings.ts';
 
 export interface AppOptions {
   db: Db;
-  config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'>;
+  config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'> &
+    Partial<Pick<Config, 'smtpUrl'>>;
   onWrite?(): void;
   log?(line: string): void;
   /** For tests. */
@@ -181,6 +192,7 @@ export function routesFor({
       handle: ({ body }) => submitCustomOrder(db, body),
     },
     'POST /newsletter': { status: 201, limit: 10, handle: ({ body }) => subscribe(db, body) },
+    'POST /newsletter/unsubscribe': { limit: 20, handle: ({ body }) => unsubscribe(db, body) },
     'POST /notify-me': { status: 201, limit: 20, handle: ({ body }) => notifyMe(db, body) },
     'POST /orders/track': { limit: 30, handle: ({ body }) => trackOrder(db, body) },
   };
@@ -333,7 +345,18 @@ export function routesFor({
     'PATCH /admin/messages/:id': {
       handle: ({ params, body }) => patchMessage(db, params.id!, body),
     },
+
     'GET /admin/newsletter': { handle: () => allSubscribers(db) },
+    // The email is in the body here too.
+    'POST /admin/newsletter/remove': { handle: ({ body }) => removeSubscriber(db, body) },
+    'GET /admin/letters': { handle: () => allLetters(db) },
+    'POST /admin/letters': { status: 201, handle: ({ body }) => createLetter(db, body) },
+    'PUT /admin/letters/:id': { handle: ({ params, body }) => updateLetter(db, params.id!, body) },
+    'DELETE /admin/letters/:id': { handle: ({ params }) => deleteLetter(db, params.id!) },
+    'POST /admin/letters/:id/send': {
+      handle: ({ params }) => sendLetter(db, params.id!, Boolean(config.smtpUrl)),
+    },
+    'POST /admin/letters/:id/stop': { handle: ({ params }) => stopLetter(db, params.id!) },
   };
 
   return { ...shop, ...account, ...admin };

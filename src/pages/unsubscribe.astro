@@ -1,0 +1,17 @@
+---
+import Unsubscribe from '@/components/islands/Unsubscribe';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+---
+
+<FocusedLayout
+  title="Stop the newsletter"
+  description="Stop getting the Veraah newsletter. Emails about your orders still reach you."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page flex max-w-[40rem] flex-col items-start gap-md py-xl lg:py-2xl">
+    <h1 class="font-display text-h2-mobile text-burgundy sm:text-h2">Stop the newsletter</h1>
+    <p class="font-body text-body text-charcoal-muted">Emails about your orders still reach you.</p>
+    <Unsubscribe client:load />
+  </section>
+</FocusedLayout>

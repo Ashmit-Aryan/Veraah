@@ -1,5 +1,5 @@
 /** Saving on every admin screen: one save at a time, and a message when it worked or didn't. */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, messageOf } from '@/lib/api';
 import { showToast } from '@/stores/ui';
 
@@ -27,4 +27,14 @@ export function useSave() {
     }
   };
   return { save, saving };
+}
+
+/** Asks before the page is left while there is something to lose. */
+export function useWarnBeforeLeaving(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
 }

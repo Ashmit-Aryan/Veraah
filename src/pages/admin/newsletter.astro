@@ -1,0 +1,16 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminNewsletter from '@/components/admin/AdminNewsletter';
+---
+
+<AdminLayout title="Admin · Newsletter" active="newsletter">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Customers</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Newsletter</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      Write to everyone who signed up in the shop. Save it as a draft first, then send it. Order
+      emails go first, so a long list can take a few days.
+    </p>
+  </header>
+  <AdminNewsletter client:load />
+</AdminLayout>

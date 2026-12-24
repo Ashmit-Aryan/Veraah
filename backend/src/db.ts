@@ -210,6 +210,32 @@ const MIGRATIONS = [
     data TEXT NOT NULL
   ) STRICT;
   `,
+  `
+  -- For the link that stops the newsletter.
+  ALTER TABLE newsletter ADD COLUMN token TEXT;
+  UPDATE newsletter SET token = lower(hex(randomblob(16)));
+  CREATE UNIQUE INDEX newsletter_token ON newsletter (token);
+
+  -- The newsletters the owner writes. One without "started_at" is a draft.
+  CREATE TABLE letters (
+    id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    text TEXT NOT NULL,
+    started_at TEXT
+  ) STRICT;
+
+  -- Who gets each one. Leaving the list also removes a person here.
+  CREATE TABLE letter_sends (
+    id INTEGER PRIMARY KEY,
+    letter_id INTEGER NOT NULL REFERENCES letters (id) ON DELETE CASCADE,
+    email TEXT NOT NULL REFERENCES newsletter (email) ON DELETE CASCADE,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_at TEXT,
+    UNIQUE (letter_id, email)
+  ) STRICT;
+  CREATE INDEX letter_sends_email ON letter_sends (email);
+  `,
 ];
 
 export function openDb(file: string): Db {
