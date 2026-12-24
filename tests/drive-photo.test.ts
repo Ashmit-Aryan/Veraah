@@ -30,6 +30,8 @@ describe('photos from Google Drive', () => {
     `https://evil.example/?next=https://drive.google.com/file/d/${ID}/view`,
     `https://drive.google.com.evil.example/file/d/${ID}/view`,
     '//evil.example/a.jpg',
+    '/\\evil.example/a.jpg',
+    '/a.jpg"><script>',
     'javascript:alert(1)',
   ])('refuses %s', (link) => {
     expect(isPhotoAddress(photoAddress(link))).toBe(false);

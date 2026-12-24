@@ -59,6 +59,12 @@ const summarySchema = z.object({
 
 export const getAdminSummary = () => admin('summary', summarySchema);
 
+/* Photos ------------------------------------------------------------------------------------- */
+
+/** `jpeg` is what `shrinkPhoto` gives. The answer is the photo's address in the shop. */
+export const uploadPhoto = (jpeg: string) =>
+  admin('photos', z.object({ src: z.string() }), { method: 'POST', body: { jpeg } });
+
 /* Products and stock ------------------------------------------------------------------------- */
 
 /** Looser than the shop's product: a draft may still miss its texts and photo. */

@@ -16,7 +16,7 @@ import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded } from './parts';
-import PhotoPreview from './PhotoPreview';
+import PhotoField from './PhotoField';
 import { useSave } from './useSave';
 
 export default function AdminCollections() {
@@ -211,11 +211,12 @@ function CollectionEditor({
       </div>
       <div className="grid gap-md sm:grid-cols-2">
         <div>
-          {label('photo', 'Photo (paste its Google Drive link)')}
-          <input {...field('photo')} placeholder="https://drive.google.com/file/d/…" />
-          {error('photo')}
-          <p className="field-hint">In Drive: Share, set “Anyone with the link”, then Copy link.</p>
-          <PhotoPreview key={photo} src={photo} />
+          <PhotoField
+            id="collection-photo"
+            value={form.photo}
+            error={errors.photo}
+            onChange={(photo) => setForm((current) => ({ ...current, photo }))}
+          />
         </div>
         <div>
           {label('photoAlt', 'What the photo shows')}

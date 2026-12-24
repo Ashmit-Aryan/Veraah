@@ -70,6 +70,7 @@ import {
   trackOrder,
 } from './orders.ts';
 import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
+import { PHOTO_BODY_LIMIT, photoBytes, savePhoto } from './photos.ts';
 import { allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { getSettings, saveSettings } from './settings.ts';
 
@@ -110,6 +111,7 @@ export function routesFor({
     'GET /products/:slug': {
       handle: ({ params }) => found(findProduct(shopProducts(db), params.slug!)),
     },
+    'GET /photos/:id': { handle: ({ params }) => photoBytes(db, params.id!) },
     'GET /collections': { handle: () => allCollections(db) },
     'GET /collections/:slug': {
       handle: ({ params }) => found(allCollections(db).find((c) => c.slug === params.slug)),
@@ -217,6 +219,11 @@ export function routesFor({
       },
     },
 
+    'POST /admin/photos': {
+      status: 201,
+      bodyLimit: PHOTO_BODY_LIMIT,
+      handle: ({ body }) => savePhoto(db, body),
+    },
     'GET /admin/products': { handle: () => allProducts(db) },
     'POST /admin/products': { status: 201, handle: ({ body }) => createProduct(db, body) },
     'PUT /admin/products/:slug': {

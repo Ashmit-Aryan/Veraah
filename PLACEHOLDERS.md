@@ -75,7 +75,7 @@ is right.
 
 **New in the admin**
 
-- [ ] Upload photos from your phone or computer. Google Drive links keep working
+- [x] Upload photos from your phone or computer. Google Drive links keep working
 - [ ] Journal: write posts with photos and products, save as draft, publish
 - [ ] Lookbook: photo, title and set. The page is hidden until it has a photo
 - [ ] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
@@ -123,10 +123,9 @@ checkout follow by themselves.
 
 Best: JPG or WebP, 1200 px or more, 4:5 for products.
 
-- [ ] **[Claude]** The 4 tools have drawings, and your own sets need photos.
-  - **Fix:** Put each photo in Google Drive and share it with "Anyone with the link". Paste its link in Admin →
-    Products, "Photo". Google may refuse photos on a busy day, so for launch it is safer to send them to me:
-    I put them in `public/images/products/`
+- [ ] The 4 tools have drawings, and your own sets need photos.
+  - **Fix:** Admin → Products, choose one, "Upload a photo", then Save changes. A Google Drive link works
+    too, but Google may refuse photos on a busy day, so an upload is safer
 - [ ] **[Claude]** Lookbook: 6 looks titled "Worn in the wild" show those drawings, worn by nobody.
   - **Fix:** Send me 6 photos of the sets being worn, or say "hide the lookbook". I change
     `src/data/lookbook.ts`
@@ -288,7 +287,7 @@ Work for me, in the order I would do it:
 2. Gift card codes. Until then gift cards are hidden (they only show with `PAYMENTS=demo`). You also decide
    their amounts, how long they last and their terms.
 3. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
-4. More in the admin: uploading photos (today you paste a Google Drive link), a bundle's own photo, "was"
+4. More in the admin: more than one photo per product, a bundle's own photo, "was"
    prices, labels such as Bestseller, what is in the box, and adding tools.
 5. Confirming email addresses, and letting shoppers download or delete their account.
 

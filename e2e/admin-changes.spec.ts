@@ -165,7 +165,7 @@ test('a pasted Google Drive link becomes the product’s photo in the shop', asy
     );
   }
   await open(page, '/admin/products/?product=tool-cuticle-pusher');
-  const photo = page.getByLabel('Photo (paste its Google Drive link)');
+  const photo = page.getByLabel('Google Drive link');
   await photo.fill(`https://drive.google.com/file/d/${id.replace('Com', 'Not')}/view`);
   await expect(page.getByRole('alert')).toContainText('This photo doesn’t open');
 
@@ -177,6 +177,37 @@ test('a pasted Google Drive link becomes the product’s photo in the shop', asy
   await open(visitor, '/products/cuticle-pusher/');
   const shown = visitor.locator(`main img[src="${picture}"]`).first();
   await expect(shown).toHaveJSProperty('naturalWidth', 32); // the page is allowed to load it
+});
+
+test('an uploaded photo is made smaller and shows in the shop', async ({ page, visitor }) => {
+  await open(page, '/admin/products/?product=tool-brush-on-glue');
+  const file = page.getByLabel('Upload a photo');
+  await file.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no') });
+  await expect(page.getByRole('alert')).toContainText('can’t open that file');
+
+  await file.setInputFiles('src/assets/brand/swan-painting.png');
+  await says(page, 'Photo uploaded');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByLabel('Google Drive link')).toHaveValue(/^\/photos\/[0-9a-f]{32}\.jpg$/);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Brush-On');
+
+  await open(visitor, '/products/brush-on-glue/');
+  const shown = visitor.locator('main img[src^="/photos/"]').first();
+  await expect
+    .poll(() =>
+      shown.evaluate((img: HTMLImageElement) => Math.max(img.naturalWidth, img.naturalHeight)),
+    )
+    .toBe(1200);
+  const answer = await visitor.request.get((await shown.getAttribute('src'))!);
+  expect(answer.headers()).toMatchObject({
+    'content-type': 'image/jpeg',
+    'cache-control': 'public, max-age=31536000, immutable',
+    'x-content-type-options': 'nosniff',
+  });
+  for (const wrong of ['/photos/nope.jpg', '/photos/nope/', '/photos/']) {
+    expect((await visitor.request.get(wrong)).status(), wrong).toBe(404);
+  }
 });
 
 test('stock: many counts are saved with one button, and one a sale changed is not overwritten', async ({
@@ -511,7 +542,7 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await page.getByLabel(/^A few words/).fill('Cool & rainy');
   await page.getByLabel('Description').fill('Greens and greys for the rainy months.');
   await page.getByLabel(/^Its story/).fill('It began on a wet afternoon in July.');
-  await page.getByLabel(/^Photo/).fill('/images/collections/evening-oxblood.svg');
+  await page.getByLabel('Google Drive link').fill('/images/collections/evening-oxblood.svg');
   await page.getByLabel('What the photo shows').fill('Green nails');
   await page.getByRole('button', { name: 'Save collection' }).click();
   await expect(page.getByRole('region', { name: 'Monsoon Days' })).toContainText('0 products');
@@ -541,7 +572,7 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await page.getByLabel('Colour', { exact: true }).selectOption('Mint Green');
   await page.getByLabel('Finish', { exact: true }).selectOption('Matte');
   await page.getByLabel('Collection', { exact: true }).selectOption('Monsoon Days');
-  await page.getByLabel(/^Photo/).fill('/images/products/velvet-oxblood.svg');
+  await page.getByLabel('Google Drive link').fill('/images/products/velvet-oxblood.svg');
   await page.getByLabel('What the photo shows').fill('Green nails');
   await page.getByLabel('URL slug').fill('monsoon-jade');
   await page

@@ -140,7 +140,8 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Discounts, Custom orders, Customers, Messages** (contact form, returns, newsletter) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
 - **Content** is read-only: journal posts and FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
-- Not in the admin yet: photo uploads (a product's photo is a pasted Google Drive link, see `src/lib/drive-photo.ts`), a picture of a bundle's own (it takes its first item's), "was" prices, tags, and the "What's in the box" texts.
+- **Photos** of products and collections: upload a file, or paste a Google Drive link (`src/lib/drive-photo.ts`). The browser makes an upload a JPG of at most 1200 px (`src/lib/shrink-photo.ts`), which also drops its hidden details, such as where it was taken. The backend keeps it in the database, and the shop shows it at `/photos/<id>.jpg`.
+- Not in the admin yet: more than one photo per product, a picture of a bundle's own (it takes its first item's), "was" prices, tags, and the "What's in the box" texts.
 - Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 
 ## Requirements

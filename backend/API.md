@@ -30,6 +30,7 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `GET /products`          | Products on sale (`productSchema`)                                                             |
 | `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on      |
+| `GET /photos/:id`        | An uploaded photo, as a JPG. The shop shows it at `/photos/:id.jpg`                            |
 | `GET /collections`       | Collections (`collectionSchema`)                                                               |
 | `GET /collections/:slug` | One of them                                                                                    |
 | `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing |
@@ -118,6 +119,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | Address                               | Takes and gives                                                                                   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `GET /admin/summary?days=`            | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out      |
+| `POST /admin/photos`                  | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection        |
 | `GET /admin/products`                 | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`          |
 | `POST /admin/products`                | `{ shapes?, lengths? }` → 201, an empty draft with its variants                                   |
 | `PUT /admin/products/:slug`           | The editor's form (`productFormSchema`), see below                                                |
@@ -158,7 +160,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
 removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `tags`, `details`, `soldOut`. It can
-go on sale once it is complete and has a photo. A photo's `src` starts with `/`, or is a Google Drive share
+go on sale once it is complete and has a photo. A photo's `src` starts with `/` (an uploaded one with `/photos/`), or is a Google Drive share
 link, which is saved as the picture's own address: the pages show no other pictures.
 
 A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.

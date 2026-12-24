@@ -196,7 +196,7 @@ test('a database from before the admin’s own colours and announcement still wo
   run(db, "UPDATE products SET price = 1777 WHERE slug = 'velvet-oxblood'");
   // Back to how the first version left it.
   run(db, "UPDATE settings SET data = json_remove(data, '$.announcement')");
-  db.exec('DROP TABLE options; PRAGMA user_version = 1');
+  db.exec('DROP TABLE options; DROP TABLE photos; PRAGMA user_version = 1');
   db.close();
 
   db = openDb(file);

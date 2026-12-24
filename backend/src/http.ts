@@ -39,12 +39,14 @@ export interface Context {
 }
 
 export interface Route {
-  /** Returns the JSON to answer with. */
+  /** Returns the JSON to answer with, or the bytes of a JPG. */
   handle(context: Context): unknown;
   /** The status when it works; 200 if left out. */
   status?: number;
   /** How many calls one address may make in 15 minutes. */
   limit?: number;
+  /** The most bytes it takes, if more than usual. */
+  bodyLimit?: number;
 }
 
 /** Keyed "GET /products/:slug". Paths under /admin and /account need a signed-in user. */
@@ -84,12 +86,12 @@ export function visitorOf(address: string): string {
   return `${all.slice(0, 4).join(':')}::/64`;
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+async function readBody(req: IncomingMessage, limit = BODY_LIMIT): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > BODY_LIMIT) throw new HttpError(413, 'That is too much to send at once.');
+    if (size > limit) throw new HttpError(413, 'That is too much to send at once.');
     chunks.push(chunk);
   }
   if (size === 0) return undefined;
@@ -206,7 +208,7 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
       }
     }
 
-    const body = reading ? undefined : await readBody(req);
+    const body = reading ? undefined : await readBody(req, route.bodyLimit);
     const result = await route.handle({
       params,
       query: url.searchParams,
@@ -248,6 +250,13 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
     if (!req.complete) res.setHeader('Connection', 'close'); // refused before all of it arrived
     if (answer.body === undefined) {
       res.writeHead(answer.status).end();
+    } else if (answer.body instanceof Uint8Array) {
+      res.writeHead(answer.status, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': answer.body.length,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      res.end(req.method === 'HEAD' ? undefined : answer.body);
     } else {
       const text = JSON.stringify(answer.body);
       res.writeHead(answer.status, {

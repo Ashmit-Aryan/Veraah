@@ -27,7 +27,7 @@ import AddVariant from './AddVariant';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded, td, th } from './parts';
-import PhotoPreview from './PhotoPreview';
+import PhotoField from './PhotoField';
 import ProductOptionLists from './ProductOptionLists';
 import { useSave } from './useSave';
 
@@ -439,17 +439,12 @@ function ProductEditor({
           {error('finish')}
         </div>
         <div>
-          <label htmlFor="product-photo" className="field-label">
-            Photo (paste its Google Drive link)
-          </label>
-          <input
-            {...field('photo')}
-            className="field-input"
-            placeholder="https://drive.google.com/file/d/…"
+          <PhotoField
+            id="product-photo"
+            value={form.photo}
+            error={errors.photo}
+            onChange={(photo) => setForm((f) => ({ ...f, photo }))}
           />
-          {error('photo')}
-          <p className="field-hint">In Drive: Share, set “Anyone with the link”, then Copy link.</p>
-          <PhotoPreview key={photoAddress(form.photo)} src={photoAddress(form.photo)} />
         </div>
         <div>
           <label htmlFor="product-photoAlt" className="field-label">
