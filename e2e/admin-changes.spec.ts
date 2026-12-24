@@ -205,7 +205,9 @@ test('an uploaded photo is made smaller and shows in the shop', async ({ page, v
     'cache-control': 'public, max-age=31536000, immutable',
     'x-content-type-options': 'nosniff',
   });
-  expect((await visitor.request.get('/photos/nope.jpg')).status()).toBe(404);
+  for (const wrong of ['/photos/nope.jpg', '/photos/nope/', '/photos/']) {
+    expect((await visitor.request.get(wrong)).status(), wrong).toBe(404);
+  }
 });
 
 test('stock: many counts are saved with one button, and one a sale changed is not overwritten', async ({

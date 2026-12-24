@@ -787,7 +787,7 @@ test('collections are made, changed and deleted; their products stay', async (t)
 
 test('an uploaded photo is kept once, shown to everyone, and can only be a JPG from the admin', async (t) => {
   const { admin, base, call, db, shopper } = await start(t);
-  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200_000, 7)]);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000_000, 7)]);
   const body = { jpeg: jpg.toString('base64') };
   assert.equal((await call('POST', '/admin/photos', body)).status, 401);
   assert.equal((await call('POST', '/admin/photos', body, await shopper())).status, 403);

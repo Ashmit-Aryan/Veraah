@@ -17,7 +17,8 @@ const SECURITY_HEADERS = {
 export const onRequest = defineMiddleware(async ({ locals, url, isPrerendered }, next) => {
   // Loaded before anything is sent, so an unreachable backend gives the error page, not half a page.
   // Uploaded photos need none, and a page can have many.
-  if (!isPrerendered && !url.pathname.startsWith('/photos/')) locals.settings = await getSettings();
+  if (!isPrerendered && !/^\/photos\/[^/]+\.jpg$/.test(url.pathname))
+    locals.settings = await getSettings();
   const response = await next();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
   // Added to the policy Astro made. Not in astro.config.mjs: pages made at build time carry the
