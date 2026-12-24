@@ -20,9 +20,16 @@ export function subscribe(db: Db, input: unknown) {
   return { message: `You’re on the list. We’ll write to ${email}.` };
 }
 
-/** The same answer for a link that is wrong or was used before: that person is off the list too. */
+/** The same answer for a link that was used before: that person is off the list too. */
 export function unsubscribe(db: Db, input: unknown) {
-  const { token } = z.object({ token: z.string().min(1).max(100) }).parse(input);
+  const { token } = z.object({ token: z.string() }).parse(input);
+  if (!/^[0-9a-f]{32}$/.test(token)) {
+    // Cut short by a mail program: "you're off the list" would not be true.
+    throw new HttpError(
+      400,
+      'This link is not complete. Open it again from the email, or write to us and we take you off the list.',
+    );
+  }
   run(db, 'DELETE FROM newsletter WHERE token = ?', token);
   return { message: 'You’re off the list. We won’t send you the newsletter again.' };
 }

@@ -86,15 +86,15 @@ is nothing about the person in it. A wrong number and a wrong email get the same
 
 All answer 201 and `{ message }` to show.
 
-| Address                        | Takes                                                                                           |
-| ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `POST /reviews`                | `reviewInputSchema`. Waits for the admin                                                        |
-| `POST /contact`                | `contactInputSchema`                                                                            |
-| `POST /returns`                | `returnRequestInputSchema`. Also gives `reference`. 409 when it is too early or late            |
-| `POST /custom-orders`          | `customOrderInputSchema`. Also gives `reference`                                                |
-| `POST /newsletter`             | `{ email }`                                                                                     |
-| `POST /newsletter/unsubscribe` | `{ token }`, from the link at the end of a newsletter. 200, and the same answer for a wrong one |
-| `POST /notify-me`              | `notifyMeInputSchema`: one email when a sold-out variant is back                                |
+| Address                        | Takes                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `POST /reviews`                | `reviewInputSchema`. Waits for the admin                                                                                 |
+| `POST /contact`                | `contactInputSchema`                                                                                                     |
+| `POST /returns`                | `returnRequestInputSchema`. Also gives `reference`. 409 when it is too early or late                                     |
+| `POST /custom-orders`          | `customOrderInputSchema`. Also gives `reference`                                                                         |
+| `POST /newsletter`             | `{ email }`                                                                                                              |
+| `POST /newsletter/unsubscribe` | `{ token }`, from the link at the end of a newsletter. 200, also when it was used before; 400 when the link is cut short |
+| `POST /notify-me`              | `notifyMeInputSchema`: one email when a sold-out variant is back                                                         |
 
 ## Accounts
 

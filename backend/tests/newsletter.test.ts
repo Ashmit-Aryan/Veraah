@@ -66,10 +66,13 @@ test('the link stops the newsletter, and tells nobody who is on the list', async
   await call('POST', '/newsletter', { email: 'a@example.com' });
   const list = await as('GET', '/admin/newsletter');
   assert.deepEqual(Object.keys(list.body[0]), ['email', 'createdAt'], 'the token stays inside');
-  const { token } = db.prepare('SELECT token FROM newsletter').get()!;
+  const token = String(db.prepare('SELECT token FROM newsletter').get()!.token);
+  const cut = await call('POST', '/newsletter/unsubscribe', { token: token.slice(0, 20) });
+  assert.equal(cut.status, 400);
+  assert.match(cut.body.error, /not complete/);
   const right = await call('POST', '/newsletter/unsubscribe', { token });
   assert.equal(right.status, 200);
   assert.deepEqual((await as('GET', '/admin/newsletter')).body, []);
-  const wrong = await call('POST', '/newsletter/unsubscribe', { token: 'nope' });
-  assert.deepEqual([wrong.status, wrong.body], [right.status, right.body]);
+  const again = await call('POST', '/newsletter/unsubscribe', { token });
+  assert.deepEqual([again.status, again.body], [right.status, right.body]);
 });
