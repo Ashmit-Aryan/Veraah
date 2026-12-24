@@ -285,7 +285,7 @@ function PostEditor({
 const BUTTONS = [
   { label: 'Heading', before: '\n\n## ', example: 'Your heading', after: '\n\n' },
   { label: 'Bold', before: '**', example: 'bold words', after: '**' },
-  { label: 'List', before: '\n\n- ', example: 'First\n- Second', after: '\n\n' },
+  { label: 'List', before: '\n\n- ', example: 'First\nSecond', after: '\n\n' },
   { label: 'Link', before: '[', example: 'words to tap', after: '](https://)' },
 ] as const;
 
@@ -305,7 +305,8 @@ function TextEditor({
     const { selectionStart: from, selectionEnd: to } = area.current!;
     // No empty lines at the very start.
     const lead = value.slice(0, from).trim() ? before : before.trimStart();
-    const words = value.slice(from, to) || example;
+    let words = value.slice(from, to) || example;
+    if (before.endsWith('- ')) words = words.trim().replace(/\n\s*/g, '\n- '); // every line of a list
     // At once, not in the next frame: letters typed in between would be lost.
     flushSync(() => onChange(value.slice(0, from) + lead + words + after + value.slice(to)));
     area.current!.focus();

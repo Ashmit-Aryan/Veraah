@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
  * the shop is read by a visitor of its own, who shares no cookies or storage with the admin.
  */
 import { expect, test as base, type Page } from '@playwright/test';
-import { BACKEND } from '../playwright.config';
+import { ADMIN, BACKEND } from '../playwright.config';
 import {
   addVelvetOxblood,
   buyOneSet,
@@ -219,6 +219,10 @@ test('journal: write a post with the buttons and a photo, publish it, then hide 
   await page.getByRole('button', { name: 'New post' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Hello from Noida');
   const text = page.getByRole('textbox', { name: 'Text', exact: true });
+  await text.fill('Shape\nPaint');
+  await text.selectText();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(text).toHaveValue('- Shape\n- Paint\n\n');
   await text.fill('First words.');
   await page.getByRole('button', { name: 'Heading' }).click();
   await page.keyboard.type('Why I paint'); // the example is selected, so typing replaces it
@@ -231,6 +235,13 @@ test('journal: write a post with the buttons and a photo, publish it, then hide 
   const preview = page.getByRole('region', { name: 'How it will look' });
   await expect(preview.getByRole('heading', { name: 'Why I paint' })).toBeVisible();
   await expect(preview.getByRole('img')).toHaveJSProperty('naturalWidth', 512);
+  // The sign-in ends after 12 hours. What was typed is still there after signing in again.
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'Save post' }).click();
+  await page.getByLabel('Email', { exact: true }).fill(ADMIN.email);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(preview.getByRole('heading', { name: 'Why I paint' })).toBeVisible();
   await page.getByRole('button', { name: 'Save post' }).click();
   await says(page, 'Draft saved');
   expect((await visitor.request.get('/journal/hello-from-noida/')).status()).toBe(404);
