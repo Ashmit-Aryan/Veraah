@@ -228,6 +228,8 @@ export type AdminCustomer = z.infer<typeof customerSchema>;
 export const getAdminCustomers = () => admin('customers', z.array(customerSchema));
 export const saveCustomerNote = (email: string, note: string) =>
   admin('customers/note', saved, { method: 'PUT', body: { email, note } });
+export const forgetCustomer = (email: string) =>
+  admin('customers/forget', saved, { method: 'POST', body: { email } });
 
 /* Reviews, requests and messages ------------------------------------------------------------- */
 
@@ -237,6 +239,7 @@ export type AdminReview = z.infer<typeof adminReviewSchema>;
 export const getAdminReviews = () => admin('reviews', z.array(adminReviewSchema));
 export const patchReview = (id: string, body: { status?: AdminReview['status']; reply?: string }) =>
   admin(`reviews/${part(id)}`, saved, { method: 'PATCH', body });
+export const deleteReview = (id: string) => remove(`reviews/${part(id)}`);
 
 const customRequestSchema = customOrderInputSchema.extend({
   id: z.string(),

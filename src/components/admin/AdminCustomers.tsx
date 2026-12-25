@@ -1,10 +1,11 @@
 /** Admin customers (PLAN C-46): search, a list built from orders, and a profile with notes. */
 import { useState } from 'react';
-import { getAdminCustomers, saveCustomerNote, type AdminCustomer } from '@/lib/api';
+import { forgetCustomer, getAdminCustomers, saveCustomerNote, type AdminCustomer } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
+import DeleteButton from './DeleteButton';
 import { card, cardTitle, link, Loaded, StatusChip } from './parts';
 import { useSave } from './useSave';
 
@@ -29,7 +30,8 @@ function Customers() {
   return (
     <Loaded from={loaded}>
       {(customers) => {
-        const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const typed = query.trim().toLowerCase();
+        const words = typed.split(/\s+/).filter(Boolean);
         const shown = customers.filter((c) =>
           words.every((w) => `${c.name} ${c.email} ${c.city} ${c.phone}`.toLowerCase().includes(w)),
         );
@@ -53,6 +55,15 @@ function Customers() {
               <p role="status" className="font-body text-small text-charcoal-muted">
                 {shown.length} {shown.length === 1 ? 'customer' : 'customers'}
               </p>
+              {/^\S+@\S+\.\S+$/.test(typed) && !customers.some((c) => c.email === typed) && (
+                <div className="font-body text-small">
+                  <p>
+                    Nobody with this address has ordered. If its owner asks you to delete an account
+                    or messages, do it here.
+                  </p>
+                  <ForgetButton email={typed} onDeleted={() => setQueryText('')} />
+                </div>
+              )}
               <ul className="flex flex-col gap-sm">
                 {shown.map((c) => (
                   <li key={c.email}>
@@ -86,6 +97,10 @@ function Customers() {
                 customer={customer}
                 onClose={() => select(null)}
                 onSaved={loaded.reload}
+                onDeleted={() => {
+                  select(null);
+                  loaded.reload();
+                }}
               />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
@@ -99,14 +114,27 @@ function Customers() {
   );
 }
 
+/** For when a customer asks for it. */
+function ForgetButton({ email, onDeleted }: { email: string; onDeleted: () => void }) {
+  return (
+    <DeleteButton name={email} action={() => forgetCustomer(email)} onDeleted={onDeleted}>
+      Only do this when the request came from this address, and after you finished any custom order
+      they accepted: its sizes and design go too. It deletes their account, messages, newsletter
+      sign-up and your notes. Their orders stay without a name, address, phone or email.
+    </DeleteButton>
+  );
+}
+
 function Profile({
   customer,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   customer: AdminCustomer;
   onClose: () => void;
   onSaved: () => void;
+  onDeleted: () => void;
 }) {
   const [notes, setNotes] = useState(customer.note);
   const { save: send, saving } = useSave();
@@ -180,14 +208,17 @@ function Profile({
           onChange={(event) => setNotes(event.target.value)}
         />
       </div>
-      <button
-        type="button"
-        className="btn btn-primary self-start"
-        disabled={saving}
-        onClick={() => void save()}
-      >
-        Save notes
-      </button>
+      <div className="flex flex-wrap gap-sm">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={saving}
+          onClick={() => void save()}
+        >
+          Save notes
+        </button>
+        <ForgetButton email={customer.email} onDeleted={onDeleted} />
+      </div>
     </section>
   );
 }

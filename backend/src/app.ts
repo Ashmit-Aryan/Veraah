@@ -96,7 +96,8 @@ import {
 } from './orders.ts';
 import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
 import { PHOTO_BODY_LIMIT, photoBytes, savePhoto } from './photos.ts';
-import { allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
+import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
+import { forgetCustomer } from './retention.ts';
 import { getSettings, saveSettings } from './settings.ts';
 
 export interface AppOptions {
@@ -347,11 +348,13 @@ export function routesFor({
     'GET /admin/customers': { handle: () => allCustomers(db) },
     // The email is in the body, not the address: addresses end up in logs.
     'PUT /admin/customers/note': { handle: ({ body }) => saveCustomerNote(db, body) },
+    'POST /admin/customers/forget': { handle: ({ body }) => forgetCustomer(db, body) },
 
     'GET /admin/reviews': { handle: () => allReviews(db) },
     'PATCH /admin/reviews/:id': {
       handle: ({ params, body }) => patchReview(db, params.id!, body),
     },
+    'DELETE /admin/reviews/:id': { handle: ({ params }) => deleteReview(db, params.id!) },
 
     'GET /admin/custom-requests': { handle: () => allCustomRequests(db) },
     'PATCH /admin/custom-requests/:id': {

@@ -9,6 +9,7 @@ import { ADMIN, BACKEND } from '../playwright.config';
 import {
   addVelvetOxblood,
   buyOneSet,
+  deliver,
   emailsTo,
   fillAddress,
   newEmail,
@@ -77,6 +78,12 @@ test('a review waits for the admin, shows once published with its reply, and hid
   await says(page, 'Hid Meera Joshi');
   await visitor.reload();
   await expect(visitor.getByText(words)).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Hidden/ }).click();
+  await card.getByRole('button', { name: /^Delete/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await says(page, 'review deleted');
+  await expect(card).toHaveCount(0);
 });
 
 test('a product’s name, price and search title change in the shop', async ({ page, visitor }) => {
@@ -535,6 +542,43 @@ test('customers: a repeat buyer shows both orders, sizes, and keeps notes', asyn
   await says(page, 'Notes saved');
   await page.reload();
   await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
+});
+
+test('customers: one who asks is deleted, once the order is finished', async ({
+  page,
+  visitor,
+}) => {
+  const email = newEmail();
+  const number = await buyOneSet(visitor, email);
+  await open(page, '/admin/customers/');
+  await page.getByLabel('Search customers').fill(email);
+  await page.getByRole('button', { name: new RegExp(email) }).click();
+  const profile = page.locator('#customer-profile');
+  // Someone else, whose address is only a part of this one, can be deleted without having ordered.
+  const other = email.replace('shopper-', '');
+  await page.getByLabel('Search customers').fill(other);
+  await expect(page.getByRole('button', { name: `Delete ${other}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`Mehta.*${email}`) })).toBeVisible();
+  await profile.getByRole('button', { name: `Delete ${email}` }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(`${number} isn’t finished`);
+  await deliver(number);
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await says(page, `${email} deleted`);
+  await expect(profile).toHaveCount(0);
+  await page.getByLabel('Search customers').fill(email);
+
+  // Nobody by that address any more, which is also where someone who never ordered is deleted.
+  await page.getByRole('button', { name: `Delete ${email}` }).click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('holds nothing about this address');
+
+  await open(page, `/admin/orders/?order=${number}`);
+  const order = page.locator('#order-detail');
+  await expect(order).toContainText('1 × Velvet Oxblood');
+  await expect(order).toContainText('The order went to Maharashtra');
+  await expect(order).not.toContainText('Pali Hill');
 });
 
 test('bundles: build one from products, put it on sale, change its price, take it off', async ({

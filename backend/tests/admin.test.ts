@@ -534,6 +534,9 @@ test('reviews wait for the admin, and only a buyer’s says verified', async (t)
   const [shown] = (await call('GET', '/reviews?product=velvet-oxblood')).body;
   assert.equal(shown.reply, reply);
   assert.equal((await as('PATCH', '/admin/reviews/nope', { status: 'hidden' })).status, 404);
+  assert.equal((await as('DELETE', `/admin/reviews/${list[0].id}`)).status, 200);
+  assert.equal((await as('DELETE', `/admin/reviews/${list[0].id}`)).status, 404);
+  assert.deepEqual((await call('GET', '/reviews?product=velvet-oxblood')).body, []);
   assert.equal((await call('POST', '/reviews', { ...review, productSlug: 'nope' })).status, 400);
 });
 

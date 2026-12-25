@@ -78,11 +78,9 @@ is right.
       complaints
 - [x] You answer in English and Hindi
 - [ ] The shop shows your address and a new business number. You type both in Admin → Settings, see part 6
-- [x] Orders are kept for 8 years and messages for 1 year. The shop then deletes them by itself, for good, and the
-      privacy policy says so. A custom order that was accepted counts as an order; a report of a problem counts as
-      a message. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says yes, or it is
-      deleted after 1 year
-- [ ] Your accountant confirms the 8 years. There is time: the first order is deleted in 2034 at the earliest
+- [x] Orders stay until the customer asks you to delete their details. Messages are deleted after 1 year, by the
+      shop itself. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says yes, or it is
+      deleted after 1 year too
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
@@ -287,8 +285,12 @@ A lawyer should read this part. These are questions, not legal advice.
   - Delete each backup after a month or so: an old one still holds what the shop has deleted since
 - [ ] **Clear the `care@veraah.in` mailbox once a year.** Every message, with its photos and videos, is also there,
       and the shop can't delete those. The privacy policy says that you do it by hand.
-  - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year. Keep the mails about a custom order the customer
-    accepted for 8 years, like orders: they may be the only proof of that sale
+  - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year. Keep
+    the mails about a custom order the customer accepted: they may be the only proof of that sale
+- [ ] **When a customer asks you to delete their details.** The privacy policy promises it.
+  - **Fix:** Check that the request came from that same email address, and finish their open orders
+    and custom orders: the sizes and design of a custom order are deleted too. Then Admin → Customers, find the address, **Delete**. Also delete their mails from the mailbox, and their reviews
+    in Admin → Reviews if they name them
 - [ ] **Invented people.** `npm run task demo` adds made-up customers, orders and reviews, for trying things.
   - **Fix:** Never run that command on the live server. Start the live shop with a **new database**, not with
     a copy of the one on your computer
@@ -323,7 +325,7 @@ Work for me, in the order I would do it:
 3. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
 4. More in the admin: more than one photo per product, a bundle's own photo, "was"
    prices, labels such as Bestseller, and what is in the box of a set.
-5. Confirming email addresses, and letting shoppers download or delete their account. Until then anyone can
+5. Confirming email addresses, and letting shoppers download or delete their account themselves. Until then anyone can
    type someone else's address into the newsletter form; you can remove it in Admin → Newsletter.
 6. The newsletter: photos in it, and a "send me a test" button.
 
