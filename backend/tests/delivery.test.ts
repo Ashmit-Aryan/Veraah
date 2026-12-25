@@ -161,6 +161,9 @@ test('a pickup is asked for once a day, in the morning for today, never on a Sun
   assert.match(await pickup({ error: 'Client is on auto pickup and please raise…' }), /by itself/);
   await assert.rejects(pickup({ error: 'Wrong/Inactive center' }), /Inactive center/);
   await assert.rejects(pickup({ message: 'odd' }, 200), /odd/);
+  for (const pickup_id of [null, '', 0]) {
+    await assert.rejects(pickup({ pickup_id, message: 'no slot' }, 200), /no slot/);
+  }
   await assert.rejects(pickup(new Error('timeout')), /didn’t answer/);
 });
 
@@ -351,12 +354,29 @@ test('an order is shipped, with one email, once its parcel has been fetched', as
   assert.equal(count, 1);
 });
 
+test('the team is told while the shop can’t see where the parcels are', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let down = true;
+  const { pack, read, courier, db } = await packing(t, {
+    track: async () => (down ? Promise.reject(new Error('odd answer')) : []),
+  });
+  await pack();
+  await checkParcels(db, courier);
+  assert.match((await read()).parcel.problem, /can’t see where this parcel is/);
+  assert.equal((await read()).status, 'packed');
+  down = false;
+  await checkParcels(db, courier);
+  assert.equal((await read()).parcel.problem, null);
+});
+
 test('pretend money never books a real parcel, and without a courier packing still works', async (t) => {
   const live = await packing(t, {
     test: false,
     book: async () => assert.fail('nothing is booked'),
   });
-  assert.equal((await live.pack()).body.status, 'packed');
+  const { status, parcel } = (await live.pack()).body;
+  assert.equal(status, 'packed');
+  assert.match(parcel.problem, /pretend money/);
   assert.match((await live.retry()).body.error, /pretend money/);
   run(live.db, 'UPDATE orders SET payment_id = NULL'); // as in the made-up orders
   assert.match((await live.retry()).body.error, /pretend money/);

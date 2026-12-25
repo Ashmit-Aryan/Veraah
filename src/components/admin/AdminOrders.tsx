@@ -404,8 +404,9 @@ function OrderDetail({
               </p>
             ) : (
               <p id="order-grams-help" className="mt-xs text-small text-charcoal-muted">
-                Marks the order as packed and books the parcel and its pickup with Delhivery. To
-                send it another way, type the tracking number below first.
+                {order.status === 'new'
+                  ? 'Marks the order as packed and books the parcel and its pickup with Delhivery. To send it another way, type the tracking number below first.'
+                  : 'Or type a tracking number below and press “Mark as shipped” once it has left.'}
               </p>
             )}
           </div>

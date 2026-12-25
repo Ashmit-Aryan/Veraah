@@ -29,6 +29,11 @@ const parcelSchema = z.object({
     .default(PARCEL_GRAMS),
 });
 
+const PRETEND = 'This order was paid with pretend money, so no real parcel is booked.';
+const NO_PICKUP = 'The parcel is booked, but not the pickup.';
+const UNSEEN =
+  'The shop can’t see where this parcel is. Look in Delhivery One, and press “Mark as shipped” once it was fetched.';
+
 /** Orders the courier is answering about, so a second click does nothing. */
 const busy = new Set<string>();
 
@@ -48,7 +53,7 @@ function whyNotBook(row: OrderRow, courier: Courier): string | null {
   if (row.custom_request) return 'Send a custom order yourself, and type its tracking number.';
   // Made-up orders (`npm run task demo`) have no payment at all.
   if (!courier.test && (!row.payment_id || isDemoPayment(row.payment_id))) {
-    return 'This order was paid with pretend money, so no real parcel is booked.';
+    return PRETEND;
   }
   if (busy.has(order.id)) return 'This parcel is being booked. Please wait a moment.';
   return null;
@@ -65,7 +70,11 @@ export async function changeOrder(
   const before = orderById(db, id).status;
   const order = await patchOrder(db, payments, id, input);
   if (!courier || order.status !== 'packed' || before === 'packed') return order;
-  return whyNotBook(rowById(db, id), courier) ? order : book(db, courier, id, grams);
+  const problem = whyNotBook(rowById(db, id), courier);
+  if (!problem) return book(db, courier, id, grams);
+  // The other reasons are plain to see on the order.
+  if (problem === PRETEND) saveProblem(db, id, problem);
+  return orderById(db, id);
 }
 
 /** Tries again after a failed booking. */
@@ -128,9 +137,15 @@ async function arrangePickup(db: Db, courier: Courier, id: string): Promise<void
       `SELECT count(*) AS parcels FROM orders WHERE ${WAITING}`,
     )!;
     const arranged = await courier.pickup(parcels);
-    run(db, `UPDATE orders SET pickup = ?, parcel_problem = NULL WHERE ${WAITING}`, arranged);
+    run(
+      db,
+      `UPDATE orders SET pickup = ?,
+         parcel_problem = iif(instr(parcel_problem, ?) = 1, NULL, parcel_problem) WHERE ${WAITING}`,
+      arranged,
+      NO_PICKUP,
+    );
   } catch (error) {
-    saveProblem(db, id, `The parcel is booked, but not the pickup. ${messageIn(error)}`);
+    saveProblem(db, id, `${NO_PICKUP} ${messageIn(error)}`);
   }
 }
 
@@ -162,7 +177,7 @@ export async function parcelLabel(
   return { url: await connected(courier).label(tracking!.awb) };
 }
 
-const saveProblem = (db: Db, id: string, problem: string) =>
+const saveProblem = (db: Db, id: string, problem: string | null) =>
   run(db, 'UPDATE orders SET parcel_problem = ? WHERE number = ?', problem, numberOf(id));
 
 function messageIn(error: unknown): string {
@@ -180,27 +195,35 @@ export async function checkParcels(db: Db, courier: Courier): Promise<void> {
     .filter((order) => orderById(db, order.id).parcel.booked);
   for (let i = 0; i < waiting.length; i += 50) {
     const orders = new Map(waiting.slice(i, i + 50).map((o) => [o.tracking!.awb, o.id]));
-    for (const { awb, state } of await courier.track([...orders.keys()])) {
-      const id = orders.get(awb);
-      // It may have been changed while the courier was answering.
-      if (!id || orderById(db, id).status !== 'packed') continue;
-      if (state === 'left') await patchOrder(db, null, id, { status: 'shipped' });
-      else
-        saveProblem(
-          db,
-          id,
-          `${courier.name} is sending this parcel back. Look in ${courier.name} One.`,
-        );
+    const batch = [...orders.values()].map((id) => orderById(db, id));
+    try {
+      const found = await courier.track([...orders.keys()]);
+      for (const { id, parcel } of batch) if (parcel.problem === UNSEEN) saveProblem(db, id, null);
+      for (const { awb, state } of found) {
+        const id = orders.get(awb);
+        // It may have been changed while the courier was answering.
+        if (!id || orderById(db, id).status !== 'packed') continue;
+        if (state === 'left') await patchOrder(db, null, id, { status: 'shipped' });
+        else {
+          saveProblem(
+            db,
+            id,
+            `${courier.name} is sending this parcel back. Look in ${courier.name} One.`,
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Asking where the parcels are failed; trying again in half an hour.', error);
+      for (const { status, id, parcel } of batch.map(({ id }) => orderById(db, id))) {
+        if (status === 'packed' && !parcel.problem) saveProblem(db, id, UNSEEN);
+      }
     }
   }
 }
 
 /** Now and every half hour. Returns how to stop. */
 export function startCheckingParcels(db: Db, courier: Courier): () => void {
-  const check = () =>
-    void checkParcels(db, courier).catch((error: unknown) =>
-      console.error('Asking where the parcels are failed; trying again in half an hour.', error),
-    );
+  const check = () => void checkParcels(db, courier).catch(console.error);
   check();
   const timer = setInterval(check, 30 * 60_000);
   timer.unref();

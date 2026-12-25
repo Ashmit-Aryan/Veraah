@@ -96,6 +96,9 @@ export function nextPickup(now: Date): string {
   return india.toISOString().slice(0, 10);
 }
 
+const BY_HAND =
+  'If it is there, type its tracking number here, print the label and ask for the pickup there, and press “Mark as shipped” once it was fetched.';
+
 export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
   const base = test ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
   const send = async (path: string, seconds: number, body?: URLSearchParams | string) => {
@@ -177,7 +180,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
         if (awb) return awb;
         throw new HttpError(
           502,
-          `Delhivery didn’t give a clear answer. Look for ${order.id} in Delhivery One. If it is there, type its tracking number here. If not, try again.`,
+          `Delhivery didn’t give a clear answer. Look for ${order.id} in Delhivery One. If it isn’t there, try again. ${BY_HAND}`,
         );
       }
       const [parcel] = answer.packages;
@@ -189,10 +192,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
       }
       const awb = await bookedBefore(order.id);
       if (awb) return awb;
-      throw new HttpError(
-        409,
-        `${order.id} is already booked. Copy its tracking number from Delhivery One.`,
-      );
+      throw new HttpError(409, `${order.id} is already booked in Delhivery One. ${BY_HAND}`);
     },
     async pickup(parcels) {
       const day = nextPickup(new Date());
@@ -209,7 +209,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
           }),
         );
         text = await response.text();
-        if (response.ok && /"pickup_id"\s*:\s*"?\w/.test(text)) {
+        if (response.ok && /"pickup_id"\s*:\s*"?(?!null|false|0\b)\w/.test(text)) {
           return `Pickup asked for ${formatDate(day)}.`;
         }
       } catch (error) {
