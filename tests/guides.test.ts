@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { storeConfig } from '../src/data/store-config';
 import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
 import { POLICY_SLUGS, policyPages } from '../src/lib/policies';
@@ -83,6 +84,14 @@ describe('policy pages', () => {
     const noPhone = { ...settings, seller: { ...seller, address: '', phone: '' } };
     expect(textOf('terms-of-service', noPhone)).toContain(
       `run by Test Owner. You can reach us at ${settings.contact.supportEmail}.`,
+    );
+  });
+
+  it('promises to delete old data when the backend does', () => {
+    const { orderYears, messageYears } = storeConfig.policies.keep;
+    expect([orderYears, messageYears]).toEqual([8, 1]);
+    expect(textOf('privacy-policy')).toMatch(
+      /Orders, .*: after 8 years\..*\n.*Messages, .*: after 1 year\./,
     );
   });
 

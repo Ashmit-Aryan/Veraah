@@ -78,8 +78,11 @@ is right.
       complaints
 - [x] You answer in English and Hindi
 - [ ] The shop shows your address and a new business number. You type both in Admin → Settings, see part 6
-- [ ] Orders are kept for 8 years and messages for 1 year. I build that the shop deletes them then, and add it to
-      the privacy policy
+- [x] Orders are kept for 8 years and messages for 1 year. The shop then deletes them by itself, for good, and the
+      privacy policy says so. A custom order that was accepted counts as an order; a report of a problem counts as
+      a message. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says yes, or it is
+      deleted after 1 year
+- [ ] Your accountant confirms the 8 years. There is time: the first order is deleted in 2034 at the earliest
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
@@ -216,7 +219,7 @@ A lawyer should read this part. These are questions, not legal advice.
       to ask about: the law can give a buyer more than the policy says.
   - **Fix:** Send me the corrected text. I change `src/lib/policies.ts`
 - [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
-- [ ] **[Claude] Privacy** still needs how long you keep data (decided), your payment provider's name,
+- [ ] **[Claude] Privacy** still needs your payment provider's name,
       and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
   - **Fix:** Nothing now. I add each one when it is settled, in `src/lib/policies.ts`
 - [ ] **[Claude]** The "Last updated" date on the policies.
@@ -281,6 +284,11 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Choose a place away from the server, such as cloud storage. Then `npm run task backup` in
     `backend/` must run every day and copy the file there; I can set that up. The file holds customers'
     details, so keep it private
+  - Delete each backup after a month or so: an old one still holds what the shop has deleted since
+- [ ] **Clear the `care@veraah.in` mailbox once a year.** Every message, with its photos and videos, is also there,
+      and the shop can't delete those. The privacy policy says that you do it by hand.
+  - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year. Keep the mails about a custom order the customer
+    accepted for 8 years, like orders: they may be the only proof of that sale
 - [ ] **Invented people.** `npm run task demo` adds made-up customers, orders and reviews, for trying things.
   - **Fix:** Never run that command on the live server. Start the live shop with a **new database**, not with
     a copy of the one on your computer

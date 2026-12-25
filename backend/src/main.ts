@@ -6,6 +6,7 @@ import { hasAdmin, setAdmin } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb, run } from './db.ts';
 import { startPost } from './email.ts';
+import { startDeletingOld } from './retention.ts';
 import { seedShop } from './seed.ts';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
@@ -35,6 +36,7 @@ if (!config.smtpUrl)
 if (config.payments === 'demo')
   console.warn('PAYMENTS=demo: orders are marked paid, but no money moves.');
 
+let stopDeletingOld = () => {};
 const server = createApp({
   db,
   config,
@@ -57,10 +59,12 @@ server.listen(config.port, config.host, () => {
     );
   }
   void post.flush();
+  stopDeletingOld = startDeletingOld(db);
 });
 
 function stop() {
   post.stop();
+  stopDeletingOld();
   server.close(() => {
     db.close();
     process.exit(0);
