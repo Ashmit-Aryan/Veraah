@@ -8,6 +8,7 @@ import {
   trackOrderInputSchema,
   type Order,
 } from '../src/lib/schemas';
+import { settings } from './setup';
 
 const order = (patch: Partial<Order> = {}): Order => ({
   id: 'VRH-2049',
@@ -86,7 +87,7 @@ describe('safeRedirect', () => {
 
 describe('receipt', () => {
   it('lists the order, items, discount and total', () => {
-    const html = buildReceiptHtml(order());
+    const html = buildReceiptHtml(order(), settings);
     for (const text of [
       'Receipt for order VRH-2049',
       'Velvet Oxblood',
@@ -112,7 +113,11 @@ describe('receipt', () => {
       },
       items: [{ ...order().items[0], name: '<b>Set</b> & more' }],
     });
-    const html = buildReceiptHtml(evil);
+    const seller = { name: 'Test <i>Owner</i>', address: '1 Test Lane, Pune', phone: '' };
+    const html = buildReceiptHtml(evil, { ...settings, seller });
+    expect(html).toContain(
+      `Test &lt;i&gt;Owner&lt;/i&gt;<br>1 Test Lane, Pune<br>${settings.contact.supportEmail}</p>`,
+    );
     expect(html).not.toContain('<script>alert(1)');
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<b>Set</b>');

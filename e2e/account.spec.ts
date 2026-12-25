@@ -140,6 +140,7 @@ test.describe('account', () => {
     const receipt = await readFile((await download.path())!, 'utf8');
     expect(receipt).toContain(number);
     expect(receipt).toContain('₹1,399');
+    expect(receipt).toContain('care@veraah.in'); // who sold it
 
     const back = detail.getByRole('link', { name: 'Cancel or report a problem' });
     await expect(back).toHaveAttribute('href', `/returns/?order=${number}`);

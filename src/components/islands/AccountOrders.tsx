@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
-import { getMyOrders, messageOf } from '@/lib/api';
+import { getMyOrders, getSettings, messageOf } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
 import { buildReceiptHtml, receiptFileName } from '@/lib/receipt';
 import type { Order } from '@/lib/schemas';
@@ -16,8 +16,15 @@ import { useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
 import OrderTimeline from './OrderTimeline';
 
-function downloadReceipt(order: Order) {
-  const blob = new Blob([buildReceiptHtml(order)], { type: 'text/html' });
+async function downloadReceipt(order: Order) {
+  let html: string;
+  try {
+    html = buildReceiptHtml(order, await getSettings());
+  } catch (error) {
+    showToast(messageOf(error), 'error');
+    return;
+  }
+  const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -201,7 +208,7 @@ export default function AccountOrders() {
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
             <button
               type="button"
-              onClick={() => downloadReceipt(order)}
+              onClick={() => void downloadReceipt(order)}
               className="btn btn-secondary min-h-[48px]"
             >
               Download receipt

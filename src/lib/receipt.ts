@@ -1,11 +1,11 @@
 /**
  * A downloadable receipt for an order, as a small standalone HTML file. It is a receipt, not a tax
- * invoice (no seller details or tax breakup); add those before calling it one. Names and addresses are
+ * invoice (no tax breakup); add that before calling it one. Names and addresses are
  * typed by shoppers, so every value is escaped before it goes into the markup.
  */
 import { paymentText } from '@/lib/account';
 import { formatDate, formatINR } from '@/lib/format';
-import type { Order } from '@/lib/schemas';
+import type { Order, Settings } from '@/lib/schemas';
 
 export function escapeHtml(value: string): string {
   return value
@@ -20,7 +20,11 @@ export function receiptFileName(order: Order): string {
   return `Veraah-receipt-${order.id}.html`;
 }
 
-export function buildReceiptHtml(order: Order): string {
+/** The seller's name, address and email are on it because India's consumer rules of 2020 (rule 5) ask for them. */
+export function buildReceiptHtml(
+  order: Order,
+  { seller, contact }: Pick<Settings, 'seller' | 'contact'>,
+): string {
   const e = escapeHtml;
   const a = order.shippingAddress;
   const rows = order.items
@@ -51,6 +55,8 @@ small{color:GrayText}
 <p><strong>Receipt for order ${e(order.id)}</strong><br>
 ${e(formatDate(order.createdAt))}<br>
 ${e(order.paymentLabel)} · ${paymentText(order)}</p>
+<p><strong>Sold by</strong><br>
+${[seller.name || 'Veraah', seller.address, seller.phone, contact.supportEmail].filter(Boolean).map(e).join('<br>')}</p>
 <p><strong>Delivery address</strong><br>
 ${e(a.firstName)} ${e(a.lastName)}<br>${e(a.street)}<br>${e(a.city)}, ${e(a.state)} ${e(a.pin)}</p>
 <table>

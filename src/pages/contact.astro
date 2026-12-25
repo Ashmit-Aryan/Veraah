@@ -12,7 +12,7 @@ const quickLinks = [
   { label: 'Cancel or report a problem', href: '/returns/' },
 ];
 
-const { contact } = Astro.locals.settings;
+const { contact, seller } = Astro.locals.settings;
 ---
 
 <StorefrontLayout
@@ -62,6 +62,23 @@ const { contact } = Astro.locals.settings;
             .
           </p>
         </div>
+        {(seller.name || seller.address || seller.phone) && (
+          <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
+            <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Who runs Veraah</h2>
+            <address class="mt-sm flex flex-col font-body text-body text-charcoal-muted not-italic">
+              {seller.name && <span>{seller.name}</span>}
+              {seller.address && <span>{seller.address}</span>}
+              {seller.phone && (
+                <a
+                  href={`tel:${seller.phone.replace(/[ -]/g, '')}`}
+                  class="inline-flex min-h-[44px] items-center self-start underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+                >
+                  {seller.phone}
+                </a>
+              )}
+            </address>
+          </div>
+        )}
         <div class="rounded-md border border-blush-mauve bg-ivory p-lg">
           <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Quick answers</h2>
           <ul class="mt-sm flex flex-col">

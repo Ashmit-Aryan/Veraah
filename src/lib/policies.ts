@@ -134,7 +134,25 @@ const returnsPolicy = ({ returns, contact }: ShopSettings): Policy => ({
   ],
 });
 
-const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
+/** "care@veraah.in or +91 98765 43210" */
+const reach = ({ contact, seller }: ShopSettings) =>
+  [contact.supportEmail, seller.phone].filter(Boolean).join(' or ');
+
+/** Who to complain to, once the admin has a name. The times are from India's e-commerce rules of 2020. */
+const complaints = (settings: ShopSettings): PolicySection[] =>
+  settings.seller.name
+    ? [
+        {
+          id: 'complaints',
+          heading: 'Complaints',
+          paragraphs: [
+            `${settings.seller.name} handles complaints, also about your personal details (the “grievance officer”). Write to ${reach(settings)}. We confirm your complaint within 48 hours and settle it within one month.`,
+          ],
+        },
+      ]
+    : [];
+
+const privacyPolicy = (settings: ShopSettings): Policy => ({
   slug: 'privacy-policy',
   title: 'Privacy policy',
   lead: 'What Veraah collects when you shop with us, what stays on your device, who we share it with and how to ask us to delete it.',
@@ -149,7 +167,7 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
         'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
-        ...(payments.giftCards
+        ...(settings.payments.giftCards
           ? ['A gift card recipient’s name and email, used only to send them the card.']
           : []),
         'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date.',
@@ -191,6 +209,7 @@ const privacyPolicy = ({ payments }: ShopSettings): Policy => ({
         'You can ask to see, correct or delete the details we hold about you at any time, by contacting us. To stop the newsletter, use the link at the end of each one, or ask us.',
       ],
     },
+    ...complaints(settings),
   ],
 });
 
@@ -202,11 +221,22 @@ const WAYS_TO_PAY: Record<PaymentMethod, string> = {
 /** "UPI, card or wallet" */
 const either = new Intl.ListFormat('en-GB', { type: 'disjunction' });
 
-const termsOfService = ({ payments }: ShopSettings): Policy => ({
+const termsOfService = (settings: ShopSettings): Policy => ({
   slug: 'terms-of-service',
   title: 'Terms of service',
   lead: 'The terms that govern your use of the Veraah storefront.',
   sections: [
+    ...(settings.seller.name
+      ? [
+          {
+            id: 'who-we-are',
+            heading: 'Who you buy from',
+            paragraphs: [
+              `Veraah is run by ${[settings.seller.name, settings.seller.address].filter(Boolean).join(', ')}. You can reach us at ${reach(settings)}.`,
+            ],
+          },
+        ]
+      : []),
     {
       id: 'using-the-site',
       heading: 'Using the site',
@@ -225,8 +255,8 @@ const termsOfService = ({ payments }: ShopSettings): Policy => ({
       id: 'payments',
       heading: 'Payments',
       paragraphs: [
-        payments.methods.length > 0
-          ? `You pay online when you order, by ${either.format(payments.methods.map((method) => WAYS_TO_PAY[method]))}.`
+        settings.payments.methods.length > 0
+          ? `You pay online when you order, by ${either.format(settings.payments.methods.map((method) => WAYS_TO_PAY[method]))}.`
           : 'You pay online when you order.',
       ],
     },
@@ -251,6 +281,7 @@ const termsOfService = ({ payments }: ShopSettings): Policy => ({
         'We are not responsible for losses we could not reasonably foresee. These terms follow the laws of India.',
       ],
     },
+    ...complaints(settings),
   ],
 });
 

@@ -565,6 +565,17 @@ export const settingsSchema = z.object({
     instagramHandle: settingText,
     instagramUrl: z.url({ protocol: /^https$/, error: 'Enter a full https:// address' }),
   }),
+  /** Who runs the shop, by law shown to shoppers. Empty ones are left out. Kept out of the public code. */
+  seller: z
+    .object({
+      name: z.string().trim().max(100, 'Keep it to 100 characters'),
+      address: z.string().trim().max(300, 'Keep it to 300 characters'),
+      phone: z
+        .string()
+        .trim()
+        .regex(/^(\+?\d[\d -]{8,16}\d)?$/, 'Enter a phone number, such as +91 98765 43210'),
+    })
+    .default({ name: '', address: '', phone: '' }), // settings saved before this existed
   /** The strip above every shop page. Without a text it tells from what amount shipping is free. */
   announcement: z
     .object({

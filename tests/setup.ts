@@ -14,6 +14,7 @@ export const settings: ShopSettings = {
   shipping: policies.shipping,
   returns: policies.returns,
   contact: brand,
+  seller: { name: '', address: '', phone: '' },
   announcement: { show: true, text: '' },
   payments: { methods: [...PAYMENT_METHODS], demo: true, giftCards: true },
   booksParcels: true,

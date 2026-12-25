@@ -70,6 +70,22 @@ describe('policy pages', () => {
     expect(returnsText).toContain(`${returns.damagedReportWindowHours} hours`);
   });
 
+  it('says who runs the shop and handles complaints, once the admin has typed it', () => {
+    for (const slug of ['terms-of-service', 'privacy-policy']) {
+      expect(textOf(slug), slug).not.toMatch(/run by|grievance/);
+    }
+    const seller = { name: 'Test Owner', address: '1 Test Lane, Pune', phone: '+91 98765 43210' };
+    const terms = textOf('terms-of-service', { ...settings, seller });
+    expect(terms).toContain('Veraah is run by Test Owner, 1 Test Lane, Pune.');
+    expect(textOf('privacy-policy', { ...settings, seller })).toContain(
+      'Test Owner handles complaints',
+    );
+    const noPhone = { ...settings, seller: { ...seller, address: '', phone: '' } };
+    expect(textOf('terms-of-service', noPhone)).toContain(
+      `run by Test Owner. You can reach us at ${settings.contact.supportEmail}.`,
+    );
+  });
+
   it('names only the ways to pay that are open', () => {
     expect(textOf('terms-of-service')).toContain('by UPI, card or wallet');
     const off: ShopSettings = {

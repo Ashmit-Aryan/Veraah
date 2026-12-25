@@ -18,6 +18,7 @@ test('a changed setting shows everywhere on the next visit, with no restart', as
     shipping: { ...before.shipping, freeShippingThreshold: 2345, standardFee: 121 },
     returns: { ...before.returns, cancelWindowHours: 11 },
     contact: { ...before.contact, supportEmail: 'hello@example.com', instagramHandle: '@newname' },
+    seller: { name: 'Test Owner', address: '1 Test Lane, Pune', phone: '+91 98765 43210' },
     announcement: { show: true, text: '' },
   });
   try {
@@ -28,7 +29,10 @@ test('a changed setting shows everywhere on the next visit, with no restart', as
       ['/policies/returns-policy/', 'within 11 hours'],
       ['/faq/', '₹121', '₹2,345 or more', 'within 11 hours'],
       ['/returns/', 'within 11 hours'],
-      ['/contact/', 'hello@example.com', '@newname'],
+      ['/contact/', 'hello@example.com', '@newname', 'href="tel:+919876543210"'],
+      ['/about/', 'Sold by Test Owner · 1 Test Lane, Pune · +91 98765 43210'],
+      ['/policies/terms-of-service/', 'run by Test Owner, 1 Test Lane, Pune'],
+      ['/policies/privacy-policy/', 'Test Owner handles complaints'],
       ['/nope/', '@newname'],
     ])
       for (const text of texts) expect(await (await page.request.get(path)).text()).toContain(text);

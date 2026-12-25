@@ -6,6 +6,7 @@ import { productSchema, type Product } from '@/lib/schemas';
 import { routesFor } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { submitReturn } from '../src/forms.ts';
+import { run } from '../src/db.ts';
 import { seedCatalogue } from '../src/seed.ts';
 import { eveningDuo, OXBLOOD, oxblood, PUSHER, pusher, start } from './helpers.ts';
 
@@ -278,7 +279,7 @@ test('a deleted promo code stops working, and what was ordered with it stays', a
 });
 
 test('settings change what the shop says and charges, and nonsense is refused', async (t) => {
-  const { call, admin, place } = await start(t);
+  const { call, admin, place, db } = await start(t);
   const as = await admin();
   const settings = (await call('GET', '/settings')).body;
   const shipping = { ...settings.shipping, standardFee: 120, freeShippingThreshold: 5000 };
@@ -296,6 +297,11 @@ test('settings change what the shop says and charges, and nonsense is refused', 
   const instagramUrl = 'javascript:alert(1)';
   await refused({ contact: { ...settings.contact, instagramUrl } }, 'contact.instagramUrl');
   await refused({ announcement: { show: true, text: 'x'.repeat(121) } }, 'announcement.text');
+  assert.deepEqual(settings.seller, { name: '', address: '', phone: '' }, 'nothing made up');
+  await refused({ seller: { ...settings.seller, phone: 'call me' } }, 'seller.phone');
+  // Settings saved before the seller's details existed still open.
+  run(db, "UPDATE settings SET data = json_remove(data, '$.seller')");
+  assert.deepEqual((await call('GET', '/settings')).body.seller, settings.seller);
   assert.equal((await call('GET', '/settings')).body.shipping.standardFee, 120);
 });
 

@@ -53,6 +53,14 @@ const GROUPS: { title: string; fields: [name: string, label: string][] }[] = [
     ],
   },
   {
+    title: 'Who runs the shop (everyone can see this)',
+    fields: [
+      ['seller.name', 'Your legal name (you also handle complaints)'],
+      ['seller.phone', 'Phone number'],
+      ['seller.address', 'Address'],
+    ],
+  },
+  {
     title: 'Announcement bar',
     fields: [
       ['announcement.show', 'Show the bar at the top of every shop page'],
@@ -126,7 +134,10 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
                   );
                 }
                 return (
-                  <div key={name}>
+                  <div
+                    key={name}
+                    className={name === 'seller.address' ? 'sm:col-span-2' : undefined}
+                  >
                     <label htmlFor={name} className="field-label">
                       {label}
                     </label>
