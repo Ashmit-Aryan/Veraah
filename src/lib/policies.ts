@@ -22,6 +22,8 @@ export interface Policy {
 }
 
 const days = (range: { min: number; max: number }) => `${range.min} to ${range.max} business days`;
+const KEEP = storeConfig.policies.keep;
+const years = (count: number) => (count === 1 ? '1 year' : `${count} years`);
 const FORM = 'the “Cancel or report a problem” form, under Help at the foot of every page';
 
 const shippingPolicy = ({ shipping, returns, payments }: ShopSettings): Policy => ({
@@ -200,6 +202,17 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         'Payment providers handle your payment.',
         'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
         'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',
+      ],
+    },
+    {
+      id: 'how-long',
+      heading: 'How long we keep it',
+      paragraphs: [
+        'Your account, your reviews and your newsletter address stay until you ask us to delete them, or stop the newsletter. If you asked to be told when something is back in stock, we keep your address for that until we have told you. Our shop deletes orders and messages by itself:',
+      ],
+      list: [
+        `Orders, and custom orders you accepted: after ${years(KEEP.orderYears)}. We need them for our accounts, so we may have to keep an order for that time even if you ask us to delete it.`,
+        `Messages, reports of a problem and other custom order requests: after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
       ],
     },
     {

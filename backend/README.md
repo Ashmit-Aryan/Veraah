@@ -47,6 +47,9 @@ it holds customers' names and addresses, and this project is public.
 - **The server decides what an order costs.** It ignores the prices the browser sends, and refuses the
   order with the new figures if they differ from what the shopper saw.
 - **Stock is taken in the same step that saves the order**, so the last set can't be sold twice.
+- **Old data is deleted for good**, at every start and once a day: orders and accepted custom orders after 8
+  years, messages, other requests and the list of sent emails after 1. The times are `policies.keep` in
+  `../src/data/store-config.ts`, which the privacy policy shows too.
 - **Only the admin reaches `/admin`.** `src/http.ts` checks that for the whole area, before it looks for
   the route.
 
@@ -61,6 +64,7 @@ it holds customers' names and addresses, and this project is public.
 | `src/auth.ts`                         | Accounts, sign-in, forgotten passwords                     |
 | `src/reviews.ts`, `src/forms.ts`      | Reviews, messages, returns, custom orders                  |
 | `src/email.ts`                        | Emails waiting and sent                                    |
+| `src/retention.ts`                    | Deleting old orders and messages                           |
 
 ## Putting it online
 
@@ -74,3 +78,4 @@ it holds customers' names and addresses, and this project is public.
 4. If the log says every email was turned away, check `EMAIL_FROM`: the mail server must allow that address.
    Correct it and start the backend again. Emails less than a day old are then tried again.
 5. Keep it running with systemd or similar, and run `npm run task backup` every day, to another place.
+   Delete backups after a month or so: an old one still holds what the shop has deleted since.
