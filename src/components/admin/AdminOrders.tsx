@@ -5,15 +5,10 @@
 import { useState } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import { bookParcel, getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
-import {
-  DELETED_EMAIL,
-  filterOrders,
-  statusCounts,
-  statusError,
-  type StatusFilter,
-} from '@/lib/admin';
+import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
+import { downloadReceipt } from '../islands/downloadReceipt';
 import { focusFirstInvalid } from '../islands/formKit';
 import Modal from '../islands/Modal';
 import { useLoad } from '../islands/useLoad';
@@ -278,18 +273,12 @@ function OrderDetail({
 
       <div className="font-body text-small">
         <h3 className="font-medium text-burgundy">Customer</h3>
-        {order.customer.email === DELETED_EMAIL ? (
-          <p>Deleted, because the customer asked for it. The order went to {a.state}.</p>
-        ) : (
-          <>
-            <p>
-              {order.customer.name} · {order.customer.email} · {order.customer.phone}
-            </p>
-            <p className="text-charcoal-muted">
-              {a.street}, {a.city}, {a.state} {a.pin}
-            </p>
-          </>
-        )}
+        <p>
+          {order.customer.name} · {order.customer.email} · {order.customer.phone}
+        </p>
+        <p className="text-charcoal-muted">
+          {a.street}, {a.city}, {a.state} {a.pin}
+        </p>
       </div>
 
       <div className="font-body text-small">
@@ -420,6 +409,9 @@ function OrderDetail({
       <div className="flex flex-wrap gap-sm">
         <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
           Save changes
+        </button>
+        <button type="button" className="btn btn-text" onClick={() => void downloadReceipt(order)}>
+          Download receipt
         </button>
         {order.paymentStatus === 'paid' && (
           <button type="button" className="btn btn-text" onClick={() => setRefunding(true)}>

@@ -78,9 +78,9 @@ is right.
       complaints
 - [x] You answer in English and Hindi
 - [ ] The shop shows your address and a new business number. You type both in Admin → Settings, see part 6
-- [x] Orders stay until the customer asks you to delete their details. Messages are deleted after 1 year, by the
-      shop itself. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says yes, or it is
-      deleted after 1 year too
+- [x] Orders always stay complete, with name and address: they are your sales records. Messages are deleted after 1
+      year, by the shop itself. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says
+      yes, or it is deleted after 1 year too
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
@@ -205,9 +205,9 @@ A lawyer should read this part. These are questions, not legal advice.
     complaints. Everyone can read them, and they stay out of this public project
   - The policies then promise what the law asks: you confirm a complaint within 48 hours and settle it within a
     month
-- [ ] **What the receipt says.** A receipt must have your name and address, a number, the date, the items and the
-      total, and something about tax ([rule 5][receipt]). It has all but the tax.
-  - **Fix:** Show one to your accountant and ask what it must say about tax. Send me the sentence
+- [x] **What the receipt says.** It has your name and address, a number, the date, the items and the total. Download
+      it in Admin → Orders and put a printed one in each parcel. Your name is on it once you typed it in Settings.
+      A custom order has no receipt in the shop yet: write that bill by hand, with the same details, and keep a copy
 - [ ] **Missing: label details online.** Shops must show what is on the pack: maker and address, country of
       origin, quantity, full price and who to contact ([list][label]).
   - **Fix:** Ask your supplier in which country the tips, glue and tabs are made. Send me that and what is
@@ -226,7 +226,6 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** The languages are right. Ask me to renew it before that date
 
 [ecom]: https://www.lkslaw.com/insights/news/e-commerce-consumer-protection-e-commerce-rules-2020-notified
-[receipt]: https://ibclaw.in/consumer-protection-general-rules-2020/
 [label]: https://ssrana.in/articles/compliances-for-website-e-commerce-website/
 [dpdp]: https://yourstory.com/2025/11/digital-personal-data-protection-dpdp-rules-2025-rollout-over-18-months
 
@@ -288,9 +287,9 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year. Keep
     the mails about a custom order the customer accepted: they may be the only proof of that sale
 - [ ] **When a customer asks you to delete their details.** The privacy policy promises it.
-  - **Fix:** Check that the request came from that same email address, and finish their open orders
-    and custom orders: the sizes and design of a custom order are deleted too. Then Admin → Customers, find the address, **Delete**. Also delete their mails from the mailbox, and their reviews
-    in Admin → Reviews if they name them
+  - **Fix:** Check that the request came from that same email address. Then Admin → Customers, find the address,
+    **Delete**. Also delete their mails from the mailbox, and their reviews in Admin → Reviews if they name them.
+    Their orders stay. Keep the mails about a custom order they accepted: those are sales records too
 - [ ] **Invented people.** `npm run task demo` adds made-up customers, orders and reviews, for trying things.
   - **Fix:** Never run that command on the live server. Start the live shop with a **new database**, not with
     a copy of the one on your computer

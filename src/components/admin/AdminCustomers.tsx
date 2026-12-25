@@ -117,10 +117,14 @@ function Customers() {
 /** For when a customer asks for it. */
 function ForgetButton({ email, onDeleted }: { email: string; onDeleted: () => void }) {
   return (
-    <DeleteButton name={email} action={() => forgetCustomer(email)} onDeleted={onDeleted}>
-      Only do this when the request came from this address, and after you finished any custom order
-      they accepted: its sizes and design go too. It deletes their account, messages, newsletter
-      sign-up and your notes. Their orders stay without a name, address, phone or email.
+    <DeleteButton
+      name={`the account and messages of ${email}`}
+      action={() => forgetCustomer(email)}
+      onDeleted={onDeleted}
+    >
+      Only do this when the request came from this address. It deletes their account, messages,
+      newsletter sign-up and your notes. Their orders and accepted custom orders stay complete: they
+      are your sales records.
     </DeleteButton>
   );
 }

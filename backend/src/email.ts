@@ -4,7 +4,6 @@
  * (newsletter.ts) wait in their own list and go out only when nothing else is waiting.
  */
 import { createTransport, type SendMailOptions } from 'nodemailer';
-import { DELETED_EMAIL } from '@/lib/admin';
 import { all, one, run, type Db } from './db.ts';
 
 /** A paragraph, or a link to a page of the shop. */
@@ -14,7 +13,6 @@ type Line = string | { link: string };
 const SHOP = '{shop}';
 
 export function queueEmail(db: Db, to: string, subject: string, lines: Line[]): void {
-  if (to === DELETED_EMAIL) return;
   const body = lines.map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`));
   // Those too old to send may hold a reset link or an address, so their text isn't kept either.
   run(db, "UPDATE outbox SET body = '' WHERE created_at <= ? AND body != ''", oldest(new Date()));

@@ -1,10 +1,9 @@
 /** What is deleted when it is too old, and that nothing else is. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { orderSchema } from '@/lib/schemas';
 import { all, one, run, type Db } from '../src/db.ts';
 import { deleteOld } from '../src/retention.ts';
-import { giftCard, OXBLOOD, oxblood, PUSHER, pusher, start } from './helpers.ts';
+import { giftCard, oxblood, PUSHER, pusher, start } from './helpers.ts';
 
 const NOW = new Date('2040-03-10T12:00:00.000Z');
 const LONG_AGO = '2027-01-01T00:00:00.000Z';
@@ -76,16 +75,19 @@ test('nothing recent is deleted by itself, and never an order, account or newsle
   assert.deepEqual(count(), [before[0], 0, ...before.slice(2)]);
 });
 
-/** Every row of every table, as text. */
-const everything = (db: Db) =>
-  all<{ name: string }>(db, "SELECT name FROM sqlite_master WHERE type = 'table'")
+/** Every row of every table but the sales records, as text. */
+const everythingElse = (db: Db) =>
+  all<{ name: string }>(
+    db,
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('orders', 'custom_requests')",
+  )
     .map(({ name }) => JSON.stringify(all(db, `SELECT * FROM ${name}`)))
     .join('\n');
 
 const HER = 'Ananya@Example.com';
 const FORGET = '/admin/customers/forget';
 
-test('a customer who asks is gone from every table, and the sale stays', async (t) => {
+test('a customer who asks is gone from every table but the sales records', async (t) => {
   const { call, place, shopper, admin, db } = await start(t);
   const as = await admin();
   const other = { email: 'other@example.com', phone: '9123456780' };
@@ -147,17 +149,6 @@ test('a customer who asks is gone from every table, and the sale stays', async (
   assert.ok(reference);
   await as('PUT', '/admin/customers/note', { email: HER, note: 'Ananya likes pearl.' });
 
-  // An order that isn't finished stops it, and nothing at all is changed.
-  const before = everything(db);
-  const refused = await as('POST', FORGET, { email: HER });
-  assert.equal(refused.status, 409);
-  assert.match(refused.body.error, /VRH-100\d isn’t finished/);
-  assert.equal(everything(db), before);
-
-  for (const id of ids) {
-    const patch = { status: 'delivered', courier: 'Delhivery', awb: `AWB-${id}` };
-    assert.equal((await as('PATCH', `/admin/orders/${id}`, patch)).status, 200);
-  }
   // One of her two requests became a sale.
   const mine = (await as('GET', '/admin/custom-requests')).body.filter(
     (r: { email: string }) => r.email === HER,
@@ -166,71 +157,39 @@ test('a customer who asks is gone from every table, and the sale stays', async (
   await as('PATCH', `/admin/custom-requests/${mine[0].id}`, { quote: 2500, message: 'For Ananya' });
   await as('PATCH', `/admin/custom-requests/${mine[0].id}`, { status: 'accepted' });
 
-  const orders = () =>
-    all<{ number: number; payment_id: string; data: string }>(db, 'SELECT * FROM orders');
-  const [was] = orders();
+  const sales = () => ({
+    orders: all<object>(db, 'SELECT * FROM orders').map((row) => ({ ...row, user_id: null })),
+    accepted: all(db, "SELECT * FROM custom_requests WHERE status = 'accepted'"),
+  });
+  const before = sales();
   assert.equal((await as('POST', FORGET, { email: HER.toLowerCase() })).status, 200);
+  assert.deepEqual(sales(), before);
 
-  const left = everything(db);
-  for (const word of [
-    'ananya',
-    'mehta',
-    '9876543210',
-    'pali hill',
-    '400050',
-    '4242',
-    'awb-',
-    reference,
-  ]) {
+  const left = everythingElse(db);
+  for (const word of ['ananya', 'mehta', '9876543210', 'pali hill', '400050', reference]) {
     assert.ok(!left.toLowerCase().includes(word.toLowerCase()), `${word} is still there`);
   }
   assert.equal((await call('GET', '/auth/me', undefined, cookie)).body.user, null, 'signed out');
 
-  const [now] = orders();
-  const [sale, then] = [now, was].map((row) => orderSchema.parse(JSON.parse(row!.data)));
-  for (const key of ['id', 'createdAt', 'items', 'total', 'status', 'paymentStatus'] as const) {
-    assert.deepEqual(sale![key], then![key], key);
-  }
-  assert.equal(now!.payment_id, was!.payment_id);
-  assert.equal(sale!.items[0]!.variantId, OXBLOOD);
-  assert.equal(sale!.shippingAddress.state, 'Maharashtra');
-
-  // The admin's pages still work, and the other person is still there.
-  for (const page of ['orders', 'custom-requests', 'messages']) {
-    assert.equal((await as('GET', `/admin/${page}`)).status, 200);
-  }
-  assert.deepEqual(
-    (await as('GET', '/admin/customers')).body.map((c: { email: string }) => c.email),
-    [other.email],
-  );
   for (const [table, count] of Object.entries({
     messages: 1,
-    custom_requests: 3,
+    custom_requests: 3, // her sale, and the two of the other person
     newsletter: 1,
     stock_alerts: 1,
     orders: 5,
   })) {
     assert.equal(one<{ n: number }>(db, `SELECT count(*) AS n FROM ${table}`)!.n, count, table);
   }
-  // A later refund writes to nobody.
-  const mails = () => one<{ n: number }>(db, 'SELECT count(*) AS n FROM outbox')!.n;
-  const sent = mails();
-  assert.equal((await as('PATCH', `/admin/orders/${ids[0]}`, { status: 'refunded' })).status, 200);
-  assert.equal(mails(), sent);
-  assert.equal((await as('POST', FORGET, { email: HER })).status, 404, 'nothing is left');
-});
-
-test('deleting the newest customer does not free their order number', async (t) => {
-  const { place, admin } = await start(t);
-  const as = await admin();
-  const { body } = await place();
-  await as('PATCH', `/admin/orders/${body.id}`, { status: 'delivered' });
-  assert.equal((await as('POST', FORGET, { email: HER })).status, 200);
-  assert.equal((await place()).body.id, 'VRH-1002');
+  // Her order was still open: the shop finishes it, and tells her.
+  const mails = () => all(db, 'SELECT 1 FROM outbox WHERE recipient = ?', HER).length;
+  assert.equal(mails(), 0);
+  const shipped = { status: 'shipped', courier: 'Delhivery', awb: '123456' };
+  assert.equal((await as('PATCH', `/admin/orders/${ids[0]}`, shipped)).status, 200);
+  assert.equal(mails(), 1);
 });
 
 test('only the admin deletes a customer, never an admin, also one who never ordered', async (t) => {
-  const { call, shopper, admin, place, db } = await start(t);
+  const { call, shopper, admin } = await start(t);
   const as = await admin();
   const cookie = await shopper(HER);
   assert.equal((await call('POST', FORGET, { email: HER }, cookie)).status, 403);
@@ -239,13 +198,7 @@ test('only the admin deletes a customer, never an admin, also one who never orde
   assert.equal((await as('POST', FORGET, { email: HER })).status, 200);
   assert.equal((await call('GET', '/auth/me', undefined, cookie)).body.user, null);
 
-  // Cancelled, but the money hasn't gone back.
-  const { body } = await place();
-  run(
-    db,
-    "UPDATE orders SET data = json_set(data, '$.status', 'cancelled', '$.paymentStatus', 'paid')",
-  );
-  const refused = await as('POST', FORGET, { email: HER });
-  assert.equal(refused.status, 409);
-  assert.ok(refused.body.error.includes(body.id));
+  const again = await as('POST', FORGET, { email: HER });
+  assert.equal(again.status, 404);
+  assert.match(again.body.error, /Orders are kept/);
 });

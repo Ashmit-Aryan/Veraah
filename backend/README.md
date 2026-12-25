@@ -49,8 +49,8 @@ it holds customers' names and addresses, and this project is public.
 - **Stock is taken in the same step that saves the order**, so the last set can't be sold twice.
 - **Old data is deleted for good**, at every start and once a day: messages, custom requests nobody accepted
   and the list of sent emails after 1 year (`policies.keep` in `../src/data/store-config.ts`, which the privacy
-  policy shows too). Orders stay. When a customer asks, the admin deletes their details: their orders then
-  keep only what was sold, and the number that the next order's is counted from.
+  policy shows too). Orders stay: they are the sales records. When a customer asks, the admin deletes
+  their account, sign-ups, messages and notes, but not their orders.
 - **Only the admin reaches `/admin`.** `src/http.ts` checks that for the whole area, before it looks for
   the route.
 
@@ -65,7 +65,7 @@ it holds customers' names and addresses, and this project is public.
 | `src/auth.ts`                         | Accounts, sign-in, forgotten passwords                     |
 | `src/reviews.ts`, `src/forms.ts`      | Reviews, messages, returns, custom orders                  |
 | `src/email.ts`                        | Emails waiting and sent                                    |
-| `src/retention.ts`                    | Deleting old messages, and a customer's details            |
+| `src/retention.ts`                    | Deleting old messages, and a customer's account            |
 
 ## Putting it online
 

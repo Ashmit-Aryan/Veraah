@@ -89,7 +89,7 @@ describe('receipt', () => {
   it('lists the order, items, discount and total', () => {
     const html = buildReceiptHtml(order(), settings);
     for (const text of [
-      'Receipt for order VRH-2049',
+      'Receipt (cash memo) for order VRH-2049',
       'Velvet Oxblood',
       'Almond · Medium',
       '₹1,299',
