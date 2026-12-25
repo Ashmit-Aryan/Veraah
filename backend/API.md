@@ -183,10 +183,12 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `GET /admin/signature`                           | `{ signature }`: the owner's signature as a `data:` picture, or null                                                      |
 | `PUT /admin/signature`                           | `{ jpeg }`, a JPG in base64, up to about 2 MB. It shows on every bill                                                     |
 | `DELETE /admin/signature`                        | `{ ok: true }`                                                                                                            |
-| `GET /admin/orders?status=&q=&from=`             | Orders, newest first, with `notes`. `q` searches number, name, email and city                                             |
+| `GET /admin/orders?status=&q=&from=`             | Orders, newest first, with `notes` and `parcel`. `q` searches number, name, email and city                                |
 | `GET /admin/orders/:id`                          | One order                                                                                                                 |
-| `PATCH /admin/orders/:id`                        | `{ status?, courier?, awb?, notes? }`, see below                                                                          |
-| `POST /admin/orders/:id/parcel`                  | `{ grams }` → 201 and the order: books the parcel, see below                                                              |
+| `PATCH /admin/orders/:id`                        | `{ status?, courier?, awb?, notes?, grams? }`, see below                                                                  |
+| `POST /admin/orders/:id/parcel`                  | `{ grams? }` → the order: tries a failed booking again, see below                                                         |
+| `POST /admin/orders/:id/pickup`                  | The order: asks for the pickup of every booked parcel again                                                               |
+| `GET /admin/orders/:id/label`                    | `{ url }`: the label to print, a PDF at Delhivery that opens for a short time                                             |
 | `GET /admin/customers`                           | One per email: orders, spend, sizes, `note`                                                                               |
 | `PUT /admin/customers/note`                      | `{ email, note }`                                                                                                         |
 | `POST /admin/customers/forget`                   | `{ email }`: deletes their account, sign-ups, messages and notes. Orders stay complete. 404 if there is nothing to delete |
@@ -227,7 +229,12 @@ its items back in stock; one that was ever marked shipped or delivered doesn't, 
 back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
 would keep the money. Refunding sends the money back first and only then says so. The shopper is emailed when the order is shipped, cancelled or refunded.
 
-**A parcel.** Booking gives a paid order its Delhivery tracking number; its status stays, until the team marks
-it as shipped. 409 says why it wasn't booked, in Delhivery's words when it refused. 502 means that its answer
-wasn't clear: look in Delhivery One before trying again. An order paid with pretend money is only booked with
-`DELHIVERY_TEST=true`. When Delhivery doesn't answer about a PIN code, the shop guesses, so it can still sell.
+**A parcel.** With Delhivery connected, an order that becomes `packed` is booked at once: `grams` is the
+weight, 300 without it. Its tracking number is saved, and then the pickup is asked for: today before noon in
+India, or else the next day, never on a Sunday. The order's `parcel` says how that went:
+`{ booked, pickup, problem }`. A refusal is no error: the order stays packed and `problem` says why, in
+Delhivery's words. Custom orders, gift cards, orders that have a tracking number and orders paid with pretend
+money (without `DELHIVERY_TEST=true`) are packed without a booking; `/parcel` then answers 409 with the
+reason. When an answer isn't clear, or Delhivery says that it knows the order, the shop looks up the parcel
+instead of booking a second one. Every half hour it asks where the packed parcels are, and marks those that
+were fetched as shipped. When Delhivery doesn't answer about a PIN code, the shop guesses, so it can still sell.

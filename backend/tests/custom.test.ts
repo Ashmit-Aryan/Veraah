@@ -263,6 +263,9 @@ test('the bag can’t buy a custom set, and the shop never books its parcel by i
     test: true,
     serves: async () => true,
     book: async () => assert.fail('nothing is booked'),
+    pickup: async () => assert.fail('nothing is fetched'),
+    label: async () => '',
+    track: async () => [],
   };
   const { as, call, place, id, accept, pay } = await asked(t, { courier });
   const item = { ...giftCard(), kind: 'custom', key: `custom:${id}`, unitPrice: 1 };
@@ -271,6 +274,8 @@ test('the bag can’t buy a custom set, and the shop never books its parcel by i
 
   await accept();
   const { order } = (await pay()).body;
+  const packed = await as('PATCH', `/admin/orders/${order.id}`, { status: 'packed' });
+  assert.deepEqual([packed.body.status, packed.body.tracking], ['packed', undefined]);
   const booked = await as('POST', `/admin/orders/${order.id}/parcel`, { grams: 300 });
   assert.equal(booked.status, 409);
   assert.match(booked.body.error, /yourself/);

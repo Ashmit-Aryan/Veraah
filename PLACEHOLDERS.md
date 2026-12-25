@@ -140,8 +140,16 @@ It is empty and waits for you. An update never changes what is already saved, so
   - PIN codes are then checked for real at once. Booking waits for real payment: an order paid with pretend money
     never books a real parcel. To try booking earlier, ask Delhivery for a **test** key and set
     `DELHIVERY_TEST=true`
-  - For a paid order, Admin → Orders has "Book with Delhivery". It fills in the tracking number. You print the label and ask
-    for the pickup in Delhivery One
+  - How it works then: in Admin → Orders, check the weight (300 g is filled in) and press "Packed: book it". The shop
+    books the parcel, saves the tracking number and asks for the pickup. Press "Print the label" and stick it on
+    the box. Once Delhivery has fetched it, the order says "Shipped" and the customer gets an email, within
+    half an hour
+  - If Delhivery refuses, the order says why. Press "Try booking again" when it is solved
+  - Packed before noon, the pickup is asked for the same day, or else for the next one, never on a Sunday. **Ask
+    Delhivery** if that suits your address, and tell me if not
+  - If an order is cancelled or refunded, cancel its parcel in Delhivery One yourself
+  - After trying it with a real parcel, tell me before you start with an empty database: the order numbers
+    would start again, and Delhivery would take a new order for the old one
 - [ ] **Ask Delhivery about the nail glue.** Every box has some in it. Planes may refuse glue, so the shop books
       by road.
   - **Fix:** Ask them if that is right, how to pack it, and which tax details they need from you. Tell me what

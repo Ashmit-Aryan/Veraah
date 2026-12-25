@@ -4,8 +4,22 @@
  */
 import { useState } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
-import { bookParcel, getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
-import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
+import {
+  askPickup,
+  bookParcel,
+  getAdminOrders,
+  getParcelLabel,
+  patchOrder,
+  type AdminOrder,
+  type OrderEdit,
+} from '@/lib/api';
+import {
+  filterOrders,
+  PARCEL_GRAMS,
+  statusCounts,
+  statusError,
+  type StatusFilter,
+} from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
 import { focusFirstInvalid } from '../islands/formKit';
@@ -110,6 +124,9 @@ function Orders({ booksParcels }: { booksParcels: boolean }) {
                         <span className="block text-charcoal-muted">
                           {formatDate(order.createdAt)} · {order.customer.city}
                         </span>
+                        {order.parcel.problem && (
+                          <span className="block font-medium text-error">Parcel problem</span>
+                        )}
                       </span>
                       <span className="flex items-center gap-sm">
                         <StatusChip status={order.status} />
@@ -161,7 +178,7 @@ function OrderDetail({
   const [notes, setNotes] = useState(order.notes);
   const [refunding, setRefunding] = useState(false);
   const [trackingError, setTrackingError] = useState('');
-  const [grams, setGrams] = useState('');
+  const [grams, setGrams] = useState(String(PARCEL_GRAMS));
   const [gramsError, setGramsError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const a = order.shippingAddress;
@@ -176,16 +193,24 @@ function OrderDetail({
     return problem !== null;
   };
   const store = async (edit: OrderEdit, message: string) => {
-    const problems = await send(() => patchOrder(order.id, edit), message);
+    const problems = await send(() => patchOrder(order.id, edit).then(showTracking), message);
     if (problems) {
       focusFirstInvalid(() => {
         setTrackingError(problems.awb ?? '');
         setStatusMessage(problems.status ?? '');
+        setGramsError(problems.grams ?? '');
       });
       return;
     }
     setPicked(null);
+    setGramsError('');
     onSaved();
+  };
+  /** A booking fills in the number. */
+  const showTracking = ({ tracking }: AdminOrder) => {
+    if (!tracking) return;
+    setCourier(tracking.courier);
+    setAwb(tracking.awb);
   };
   const tracking = { courier, awb: awb.trim() };
   // Only what was changed here is sent: this page may be older than a change made somewhere else.
@@ -199,23 +224,48 @@ function OrderDetail({
     if (blocked(status)) return;
     // Refunding sends money back, so it is always asked twice.
     if (status === 'refunded' && order.status !== 'refunded') setRefunding(true);
+    else if (picked === 'packed' && bookable) pack();
     else void store({ ...typed, ...(picked && { status: picked }) }, `${order.id} saved`);
   };
   const markShipped = () => {
     if (blocked('shipped')) return;
     void store({ ...typed, status: 'shipped' }, `${order.id} marked as shipped`);
   };
-  const waiting = order.status === 'new' || order.status === 'packed';
-  const custom = order.items.some((item) => item.kind === 'custom');
-  const book = async () => {
-    const problems = await send(async () => {
-      const { tracking } = await bookParcel(order.id, Number(grams));
-      setCourier(tracking!.courier);
-      setAwb(tracking!.awb);
-    }, `${order.id} booked`);
+  const bookable =
+    booksParcels &&
+    (order.status === 'new' || order.status === 'packed') &&
+    !order.tracking &&
+    order.items.some((item) => item.kind !== 'gift-card' && item.kind !== 'custom');
+  const waiting = order.parcel.booked && order.status === 'packed';
+  const pack = () =>
+    void store(
+      { ...typed, status: 'packed', grams: Number(grams) },
+      `${order.id} marked as packed`,
+    );
+  /** What went wrong with the courier is on the order then, not in the message. */
+  const ask = async (question: () => Promise<AdminOrder>) => {
+    const problems = await send(
+      () => question().then(showTracking),
+      `Delhivery was asked about ${order.id}`,
+    );
     setGramsError(problems?.grams ?? '');
     if (problems?.grams) document.getElementById('order-grams')?.focus();
     if (!problems) onSaved();
+  };
+  const printLabel = () => {
+    // Opened at once: browsers block a tab that opens by itself later.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    void send(async () => {
+      try {
+        const { url } = await getParcelLabel(order.id);
+        if (tab) tab.location.replace(url);
+        else window.location.assign(url);
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
+    }, `Label of ${order.id} opened`);
   };
   const refund = () => {
     setRefunding(false);
@@ -315,7 +365,12 @@ function OrderDetail({
 
       <fieldset className="grid gap-sm sm:grid-cols-2">
         <legend className="mb-xs font-body text-small font-medium text-burgundy">Tracking</legend>
-        {booksParcels && waiting && !order.tracking && !custom && (
+        {order.parcel.problem && (
+          <p role="alert" className="field-error sm:col-span-2">
+            {order.parcel.problem}
+          </p>
+        )}
+        {bookable && (
           <div className="sm:col-span-2">
             <label htmlFor="order-grams" className="field-label">
               Weight of the packed box, in grams
@@ -333,10 +388,14 @@ function OrderDetail({
               <button
                 type="button"
                 className="btn btn-secondary shrink-0"
-                onClick={() => void book()}
+                onClick={() =>
+                  order.status === 'new'
+                    ? pack()
+                    : void ask(() => bookParcel(order.id, Number(grams)))
+                }
                 disabled={saving}
               >
-                Book with Delhivery
+                {order.status === 'new' ? 'Packed: book it' : 'Try booking again'}
               </button>
             </div>
             {gramsError ? (
@@ -345,19 +404,44 @@ function OrderDetail({
               </p>
             ) : (
               <p id="order-grams-help" className="mt-xs text-small text-charcoal-muted">
-                This fills in the tracking number. Or type one yourself below.
+                {order.status === 'new'
+                  ? 'Marks the order as packed and books the parcel and its pickup with Delhivery. To send it another way, type the tracking number below first.'
+                  : 'Or type a tracking number below and press “Mark as shipped” once it has left.'}
               </p>
             )}
           </div>
         )}
-        {booksParcels &&
-          order.tracking?.courier === 'Delhivery' &&
-          order.status !== 'delivered' && (
-            <p className="font-body text-small text-charcoal-muted sm:col-span-2">
-              Print the label and ask for the pickup in Delhivery One. If this order is cancelled or
-              refunded, cancel the parcel there too.
-            </p>
-          )}
+        {order.parcel.booked && order.status !== 'delivered' && (
+          <div className="flex flex-col gap-sm font-body text-small text-charcoal-muted sm:col-span-2">
+            {waiting && (
+              <>
+                <p>
+                  {order.parcel.pickup} Print the label and stick it on the box. The order is marked
+                  as shipped by itself once Delhivery has fetched it.
+                </p>
+                <div className="flex flex-wrap gap-sm">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={printLabel}
+                    disabled={saving}
+                  >
+                    Print the label
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-text"
+                    onClick={() => void ask(() => askPickup(order.id))}
+                    disabled={saving}
+                  >
+                    Ask for a pickup again
+                  </button>
+                </div>
+              </>
+            )}
+            <p>If this order is cancelled or refunded, cancel the parcel in Delhivery One too.</p>
+          </div>
+        )}
         <div>
           <label htmlFor="order-courier" className="field-label">
             Courier
@@ -449,6 +533,7 @@ function OrderDetail({
       >
         This sends {formatINR(order.total)} back to {order.customer.name} and emails them. It can’t
         be undone.
+        {order.parcel.booked && ' Cancel its parcel in Delhivery One too.'}
       </Modal>
     </section>
   );

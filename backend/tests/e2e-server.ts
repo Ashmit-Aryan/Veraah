@@ -8,7 +8,7 @@ import { routesFor } from '../src/app.ts';
 import { createPost, saveInstagramTiles, saveLooks } from '../src/content.ts';
 import { openDb } from '../src/db.ts';
 import { letterEmail, waitingEmails, waitingLetters } from '../src/email.ts';
-import { createHttpServer } from '../src/http.ts';
+import { createHttpServer, HttpError } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
 import { sampleLooks, samplePosts, sampleTiles } from './sample-content.ts';
 
@@ -28,7 +28,15 @@ const routes = routesFor({
     name: 'Delhivery',
     test: true,
     serves: async (pin) => pin !== '190001',
-    book: async (order) => `TEST${order.id.slice(4)}`,
+    book: async (order) => {
+      if (order.customer.email.startsWith('refused')) {
+        throw new HttpError(409, 'Delhivery didn’t book it: Wallet is empty');
+      }
+      return `TEST${order.id.slice(4)}`;
+    },
+    pickup: async () => 'Pickup asked for tomorrow.',
+    label: async () => 'https://labels.example.com/label.pdf',
+    track: async () => [],
   },
 });
 for (const route of Object.values(routes)) delete route.limit;

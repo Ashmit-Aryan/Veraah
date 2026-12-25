@@ -274,6 +274,12 @@ const MIGRATIONS = [
   ALTER TABLE orders ADD COLUMN custom_request TEXT;
   CREATE INDEX orders_custom_request ON orders (custom_request);
   `,
+  `
+  -- The number the shop got by booking a parcel itself, the pickup, and what went wrong.
+  ALTER TABLE orders ADD COLUMN booked_awb TEXT;
+  ALTER TABLE orders ADD COLUMN pickup TEXT;
+  ALTER TABLE orders ADD COLUMN parcel_problem TEXT;
+  `,
 ];
 
 export function openDb(file: string): Db {
