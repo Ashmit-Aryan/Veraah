@@ -81,8 +81,8 @@ test('a refusal with status 200 is not a booking, and an unclear answer says whe
   await assert.rejects(book(refused('Duplicate Order Id')), /already booked/);
   await assert.rejects(book({ success: false, rmk: 'No such warehouse', packages: [] }), /No such/);
   await assert.rejects(book({ packages: [{ status: 'Success', waybill: '' }] }), /didn’t book/);
-  await assert.rejects(book({}, 500), /Look for VRH-1001 in Delhivery One/);
-  await assert.rejects(book(new Error('timeout')), /Look for VRH-1001 in Delhivery One/);
+  await assert.rejects(book({}, 500), /Wait 10 minutes.*look in Delhivery One/);
+  await assert.rejects(book(new Error('timeout')), /Wait 10 minutes.*look in Delhivery One/);
 });
 
 const fake = (patch: Partial<Courier> = {}): Courier => ({
@@ -114,9 +114,13 @@ test('when the courier doesn’t answer, the shop still sells', async (t) => {
   assert.equal((await place()).status, 201);
 });
 
-const shipment = (AWB: string, Status: string, StatusType = 'UD', ReferenceNo = 'VRH-1001') => ({
-  Shipment: { AWB, ReferenceNo, Status: { Status, StatusType } },
-});
+const shipment = (
+  AWB: string,
+  Status: string,
+  StatusType = 'UD',
+  ReferenceNo = 'VRH-1001',
+  StatusCode = 'X-UCI',
+) => ({ Shipment: { AWB, ReferenceNo, Status: { Status, StatusType, StatusCode } } });
 
 test('an order that was booked before gets the parcel it has, never a second one', async (t) => {
   const unclear = new Error('timeout');
@@ -134,6 +138,7 @@ test('an order that was booked before gets the parcel it has, never a second one
       { ShipmentData: [] },
       { Error: 'No such waybill or Order Id found' },
       { ShipmentData: [shipment('1', 'Manifested', 'UD', 'VRH-10011')] },
+      { ShipmentData: [shipment('1', 'Not Picked', 'UD', 'VRH-1001', 'DTUP-210')] }, // cancelled
       { ShipmentData: [shipment('1', 'Manifested'), shipment('2', 'Manifested')] },
     ]) {
       await assert.rejects(book(found).answer, /Delhivery One/);
@@ -196,6 +201,9 @@ test('a parcel has left only once Delhivery has fetched it', async (t) => {
   assert.equal(await state('Delivered', 'DL'), 'left');
   assert.equal(await state('RTO', 'DL'), 'back');
   await assert.rejects(answering(t, { odd: true }).client.track(['1']));
+  await assert.rejects(answering(t, { Error: 'odd' }, 400).client.track(['1']));
+  const unknown = { Success: false, Error: 'Data does not exists for provided Waybill(s)' };
+  await assert.rejects(answering(t, unknown, 400).client.track(['1']));
 });
 
 /** A shop with one paid order, and the admin's calls for it. */
@@ -319,6 +327,8 @@ test('an order refunded while its parcel is being booked keeps the number, witho
   assert.match(parcel.problem, /refunded while/);
 });
 
+const inAnHour = () => new Date(Date.now() + 3_600_000);
+
 test('an order is shipped, with one email, once its parcel has been fetched', async (t) => {
   const states: Awaited<ReturnType<Courier['track']>> = [];
   const asked: string[][] = [];
@@ -334,14 +344,14 @@ test('an order is shipped, with one email, once its parcel has been fetched', as
   await place();
   await place();
   for (const id of ['VRH-1001', 'VRH-1002', 'VRH-1003']) await pack({}, id);
-  await checkParcels(db, courier);
+  await checkParcels(db, courier, inAnHour());
   assert.deepEqual(asked[0]!.sort(), awbs);
   assert.equal((await read()).status, 'packed');
 
   states.push({ awb: 'AWB1', state: 'left' }, { awb: 'AWB2', state: 'back' });
   states.push({ awb: 'AWB3', state: 'left' });
-  await checkParcels(db, courier);
-  await checkParcels(db, courier);
+  await checkParcels(db, courier, inAnHour());
+  await checkParcels(db, courier, inAnHour());
   assert.equal((await read()).status, 'shipped');
   assert.match((await read('VRH-1002')).parcel.problem, /sending this parcel back/);
   assert.equal((await read('VRH-1002')).status, 'packed');
@@ -361,11 +371,13 @@ test('the team is told while the shop can’t see where the parcels are', async 
     track: async () => (down ? Promise.reject(new Error('odd answer')) : []),
   });
   await pack();
-  await checkParcels(db, courier);
+  await checkParcels(db, courier); // Delhivery doesn't know a new parcel yet
+  assert.equal((await read()).parcel.problem, null);
+  await checkParcels(db, courier, inAnHour());
   assert.match((await read()).parcel.problem, /can’t see where this parcel is/);
   assert.equal((await read()).status, 'packed');
   down = false;
-  await checkParcels(db, courier);
+  await checkParcels(db, courier, inAnHour());
   assert.equal((await read()).parcel.problem, null);
 });
 

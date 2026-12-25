@@ -188,11 +188,19 @@ function messageIn(error: unknown): string {
 
 /* Has it left? ------------------------------------------------------------------------------- */
 
-/** Marks what the courier has fetched as shipped, which emails the customer. */
-export async function checkParcels(db: Db, courier: Courier): Promise<void> {
+/**
+ * Marks what the courier has fetched as shipped, which emails the customer. Delhivery doesn't know a
+ * new parcel for the first 5 to 10 minutes, so those wait for the next time.
+ */
+export async function checkParcels(db: Db, courier: Courier, now = new Date()): Promise<void> {
+  const justPacked = new Date(now.getTime() - 30 * 60_000).toISOString();
   const waiting = all<OrderRow>(db, `SELECT * FROM orders WHERE ${WAITING}`)
     .map(orderIn)
-    .filter((order) => orderById(db, order.id).parcel.booked);
+    .filter((order) => orderById(db, order.id).parcel.booked)
+    .filter(
+      ({ timeline }) =>
+        (timeline.find(({ step }) => step === 'packed')?.timestamp ?? '') < justPacked,
+    );
   for (let i = 0; i < waiting.length; i += 50) {
     const orders = new Map(waiting.slice(i, i + 50).map((o) => [o.tracking!.awb, o.id]));
     const batch = [...orders.values()].map((id) => orderById(db, id));
