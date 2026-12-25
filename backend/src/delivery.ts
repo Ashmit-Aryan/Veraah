@@ -104,7 +104,7 @@ export function nextPickup(now: Date): string {
 /** "Seller cancelled the order": its status stays Manifested or Not Picked. */
 const CANCELLED = 'DTUP-210';
 const BY_HAND =
-  'If it is there, type its tracking number here, print the label and ask for the pickup there, and press “Mark as shipped” once it was fetched.';
+  'Wait 10 minutes, then press “Try booking again”: if Delhivery has the parcel, the shop finds its number. If that doesn’t work, look in Delhivery One. If it is there, type its tracking number here, print the label and ask for the pickup there, and press “Mark as shipped” once it was fetched.';
 
 export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
   const base = test ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
@@ -132,14 +132,10 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
     if (!response.ok) throw new Error(`Delhivery answered ${response.status}`);
     return response.json() as Promise<unknown>;
   };
-  const tracked = async (query: string) => {
-    const response = await send(`/api/v1/packages/json/?${query}`, 10);
-    const answer: unknown = await response.json();
-    // A new parcel can't be tracked for the first 5 to 10 minutes.
-    if (response.status === 400 && /does not exist/i.test(JSON.stringify(answer))) return [];
-    if (!response.ok) throw new Error(`Delhivery answered ${response.status}`);
-    return trackedSchema.parse(answer).ShipmentData.map(({ Shipment }) => Shipment);
-  };
+  const tracked = async (query: string) =>
+    trackedSchema
+      .parse(await ask(`/api/v1/packages/json/?${query}`, 10))
+      .ShipmentData.map(({ Shipment }) => Shipment);
   /** The number an order was booked with before, when there is exactly one. */
   const bookedBefore = async (orderId: string) => {
     try {
@@ -189,10 +185,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
         console.error('Booking with Delhivery failed:', error);
         const awb = await bookedBefore(order.id);
         if (awb) return awb;
-        throw new HttpError(
-          502,
-          `Delhivery didn’t give a clear answer. Look for ${order.id} in Delhivery One. If it isn’t there, try again. ${BY_HAND}`,
-        );
+        throw new HttpError(502, `Delhivery didn’t give a clear answer. ${BY_HAND}`);
       }
       const [parcel] = answer.packages;
       if (parcel?.status === 'Success' && parcel.waybill) return parcel.waybill;
@@ -203,7 +196,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
       }
       const awb = await bookedBefore(order.id);
       if (awb) return awb;
-      throw new HttpError(409, `${order.id} is already booked in Delhivery One. ${BY_HAND}`);
+      throw new HttpError(409, `${order.id} is already booked. ${BY_HAND}`);
     },
     async pickup(parcels) {
       const day = nextPickup(new Date());
