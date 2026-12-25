@@ -818,6 +818,32 @@ test('a product in a bundle is kept, and the window says which bundle', async ({
   await expect(page.getByRole('heading', { name: 'Swan Lake Pearl', level: 2 })).toBeVisible();
 });
 
+test('who runs the shop: typed in the settings, shown on Contact, and gone when emptied', async ({
+  page,
+  visitor,
+}) => {
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await says(page, 'Settings saved');
+    await open(visitor, '/contact/');
+  };
+  const shown = visitor.getByRole('heading', { name: 'Who runs Veraah' });
+  await open(page, '/admin/settings/');
+  await page.getByLabel(/^Your legal name/).fill('Test Owner');
+  await page.getByLabel('Phone number').fill('call me');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Enter a phone number, such as')).toBeVisible();
+  await page.getByLabel('Phone number').fill('+91 98765 43210');
+  await save();
+  await expect(shown).toBeVisible();
+  const { violations } = await new AxeBuilder({ page: visitor }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await page.getByLabel(/^Your legal name/).fill('');
+  await page.getByLabel('Phone number').fill('');
+  await save();
+  await expect(shown).toHaveCount(0);
+});
+
 test('the announcement bar: own words, hidden, and back to the free shipping line', async ({
   page,
   visitor,

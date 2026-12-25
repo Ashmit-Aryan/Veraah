@@ -23,6 +23,8 @@ const { variant = 'full' } = Astro.props;
 const { settings } = Astro.locals;
 const year = 2026;
 const copyright = `© ${year} ${storeConfig.brand.name}. All rights reserved.`;
+const { name, address, phone } = settings?.seller ?? {};
+const soldBy = [name && `Sold by ${name}`, address, phone].filter(Boolean).join(' · ');
 const legalLinks = [
   { label: 'Privacy policy', href: '/policies/privacy-policy/' },
   { label: 'Terms of service', href: '/policies/terms-of-service/' },
@@ -104,6 +106,7 @@ const legalLinks = [
       <div class="mt-lg flex flex-col gap-md sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap items-center gap-x-lg gap-y-xs">
           <p class="font-body text-small text-blush-mauve">{copyright}</p>
+          {soldBy && <p class="font-body text-small text-blush-mauve">{soldBy}</p>}
           <ul class="flex flex-wrap items-center gap-x-lg">
             {legalLinks.map((link) => (
               <li>

@@ -3,7 +3,7 @@
 Everything here looks real in the shop, but you have not confirmed it yet. Go through it once: approve or
 replace each line, and tick it. Parts 1 to 8 must be done before you open.
 
-Last updated on 2026-12-24: your answers are in, and the shop does all of them. What they settled is gone from
+Last updated on 2026-12-25: your answers are in, and the shop does all of them. What they settled is gone from
 the parts below. Part 0 is where to begin.
 
 **Where each thing came from** (checked against your design files on 2026-12-22):
@@ -77,8 +77,9 @@ is right.
 - [x] You are the seller, as a sole owner. You read `care@veraah.in` every day, and you are the person for
       complaints
 - [x] You answer in English and Hindi
-- [ ] The shop shows your address and a new business number. You type both in the admin, see part 6
-- [ ] Orders are kept for 8 years and messages for 1 year. I add it to the privacy policy
+- [ ] The shop shows your address and a new business number. You type both in Admin → Settings, see part 6
+- [ ] Orders are kept for 8 years and messages for 1 year. I build that the shop deletes them then, and add it to
+      the privacy policy
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
@@ -194,14 +195,18 @@ You confirmed the others (see above).
 A lawyer should read this part. These are questions, not legal advice.
 
 - [x] `veraah.in` and `care@veraah.in` are yours (you said so on 2026-12-23).
-- [ ] **Missing: who the seller is.** The site shows no legal business name, address, phone number or GSTIN.
-  - **Fix:** Don't send me your address: this project is public, and old versions stay readable. I first build
-    fields for the name, address and phone number in Admin → Settings. Then you type them there, and they show at
-    the foot of the page, on the Contact page and in the terms
-- [ ] **Missing: a grievance officer.** India's e-commerce rules ask for a named person who confirms a
-      complaint within 48 hours and settles it within a month ([summary][ecom]).
-  - **Fix:** It is you. You type your name and the new number in Admin → Settings too, once I have built the
-    fields
+- [ ] **Type in who runs the shop.** By law shoppers must see your name, address and phone number, and who handles
+      complaints ([summary][ecom]).
+  - **Fix:** First do part 0, because a new database forgets them. Then Admin → Settings, "Who runs the shop":
+    your legal name, phone number and address. Type them again on the live shop, which starts empty (part 11)
+  - They then show at the foot of the shop pages (not on checkout and sign-in, which link to the terms), on the
+    Contact page, in the terms and on the receipt customers download. Your name also shows as the person for
+    complaints. Everyone can read them, and they stay out of this public project
+  - The policies then promise what the law asks: you confirm a complaint within 48 hours and settle it within a
+    month
+- [ ] **What the receipt says.** A receipt must have your name and address, a number, the date, the items and the
+      total, and something about tax ([rule 5][receipt]). It has all but the tax.
+  - **Fix:** Show one to your accountant and ask what it must say about tax. Send me the sentence
 - [ ] **Missing: label details online.** Shops must show what is on the pack: maker and address, country of
       origin, quantity, full price and who to contact ([list][label]).
   - **Fix:** Ask your supplier in which country the tips, glue and tabs are made. Send me that and what is
@@ -211,15 +216,16 @@ A lawyer should read this part. These are questions, not legal advice.
       to ask about: the law can give a buyer more than the policy says.
   - **Fix:** Send me the corrected text. I change `src/lib/policies.ts`
 - [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
-- [ ] **[Claude] Privacy** still needs who to complain to, how long you keep data (decided), your payment provider's name,
+- [ ] **[Claude] Privacy** still needs how long you keep data (decided), your payment provider's name,
       and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
   - **Fix:** Nothing now. I add each one when it is settled, in `src/lib/policies.ts`
-- [ ] **[Claude]** "Last updated 23 December 2026" on the policies.
+- [ ] **[Claude]** The "Last updated" date on the policies.
   - **Fix:** Nothing for you to do. I change the date in `src/data/store-config.ts` when the policies change
 - [ ] **[Claude]** The security contact file says you read English and Hindi, and expires on 31 December 2027.
   - **Fix:** The languages are right. Ask me to renew it before that date
 
 [ecom]: https://www.lkslaw.com/insights/news/e-commerce-consumer-protection-e-commerce-rules-2020-notified
+[receipt]: https://ibclaw.in/consumer-protection-general-rules-2020/
 [label]: https://ssrana.in/articles/compliances-for-website-e-commerce-website/
 [dpdp]: https://yourstory.com/2025/11/digital-personal-data-protection-dpdp-rules-2025-rollout-over-18-months
 
@@ -318,6 +324,8 @@ Work for me, in the order I would do it:
 - [ ] Put the backend online first ([steps](./backend/README.md#putting-it-online))
 - [ ] Set `PUBLIC_SITE_URL`, `PUBLIC_API_URL` and `PUBLIC_ALLOW_INDEXING=true`, then build the shop
 - [ ] Send `www.veraah.in` to `veraah.in`
+- [ ] Type in who runs the shop, in Admin → Settings **of the live shop**. Then check the foot of Home and the
+      terms: empty fields are simply not shown, and nothing warns you
 - [ ] Place one real order yourself, from paying to refund, and check that each email arrives and not in spam
 - [ ] Add the site to Google Search Console and Bing Webmaster Tools, and submit `sitemap-index.xml`
 - [ ] If you want visitor statistics, tell me which tool: its address must be allowed in `astro.config.mjs`
