@@ -1,6 +1,6 @@
 /**
  * AccountOrders — order history and detail for the signed-in shopper `?order=`
- * picks the order shown. Detail has a downloadable receipt, Reorder (current prices and stock) and
+ * picks the order shown. Detail has a link to the bill, Reorder (current prices and stock) and
  * a way to ask for a return.
  */
 import { useMemo } from 'react';
@@ -10,7 +10,6 @@ import { formatDate, formatINR } from '@/lib/format';
 import type { Order } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
-import { downloadReceipt } from './downloadReceipt';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 import { useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
@@ -187,13 +186,9 @@ export default function AccountOrders() {
           <OrderTimeline steps={order.timeline} />
 
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
-            <button
-              type="button"
-              onClick={() => void downloadReceipt(order)}
-              className="btn btn-secondary min-h-[48px]"
-            >
-              Download receipt
-            </button>
+            <a href={`/bill/#${order.billToken}`} className="btn btn-secondary min-h-[48px]">
+              Download bill
+            </a>
             <button
               type="button"
               onClick={() => void reorder(order)}

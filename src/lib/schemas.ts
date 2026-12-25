@@ -382,6 +382,8 @@ export const orderSchema = z.object({
     .optional(),
   timeline: z.array(orderTimelineStepSchema),
   invoiceNumber: z.string().optional(),
+  /** Opens the order's bill at /bill/#<token>. Whoever has it sees the name and address on the bill. */
+  billToken: z.string().regex(/^[0-9a-f]{32}$/),
 });
 
 export type Order = z.infer<typeof orderSchema>;

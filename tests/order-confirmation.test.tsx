@@ -48,6 +48,7 @@ const order: Order = {
   total: 1378,
   etaLabel: '21 Dec 2026 – 23 Dec 2026',
   timeline: [{ step: 'placed', label: 'Order placed', done: true }],
+  billToken: 'b'.repeat(32),
 };
 
 describe('OrderConfirmation expiry', () => {

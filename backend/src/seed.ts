@@ -34,7 +34,7 @@ import {
   type Status,
 } from './catalogue.ts';
 import { one, run, tx, type Db } from './db.ts';
-import { insertOrder } from './orders.ts';
+import { insertOrder, newBillToken } from './orders.ts';
 import { insertReview } from './reviews.ts';
 import { getSettings, saveSettings } from './settings.ts';
 
@@ -152,6 +152,7 @@ export function seedDemo(db: Db, now = new Date()): void {
           tracking: seed.tracking,
           timeline: timelineFor(seed.status),
           invoiceNumber: seed.id.replace('VRH', 'INV'),
+          billToken: newBillToken(),
         },
         now,
       );

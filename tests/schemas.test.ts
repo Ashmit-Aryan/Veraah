@@ -187,6 +187,7 @@ describe('checkout & order schemas', () => {
       total: 1478,
       etaLabel: '3–5 business days after dispatch',
       timeline: [{ step: 'placed', label: 'Order placed', done: true }],
+      billToken: 'b'.repeat(32),
     };
     expect(orderSchema.parse(order).id).toBe('VRH-2048');
     expect(orderSchema.safeParse({ ...order, id: 'VRH-20' }).success).toBe(false);

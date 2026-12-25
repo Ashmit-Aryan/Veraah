@@ -1,0 +1,27 @@
+---
+import Bill from '@/components/islands/Bill';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+
+const { seller, contact } = Astro.locals.settings;
+---
+
+<FocusedLayout
+  title="Your bill"
+  description="The bill for your Veraah order, to print or save as a PDF."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page py-xl print:p-0">
+    <Bill client:load seller={seller} supportEmail={contact.supportEmail} />
+  </section>
+</FocusedLayout>
+
+<style is:global>
+  /* Only the bill goes on paper. */
+  @media print {
+    body header,
+    body footer {
+      display: none;
+    }
+  }
+</style>

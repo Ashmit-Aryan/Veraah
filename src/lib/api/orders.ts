@@ -10,6 +10,8 @@ import {
 } from '@/lib/schemas';
 import { request, requestOrNull } from './http';
 
+const billSchema = z.object({ order: orderSchema, signature: z.string().nullable() });
+
 /**
  * `expectedTotal` is the total the shopper was shown: if the real one differs, nothing is bought.
  * `key` (see src/lib/order-key.ts) is the same for every try, so a retry never buys twice.
@@ -32,3 +34,7 @@ export const getMyOrders = (): Promise<Order[]> => request('account/orders', z.a
 /** How far an order is; null when no order has that number and email. */
 export const trackOrder = (input: TrackOrderInput): Promise<TrackedOrder | null> =>
   requestOrNull('orders/track', trackedOrderSchema, { method: 'POST', body: input });
+
+/** The order behind a bill's private link, and the owner's signature if there is one. */
+export const getBill = (token: string) =>
+  request('bill', billSchema, { method: 'POST', body: { token } });

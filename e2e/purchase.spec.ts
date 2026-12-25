@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { BACKEND } from '../playwright.config';
 import {
@@ -127,6 +128,56 @@ test('search finds sets, sorts, and shows an empty state', async ({ page }) => {
     page.getByRole('main').getByRole('link', { name: 'Bundles', exact: true }),
   ).toHaveAttribute('href', '/bundles/'); // bundles are not searched
   expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('a guest opens the bill from the last page and from the email, and prints one clean page', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const email = newEmail();
+  const number = await buyOneSet(page, email);
+  await page.getByRole('link', { name: 'Download bill' }).click();
+  const bill = page.getByRole('article');
+  for (const text of [
+    'Bill (cash memo)',
+    `No. ${number.replace('VRH', 'INV')}`,
+    'care@veraah.in', // who sold it
+    'Ananya Mehta',
+    '14B Pali Hill Residences',
+    'Velvet Oxblood',
+    '₹1,299',
+    '₹1,399',
+    'Paid',
+  ]) {
+    await expect(bill).toContainText(text);
+  }
+  await expect(bill).toContainText(/\d{1,2} \w+ \d{4}, \d{1,2}:\d\d [ap]m/);
+  await expect(bill).not.toContainText(/invoice/i); // it shows no tax
+  expect(await noSidewaysScroll(page)).toBe(true);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await page.evaluate(() => {
+    window.print = () => (document.title = 'printing');
+  });
+  await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+  await expect(page).toHaveTitle('printing');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('contentinfo')).toHaveCount(0);
+  const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+
+  const [letter] = await emailsTo(page.request, email);
+  const link = letter!.body.match(/\/bill\/#\w+/)![0];
+  const elsewhere = await (await browser.newContext({ baseURL })).newPage();
+  await open(elsewhere, link);
+  await expect(elsewhere.getByRole('article')).toContainText('14B Pali Hill Residences');
+  await elsewhere.goto('about:blank'); // only a new hash would not load the page again
+  await open(elsewhere, `/bill/#${'a'.repeat(32)}`);
+  await expect(elsewhere.getByRole('alert')).toContainText('couldn’t find this bill');
+  await elsewhere.context().close();
 });
 
 test('trying again after the answer was lost buys once', async ({ page }) => {
