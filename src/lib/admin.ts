@@ -284,21 +284,27 @@ export type DiscountForm = z.infer<typeof discountFormSchema>;
 
 export const CUSTOM_STATUS_LABELS = {
   new: 'New',
-  quoted: 'Quote sent',
+  quoted: 'Waiting for payment',
   accepted: 'Accepted',
   declined: 'Declined',
 } as const;
 export type CustomStatus = keyof typeof CUSTOM_STATUS_LABELS;
 
-/** A quote: whole rupees within reason, and a note for the customer. */
+/** Accepting a request: whole rupees within reason, the time it takes, and a note for the customer. */
 export const quoteSchema = z.object({
   quote: z
     .number({ error: 'Enter a price' })
     .int('Whole rupees only')
     .min(500, 'Quotes start at ₹500')
     .max(50000, 'Check the price: over ₹50,000'),
+  makingDays: z
+    .number({ error: 'Enter how many days' })
+    .int('Whole days only')
+    .min(1, 'Enter 1 or more')
+    .max(60, 'Keep it to 60 days'),
   message: z.string().trim().min(10, 'Add a short note for the customer').max(1000),
 });
+export const declineSchema = quoteSchema.pick({ message: true });
 
 /* Reviews ------------------------------------------------------------------------------------ */
 

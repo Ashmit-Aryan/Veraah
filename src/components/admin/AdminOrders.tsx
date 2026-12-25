@@ -206,6 +206,7 @@ function OrderDetail({
     void store({ ...typed, status: 'shipped' }, `${order.id} marked as shipped`);
   };
   const waiting = order.status === 'new' || order.status === 'packed';
+  const custom = order.items.some((item) => item.kind === 'custom');
   const book = async () => {
     const problems = await send(async () => {
       const { tracking } = await bookParcel(order.id, Number(grams));
@@ -288,7 +289,18 @@ function OrderDetail({
               <span>
                 {item.qty} × {item.name}
                 {item.optionsLabel && (
-                  <span className="block text-charcoal-muted">{item.optionsLabel}</span>
+                  <span className="block text-charcoal-muted">
+                    {item.kind === 'custom' ? (
+                      <a
+                        className="underline underline-offset-4"
+                        href={`/admin/custom-orders/?request=${item.optionsLabel}`}
+                      >
+                        {item.optionsLabel}
+                      </a>
+                    ) : (
+                      item.optionsLabel
+                    )}
+                  </span>
                 )}
               </span>
               <span>{formatINR(item.unitPrice * item.qty)}</span>
@@ -303,7 +315,7 @@ function OrderDetail({
 
       <fieldset className="grid gap-sm sm:grid-cols-2">
         <legend className="mb-xs font-body text-small font-medium text-burgundy">Tracking</legend>
-        {booksParcels && waiting && !order.tracking && (
+        {booksParcels && waiting && !order.tracking && !custom && (
           <div className="sm:col-span-2">
             <label htmlFor="order-grams" className="field-label">
               Weight of the packed box, in grams

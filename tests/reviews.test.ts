@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { reviews } from '../src/data/reviews';
 import { getProduct, getReviews, summarizeReviews } from '../src/lib/api';
-import { parseCustomOrder, type CustomOrderForm } from '../src/lib/custom-order';
+import {
+  customLabel,
+  customSteps,
+  parseCustomOrder,
+  type CustomOrderForm,
+} from '../src/lib/custom-order';
+import type { CustomOrder } from '../src/lib/schemas';
 import { reviewInputSchema, reviewSchema, type Review } from '../src/lib/schemas';
 import { productJsonLd } from '../src/lib/seo';
 
@@ -99,5 +105,37 @@ describe('custom order form', () => {
       budget: 'Choose a budget',
     });
     expect(parseCustomOrder({ ...form, eventDate: '2026-12-25' }, now).ok).toBe(true);
+  });
+});
+
+describe('how far a custom order is', () => {
+  const order = (
+    status: NonNullable<CustomOrder['order']>['status'],
+    paymentStatus: NonNullable<CustomOrder['order']>['paymentStatus'] = 'paid',
+  ) => ({ status, paymentStatus }) as CustomOrder['order'];
+  const doneIn = (request: Pick<CustomOrder, 'status' | 'order'>) =>
+    customSteps(request).filter((step) => step.done).length;
+
+  it('ticks a step only once it is reached', () => {
+    expect(doneIn({ status: 'new' })).toBe(1);
+    expect(doneIn({ status: 'quoted' })).toBe(2);
+    expect(doneIn({ status: 'quoted', order: order('new', 'pending') })).toBe(2);
+    expect(doneIn({ status: 'accepted', order: order('new') })).toBe(3);
+    expect(doneIn({ status: 'accepted', order: order('packed') })).toBe(4);
+    expect(doneIn({ status: 'accepted', order: order('shipped') })).toBe(5);
+    expect(doneIn({ status: 'accepted', order: order('delivered') })).toBe(6);
+  });
+
+  it('shows no steps once it has ended early', () => {
+    expect(customSteps({ status: 'declined' })).toEqual([]);
+    expect(customSteps({ status: 'accepted', order: order('refunded', 'refunded') })).toEqual([]);
+  });
+
+  it('says "Paid" only when the money is there', () => {
+    expect(customLabel({ status: 'accepted' })).toBe('Accepted'); // from before orders were made of them
+    expect(customLabel({ status: 'quoted', order: order('new', 'pending') })).toBe(
+      'Payment not confirmed',
+    );
+    expect(customLabel({ status: 'accepted', order: order('new') })).toBe('Paid');
   });
 });

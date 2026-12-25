@@ -5,9 +5,12 @@ import type { ContactInput } from '@/lib/schemas';
 import { all, one, run, tx, type Db } from './db.ts';
 import { HttpError } from './http.ts';
 
+const NOT_SOLD =
+  "status != 'accepted' AND id NOT IN (SELECT custom_request FROM orders WHERE custom_request IS NOT NULL)";
+
 /**
  * How many of each were deleted, for good. Orders stay: they are the shop's sales records. So does a
- * custom request the customer accepted, because nothing else records that sale.
+ * custom request that became one, with its messages and photos: they say what was sold.
  */
 export function deleteOld(db: Db, now = new Date()) {
   const date = new Date(now);
@@ -17,7 +20,7 @@ export function deleteOld(db: Db, now = new Date()) {
     messages: run(db, 'DELETE FROM messages WHERE created_at < ?', oldest),
     'custom requests': run(
       db,
-      "DELETE FROM custom_requests WHERE created_at < ? AND status != 'accepted'",
+      `DELETE FROM custom_requests WHERE created_at < ? AND ${NOT_SOLD}`,
       oldest,
     ),
     emails: run(db, 'DELETE FROM outbox WHERE created_at < ?', oldest),
@@ -47,8 +50,8 @@ export function startDeletingOld(db: Db): () => void {
 /* When a customer asks ----------------------------------------------------------------------- */
 
 /**
- * Deletes a customer's account, sign-ups, messages and notes, for good. Orders and accepted custom
- * requests stay complete, with name and address: they are the shop's sales records. Only the admin can
+ * Deletes a customer's account, sign-ups, messages and notes, for good. Orders and custom requests
+ * that became one stay complete, with name and address: they are the shop's sales records. Only the admin can
  * do this: addresses aren't confirmed, so anyone could sign up with someone else's. Reviews hold no
  * email address, so the admin deletes those one by one.
  */
@@ -88,11 +91,7 @@ export function forgetCustomer(db: Db, input: unknown) {
     }
 
     let found = messages.length;
-    found += run(
-      db,
-      `DELETE FROM custom_requests WHERE ${ofPerson} AND status != 'accepted'`,
-      email,
-    );
+    found += run(db, `DELETE FROM custom_requests WHERE ${ofPerson} AND ${NOT_SOLD}`, email);
     found += run(db, 'DELETE FROM customer_notes WHERE email = ?', email);
     found += run(db, 'DELETE FROM users WHERE email = ?', email);
     found += run(db, 'DELETE FROM newsletter WHERE email = ?', email);

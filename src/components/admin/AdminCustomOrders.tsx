@@ -1,11 +1,20 @@
 /**
- * Admin custom orders (PLAN C-46): requests with their status, and a panel with the measurements,
- * design notes and a quote form. "Send quote" emails the customer the price and the note.
+ * Admin custom orders: the requests, and for each one the conversation with the customer and the form
+ * that accepts it with a price or declines it. Once it is paid it is an order like any other.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { getAdminCustomRequests, patchCustomRequest, type AdminCustomRequest } from '@/lib/api';
-import { CUSTOM_STATUS_LABELS, quoteSchema, type CustomStatus } from '@/lib/admin';
+import {
+  decideCustomRequest,
+  getAdminCustomPhoto,
+  getAdminCustomRequest,
+  getAdminCustomRequests,
+  writeToCustomer,
+} from '@/lib/api';
+import { declineSchema, quoteSchema } from '@/lib/admin';
+import { customLabel } from '@/lib/custom-order';
 import { formatDate, formatINR } from '@/lib/format';
+import type { CustomOrder } from '@/lib/schemas';
+import Conversation from '../islands/Conversation';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
@@ -13,7 +22,7 @@ import AdminGate from './AdminGate';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
-const STATUS_TONE: Record<CustomStatus, string> = {
+const STATUS_TONE: Record<CustomOrder['status'], string> = {
   new: 'badge-new',
   quoted: 'badge-soft',
   accepted: 'badge-success',
@@ -60,8 +69,9 @@ function Requests() {
                         {r.id} · received {formatDate(r.createdAt)}
                       </span>
                     </span>
-                    <span className={`badge ${STATUS_TONE[r.status]}`}>
-                      {CUSTOM_STATUS_LABELS[r.status]}
+                    <span className="flex flex-wrap gap-xs">
+                      {r.unread && <span className="badge badge-new">New message</span>}
+                      <span className={`badge ${STATUS_TONE[r.status]}`}>{customLabel(r)}</span>
                     </span>
                   </button>
                 </li>
@@ -70,13 +80,13 @@ function Requests() {
             {request ? (
               <Detail
                 key={request.id}
-                request={request}
+                id={request.id}
                 onClose={() => select(null)}
-                onSaved={loaded.reload}
+                onChanged={loaded.reload}
               />
             ) : (
               <p className={`${card} h-fit font-body text-body text-charcoal-muted`}>
-                Choose a request to read it and send a quote.
+                Choose a request to read it and answer.
               </p>
             )}
           </div>
@@ -86,48 +96,130 @@ function Requests() {
   );
 }
 
-type Field = 'quote' | 'message';
-
 function Detail({
-  request: r,
+  id,
   onClose,
-  onSaved,
+  onChanged,
 }: {
-  request: AdminCustomRequest;
+  id: string;
   onClose: () => void;
-  onSaved: () => void;
+  onChanged: () => void;
 }) {
+  const loaded = useLoad(id, async () => {
+    const request = await getAdminCustomRequest(id);
+    onChanged(); // it is read now
+    return request;
+  });
+  return (
+    <section
+      id="request-detail"
+      tabIndex={-1}
+      aria-label={`Request ${id}`}
+      className={`${card} flex h-fit flex-col gap-md focus:outline-none`}
+    >
+      <Loaded from={loaded}>
+        {(r) => (
+          <>
+            <div className="flex items-start justify-between gap-sm">
+              <div className="min-w-0">
+                <h2 className={cardTitle}>{r.name}</h2>
+                <p className="font-body text-small break-words text-charcoal-muted">
+                  {r.id} · {r.email}
+                  {r.whatsapp && ` · WhatsApp ${r.whatsapp}`}
+                </p>
+              </div>
+              <button type="button" className="btn btn-text" onClick={onClose}>
+                Close
+              </button>
+            </div>
+            <dl className="grid gap-sm font-body text-small sm:grid-cols-[auto_1fr]">
+              <dt className="font-medium text-burgundy">Budget</dt>
+              <dd>{r.budget}</dd>
+              <dt className="font-medium text-burgundy">Needed by</dt>
+              <dd>{r.eventDate ? formatDate(r.eventDate) : 'No date given'}</dd>
+              <dt className="font-medium text-burgundy">Measurements</dt>
+              <dd className="break-words whitespace-pre-line">{r.measurements}</dd>
+              <dt className="font-medium text-burgundy">Design</dt>
+              <dd className="break-words whitespace-pre-line">{r.designNotes}</dd>
+            </dl>
+            {r.order ? (
+              <p className="font-body text-small">
+                Order{' '}
+                <a
+                  className="text-burgundy underline underline-offset-4"
+                  href={`/admin/orders/?order=${r.order.id}`}
+                >
+                  {r.order.id}
+                </a>
+                : {customLabel(r)}, {formatINR(r.order.total)}.{' '}
+                {r.order.paymentStatus === 'pending'
+                  ? 'Don’t start yet. Check with the payment provider whether the money arrived. If it didn’t, cancel the order there, and the customer can pay again.'
+                  : 'Its address, bill, status and tracking number are there.'}
+              </p>
+            ) : (
+              <Decision request={r} onSaved={loaded.reload} />
+            )}
+            <h3 className="font-body text-small font-medium text-burgundy">Messages</h3>
+            <Conversation
+              messages={r.messages}
+              me="team"
+              other={r.name.split(' ')[0]!}
+              loadPhoto={(message) => getAdminCustomPhoto(id, message)}
+              onSend={async (message) => {
+                await writeToCustomer(id, message);
+                loaded.reload();
+              }}
+            />
+          </>
+        )}
+      </Loaded>
+    </section>
+  );
+}
+
+type Field = 'quote' | 'makingDays' | 'message';
+
+function Decision({ request: r, onSaved }: { request: CustomOrder; onSaved: () => void }) {
   const { save, saving } = useSave();
   const [form, setForm] = useState({
     quote: r.quote ? String(r.quote) : '',
-    message: r.message,
+    makingDays: r.makingDays ? String(r.makingDays) : '',
+    message: '',
   });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
 
-  const setStatus = async (next: CustomStatus) => {
-    const done = `${r.id}: ${CUSTOM_STATUS_LABELS[next]}`;
-    if (!(await save(() => patchCustomRequest(r.id, { status: next }), done))) onSaved();
+  const show = (problems: Partial<Record<Field, string>>) =>
+    focusFirstInvalid(
+      () => setErrors(problems),
+      document.getElementById('request-decision') ?? undefined,
+    );
+  const send = async (body: Parameters<typeof decideCustomRequest>[1], done: string) => {
+    const problems = await save(() => decideCustomRequest(r.id, body), done);
+    if (problems) return show(problems);
+    setErrors({});
+    setForm((f) => ({ ...f, message: '' }));
+    onSaved();
   };
-  const send = async (event: SyntheticEvent<HTMLFormElement>) => {
+  const accept = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const number = (text: string) => (text.trim() ? Number(text) : undefined);
     const parsed = quoteSchema.safeParse({
-      quote: form.quote.trim() ? Number(form.quote) : undefined,
+      quote: number(form.quote),
+      makingDays: number(form.makingDays),
       message: form.message,
     });
-    if (!parsed.success) {
-      setErrors(firstIssues<Field>(parsed.error.issues));
-      focusFirstInvalid();
-      return;
-    }
-    setErrors({});
-    const done = `Quote of ${formatINR(parsed.data.quote)} sent to ${r.name}`;
-    const problems = await save(() => patchCustomRequest(r.id, parsed.data), done);
-    if (problems) focusFirstInvalid(() => setErrors(problems));
-    else onSaved();
+    if (!parsed.success) return show(firstIssues<Field>(parsed.error.issues));
+    void send(parsed.data, `Accepted for ${formatINR(parsed.data.quote)}. ${r.name} gets an email`);
+  };
+  const decline = () => {
+    const parsed = declineSchema.safeParse({ message: form.message });
+    if (!parsed.success) return show(firstIssues<Field>(parsed.error.issues));
+    void send({ status: 'declined', ...parsed.data }, `Declined. ${r.name} gets an email`);
   };
   const field = (name: Field) => ({
     id: `quote-${name}`,
     name,
+    className: 'field-input',
     value: form[name],
     onChange: (event: { target: { value: string } }) =>
       setForm((f) => ({ ...f, [name]: event.target.value })),
@@ -136,78 +228,51 @@ function Detail({
   });
 
   return (
-    <section
-      id="request-detail"
-      tabIndex={-1}
-      aria-labelledby="request-title"
-      className={`${card} flex h-fit flex-col gap-md focus:outline-none`}
+    <form
+      id="request-decision"
+      noValidate
+      onSubmit={accept}
+      className="flex flex-col gap-md rounded-md border border-blush-mauve p-md"
     >
-      <div className="flex items-start justify-between gap-sm">
-        <div>
-          <h2 id="request-title" className={cardTitle}>
-            {r.name}
-          </h2>
-          <p className="font-body text-small text-charcoal-muted">
-            {r.id} · {r.email}
-            {r.whatsapp && ` · WhatsApp ${r.whatsapp}`}
-          </p>
-        </div>
-        <button type="button" className="btn btn-text" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      <dl className="grid gap-sm font-body text-small sm:grid-cols-[auto_1fr]">
-        <dt className="font-medium text-burgundy">Budget</dt>
-        <dd>{r.budget}</dd>
-        <dt className="font-medium text-burgundy">Needed by</dt>
-        <dd>{r.eventDate ? formatDate(r.eventDate) : 'No date given'}</dd>
-        <dt className="font-medium text-burgundy">Measurements</dt>
-        <dd>{r.measurements}</dd>
-        <dt className="font-medium text-burgundy">Design</dt>
-        <dd>{r.designNotes}</dd>
-      </dl>
-      <p className="font-body text-small text-charcoal-muted">
-        Photos arrive by email reply, so they are not shown here.
-      </p>
-      <div>
-        <label htmlFor="request-status" className="field-label">
-          Status
-        </label>
-        <select
-          id="request-status"
-          className="field-input"
-          value={r.status}
-          disabled={saving}
-          onChange={(event) => void setStatus(event.target.value as CustomStatus)}
-        >
-          {Object.entries(CUSTOM_STATUS_LABELS).map(([value, label]) => (
-            // Only sending a quote makes it "Quote sent".
-            <option key={value} value={value} disabled={value === 'quoted'}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <form noValidate onSubmit={(event) => void send(event)} className="flex flex-col gap-md">
-        <h3 className="font-body text-small font-medium text-burgundy">Quote</h3>
+      <h3 className="font-body text-small font-medium text-burgundy">
+        {r.status === 'quoted'
+          ? 'Accepted. You can still change it until it is paid'
+          : 'Your answer'}
+      </h3>
+      <div className="grid gap-md sm:grid-cols-2">
         <div>
           <label htmlFor="quote-quote" className="field-label">
             Price (₹)
           </label>
-          <input {...field('quote')} inputMode="numeric" className="field-input" />
+          <input {...field('quote')} inputMode="numeric" />
           <ErrorText id="quote-quote-error" message={errors.quote} />
         </div>
         <div>
-          <label htmlFor="quote-message" className="field-label">
-            Note for {r.name.split(' ')[0]}
+          <label htmlFor="quote-makingDays" className="field-label">
+            Business days to make it
           </label>
-          <textarea {...field('message')} rows={3} maxLength={1000} className="field-input" />
-          <ErrorText id="quote-message-error" message={errors.message} />
+          <input {...field('makingDays')} inputMode="numeric" />
+          <ErrorText id="quote-makingDays-error" message={errors.makingDays} />
         </div>
-        <button type="submit" className="btn btn-primary self-start" disabled={saving}>
-          {r.status === 'quoted' ? 'Send again' : 'Send quote'}
+      </div>
+      <div>
+        <label htmlFor="quote-message" className="field-label">
+          Note for {r.name.split(' ')[0]}
+        </label>
+        <textarea {...field('message')} rows={3} maxLength={1000} />
+        <ErrorText id="quote-message-error" message={errors.message} />
+      </div>
+      <p className="font-body text-small text-charcoal-muted">
+        They pay on their private page. Start making it only when it says “Paid”.
+      </p>
+      <div className="flex flex-wrap gap-sm">
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {r.status === 'quoted' ? 'Send the new price' : 'Accept with this price'}
         </button>
-      </form>
-    </section>
+        <button type="button" className="btn btn-secondary" disabled={saving} onClick={decline}>
+          Decline
+        </button>
+      </div>
+    </form>
   );
 }

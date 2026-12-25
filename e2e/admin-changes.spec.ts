@@ -14,6 +14,7 @@ import {
   newEmail,
   open,
   placeOrder,
+  ready,
   signInAdmin,
 } from './helpers';
 
@@ -681,16 +682,114 @@ test('discounts: a new code works at the bag; a paused one is resumed; a deleted
   await expect(visitor.getByRole('main')).not.toContainText('₹195');
 });
 
-test('custom orders: a quote is checked, sent, and sets the status', async ({ page }) => {
+test('custom orders: from the idea to the parcel, all on the website', async ({
+  page,
+  visitor,
+}) => {
+  const axe = async (on: Page, where: string) => {
+    const { violations } = await new AxeBuilder({ page: on }).analyze();
+    expect(
+      violations.map((v) => v.id),
+      where,
+    ).toEqual([]);
+  };
+  const email = newEmail();
+  await open(visitor, '/custom-order/');
+  await visitor.getByLabel('Your sizes').fill('M, thumbs L');
+  await visitor.getByLabel('The set you have in mind').fill('Oxblood with gold leaf');
+  await visitor.getByLabel(/^Photos of your nails/).setInputFiles('public/icon-512.png');
+  await expect(visitor.getByRole('button', { name: 'Remove photo 1' })).toBeVisible();
+  await visitor.getByLabel('Budget').selectOption('₹3,500+ (Bridal)');
+  await visitor.getByLabel('Name').fill('Zoya Khan');
+  await visitor.getByLabel('Email').fill(email);
+  await visitor.getByRole('button', { name: 'Send request' }).click();
+  await visitor.getByRole('link', { name: 'Open your private page' }).click();
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We have your request');
+  await expect(visitor.getByRole('log').getByRole('img')).toHaveJSProperty('naturalWidth', 512);
+
   await open(page, '/admin/custom-orders/');
-  await page.getByRole('button', { name: /Nisha Verma/ }).click();
-  await page.getByRole('button', { name: 'Send quote' }).click();
+  const row = page.getByRole('button', { name: /Zoya Khan/ });
+  await expect(row).toContainText('New message');
+  await row.click();
+  await expect(page.getByRole('log').getByRole('img')).toHaveJSProperty('naturalWidth', 512);
+  await expect(row).not.toContainText('New message'); // it is read now
+  await page.getByRole('button', { name: 'Accept with this price' }).click();
   await expect(page.locator('#quote-quote-error')).toHaveText('Enter a price');
   await page.getByLabel('Price (₹)').fill('4200');
-  await page.getByLabel('Note for Nisha').fill('We can paint the paisley by hand in 10 days.');
-  await page.getByRole('button', { name: 'Send quote' }).click();
-  await expect(page.getByLabel('Status')).toHaveValue('quoted');
-  await expect(page.getByRole('button', { name: /Nisha Verma/ })).toContainText('Quote sent');
+  await page.getByLabel('Business days to make it').fill('10');
+  await page.getByLabel('Note for Zoya').fill('We can add the gold leaf by hand.');
+  await axe(page, 'the request in the admin');
+  await page.getByRole('button', { name: 'Accept with this price' }).click();
+  await says(page, 'Accepted for ₹4,200');
+  await expect(row).toContainText('Waiting for payment');
+
+  await visitor.reload();
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We can make your set');
+  await expect(visitor.getByRole('log')).toContainText('We can add the gold leaf by hand.');
+  await expect(visitor.getByText('within 10 business days')).toBeVisible();
+  await visitor.getByLabel('Write to Veraah').fill('Lovely, thank you!');
+  await visitor.getByRole('button', { name: 'Send message' }).click();
+  await expect(visitor.getByRole('log')).toContainText('Lovely, thank you!');
+  await axe(visitor, 'the private page before paying');
+
+  await visitor.getByRole('button', { name: 'Pay ₹4,200' }).click();
+  await expect(visitor.getByLabel('First name')).toBeFocused();
+  await visitor.getByLabel('First name').fill('Zoya');
+  await visitor.getByLabel('Last name').fill('Khan');
+  await visitor.getByLabel('Street address').fill('14B Pali Hill');
+  await visitor.getByLabel('City').fill('Mumbai');
+  await visitor.getByLabel('State').selectOption('Maharashtra');
+  await visitor.getByLabel('PIN code').fill('400050');
+  await visitor.getByLabel('Mobile number').fill('9876543210');
+  await visitor.getByRole('button', { name: 'Pay ₹4,200' }).click();
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We are making your set');
+  await expect(visitor.getByText('Being made, now')).toBeVisible();
+  await axe(visitor, 'the private page after paying');
+
+  await open(page, '/admin/custom-orders/');
+  await expect(row).toContainText('Paid');
+  await row.click();
+  await page.getByRole('link', { name: /^VRH-\d+$/ }).click();
+  await ready(page);
+  await expect(page.locator('#order-detail')).toContainText('Custom nail set');
+  await page.getByLabel('Tracking number').fill('EM123456789IN');
+  await page.getByRole('button', { name: 'Mark as shipped' }).click();
+  await expect(page.locator('#order-status')).toHaveValue('shipped');
+
+  await visitor.reload();
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Your set is on its way');
+  await expect(visitor.getByText('EM123456789IN')).toBeVisible();
+  await visitor.getByRole('link', { name: 'Open your bill' }).click();
+  await expect(visitor.getByRole('article')).toContainText('Custom nail set');
+  await expect(visitor.getByRole('article')).toContainText('₹4,200');
+
+  const sent = await emailsTo(visitor.request, email);
+  expect(sent.map(({ subject }) => subject).at(-1)).toMatch(/is on its way$/);
+  expect(sent.at(-1)!.body).toContain('EM123456789IN');
+});
+
+test('custom orders: declining says why on the private page', async ({ page, visitor }) => {
+  const sent = await visitor.request.post(`${BACKEND}/custom-orders`, {
+    data: {
+      measurements: 'Size M',
+      designNotes: 'A portrait of my cat',
+      budget: '₹1,800–₹2,500',
+      name: 'Tara Nair',
+      email: newEmail(),
+    },
+  });
+  const { reference, token } = (await sent.json()) as { reference: string; token: string };
+  await open(page, `/admin/custom-orders/?request=${reference}`);
+  await page.getByRole('button', { name: 'Decline' }).click();
+  await expect(page.getByLabel('Note for Tara')).toBeFocused();
+  await page.getByLabel('Note for Tara').fill('We do not paint portraits, sorry.');
+  await page.getByRole('button', { name: 'Decline' }).click();
+  await says(page, 'Declined');
+
+  await open(visitor, `/my-custom-order/#${token}`);
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We can’t make this set');
+  await expect(visitor.getByRole('log')).toContainText('We do not paint portraits, sorry.');
+  await expect(visitor.getByRole('button', { name: /^Pay/ })).toHaveCount(0);
 });
 
 test('messages: a contact note arrives, and is marked done', async ({ page, visitor }) => {

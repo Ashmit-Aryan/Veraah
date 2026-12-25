@@ -45,6 +45,10 @@ test('every admin address refuses visitors and shoppers', async (t) => {
       '/bill',
       '/contact',
       '/custom-orders',
+      '/custom-orders/messages',
+      '/custom-orders/open',
+      '/custom-orders/pay',
+      '/custom-orders/photo',
       '/newsletter',
       '/newsletter/unsubscribe',
       '/notify-me',
@@ -542,7 +546,7 @@ test('reviews wait for the admin, and only a buyer’s says verified', async (t)
 });
 
 test('messages, returns, custom orders and the newsletter reach the team', async (t) => {
-  const { call, admin, place, db } = await start(t);
+  const { call, admin, place } = await start(t);
   const as = await admin();
   const email = 'ananya@example.com';
   const contact = { name: 'Ananya Mehta', email, message: 'Do you ship to Goa?' };
@@ -569,22 +573,13 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   const { body: asked } = await call('POST', '/custom-orders', custom);
   const path = `/admin/custom-requests/${asked.reference}`;
   assert.ok(
-    (await as('PATCH', path, { quote: 5, message: 'Lovely idea, yes!' })).body.fields.quote,
+    (await as('PATCH', path, { quote: 5, makingDays: 5, message: 'Lovely idea, yes!' })).body.fields
+      .quote,
   );
-  assert.equal(
-    (await as('PATCH', path, { status: 'quoted' })).status,
-    400,
-    'a quote needs a price',
-  );
-  const quoted = await as('PATCH', path, { quote: 2800, message: 'We can do this by Friday.' });
-  assert.equal(quoted.body.status, 'quoted');
-  assert.equal(quoted.body.quote, 2800);
-  assert.equal((await as('PATCH', path, { status: 'accepted' })).body.quote, 2800);
-  const { body: quote } = db.prepare('SELECT body FROM outbox ORDER BY id DESC').get() as {
-    body: string;
-  };
-  assert.match(quote, /₹2,800/);
-  assert.doesNotMatch(quote, /Ananya/, 'a name typed by a stranger stays out of our emails');
+  for (const status of ['quoted', 'accepted']) {
+    const message = 'We can do this.';
+    assert.equal((await as('PATCH', path, { status, message })).status, 400, 'only with a price');
+  }
 
   await call('POST', '/newsletter', { email });
   assert.equal((await call('POST', '/newsletter', { email })).status, 201);

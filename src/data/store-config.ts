@@ -33,7 +33,7 @@ export const storeConfig = {
 
   policies: {
     /** Shown as "Last updated" on the four policy pages. Read from here: change it with their text. */
-    lastUpdated: '2026-12-25',
+    lastUpdated: '2026-12-26',
     /** The backend deletes older messages, for good, and the privacy policy says so. */
     keep: { messageYears: 1 },
     shipping: {

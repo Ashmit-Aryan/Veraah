@@ -9,7 +9,7 @@ export const PHOTO_BODY_LIMIT = 3_000_000;
 
 const uploadSchema = z.object({ jpeg: z.base64('Choose a photo') });
 
-function jpegIn(input: unknown): Buffer {
+export function jpegIn(input: unknown): Buffer {
   const bytes = Buffer.from(uploadSchema.parse(input).jpeg, 'base64');
   if (!bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
     throw fieldError('jpeg', 'That is not a JPG photo');
@@ -35,12 +35,13 @@ export function photoBytes(db: Db, id: string): Uint8Array {
   return photo.jpeg;
 }
 
+export const dataUrl = (jpeg: Uint8Array) =>
+  `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`;
+
 /** The owner's signature, only for the admin and on bills. Null until it is uploaded. */
 export function getSignature(db: Db): { signature: string | null } {
   const row = one<{ jpeg: Uint8Array }>(db, 'SELECT jpeg FROM signature WHERE id = 1');
-  return {
-    signature: row ? `data:image/jpeg;base64,${Buffer.from(row.jpeg).toString('base64')}` : null,
-  };
+  return { signature: row ? dataUrl(row.jpeg) : null };
 }
 
 export function saveSignature(db: Db, input: unknown) {

@@ -247,6 +247,33 @@ const MIGRATIONS = [
     jpeg BLOB NOT NULL
   ) STRICT;
   `,
+  `
+  -- The private page of each custom order. "unread" says that a side has news it hasn't opened yet.
+  ALTER TABLE custom_requests ADD COLUMN token TEXT;
+  UPDATE custom_requests SET token = lower(hex(randomblob(16)));
+  CREATE UNIQUE INDEX custom_requests_token ON custom_requests (token);
+  ALTER TABLE custom_requests ADD COLUMN making_days INTEGER;
+  ALTER TABLE custom_requests ADD COLUMN unread_team INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE custom_requests ADD COLUMN unread_customer INTEGER NOT NULL DEFAULT 0;
+
+  -- The conversation, with its photos. Not in "photos": everyone can open those.
+  CREATE TABLE custom_messages (
+    id INTEGER PRIMARY KEY,
+    request_id TEXT NOT NULL REFERENCES custom_requests (id) ON DELETE CASCADE,
+    sender TEXT NOT NULL CHECK (sender IN ('customer', 'team')),
+    created_at TEXT NOT NULL,
+    text TEXT NOT NULL,
+    jpeg BLOB
+  ) STRICT;
+  CREATE INDEX custom_messages_request ON custom_messages (request_id);
+  INSERT INTO custom_messages (request_id, sender, created_at, text)
+    SELECT id, 'team', created_at, message FROM custom_requests WHERE message != '';
+  ALTER TABLE custom_requests DROP COLUMN message;
+
+  -- The request an order was made from.
+  ALTER TABLE orders ADD COLUMN custom_request TEXT;
+  CREATE INDEX orders_custom_request ON orders (custom_request);
+  `,
 ];
 
 export function openDb(file: string): Db {

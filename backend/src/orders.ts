@@ -14,6 +14,7 @@ import {
   deliveryWindowLabel,
   itemsInOrder,
   MAX_ITEMS_PER_ORDER,
+  type DeliveryEstimate,
 } from '@/lib/pricing';
 import { getVariantAddData } from '@/lib/product-card';
 import { needsNailSizes } from '@/lib/product-options';
@@ -22,6 +23,7 @@ import {
   checkoutInputSchema,
   orderSchema,
   orderStatusSchema,
+  payingInputSchema,
   trackOrderInputSchema,
   type CartItem,
   type CheckoutInput,
@@ -44,7 +46,8 @@ import { getSignature } from './photos.ts';
 import { getSettings } from './settings.ts';
 
 const FIRST_ORDER_NUMBER = 1001;
-export const newBillToken = () => randomBytes(16).toString('hex');
+/** For a private link. */
+export const newToken = () => randomBytes(16).toString('hex');
 
 /* Pricing a bag ------------------------------------------------------------------------------ */
 
@@ -155,17 +158,23 @@ export const quote = (db: Db, input: unknown, now = new Date()) =>
 
 /* Placing an order --------------------------------------------------------------------------- */
 
-const orderInputSchema = checkoutInputSchema.extend({
-  items: bagSchema,
-  promoCode: quoteInputSchema.shape.promoCode,
+/** What it takes to pay, for a bag and for a custom order. */
+export const payingSchema = payingInputSchema.extend({
   paymentDetail: z.string().trim().max(40).optional(),
   /** The total the shopper was shown. If the real one differs, they are asked to look again. */
   expectedTotal: z.number({ error: 'Send the total the shopper was shown' }).int().nonnegative(),
 });
+type Paying = z.infer<typeof payingSchema>;
+
+const orderInputSchema = checkoutInputSchema.extend({
+  ...payingSchema.shape,
+  items: bagSchema,
+  promoCode: quoteInputSchema.shape.promoCode,
+});
 
 const idempotencyKeySchema = z.string().regex(/^[\w-]{16,100}$/, 'Send a longer Idempotency-Key.');
 
-function paymentLabel({ paymentMethod, paymentDetail: detail }: CheckoutInput): string {
+function paymentLabel({ paymentMethod, paymentDetail: detail }: Paying): string {
   switch (paymentMethod) {
     case 'upi':
       return detail ? `UPI (${detail})` : 'UPI';
@@ -211,6 +220,8 @@ interface OrderRow {
   holds_stock: number;
   refunding: number;
   notes: string;
+  /** The request it was made from, for a custom set. */
+  custom_request: string | null;
   data: string;
 }
 
@@ -226,12 +237,13 @@ export function insertOrder(
     userId?: number;
     idempotencyKey?: string;
     notes?: string;
+    customRequest?: string;
   },
 ): void {
   run(
     db,
-    `INSERT INTO orders (number, email, user_id, created_at, payment_method, holds_stock, idempotency_key, notes, data)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO orders (number, email, user_id, created_at, payment_method, holds_stock, idempotency_key, notes, custom_request, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     numberOf(order.id),
     order.customer.email.toLowerCase(),
     extra.userId ?? null,
@@ -240,6 +252,7 @@ export function insertOrder(
     Number(extra.holdsStock),
     extra.idempotencyKey ?? null,
     extra.notes ?? '',
+    extra.customRequest ?? null,
     JSON.stringify(orderSchema.parse(order)),
   );
 }
@@ -252,9 +265,22 @@ const saveOrder = (db: Db, order: Order) =>
     numberOf(order.id),
   );
 
+export const customPage = (token: string) => `/my-custom-order/#${token}`;
+
+/** Where the customer sees how far it is. A custom order has a private page of its own. */
+function followPage(db: Db, { id }: Order): { link: string; custom: boolean } {
+  const request = one<{ token: string }>(
+    db,
+    'SELECT token FROM custom_requests WHERE id = (SELECT custom_request FROM orders WHERE number = ?)',
+    numberOf(id),
+  );
+  return { link: request ? customPage(request.token) : '/track-order/', custom: Boolean(request) };
+}
+
 /** Nothing the shopper typed: anyone can place an order with someone else's email address. */
 function emailConfirmation(db: Db, order: Order): void {
   const nameOf = (item: CartItem) => (item.kind === 'gift-card' ? item.name : labelOf(item));
+  const { link, custom } = followPage(db, order);
   queueEmail(db, order.customer.email, `Your Veraah order ${order.id}`, [
     `Thank you. We have your order ${order.id}.`,
     order.items
@@ -262,8 +288,10 @@ function emailConfirmation(db: Db, order: Order): void {
       .join('\n'),
     `Total: ${formatINR(order.total)} (${order.paymentLabel.split(' (')[0]})`,
     `Arrives ${order.etaLabel}.`,
-    'Follow it here, with your order number and this email address:',
-    { link: '/track-order/' },
+    custom
+      ? 'Follow it on your private page:'
+      : 'Follow it here, with your order number and this email address:',
+    { link },
     'Your bill, to print or save. This link is private, so don’t share it:',
     { link: `/bill/#${order.billToken}` },
   ]);
@@ -310,6 +338,125 @@ function earlierOrder(
   return order;
 }
 
+/** The connected provider, or why this can't be paid for. */
+export function providerFor(
+  payments: Payments | null,
+  { paymentMethod, paymentDetail }: Paying,
+): Payments {
+  if (paymentMethod === 'card' && !/^\d{4}$/.test(paymentDetail ?? '')) {
+    throw fieldError('paymentDetail', 'Card payments need the last four digits only.');
+  }
+  if (!payments) {
+    throw new HttpError(503, 'We aren’t taking orders yet. Please come back soon.', {
+      code: 'payment-unavailable',
+    });
+  }
+  return payments;
+}
+
+export function mustDeliver(delivery: DeliveryEstimate): void {
+  if (delivery.ok && delivery.serviceable) return;
+  throw fieldError('shippingAddress.pin', delivery.ok ? delivery.etaLabel : delivery.error, 409);
+}
+
+/** Saves an unpaid order with the next number. */
+export function saveNewOrder(
+  db: Db,
+  {
+    email,
+    paying,
+    ...rest
+  }: Pick<
+    Order,
+    'items' | 'subtotal' | 'discount' | 'shipping' | 'total' | 'promoCode' | 'etaLabel'
+  > & {
+    email: string;
+    paying: Paying;
+  },
+  extra: Omit<Parameters<typeof insertOrder>[2], 'paymentMethod'>,
+  now: Date,
+): Order {
+  const last = one<{ n: number | null }>(db, 'SELECT max(number) AS n FROM orders')!.n ?? 0;
+  const number = Math.max(FIRST_ORDER_NUMBER, last + 1);
+  const createdAt = now.toISOString();
+  const { phone, shippingAddress } = paying;
+  const order: Order = {
+    id: `VRH-${number}`,
+    createdAt,
+    status: 'new',
+    paymentStatus: 'pending', // only the payment provider makes it "paid"
+    paymentLabel: paymentLabel(paying),
+    customer: {
+      name: `${shippingAddress.firstName} ${shippingAddress.lastName}`,
+      email,
+      phone,
+      city: shippingAddress.city,
+    },
+    shippingAddress,
+    ...rest,
+    timeline: timelineFor('new').map((step) =>
+      step.step === 'placed' ? { ...step, timestamp: createdAt } : step,
+    ),
+    invoiceNumber: `INV-${number}`,
+    billToken: newToken(),
+  };
+  insertOrder(db, order, { ...extra, paymentMethod: paying.paymentMethod });
+  return order;
+}
+
+/** Charges for a saved order and marks it paid, or removes it when the payment was declined. */
+export async function collectPayment(
+  db: Db,
+  payments: Payments,
+  order: Order,
+  { paymentMethod, paymentDetail }: Paying,
+): Promise<Order> {
+  let paymentId: string | null;
+  try {
+    paymentId = await payments.charge({
+      orderId: order.id,
+      amount: order.total,
+      method: paymentMethod,
+      detail: paymentDetail,
+    });
+  } catch (error) {
+    // The money may have been taken, so the order stays, unpaid and with its stock set aside.
+    // shortcut: the team checks these with the provider by hand (as after a crash at this point);
+    // a real provider's webhook should settle them.
+    console.error(error);
+    throw new HttpError(
+      502,
+      `We couldn’t confirm your payment for order ${order.id}. Please don’t pay again. We’ll check it and email you.`,
+      { code: 'payment-unconfirmed', orderId: order.id },
+    );
+  }
+
+  // Record the payment, or undo the order. It is read again: the team may have cancelled it.
+  const paid = tx(db, () => {
+    const row = rowById(db, order.id);
+    const current = orderIn(row);
+    if (paymentId === null) {
+      if (row.holds_stock) returnStockOf(db, current);
+      run(db, 'DELETE FROM orders WHERE number = ?', row.number);
+      return null;
+    }
+    const next: Order = { ...current, paymentStatus: 'paid' };
+    saveOrder(db, next);
+    run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, row.number);
+    if (row.custom_request) {
+      run(db, "UPDATE custom_requests SET status = 'accepted' WHERE id = ?", row.custom_request);
+    }
+    if (next.status === 'new') emailConfirmation(db, next);
+    return next;
+  });
+  if (!paid) {
+    throw new HttpError(402, 'Your card was declined. Please try another card or payment method.', {
+      code: 'payment-failed',
+    });
+  }
+  return paid;
+}
+
 export async function placeOrder(
   db: Db,
   payments: Payments | null,
@@ -321,21 +468,12 @@ export async function placeOrder(
   }: { user: User | null; idempotencyKey: string | undefined; courier?: Courier | null },
   now = new Date(),
 ): Promise<Order> {
-  const { expectedTotal, ...input } = orderInputSchema.parse(body);
+  const input = orderInputSchema.parse(body);
   const key = idempotencyKeySchema.optional().parse(idempotencyKey);
-  const { paymentMethod, paymentDetail } = input;
   const ships = input.items.some((item) => item.kind !== 'gift-card');
   const hasGiftCard = input.items.some((item) => item.kind === 'gift-card');
-
-  if (paymentMethod === 'card' && !/^\d{4}$/.test(paymentDetail ?? '')) {
-    throw fieldError('paymentDetail', 'Card payments need the last four digits only.');
-  }
-  if (!payments) {
-    throw new HttpError(503, 'We aren’t taking orders yet. Please come back soon.', {
-      code: 'payment-unavailable',
-    });
-  }
-  if (hasGiftCard && !giftCardsOpen(payments)) {
+  const provider = providerFor(payments, input);
+  if (hasGiftCard && !giftCardsOpen(provider)) {
     throw new HttpError(409, 'Gift cards aren’t on sale yet. Please take it out of your bag.', {
       code: 'unavailable',
     });
@@ -366,7 +504,7 @@ export async function placeOrder(
     if (totals.promoError) {
       throw new HttpError(409, totals.promoError, { code: 'promo', totals });
     }
-    if (expectedTotal !== totals.total) {
+    if (input.expectedTotal !== totals.total) {
       throw new HttpError(
         409,
         `Your total is now ${formatINR(totals.total)}. Please check it before you order.`,
@@ -374,102 +512,41 @@ export async function placeOrder(
       );
     }
 
-    if (delivery && !(delivery.ok && delivery.serviceable)) {
-      throw fieldError(
-        'shippingAddress.pin',
-        delivery.ok ? delivery.etaLabel : delivery.error,
-        409,
-      );
-    }
+    if (delivery) mustDeliver(delivery);
     takeStockFor(db, items);
 
-    const last = one<{ n: number | null }>(db, 'SELECT max(number) AS n FROM orders')!.n ?? 0;
-    const number = Math.max(FIRST_ORDER_NUMBER, last + 1);
-    const createdAt = now.toISOString();
     const cardDates = items
       .map((item) => item.giftCard?.deliveryDate)
       .filter((d) => d !== undefined);
-    const placed: Order = {
-      id: `VRH-${number}`,
-      createdAt,
-      status: 'new',
-      paymentStatus: 'pending', // only the payment provider makes it "paid"
-      paymentLabel: paymentLabel({ ...input, promoCode: undefined }),
-      customer: {
-        name: `${input.shippingAddress.firstName} ${input.shippingAddress.lastName}`,
+    const placed = saveNewOrder(
+      db,
+      {
         email: input.email,
-        phone: input.phone,
-        city: input.shippingAddress.city,
+        paying: input,
+        items,
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        shipping: totals.shipping,
+        total: totals.total,
+        promoCode: totals.discountCode ?? undefined,
+        etaLabel: ships
+          ? deliveryWindowLabel(now, shipping)
+          : `by email on ${[...new Set(cardDates)].sort().map(formatDate).join(', ')}`,
       },
-      shippingAddress: input.shippingAddress,
-      items,
-      subtotal: totals.subtotal,
-      discount: totals.discount,
-      shipping: totals.shipping,
-      total: totals.total,
-      promoCode: totals.discountCode ?? undefined,
-      etaLabel: ships
-        ? deliveryWindowLabel(now, shipping)
-        : `by email on ${[...new Set(cardDates)].sort().map(formatDate).join(', ')}`,
-      timeline: timelineFor('new').map((step) =>
-        step.step === 'placed' ? { ...step, timestamp: createdAt } : step,
-      ),
-      invoiceNumber: `INV-${number}`,
-      billToken: newBillToken(),
-    };
-    insertOrder(db, placed, {
-      paymentMethod,
-      holdsStock: true,
-      userId: user?.id,
-      idempotencyKey: key,
-      notes: input.notes && `From the shopper: ${input.notes}`,
-    });
+      {
+        holdsStock: true,
+        userId: user?.id,
+        idempotencyKey: key,
+        notes: input.notes && `From the shopper: ${input.notes}`,
+      },
+      now,
+    );
     return { order: placed, repeated: false };
   });
   if (repeated) return order;
 
   // 2. Charge for it. The stock is already set aside, so nobody pays for a set that has just gone.
-  let paymentId: string | null;
-  try {
-    paymentId = await payments.charge({
-      orderId: order.id,
-      amount: order.total,
-      method: paymentMethod,
-      detail: paymentDetail,
-    });
-  } catch (error) {
-    // The money may have been taken, so the order stays, unpaid and with its stock set aside.
-    // shortcut: the team checks these with the provider by hand (as after a crash at this point);
-    // a real provider's webhook should settle them.
-    console.error(error);
-    throw new HttpError(
-      502,
-      `We couldn’t confirm your payment for order ${order.id}. Please don’t pay again. We’ll check it and email you.`,
-      { code: 'payment-unconfirmed', orderId: order.id },
-    );
-  }
-
-  // 3. Record the payment, or undo the order. It is read again: the team may have cancelled it.
-  const paid = tx(db, () => {
-    const row = rowById(db, order.id);
-    const current = orderIn(row);
-    if (paymentId === null) {
-      if (row.holds_stock) returnStockOf(db, current);
-      run(db, 'DELETE FROM orders WHERE number = ?', row.number);
-      return null;
-    }
-    const next: Order = { ...current, paymentStatus: 'paid' };
-    saveOrder(db, next);
-    run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, row.number);
-    if (next.status === 'new') emailConfirmation(db, next);
-    return next;
-  });
-  if (!paid) {
-    throw new HttpError(402, 'Your card was declined. Please try another card or payment method.', {
-      code: 'payment-failed',
-    });
-  }
-  return paid;
+  return collectPayment(db, provider, order, input);
 }
 
 /* Reading orders ----------------------------------------------------------------------------- */
@@ -598,15 +675,23 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
 
 function emailStatus(db: Db, order: Order): void {
   const { id, status, tracking, customer } = order;
+  const { link, custom } = followPage(db, order);
   if (status === 'shipped' && tracking) {
     queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
       `Order ${id} left our atelier with ${tracking.courier}. Tracking number: ${tracking.awb}.`,
-      { link: '/track-order/' },
+      { link },
     ]);
   } else if (status === 'cancelled') {
     queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
       `Order ${id} has been cancelled.`,
-      'If you didn’t expect this, reply to this email.',
+      ...(custom
+        ? [
+            order.paymentStatus === 'pending'
+              ? 'Your payment didn’t reach us. You can pay again, or write to us, on your private page:'
+              : 'If you didn’t expect this, write to us on your private page:',
+            { link },
+          ]
+        : ['If you didn’t expect this, reply to this email.']),
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
@@ -687,6 +772,7 @@ function whyNotBook(row: OrderRow, order: Order, courier: Courier): string | nul
   if (order.paymentStatus !== 'paid') return 'This order isn’t paid.';
   if (order.tracking) return 'This order already has a tracking number.';
   if (order.items.every((item) => item.kind === 'gift-card')) return 'Gift cards go by email.';
+  if (row.custom_request) return 'Send a custom order yourself, and type its tracking number.';
   // Made-up orders (`npm run task demo`) have no payment at all.
   if (!courier.test && (!row.payment_id || isDemoPayment(row.payment_id))) {
     return 'This order was paid with pretend money, so no real parcel is booked.';

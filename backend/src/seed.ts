@@ -34,7 +34,7 @@ import {
   type Status,
 } from './catalogue.ts';
 import { one, run, tx, type Db } from './db.ts';
-import { insertOrder, newBillToken } from './orders.ts';
+import { insertOrder, newToken } from './orders.ts';
 import { insertReview } from './reviews.ts';
 import { getSettings, saveSettings } from './settings.ts';
 
@@ -152,7 +152,7 @@ export function seedDemo(db: Db, now = new Date()): void {
           tracking: seed.tracking,
           timeline: timelineFor(seed.status),
           invoiceNumber: seed.id.replace('VRH', 'INV'),
-          billToken: newBillToken(),
+          billToken: newToken(),
         },
         now,
       );
@@ -174,8 +174,9 @@ export function seedDemo(db: Db, now = new Date()): void {
           : toIsoDate(new Date(now.getTime() + eventInDays * DAY));
       run(
         db,
-        "INSERT INTO custom_requests (id, created_at, status, data) VALUES (?, ?, 'new', ?)",
+        "INSERT INTO custom_requests (id, token, created_at, status, data) VALUES (?, ?, ?, 'new', ?)",
         id,
+        newToken(),
         new Date(now.getTime() - daysAgo * DAY).toISOString(),
         JSON.stringify({ ...request, eventDate }),
       );

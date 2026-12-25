@@ -289,7 +289,8 @@ export type GiftCardDetails = z.infer<typeof giftCardDetailsSchema>;
 export const cartItemSchema = z
   .object({
     key: z.string().min(1),
-    kind: z.enum(['variant', 'bundle', 'gift-card']),
+    /** "custom" is a set made on request. Only its own page can order it, never the bag. */
+    kind: z.enum(['variant', 'bundle', 'gift-card', 'custom']),
     productSlug: z.string().optional(),
     variantId: z.string().optional(),
     name: z.string().min(1),
@@ -346,6 +347,15 @@ export const checkoutInputSchema = z.object({
 });
 
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
+
+/** What it takes to pay, for a bag and for a custom order. */
+export const payingInputSchema = checkoutInputSchema.pick({
+  phone: true,
+  shippingAddress: true,
+  paymentMethod: true,
+  paymentDetail: true,
+});
+export type PayingInput = z.infer<typeof payingInputSchema>;
 
 export const orderTimelineStepSchema = z.object({
   step: z.enum(['placed', 'packed', 'shipped', 'out_for_delivery', 'delivered']),
@@ -460,6 +470,54 @@ export const customOrderInputSchema = z.object({
 });
 
 export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
+
+/** A request for a custom set, how far it is, and the order it became. */
+export const customOrderSchema = customOrderInputSchema.extend({
+  id: z.string(),
+  createdAt: isoDateTime,
+  /** "quoted" waits for the payment; paying makes it "accepted". */
+  status: z.enum(['new', 'quoted', 'accepted', 'declined']),
+  quote: money.optional(),
+  /** Business days to make it. */
+  makingDays: z.number().int().positive().optional(),
+  order: orderSchema
+    .pick({
+      id: true,
+      status: true,
+      paymentStatus: true,
+      total: true,
+      etaLabel: true,
+      tracking: true,
+      billToken: true,
+    })
+    .optional(),
+});
+export type CustomOrder = z.infer<typeof customOrderSchema>;
+
+export const customMessageSchema = z.object({
+  id: z.number().int(),
+  sender: z.enum(['customer', 'team']),
+  createdAt: isoDateTime,
+  text: z.string(),
+  /** The picture itself is asked for on its own. */
+  hasPhoto: z.boolean(),
+});
+export type CustomMessage = z.infer<typeof customMessageSchema>;
+
+/** What the customer's private page shows. */
+export const customOrderPageSchema = customOrderSchema.extend({
+  shipping: money.optional(),
+  total: money.optional(),
+  messages: z.array(customMessageSchema),
+});
+export type CustomOrderPage = z.infer<typeof customOrderPageSchema>;
+
+export const customMessageInputSchema = z
+  .object({
+    text: z.string().trim().max(1200, 'Keep it to 1,200 characters').default(''),
+    jpeg: z.string().optional(),
+  })
+  .refine(({ text, jpeg }) => text || jpeg, { path: ['text'], message: 'Write a message' });
 
 /** Typed in, not picked from this device's orders, so it works from any browser. */
 export const returnRequestInputSchema = z.object({

@@ -189,13 +189,15 @@ export default function AccountOrders() {
             <a href={`/bill/#${order.billToken}`} className="btn btn-secondary min-h-[48px]">
               Download bill
             </a>
-            <button
-              type="button"
-              onClick={() => void reorder(order)}
-              className="btn btn-primary min-h-[48px]"
-            >
-              Reorder
-            </button>
+            {order.items.some((item) => item.kind !== 'custom') && (
+              <button
+                type="button"
+                onClick={() => void reorder(order)}
+                className="btn btn-primary min-h-[48px]"
+              >
+                Reorder
+              </button>
+            )}
             {order.status !== 'cancelled' && order.status !== 'refunded' && (
               <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
                 Cancel or report a problem

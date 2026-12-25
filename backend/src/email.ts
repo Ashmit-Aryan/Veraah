@@ -7,7 +7,7 @@ import { createTransport, type SendMailOptions } from 'nodemailer';
 import { all, one, run, type Db } from './db.ts';
 
 /** A paragraph, or a link to a page of the shop. */
-type Line = string | { link: string };
+export type Line = string | { link: string };
 
 /** Turned into the shop's full address when the email is sent. */
 const SHOP = '{shop}';

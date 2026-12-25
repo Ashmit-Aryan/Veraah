@@ -1,13 +1,14 @@
 /** The admin's side of the backend. Every call needs an admin's sign-in cookie, so only the browser makes them. */
 import { z } from 'zod';
-import type { DiscountForm, ProductForm } from '@/lib/admin';
+import type { DiscountForm, ProductForm, quoteSchema } from '@/lib/admin';
 import {
   adminLetterSchema,
   adminPostSchema,
   bundleSchema,
   collectionSchema,
   contactInputSchema,
-  customOrderInputSchema,
+  customMessageSchema,
+  customOrderSchema,
   discountSchema,
   imageRefSchema,
   lookSchema,
@@ -27,6 +28,7 @@ import {
   type Settings,
   type Variant,
 } from '@/lib/schemas';
+import { photoSchema, type CustomMessageInput } from './custom-orders';
 import { ApiError, request, type RequestOptions } from './http';
 
 /** Told when the sign-in has ended, so the gate can ask for it again. */
@@ -241,21 +243,23 @@ export const patchReview = (id: string, body: { status?: AdminReview['status']; 
   admin(`reviews/${part(id)}`, saved, { method: 'PATCH', body });
 export const deleteReview = (id: string) => remove(`reviews/${part(id)}`);
 
-const customRequestSchema = customOrderInputSchema.extend({
-  id: z.string(),
-  createdAt: z.string(),
-  status: z.enum(['new', 'quoted', 'accepted', 'declined']),
-  quote: z.number().optional(),
-  message: z.string(),
-});
+const customRequestSchema = customOrderSchema.extend({ unread: z.boolean() });
 export type AdminCustomRequest = z.infer<typeof customRequestSchema>;
+const openRequestSchema = customRequestSchema.extend({ messages: z.array(customMessageSchema) });
 
 export const getAdminCustomRequests = () => admin('custom-requests', z.array(customRequestSchema));
-/** A price and a note (emailed to the customer), or only a new status. */
-export const patchCustomRequest = (
+/** With its messages. This marks them as read. */
+export const getAdminCustomRequest = (id: string) =>
+  admin(`custom-requests/${part(id)}`, openRequestSchema);
+/** Accepts it with a price, or declines it. The customer gets an email that there is news. */
+export const decideCustomRequest = (
   id: string,
-  body: { quote: number; message: string } | { status: AdminCustomRequest['status'] },
+  body: z.infer<typeof quoteSchema> | { status: 'declined'; message: string },
 ) => admin(`custom-requests/${part(id)}`, saved, { method: 'PATCH', body });
+export const writeToCustomer = (id: string, body: CustomMessageInput) =>
+  admin(`custom-requests/${part(id)}/messages`, saved, { method: 'POST', body });
+export const getAdminCustomPhoto = (id: string, message: number) =>
+  admin(`custom-requests/${part(id)}/photos/${message}`, photoSchema);
 
 const messageFields = {
   id: z.string(),
