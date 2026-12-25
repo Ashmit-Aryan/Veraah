@@ -11,13 +11,17 @@ const { seller, contact } = Astro.locals.settings;
   backHref="/"
   backLabel="Back to store"
 >
-  <section class="container-page py-xl print:p-0">
+  <section class="container-page py-xl print:py-[14mm]">
     <Bill client:load seller={seller} supportEmail={contact.supportEmail} />
   </section>
 </FocusedLayout>
 
 <style is:global>
   /* Only the bill goes on paper. */
+  /* No margin: browsers print the page's address there, and this one holds the secret token. */
+  @page {
+    margin: 0;
+  }
   @media print {
     body header,
     body footer {

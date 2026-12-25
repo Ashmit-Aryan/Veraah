@@ -14,7 +14,7 @@ interface Props {
   supportEmail: string;
 }
 
-const cell = 'border-b border-blush-mauve px-xs py-sm text-right align-top tabular-nums';
+const cell = 'border-b border-blush-mauve px-xs py-sm text-right sm:px-sm align-top tabular-nums';
 const title = 'font-medium text-burgundy';
 
 export default function Bill({ seller, supportEmail }: Props) {
@@ -55,7 +55,7 @@ export default function Bill({ seller, supportEmail }: Props) {
       >
         Print or save as PDF
       </button>
-      <article className="bg-white p-base sm:p-xl print:p-0">
+      <article className="bg-ivory p-base sm:p-xl print:p-0">
         <div className="flex flex-wrap justify-between gap-md border-b-2 border-burgundy pb-md">
           <div>
             <p className="font-display text-h2-mobile text-burgundy">Veraah</p>
@@ -132,7 +132,7 @@ export default function Bill({ seller, supportEmail }: Props) {
         </table>
 
         <div className="mt-md break-inside-avoid">
-          <dl className="ml-auto grid max-w-[20rem] grid-cols-[1fr_auto] gap-x-md gap-y-xs px-xs text-right tabular-nums">
+          <dl className="ml-auto grid max-w-[20rem] grid-cols-[1fr_auto] gap-x-md gap-y-xs px-xs text-right tabular-nums sm:px-sm">
             <dt>Subtotal</dt>
             <dd>{formatINR(order.subtotal)}</dd>
             <dt>Discount{order.promoCode && ` (${order.promoCode})`}</dt>
@@ -154,7 +154,12 @@ export default function Bill({ seller, supportEmail }: Props) {
             </p>
             {signature && (
               <div className="text-center">
-                <img src={signature} alt="Signature" className="mx-auto max-h-20 max-w-48" />
+                {/* Lighter and with more contrast, so the paper in the photo doesn't show as a grey box. */}
+                <img
+                  src={signature}
+                  alt="Signature"
+                  className="mx-auto max-h-20 max-w-48 mix-blend-multiply brightness-125 contrast-150"
+                />
                 <p>For Veraah</p>
               </div>
             )}
