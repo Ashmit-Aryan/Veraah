@@ -3,11 +3,18 @@
  * a shopper sends waits here, and shows in the shop only while it is published.
  */
 import { useState } from 'react';
-import { getAdminProducts, getAdminReviews, patchReview, type AdminReview } from '@/lib/api';
+import {
+  deleteReview,
+  getAdminProducts,
+  getAdminReviews,
+  patchReview,
+  type AdminReview,
+} from '@/lib/api';
 import { filterReviews } from '@/lib/admin';
 import { formatDate } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import DeleteButton from './DeleteButton';
 import { card, Loaded } from './parts';
 import { useSave } from './useSave';
 
@@ -192,6 +199,13 @@ function ReviewCard({
         >
           Save reply
         </button>
+        <DeleteButton
+          name={`${review.author}'s review`}
+          action={() => deleteReview(review.id)}
+          onDeleted={onSaved}
+        >
+          For when its writer asks. To only take it off the shop, use Hide.
+        </DeleteButton>
       </div>
     </article>
   );

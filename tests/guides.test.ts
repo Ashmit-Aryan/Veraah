@@ -88,11 +88,8 @@ describe('policy pages', () => {
   });
 
   it('promises to delete old data when the backend does', () => {
-    const { orderYears, messageYears } = storeConfig.policies.keep;
-    expect([orderYears, messageYears]).toEqual([8, 1]);
-    expect(textOf('privacy-policy')).toMatch(
-      /Orders, .*: after 8 years\..*\n.*Messages, .*: after 1 year\./,
-    );
+    expect(storeConfig.policies.keep.messageYears).toBe(1);
+    expect(textOf('privacy-policy')).toMatch(/deletes messages, .* by itself after 1 year\./);
   });
 
   it('names only the ways to pay that are open', () => {

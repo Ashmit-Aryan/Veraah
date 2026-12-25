@@ -208,11 +208,8 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       id: 'how-long',
       heading: 'How long we keep it',
       paragraphs: [
-        'Your account, your reviews and your newsletter address stay until you ask us to delete them, or stop the newsletter. If you asked to be told when something is back in stock, we keep your address for that until we have told you. Our shop deletes orders and messages by itself:',
-      ],
-      list: [
-        `Orders, and custom orders you accepted: after ${years(KEEP.orderYears)}. We need them for our accounts, so we may have to keep an order for that time even if you ask us to delete it.`,
-        `Messages, reports of a problem and other custom order requests: after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
+        'Your account, your orders and your reviews stay until you ask us to delete them, and your newsletter address until you stop the newsletter. If you asked to be told when something is back in stock, we keep your address for that until we have told you.',
+        `Our shop deletes messages, reports of a problem and custom order requests you didn’t accept by itself after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
       ],
     },
     {
@@ -220,6 +217,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       heading: 'Your choices',
       paragraphs: [
         'You can ask to see, correct or delete the details we hold about you at any time, by contacting us. To stop the newsletter, use the link at the end of each one, or ask us.',
+        'To have your details deleted, write to us from the email address you used, with or without an account. We first finish any open order. Then we delete your account, your messages and our notes about you, and take your name, address, phone number and email address off your orders. As proof of the sale we keep only what was sold, when, for how much, the state it went to and the payment’s reference number. If you wrote reviews, tell us which ones: we don’t store your email address with them.',
       ],
     },
     ...complaints(settings),

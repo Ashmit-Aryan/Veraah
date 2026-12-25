@@ -88,6 +88,13 @@ export function submitReview(db: Db, input: unknown, user: User | null, now = ne
   });
 }
 
+export function deleteReview(db: Db, id: string) {
+  if (run(db, 'DELETE FROM reviews WHERE id = ?', id) === 0) {
+    throw new HttpError(404, 'No such review.');
+  }
+  return { ok: true };
+}
+
 const patchSchema = z.object({
   status: reviewSchema.shape.status.unwrap().optional(),
   reply: z.string().trim().max(600, 'Keep it to 600 characters').optional(),

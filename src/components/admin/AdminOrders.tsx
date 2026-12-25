@@ -5,7 +5,13 @@
 import { useState } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import { bookParcel, getAdminOrders, patchOrder, type AdminOrder, type OrderEdit } from '@/lib/api';
-import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
+import {
+  DELETED_EMAIL,
+  filterOrders,
+  statusCounts,
+  statusError,
+  type StatusFilter,
+} from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
 import { focusFirstInvalid } from '../islands/formKit';
@@ -272,12 +278,18 @@ function OrderDetail({
 
       <div className="font-body text-small">
         <h3 className="font-medium text-burgundy">Customer</h3>
-        <p>
-          {order.customer.name} · {order.customer.email} · {order.customer.phone}
-        </p>
-        <p className="text-charcoal-muted">
-          {a.street}, {a.city}, {a.state} {a.pin}
-        </p>
+        {order.customer.email === DELETED_EMAIL ? (
+          <p>Deleted, because the customer asked for it. The order went to {a.state}.</p>
+        ) : (
+          <>
+            <p>
+              {order.customer.name} · {order.customer.email} · {order.customer.phone}
+            </p>
+            <p className="text-charcoal-muted">
+              {a.street}, {a.city}, {a.state} {a.pin}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="font-body text-small">
