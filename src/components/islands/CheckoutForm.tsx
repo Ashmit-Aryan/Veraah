@@ -3,49 +3,33 @@
  * Card details live only in component state: they are never stored, and only the last four digits
  * reach `createOrder`.
  */
-import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
 import { ApiError, createOrder, messageOf, quoteSchema, validateDiscount } from '@/lib/api';
 import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
-import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { forgetOrderKey, orderKey } from '@/lib/order-key';
-import { PAYMENT_OPTIONS, type Totals } from '@/lib/pricing';
+import type { Totals } from '@/lib/pricing';
 import { checkoutInputSchema, type PaymentMethod, type ShopSettings } from '@/lib/schemas';
 import { cartStore, clearCart, removePromo, setPromo } from '@/stores/cart';
 import { lastOrderStore } from '@/stores/orders';
 import { focusFirstInvalid } from './formKit';
+import {
+  AddressFields,
+  emptyPayer,
+  Field,
+  fieldOf,
+  payerInput,
+  PaymentFields,
+  PhoneField,
+  Row,
+  type PayerErrors,
+} from './payForm';
 import { useHydrated } from './useHydrated';
 import { PriceChanges, useQuote } from './useQuote';
 
-const WALLETS = ['Paytm', 'PhonePe', 'Amazon Pay'];
-const UPI_APPS = ['GPay', 'PhonePe', 'Paytm', 'Other UPI app'];
-
-type Errors = Record<string, string>;
-
-const initial = {
-  email: '',
-  phone: '',
-  firstName: '',
-  lastName: '',
-  street: '',
-  city: '',
-  state: '',
-  pin: '',
-  upiApp: UPI_APPS[0],
-  wallet: WALLETS[0],
-  cardNumber: '',
-  cardExpiry: '',
-  cardCvc: '',
-};
-
-/** The form field a refusal is about. What belongs to no field goes above the form. */
-function fieldOf(path: PropertyKey[]): string {
-  const name = path.filter((part) => part !== 'shippingAddress').join('.');
-  if (name === 'paymentDetail') return 'cardNumber';
-  return name in initial ? name : 'form';
-}
+const initial = { email: '', ...emptyPayer };
 
 /** After these, trying the same again can work. The button says what it does. */
 const RETRY: Record<string, string> = {
@@ -53,6 +37,9 @@ const RETRY: Record<string, string> = {
   'total-changed': 'Accept new total and place order',
   'payment-failed': 'Retry payment',
 };
+/** The field a refusal is about. What belongs to no field goes above the form. */
+const formField = (path: PropertyKey[]) => fieldOf(path, initial);
+
 const daysOf = ({ min, max }: { min: number; max: number }) => `${min}–${max} business days`;
 
 /** After these it can't: the bag must change first. */
@@ -66,7 +53,7 @@ export default function CheckoutForm({
   const cart = useStore(cartStore);
   const [values, setValues] = useState(initial);
   const [chosenPayment, setPayment] = useState<PaymentMethod | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useState<PayerErrors>({});
   const [processing, setProcessing] = useState(false);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [code, setCode] = useState('');
@@ -83,9 +70,8 @@ export default function CheckoutForm({
   }, []);
 
   const ships = cart.items.some((item) => item.kind !== 'gift-card');
-  const options = PAYMENT_OPTIONS.filter((m) => payments.methods.includes(m.id));
   /** Missing while no payment provider is connected: the shop then takes no orders. */
-  const payment = (options.find((m) => m.id === chosenPayment) ?? options[0])?.id;
+  const payment = chosenPayment ?? payments.methods[0];
   const quote = useQuote(shippingRules);
   const { totals } = quote;
 
@@ -127,41 +113,22 @@ export default function CheckoutForm({
     if (errors[name]) setErrors((e) => ({ ...e, [name]: '' }));
   };
 
+  const fields = { values, errors, set };
+
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (processing || !payment) return;
-    const cardDigits = values.cardNumber.replace(/\s/g, '');
-    const paymentDetail =
-      payment === 'upi'
-        ? values.upiApp
-        : payment === 'wallet'
-          ? values.wallet
-          : payment === 'card'
-            ? cardDigits.slice(-4)
-            : undefined;
-
     const parsed = checkoutInputSchema.safeParse({
       email: values.email.trim(),
-      phone: values.phone.trim(),
-      shippingAddress: {
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
-        street: values.street.trim(),
-        city: values.city.trim(),
-        state: values.state,
-        pin: values.pin.trim(),
-        phone: values.phone.trim(),
-      },
-      paymentMethod: payment,
-      paymentDetail,
+      ...payerInput(values, payment),
       promoCode: cart.promoCode ?? undefined,
       items: cart.items,
     });
 
-    const next: Errors = payment === 'card' ? validateCard(values) : {};
+    const next: PayerErrors = payment === 'card' ? validateCard(values) : {};
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        next[fieldOf(issue.path)] ??= issue.message;
+        next[formField(issue.path)] ??= issue.message;
       }
     }
     if (Object.keys(next).length > 0 || !parsed.success) {
@@ -190,7 +157,9 @@ export default function CheckoutForm({
     if (fields.length > 0) {
       focusFirstInvalid(() =>
         setErrors(
-          Object.fromEntries(fields.map(([path, message]) => [fieldOf(path.split('.')), message])),
+          Object.fromEntries(
+            fields.map(([path, message]) => [formField(path.split('.')), message]),
+          ),
         ),
       );
       return;
@@ -271,95 +240,10 @@ export default function CheckoutForm({
               />
             )}
           </Field>
-          <Field label="Mobile number" name="phone" error={errors.phone}>
-            {(p) => (
-              <input
-                {...p}
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                value={values.phone}
-                onChange={(e) => set('phone')(toNationalMobile(e.target.value))}
-              />
-            )}
-          </Field>
+          <PhoneField {...fields} />
         </fieldset>
 
-        <fieldset className="space-y-md">
-          <legend className="font-display text-h3-mobile text-burgundy sm:text-h3">
-            Delivery address
-          </legend>
-          <div className="grid gap-md sm:grid-cols-2">
-            <Field label="First name" name="firstName" error={errors.firstName}>
-              {(p) => (
-                <input
-                  {...p}
-                  autoComplete="given-name"
-                  value={values.firstName}
-                  onChange={(e) => set('firstName')(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="Last name" name="lastName" error={errors.lastName}>
-              {(p) => (
-                <input
-                  {...p}
-                  autoComplete="family-name"
-                  value={values.lastName}
-                  onChange={(e) => set('lastName')(e.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-          <Field label="Street address & apartment" name="street" error={errors.street}>
-            {(p) => (
-              <input
-                {...p}
-                autoComplete="street-address"
-                value={values.street}
-                onChange={(e) => set('street')(e.target.value)}
-              />
-            )}
-          </Field>
-          <div className="grid gap-md sm:grid-cols-3">
-            <Field label="City" name="city" error={errors.city}>
-              {(p) => (
-                <input
-                  {...p}
-                  autoComplete="address-level2"
-                  value={values.city}
-                  onChange={(e) => set('city')(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="State" name="state" error={errors.state}>
-              {(p) => (
-                <select
-                  {...p}
-                  autoComplete="address-level1"
-                  value={values.state}
-                  onChange={(e) => set('state')(e.target.value)}
-                >
-                  <option value="">Select</option>
-                  {INDIAN_STATES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="PIN code" name="pin" error={errors.pin}>
-              {(p) => (
-                <input
-                  {...p}
-                  inputMode="numeric"
-                  autoComplete="postal-code"
-                  value={values.pin}
-                  onChange={(e) => set('pin')(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                />
-              )}
-            </Field>
-          </div>
-        </fieldset>
+        <AddressFields {...fields} />
 
         {/* Gift cards are emailed: a bag of only gift cards has nothing to ship. */}
         {ships && (
@@ -377,105 +261,7 @@ export default function CheckoutForm({
           </section>
         )}
 
-        <fieldset className="space-y-sm">
-          <legend className="mb-sm font-display text-h3-mobile text-burgundy sm:text-h3">
-            Payment
-          </legend>
-          {payments.demo && (
-            <p className="font-body text-small text-charcoal-muted">
-              Demo checkout: no real payment is taken. Use a card ending 0002 (4000 0000 0000 0002)
-              to see a failed payment.
-            </p>
-          )}
-          {options.map((m) => (
-            <Choice
-              key={m.id}
-              name="payment"
-              checked={payment === m.id}
-              onSelect={() => setPayment(m.id)}
-              label={m.label}
-              note={m.note}
-            >
-              {payment === m.id && m.id === 'upi' && (
-                <Field label="UPI app" name="upiApp">
-                  {(p) => (
-                    <select
-                      {...p}
-                      value={values.upiApp}
-                      onChange={(e) => set('upiApp')(e.target.value)}
-                    >
-                      {UPI_APPS.map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
-              )}
-              {payment === m.id && m.id === 'wallet' && (
-                <Field label="Wallet" name="wallet">
-                  {(p) => (
-                    <select
-                      {...p}
-                      value={values.wallet}
-                      onChange={(e) => set('wallet')(e.target.value)}
-                    >
-                      {WALLETS.map((w) => (
-                        <option key={w}>{w}</option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
-              )}
-              {payment === m.id && m.id === 'card' && (
-                <div className="space-y-md">
-                  {/* shortcut: demo card form; only the last four digits leave it. A real launch must use
-                      the payment gateway's hosted fields or redirect, so card numbers never touch this
-                      site (PCI DSS SAQ A). See SECURITY.md. */}
-                  <Field label="Card number" name="cardNumber" error={errors.cardNumber}>
-                    {(p) => (
-                      <input
-                        {...p}
-                        inputMode="numeric"
-                        autoComplete="cc-number"
-                        maxLength={23}
-                        placeholder="4242 4242 4242 4242"
-                        value={values.cardNumber}
-                        onChange={(e) => set('cardNumber')(e.target.value.replace(/[^\d ]/g, ''))}
-                      />
-                    )}
-                  </Field>
-                  <div className="grid gap-md sm:grid-cols-2">
-                    <Field label="Expiry (MM/YY)" name="cardExpiry" error={errors.cardExpiry}>
-                      {(p) => (
-                        <input
-                          {...p}
-                          inputMode="numeric"
-                          autoComplete="cc-exp"
-                          maxLength={5}
-                          placeholder="08/29"
-                          value={values.cardExpiry}
-                          onChange={(e) => set('cardExpiry')(e.target.value.replace(/[^\d/]/g, ''))}
-                        />
-                      )}
-                    </Field>
-                    <Field label="CVC" name="cardCvc" error={errors.cardCvc}>
-                      {(p) => (
-                        <input
-                          {...p}
-                          inputMode="numeric"
-                          autoComplete="cc-csc"
-                          maxLength={4}
-                          value={values.cardCvc}
-                          onChange={(e) => set('cardCvc')(e.target.value.replace(/\D/g, ''))}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                </div>
-              )}
-            </Choice>
-          ))}
-        </fieldset>
+        <PaymentFields {...fields} payments={payments} method={payment} onMethod={setPayment} />
 
         <button
           type="submit"
@@ -670,100 +456,6 @@ function Summary({
           </dd>
         </div>
       </dl>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-md">
-      <dt>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-type ControlProps = {
-  id: string;
-  name: string;
-  className: string;
-  'aria-invalid'?: 'true';
-  'aria-describedby'?: string;
-};
-
-function Field({
-  label,
-  name,
-  error,
-  children,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  children: (props: ControlProps) => ReactNode;
-}) {
-  const id = `${useId()}-${name}`;
-  return (
-    <div>
-      <label htmlFor={id} className="field-label">
-        {label}
-      </label>
-      {children({
-        id,
-        name,
-        className: 'field-input',
-        'aria-invalid': error ? 'true' : undefined,
-        'aria-describedby': error ? `${id}-error` : undefined,
-      })}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="field-error flex items-start gap-xs">
-          <CircleAlert
-            size={16}
-            strokeWidth={1.5}
-            aria-hidden="true"
-            focusable="false"
-            className="mt-0.5 shrink-0"
-          />
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Choice({
-  name,
-  checked,
-  onSelect,
-  label,
-  note,
-  children,
-}: {
-  name: string;
-  checked: boolean;
-  onSelect: () => void;
-  label: string;
-  note: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      className={`rounded-md border p-md ${checked ? 'border-burgundy bg-ivory' : 'border-blush-mauve bg-parchment'}`}
-    >
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-md font-body text-body text-charcoal">
-        <input
-          type="radio"
-          name={name}
-          checked={checked}
-          onChange={onSelect}
-          className="h-5 w-5 accent-burgundy"
-        />
-        <span className="flex-1">
-          {label}
-          <span className="block text-small text-charcoal-muted">{note}</span>
-        </span>
-      </label>
-      {children && <div className="mt-md">{children}</div>}
     </div>
   );
 }
