@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import {
   buyOneSet,
@@ -117,7 +116,7 @@ test.describe('account', () => {
     await expect(page).toHaveURL(/\/account\/login\//);
   });
 
-  test('order history shows the order with a receipt, a reorder and a return link', async ({
+  test('order history shows the order with its bill, a reorder and a return link', async ({
     page,
   }) => {
     const email = await signUp(page.request);
@@ -132,15 +131,10 @@ test.describe('account', () => {
     await expect(detail).toContainText('Order placed');
     expect(await noSidewaysScroll(page)).toBe(true);
 
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      detail.getByRole('button', { name: 'Download receipt' }).click(),
-    ]);
-    expect(download.suggestedFilename()).toBe(`Veraah-receipt-${number}.html`);
-    const receipt = await readFile((await download.path())!, 'utf8');
-    expect(receipt).toContain(number);
-    expect(receipt).toContain('₹1,399');
-    expect(receipt).toContain('care@veraah.in'); // who sold it
+    await expect(detail.getByRole('link', { name: 'Download bill' })).toHaveAttribute(
+      'href',
+      /^\/bill\/#[0-9a-f]{32}$/,
+    );
 
     const back = detail.getByRole('link', { name: 'Cancel or report a problem' });
     await expect(back).toHaveAttribute('href', `/returns/?order=${number}`);

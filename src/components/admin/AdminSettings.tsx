@@ -5,13 +5,17 @@ import { settingsSchema, type ShopSettings } from '@/lib/schemas';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import AdminSignature from './AdminSignature';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminSettings() {
   return (
     <AdminGate>
-      <SettingsLoader />
+      <div className="flex flex-col gap-lg">
+        <SettingsLoader />
+        <AdminSignature />
+      </div>
     </AdminGate>
   );
 }

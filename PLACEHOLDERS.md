@@ -57,7 +57,7 @@ is right.
 - [x] Money goes back in 7 to 10 business days, to the source account (the one they paid from)
 - [x] `VERAAH10`: 10% off a customer's first order only, from ₹599. No other codes
 - [x] Order numbers start at VRH-1001
-- [x] No words about GST in the shop or on the receipt for now
+- [x] No words about GST in the shop or on the bill for now
 - [x] The Sizing Kit's ₹199 is not given back
 
 **Words and pictures**
@@ -201,13 +201,19 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** First do part 0, because a new database forgets them. Then Admin → Settings, "Who runs the shop":
     your legal name, phone number and address. Type them again on the live shop, which starts empty (part 11)
   - They then show at the foot of the shop pages (not on checkout and sign-in, which link to the terms), on the
-    Contact page, in the terms and on the receipt customers download. Your name also shows as the person for
+    Contact page, in the terms and on every bill. Your name also shows as the person for
     complaints. Everyone can read them, and they stay out of this public project
   - The policies then promise what the law asks: you confirm a complaint within 48 hours and settle it within a
     month
-- [x] **What the receipt says.** It has your name and address, a number, the date, the items and the total. Download
-      it in Admin → Orders and put a printed one in each parcel. Your name is on it once you typed it in Settings.
-      A custom order has no receipt in the shop yet: write that bill by hand, with the same details, and keep a copy
+- [x] **What the bill says.** Bill number, date and time, serial number, item, quantity, price, discount, total,
+      the customer's name, address and phone, and yours. Customers open it from their account, the "Thank you"
+      page and the order email, and print it or save it as a PDF. You open it in Admin → Orders: put a printed one
+      in each parcel. A custom order has no bill in the shop yet: write that one by hand, with the same details,
+      and keep a copy
+- [ ] **Add your signature to the bill.** Until then a bill has none.
+  - **Fix:** Sign on white paper in dark ink, take a photo and crop it close. Admin → Settings, "Your signature on
+    bills", upload it. Do it again on the live shop, which starts empty (part 11). It stays out of this public
+    project; people with a bill can see it
 - [ ] **Missing: label details online.** Shops must show what is on the pack: maker and address, country of
       origin, quantity, full price and who to contact ([list][label]).
   - **Fix:** Ask your supplier in which country the tips, glue and tabs are made. Send me that and what is

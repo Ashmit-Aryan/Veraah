@@ -42,6 +42,7 @@ test('every admin address refuses visitors and shoppers', async (t) => {
   assert.deepEqual(
     open.filter((p) => !p.startsWith('/auth/') && !p.startsWith('/account/')).sort(),
     [
+      '/bill',
       '/contact',
       '/custom-orders',
       '/newsletter',
@@ -856,4 +857,32 @@ test('an uploaded photo is kept once, shown to everyone, and can only be a JPG f
   assert.equal((await as('POST', '/admin/photos', { jpeg: huge })).status, 413);
   // Every other address still takes only a little.
   assert.equal((await as('POST', '/admin/products', { x: 'x'.repeat(100_001) })).status, 413);
+});
+
+test('the signature: only the admin changes it, and only the admin and a bill show it', async (t) => {
+  const { admin, base, call, place, shopper } = await start(t);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
+  const signature = `data:image/jpeg;base64,${jpeg}`;
+  const buyer = await shopper();
+  for (const method of ['GET', 'PUT', 'DELETE']) {
+    const body = method === 'PUT' ? { jpeg } : undefined;
+    assert.equal((await call(method, '/admin/signature', body)).status, 401, method);
+    assert.equal((await call(method, '/admin/signature', body, buyer)).status, 403, method);
+  }
+
+  const as = await admin();
+  assert.deepEqual((await as('GET', '/admin/signature')).body, { signature: null });
+  const svg = Buffer.from('<svg onload="alert(1)"/>').toString('base64');
+  assert.equal((await as('PUT', '/admin/signature', { jpeg: svg })).status, 400);
+  assert.equal((await as('PUT', '/admin/signature', { jpeg })).status, 200);
+  assert.equal((await as('PUT', '/admin/signature', { jpeg })).status, 200, 'replaces the old one');
+  assert.deepEqual((await as('GET', '/admin/signature')).body, { signature });
+
+  const { body: order } = await place();
+  const billOf = async () => (await call('POST', '/bill', { token: order.billToken })).body;
+  assert.equal((await billOf()).signature, signature);
+  assert.ok(!(await (await fetch(`${base}/settings`)).text()).includes(jpeg));
+
+  assert.equal((await as('DELETE', '/admin/signature')).status, 200);
+  assert.equal((await billOf()).signature, null);
 });

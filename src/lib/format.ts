@@ -29,6 +29,16 @@ export function formatDate(value: string | Date): string {
   return dateFormatter.format(date);
 }
 
+const timeFormatter = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+});
+
+/** The time of an ISO date in India, as "4:15 pm". */
+export const formatTime = (iso: string): string => timeFormatter.format(new Date(iso));
+
 // "en-CA" prints dates as YYYY-MM-DD.
 const isoDateFormatter = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',

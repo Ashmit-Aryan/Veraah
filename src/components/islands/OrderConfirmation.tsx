@@ -175,6 +175,9 @@ export default function OrderConfirmation({
         <a href="/shop/" className="btn btn-primary">
           Continue shopping
         </a>
+        <a href={`/bill/#${order.billToken}`} className="btn btn-secondary">
+          Download bill
+        </a>
         <a href={`/track-order/?order=${order.id}`} className="btn btn-secondary">
           Track order
         </a>

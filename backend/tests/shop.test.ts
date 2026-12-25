@@ -202,6 +202,15 @@ test('a database from before the admin’s own colours and announcement still wo
   db.exec(
     "INSERT INTO newsletter VALUES ('a@example.com', '2026-01-01'), ('b@example.com', '2026-01-01')",
   );
+  db.exec('DROP TABLE signature; DROP INDEX orders_bill');
+  for (const number of [1001, 1002]) {
+    run(
+      db,
+      `INSERT INTO orders (number, email, created_at, payment_method, data)
+       VALUES (?, 'a@example.com', '2026-01-01', 'upi', '{"total":1299}')`,
+      number,
+    );
+  }
   db.exec('PRAGMA user_version = 1');
   db.close();
 
@@ -218,6 +227,14 @@ test('a database from before the admin’s own colours and announcement still wo
     .map((row) => row.token);
   assert.equal(tokens.length, 2, 'who joined before can stop the newsletter too');
   assert.ok(tokens.every((token) => /^[0-9a-f]{32}$/.test(String(token))));
+  const bills = db
+    .prepare(
+      "SELECT DISTINCT data ->> 'billToken' AS token FROM orders WHERE data ->> 'total' = 1299",
+    )
+    .all()
+    .map((row) => row.token);
+  assert.equal(bills.length, 2, 'older orders get a bill of their own too');
+  assert.ok(bills.every((token) => /^[0-9a-f]{32}$/.test(String(token))));
   db.close();
 });
 

@@ -85,6 +85,7 @@ import {
 import {
   allCustomers,
   allOrders,
+  billFor,
   bookParcel,
   orderById,
   ordersOf,
@@ -95,7 +96,14 @@ import {
   trackOrder,
 } from './orders.ts';
 import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
-import { PHOTO_BODY_LIMIT, photoBytes, savePhoto } from './photos.ts';
+import {
+  deleteSignature,
+  getSignature,
+  PHOTO_BODY_LIMIT,
+  photoBytes,
+  savePhoto,
+  saveSignature,
+} from './photos.ts';
 import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { forgetCustomer } from './retention.ts';
 import { getSettings, saveSettings } from './settings.ts';
@@ -209,6 +217,8 @@ export function routesFor({
     'POST /newsletter/unsubscribe': { limit: 20, handle: ({ body }) => unsubscribe(db, body) },
     'POST /notify-me': { status: 201, limit: 20, handle: ({ body }) => notifyMe(db, body) },
     'POST /orders/track': { limit: 30, handle: ({ body }) => trackOrder(db, body) },
+    // The token is in the body, not the address: addresses end up in logs.
+    'POST /bill': { limit: 60, handle: ({ body }) => billFor(db, body) },
   };
 
   const secure = config.secureCookies;
@@ -329,6 +339,12 @@ export function routesFor({
     'DELETE /admin/discounts/:code': { handle: ({ params }) => deleteDiscount(db, params.code!) },
 
     'PUT /admin/settings': { handle: ({ body }) => saveSettings(db, body) },
+    'GET /admin/signature': { handle: () => getSignature(db) },
+    'PUT /admin/signature': {
+      bodyLimit: PHOTO_BODY_LIMIT,
+      handle: ({ body }) => saveSignature(db, body),
+    },
+    'DELETE /admin/signature': { handle: () => deleteSignature(db) },
 
     'GET /admin/orders': {
       handle: ({ query }) => {

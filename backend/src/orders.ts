@@ -2,6 +2,7 @@
  * Quotes and orders. The server decides every amount: prices, codes and fees come from the database,
  * and what the browser sends is only compared with them, never charged.
  */
+import { randomBytes } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { findOrder } from '@/lib/account';
@@ -39,9 +40,11 @@ import { deliveryTo, type Courier } from './delivery.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
 import { giftCardsOpen, isDemoPayment, type Payments } from './payments.ts';
+import { getSignature } from './photos.ts';
 import { getSettings } from './settings.ts';
 
 const FIRST_ORDER_NUMBER = 1001;
+export const newBillToken = () => randomBytes(16).toString('hex');
 
 /* Pricing a bag ------------------------------------------------------------------------------ */
 
@@ -261,6 +264,8 @@ function emailConfirmation(db: Db, order: Order): void {
     `Arrives ${order.etaLabel}.`,
     'Follow it here, with your order number and this email address:',
     { link: '/track-order/' },
+    'Your bill, to print or save. This link is private, so don’t share it:',
+    { link: `/bill/#${order.billToken}` },
   ]);
 }
 
@@ -410,6 +415,7 @@ export async function placeOrder(
         step.step === 'placed' ? { ...step, timestamp: createdAt } : step,
       ),
       invoiceNumber: `INV-${number}`,
+      billToken: newBillToken(),
     };
     insertOrder(db, placed, {
       paymentMethod,
@@ -488,6 +494,26 @@ export function trackOrder(db: Db, input: unknown) {
     timeline,
     items: items.map(({ key, name, image, qty }) => ({ key, name, image, qty })),
   };
+}
+
+/**
+ * For whoever has the order's private link: the buyer, also without an account, and the admin.
+ * shortcut: it shows who runs the shop today, so a new address also changes older bills.
+ */
+export function billFor(db: Db, input: unknown) {
+  const { token } = z.object({ token: z.string() }).parse(input);
+  const row = one<OrderRow>(
+    db,
+    "SELECT * FROM orders WHERE json_extract(data, '$.billToken') = ?",
+    token,
+  );
+  if (!row) {
+    throw new HttpError(
+      404,
+      'We couldn’t find this bill. Open the whole link from your order email, or write to us.',
+    );
+  }
+  return { order: orderIn(row), ...getSignature(db) };
 }
 
 /**

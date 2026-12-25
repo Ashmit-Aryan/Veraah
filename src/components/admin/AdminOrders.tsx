@@ -8,7 +8,6 @@ import { bookParcel, getAdminOrders, patchOrder, type AdminOrder, type OrderEdit
 import { filterOrders, statusCounts, statusError, type StatusFilter } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
-import { downloadReceipt } from '../islands/downloadReceipt';
 import { focusFirstInvalid } from '../islands/formKit';
 import Modal from '../islands/Modal';
 import { useLoad } from '../islands/useLoad';
@@ -410,9 +409,10 @@ function OrderDetail({
         <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
           Save changes
         </button>
-        <button type="button" className="btn btn-text" onClick={() => void downloadReceipt(order)}>
-          Download receipt
-        </button>
+        {/* A new tab, so what was typed here isn't lost. */}
+        <a className="btn btn-text" href={`/bill/#${order.billToken}`} target="_blank">
+          Open bill
+        </a>
         {order.paymentStatus === 'paid' && (
           <button type="button" className="btn btn-text" onClick={() => setRefunding(true)}>
             Issue refund

@@ -85,6 +85,10 @@ answer is 409, with a `code`:
 timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
 is nothing about the person in it. A wrong number and a wrong email get the same 404.
 
+`POST /bill` with `{ token }`, the order's `billToken`, gives `{ order, signature }`: what the bill shows.
+`signature` is a `data:` picture, or null. The confirmation email links to `/bill/#<token>` on the shop. Whoever
+has that link sees the name, address and phone, so never put the token in a log or in tracking.
+
 ## Forms
 
 All answer 201 and `{ message }` to show.
@@ -158,6 +162,9 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PATCH /admin/discounts/:code`        | `{ status }`: `active` or `paused`                                                                                        |
 | `DELETE /admin/discounts/:code`       | Orders placed with it keep their discount                                                                                 |
 | `PUT /admin/settings`                 | The whole of `GET /settings`, changed                                                                                     |
+| `GET /admin/signature`                | `{ signature }`: the owner's signature as a `data:` picture, or null                                                      |
+| `PUT /admin/signature`                | `{ jpeg }`, a JPG in base64, up to about 2 MB. It shows on every bill                                                     |
+| `DELETE /admin/signature`             | `{ ok: true }`                                                                                                            |
 | `GET /admin/orders?status=&q=&from=`  | Orders, newest first, with `notes`. `q` searches number, name, email and city                                             |
 | `GET /admin/orders/:id`               | One order                                                                                                                 |
 | `PATCH /admin/orders/:id`             | `{ status?, courier?, awb?, notes? }`, see below                                                                          |

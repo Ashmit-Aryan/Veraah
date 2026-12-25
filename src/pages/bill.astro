@@ -1,0 +1,32 @@
+---
+import Bill from '@/components/islands/Bill';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+
+const { seller, contact } = Astro.locals.settings;
+---
+
+<FocusedLayout
+  title="Your bill"
+  description="The bill for your Veraah order, to print or save as a PDF."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page py-xl print:box-decoration-clone print:py-[14mm]">
+    <Bill client:load seller={seller} supportEmail={contact.supportEmail} />
+  </section>
+</FocusedLayout>
+
+<style is:global>
+  /* No margin here but on the section above: browsers print the page's address in the margin, and it
+     holds the secret token. */
+  @page {
+    margin: 0;
+  }
+  /* Only the bill goes on paper. */
+  @media print {
+    body header,
+    body footer {
+      display: none;
+    }
+  }
+</style>

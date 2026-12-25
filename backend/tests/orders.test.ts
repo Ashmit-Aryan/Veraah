@@ -533,3 +533,31 @@ test('settings, orders and problems saved before the rules changed can still be 
   const closed = await as('PATCH', '/admin/orders/VRH-1001', { status: 'cancelled' });
   assert.equal(closed.body.status, 'cancelled', JSON.stringify(closed.body));
 });
+
+test('a bill opens only with its own link, which the buyer gets and tracking doesn’t', async (t) => {
+  const { admin, call, db, place } = await start(t);
+  const { body: order } = await place({ email: 'ananya@example.com' });
+  const { body: other } = await place({ email: 'rhea@example.com' });
+  assert.match(order.billToken, /^[0-9a-f]{32}$/);
+  assert.notEqual(order.billToken, other.billToken);
+  assert.ok(emails(db)[0]!.body.includes(`/bill/#${order.billToken}`));
+
+  const as = await admin();
+  await as('PATCH', `/admin/orders/${order.id}`, { status: 'packed', notes: 'Fragile' });
+  const { status, body: bill } = await call('POST', '/bill', { token: order.billToken });
+  assert.equal(status, 200);
+  assert.equal(bill.signature, null);
+  assert.deepEqual(bill.order, { ...order, status: 'packed', timeline: bill.order.timeline });
+  assert.doesNotMatch(JSON.stringify(bill), /Fragile/);
+
+  for (const token of ['', order.id, order.billToken.slice(0, 31), 'a'.repeat(32), '%']) {
+    assert.equal((await call('POST', '/bill', { token })).status, 404, token);
+  }
+  assert.equal((await call('POST', '/bill', {})).status, 400);
+  const tracked = await call('POST', '/orders/track', {
+    orderNumber: order.id,
+    email: 'ananya@example.com',
+  });
+  assert.equal(tracked.status, 200);
+  assert.doesNotMatch(JSON.stringify(tracked.body), new RegExp(order.billToken));
+});

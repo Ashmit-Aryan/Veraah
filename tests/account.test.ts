@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ORDER_STATUS_LABELS, findOrder, ordersForEmail } from '../src/lib/account';
-import { buildReceiptHtml, escapeHtml, receiptFileName } from '../src/lib/receipt';
 import { loginUrlFor, safeRedirect } from '../src/lib/redirect';
 import {
   ORDER_STATUSES,
@@ -8,7 +7,6 @@ import {
   trackOrderInputSchema,
   type Order,
 } from '../src/lib/schemas';
-import { settings } from './setup';
 
 const order = (patch: Partial<Order> = {}): Order => ({
   id: 'VRH-2049',
@@ -50,6 +48,7 @@ const order = (patch: Partial<Order> = {}): Order => ({
   etaLabel: '21 Dec 2026 – 23 Dec 2026',
   timeline: [{ step: 'placed', label: 'Order placed', done: true }],
   invoiceNumber: 'INV-2049',
+  billToken: 'b'.repeat(32),
   ...patch,
 });
 
@@ -82,48 +81,6 @@ describe('safeRedirect', () => {
     const url = loginUrlFor('/account/orders/?order=VRH-2049');
     const target = new URL(url, 'https://veraah.test').searchParams.get('redirect');
     expect(safeRedirect(target)).toBe('/account/orders/?order=VRH-2049');
-  });
-});
-
-describe('receipt', () => {
-  it('lists the order, items, discount and total', () => {
-    const html = buildReceiptHtml(order(), settings);
-    for (const text of [
-      'Receipt (cash memo) for order VRH-2049',
-      'Velvet Oxblood',
-      'Almond · Medium',
-      '₹1,299',
-      '₹2,598',
-      'VERAAH10',
-      '₹2,338',
-      'Pali Hill',
-    ]) {
-      expect(html, text).toContain(text);
-    }
-    expect(receiptFileName(order())).toBe('Veraah-receipt-VRH-2049.html');
-    expect(html).not.toMatch(/invoice/i); // it is not a tax invoice
-  });
-
-  it('escapes names and addresses typed by shoppers', () => {
-    const evil = order({
-      shippingAddress: {
-        ...order().shippingAddress,
-        firstName: '<script>alert(1)</script>',
-        street: '"><img src=x onerror=alert(2)>',
-      },
-      items: [{ ...order().items[0], name: '<b>Set</b> & more' }],
-    });
-    const seller = { name: 'Test <i>Owner</i>', address: '1 Test Lane, Pune', phone: '' };
-    const html = buildReceiptHtml(evil, { ...settings, seller });
-    expect(html).toContain(
-      `Test &lt;i&gt;Owner&lt;/i&gt;<br>1 Test Lane, Pune<br>${settings.contact.supportEmail}</p>`,
-    );
-    expect(html).not.toContain('<script>alert(1)');
-    expect(html).not.toContain('<img src=x');
-    expect(html).not.toContain('<b>Set</b>');
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(html).toContain('&lt;b&gt;Set&lt;/b&gt; &amp; more');
-    expect(escapeHtml(`a'b"c`)).toBe('a&#39;b&quot;c');
   });
 });
 

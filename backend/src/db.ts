@@ -236,6 +236,17 @@ const MIGRATIONS = [
   ) STRICT;
   CREATE INDEX letter_sends_email ON letter_sends (email);
   `,
+  `
+  -- For the link that opens an order's bill.
+  UPDATE orders SET data = json_set(data, '$.billToken', lower(hex(randomblob(16))));
+  CREATE UNIQUE INDEX orders_bill ON orders (json_extract(data, '$.billToken'));
+
+  -- The owner's signature, for the bills. Not in "photos": everyone can open those.
+  CREATE TABLE signature (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    jpeg BLOB NOT NULL
+  ) STRICT;
+  `,
 ];
 
 export function openDb(file: string): Db {

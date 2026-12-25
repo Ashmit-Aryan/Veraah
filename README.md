@@ -117,7 +117,8 @@ Milestone (f) part 2 adds the contact form and the FAQ:
 Milestone (f) part 3 adds the account pages:
 
 - `/account/login/` signs in, creates an account or resets a password (`?mode=signin|signup|reset`). A password has 8 characters or more. The email for a forgotten one links to `/account/reset/`. After signing in you go to `?redirect=` when it is a plain path on this site (`src/lib/redirect.ts` rejects `//host`, `https://…`, `javascript:` and the sign-in page itself), otherwise `/account/`.
-- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed while signed in, with delivery address, payment, progress, a downloadable receipt (an HTML file built in the browser, with every typed value escaped; it is not a GST tax invoice, which needs the business's GSTIN), Reorder (current prices and stock) and a link to cancel or report a problem.
+- `/bill/#<token>` shows the bill of one order and prints it or saves it as a PDF. Each order has its own secret token, so guests can open theirs from the order email. It is a cash memo, not a tax invoice. The owner uploads the signature in Admin → Settings; only the admin and people with a bill get it.
+- `/account/` and `/account/orders/` send signed-out visitors to sign in and bring them back. Order history shows only orders placed while signed in, with delivery address, payment, progress, a link to its bill, Reorder (current prices and stock) and a link to cancel or report a problem.
 
 Milestone (d) adds the catalogue pages:
 

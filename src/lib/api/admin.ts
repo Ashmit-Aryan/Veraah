@@ -300,3 +300,10 @@ export const stopLetter = (id: number) =>
 
 export const saveSettings = (body: Settings) =>
   admin('settings', settingsSchema, { method: 'PUT', body });
+
+const signatureSchema = z.object({ signature: z.string().nullable() });
+export const getSignature = () => admin('signature', signatureSchema);
+/** `jpeg` is what `shrinkPhoto` gives. */
+export const saveSignature = (jpeg: string) =>
+  admin('signature', saved, { method: 'PUT', body: { jpeg } });
+export const deleteSignature = () => remove('signature');

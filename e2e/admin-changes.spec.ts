@@ -4,7 +4,6 @@ import AxeBuilder from '@axe-core/playwright';
  * last and one at a time (the `admin-changes` project in playwright.config.ts). `page` is the admin;
  * the shop is read by a visitor of its own, who shares no cookies or storage with the admin.
  */
-import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
 import {
@@ -544,7 +543,7 @@ test('customers: a repeat buyer shows both orders, sizes, and keeps notes', asyn
   await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
 });
 
-test('customers: one who asks loses the account, and the order stays with its receipt', async ({
+test('customers: one who asks loses the account, and the order stays with its bill', async ({
   page,
   visitor,
 }) => {
@@ -580,11 +579,11 @@ test('customers: one who asks loses the account, and the order stays with its re
 
   await open(page, `/admin/orders/?order=${number}`);
   await expect(page.locator('#order-detail')).toContainText('14B Pali Hill Residences');
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download receipt' }).click(),
+  const [bill] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: 'Open bill' }).click(),
   ]);
-  expect(await readFile((await download.path())!, 'utf8')).toContain('14B Pali Hill Residences');
+  await expect(bill.getByRole('article')).toContainText('14B Pali Hill Residences');
 });
 
 test('bundles: build one from products, put it on sale, change its price, take it off', async ({
@@ -892,6 +891,33 @@ test('who runs the shop: typed in the settings, shown on Contact, and gone when 
   await page.getByLabel('Phone number').fill('');
   await save();
   await expect(shown).toHaveCount(0);
+});
+
+test('the signature: uploaded in the settings, shown on a bill, and gone when removed', async ({
+  page,
+  visitor,
+}) => {
+  await buyOneSet(visitor);
+  await visitor.getByRole('link', { name: 'Download bill' }).click();
+  const bill = visitor.getByRole('article');
+  await expect(bill).toContainText('Velvet Oxblood');
+  await expect(bill.getByRole('img')).toHaveCount(0);
+
+  await open(page, '/admin/settings/');
+  await page.getByLabel('Upload a photo of your signature').setInputFiles('public/icon-512.png');
+  await says(page, 'Signature saved');
+  await expect(page.getByRole('img', { name: 'Your signature' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await visitor.reload();
+  // The page is allowed to load it.
+  await expect(bill.getByRole('img', { name: 'Signature' })).toHaveJSProperty('naturalWidth', 512);
+
+  await page.getByRole('button', { name: 'Remove signature' }).click();
+  await says(page, 'Signature removed');
+  await visitor.reload();
+  await expect(bill).toContainText('Velvet Oxblood');
+  await expect(bill.getByRole('img')).toHaveCount(0);
 });
 
 test('the announcement bar: own words, hidden, and back to the free shipping line', async ({
