@@ -33,7 +33,7 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /posts`             | The published Journal posts, newest first (`postSchema`). How `text` is written: `src/lib/post-text.ts`        |
 | `GET /lookbook`          | `[{ photo, title, productSlug }]`, only sets on sale                                                           |
 | `GET /instagram`         | `[{ photo, alt, url }]`, the tiles on Home                                                                     |
-| `GET /photos/:id`        | An uploaded photo, as a JPG. The shop shows it at `/photos/:id.jpg`                                            |
+| `GET /photos/:id`        | An uploaded photo, as a WebP. The shop shows it at `/photos/:id.webp`                                          |
 | `GET /collections`       | Collections (`collectionSchema`)                                                                               |
 | `GET /collections/:slug` | One of them                                                                                                    |
 | `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing                 |

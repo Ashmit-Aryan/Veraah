@@ -1,6 +1,7 @@
 /** The admin's changes: who may make them, what is refused, and that the shop shows them at once. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import sharp from 'sharp';
 import { z } from 'zod';
 import { productSchema, type Product } from '@/lib/schemas';
 import { routesFor } from '../src/app.ts';
@@ -8,7 +9,7 @@ import { loadConfig, type Config } from '../src/config.ts';
 import { submitReturn } from '../src/forms.ts';
 import { run } from '../src/db.ts';
 import { seedCatalogue } from '../src/seed.ts';
-import { eveningDuo, OXBLOOD, oxblood, PUSHER, pusher, start } from './helpers.ts';
+import { eveningDuo, jpgOf, OXBLOOD, oxblood, PUSHER, pusher, start } from './helpers.ts';
 
 const config: Config = { ...loadConfig({}), payments: 'off' };
 
@@ -824,28 +825,30 @@ test('collections are made, changed and deleted; their products stay', async (t)
   assert.ok(products.every((p) => !p.collectionSlugs.some((c) => /monsoon|evening/.test(c))));
 });
 
-test('an uploaded photo is kept once, shown to everyone, and can only be a JPG from the admin', async (t) => {
+test('an uploaded photo becomes a WebP, is kept once, shown to everyone, and can only be a JPG from the admin', async (t) => {
   const { admin, base, call, db, shopper } = await start(t);
-  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000_000, 7)]);
-  const body = { jpeg: jpg.toString('base64') };
+  const body = { jpeg: await jpgOf(1200) };
   assert.equal((await call('POST', '/admin/photos', body)).status, 401);
   assert.equal((await call('POST', '/admin/photos', body, await shopper())).status, 403);
 
   const as = await admin();
   const saved = await as('POST', '/admin/photos', body);
   assert.equal(saved.status, 201);
-  assert.match(saved.body.src, /^\/photos\/[0-9a-f]{32}\.jpg$/);
+  assert.match(saved.body.src, /^\/photos\/[0-9a-f]{32}\.webp$/);
   assert.equal((await as('POST', '/admin/photos', body)).body.src, saved.body.src);
   assert.equal(db.prepare('SELECT count(*) AS n FROM photos').get()!.n, 1);
 
-  const shown = await fetch(base + saved.body.src.replace('.jpg', ''));
-  assert.equal(shown.headers.get('content-type'), 'image/jpeg');
+  const shown = await fetch(base + saved.body.src.replace('.webp', ''));
+  assert.equal(shown.headers.get('content-type'), 'image/webp');
   assert.match(shown.headers.get('cache-control')!, /immutable/);
-  assert.ok(Buffer.from(await shown.arrayBuffer()).equals(jpg));
+  const { format, width } = await sharp(await shown.arrayBuffer()).metadata();
+  assert.deepEqual({ format, width }, { format: 'webp', width: 1200 });
   assert.equal((await fetch(`${base}/photos/nope`)).status, 404);
 
   const svg = Buffer.from('<svg onload="alert(1)"/>').toString('base64');
-  for (const jpeg of [svg, '', 'not base64!', undefined]) {
+  const broken = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
+  const unpacksToTooMuch = await jpgOf(2001);
+  for (const jpeg of [svg, broken, unpacksToTooMuch, '', 'not base64!', undefined]) {
     assert.equal((await as('POST', '/admin/photos', { jpeg })).status, 400, String(jpeg));
   }
   const huge = Buffer.alloc(2_300_000, 0xff).toString('base64');
@@ -856,8 +859,7 @@ test('an uploaded photo is kept once, shown to everyone, and can only be a JPG f
 
 test('the signature: only the admin changes it, and only the admin and a bill show it', async (t) => {
   const { admin, base, call, place, shopper } = await start(t);
-  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
-  const signature = `data:image/jpeg;base64,${jpeg}`;
+  const jpeg = await jpgOf();
   const buyer = await shopper();
   for (const method of ['GET', 'PUT', 'DELETE']) {
     const body = method === 'PUT' ? { jpeg } : undefined;
@@ -871,12 +873,13 @@ test('the signature: only the admin changes it, and only the admin and a bill sh
   assert.equal((await as('PUT', '/admin/signature', { jpeg: svg })).status, 400);
   assert.equal((await as('PUT', '/admin/signature', { jpeg })).status, 200);
   assert.equal((await as('PUT', '/admin/signature', { jpeg })).status, 200, 'replaces the old one');
-  assert.deepEqual((await as('GET', '/admin/signature')).body, { signature });
+  const { signature } = (await as('GET', '/admin/signature')).body;
+  assert.match(signature, /^data:image\/webp;base64,UklGR/);
 
   const { body: order } = await place();
   const billOf = async () => (await call('POST', '/bill', { token: order.billToken })).body;
   assert.equal((await billOf()).signature, signature);
-  assert.ok(!(await (await fetch(`${base}/settings`)).text()).includes(jpeg));
+  assert.ok(!(await (await fetch(`${base}/settings`)).text()).includes(signature));
 
   assert.equal((await as('DELETE', '/admin/signature')).status, 200);
   assert.equal((await billOf()).signature, null);

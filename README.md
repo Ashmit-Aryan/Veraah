@@ -143,7 +143,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
 - **Content** is read-only: the FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.
-- **Photos** of products and collections: upload a file, or paste a Google Drive link (`src/lib/drive-photo.ts`). The browser makes an upload a JPG of at most 1200 px (`src/lib/shrink-photo.ts`), which also drops its hidden details, such as where it was taken. The backend keeps it in the database, and the shop shows it at `/photos/<id>.jpg`.
+- **Photos** of products and collections: upload a file, or paste a Google Drive link (`src/lib/drive-photo.ts`). The browser makes an upload a JPG of at most 1200 px (`src/lib/shrink-photo.ts`), which also drops its hidden details, such as where it was taken. The backend makes it a WebP, about half the size, and keeps it in the database. The shop shows it at `/photos/<id>.webp`.
 - Not in the admin yet: more than one photo per product, a picture of a bundle's own (it takes its first item's), "was" prices, tags, and the "What's in the box" texts.
 - Browser tests: `e2e/admin.spec.ts` only reads; `e2e/admin-changes.spec.ts` changes something and checks the shop as another visitor.
 

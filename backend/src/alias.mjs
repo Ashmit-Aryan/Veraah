@@ -10,6 +10,8 @@ registerHooks({
   resolve(specifier, context, next) {
     if (specifier.startsWith('@/'))
       return next(new URL(`${specifier.slice(2)}.ts`, shop).href, context);
+    // Packages find their own files.
+    if (context.parentURL?.includes('/node_modules/')) return next(specifier, context);
     if (/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier))
       return next(`${specifier}.ts`, context);
     return next(specifier, context);

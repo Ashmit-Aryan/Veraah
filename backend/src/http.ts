@@ -39,7 +39,7 @@ export interface Context {
 }
 
 export interface Route {
-  /** Returns the JSON to answer with, or the bytes of a JPG. */
+  /** Returns the JSON to answer with, or the bytes of a WebP photo. */
   handle(context: Context): unknown;
   /** The status when it works; 200 if left out. */
   status?: number;
@@ -252,7 +252,7 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
       res.writeHead(answer.status).end();
     } else if (answer.body instanceof Uint8Array) {
       res.writeHead(answer.status, {
-        'Content-Type': 'image/jpeg',
+        'Content-Type': 'image/webp',
         'Content-Length': answer.body.length,
         'Cache-Control': 'public, max-age=31536000, immutable',
       });

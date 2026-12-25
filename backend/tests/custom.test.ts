@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { all, one, type Db } from '../src/db.ts';
 import type { AppOptions } from '../src/app.ts';
 import { demoPayments, type Payments } from '../src/payments.ts';
-import { checkout, giftCard, start } from './helpers.ts';
+import { checkout, giftCard, jpgOf, start } from './helpers.ts';
 
 const EMAIL = 'ananya@example.com';
 const REQUEST = {
@@ -15,7 +15,7 @@ const REQUEST = {
   email: EMAIL,
 };
 const ANSWER = { quote: 2800, makingDays: 7, message: 'We can paint this for you.' };
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]).toString('base64');
+const JPEG = await jpgOf();
 
 const mails = (db: Db) =>
   all<{ recipient: string; subject: string; body: string }>(
@@ -60,7 +60,7 @@ test('from the idea to the parcel, all on one private page', async (t) => {
   assert.equal(read.messages[0].hasPhoto, true);
   assert.match(
     (await as('GET', `${path}/photos/${read.messages[0].id}`)).body.photo,
-    /^data:image\/jpeg;base64,/,
+    /^data:image\/webp;base64,UklGR/,
   );
 
   assert.equal((await accept()).status, 200);
