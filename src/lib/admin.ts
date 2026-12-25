@@ -108,6 +108,9 @@ export function statusError(
   return null;
 }
 
+/** One packed box, in grams, until someone weighs it. */
+export const PARCEL_GRAMS = 300;
+
 export type StatusFilter = Order['status'] | 'all';
 
 export function statusCounts(orders: Order[]): Record<StatusFilter, number> {

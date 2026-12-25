@@ -5,7 +5,9 @@ import { createApp } from './app.ts';
 import { hasAdmin, setAdmin } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb, run } from './db.ts';
+import { delhivery } from './delivery.ts';
 import { startPost } from './email.ts';
+import { startCheckingParcels } from './parcels.ts';
 import { startDeletingOld } from './retention.ts';
 import { seedShop } from './seed.ts';
 
@@ -36,10 +38,13 @@ if (!config.smtpUrl)
 if (config.payments === 'demo')
   console.warn('PAYMENTS=demo: orders are marked paid, but no money moves.');
 
+const courier = config.delhivery && delhivery(config.delhivery);
 let stopDeletingOld = () => {};
+let stopCheckingParcels = () => {};
 const server = createApp({
   db,
   config,
+  courier,
   onWrite: () => void post.flush({ onlyNew: true }),
   log: (line) => console.log(line),
 });
@@ -60,11 +65,13 @@ server.listen(config.port, config.host, () => {
   }
   void post.flush();
   stopDeletingOld = startDeletingOld(db);
+  if (courier) stopCheckingParcels = startCheckingParcels(db, courier);
 });
 
 function stop() {
   post.stop();
   stopDeletingOld();
+  stopCheckingParcels();
   server.close(() => {
     db.close();
     process.exit(0);

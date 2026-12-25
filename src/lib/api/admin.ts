@@ -198,7 +198,15 @@ export const deleteDiscount = (code: string) => remove(`discounts/${part(code)}`
 
 /* Orders and customers ----------------------------------------------------------------------- */
 
-const adminOrderSchema = orderSchema.extend({ notes: z.string() });
+const adminOrderSchema = orderSchema.extend({
+  notes: z.string(),
+  /** `booked`: by the shop itself. `problem`: what the courier refused or didn't answer. */
+  parcel: z.object({
+    booked: z.boolean(),
+    pickup: z.string().nullable(),
+    problem: z.string().nullable(),
+  }),
+});
 export type AdminOrder = z.infer<typeof adminOrderSchema>;
 
 export const getAdminOrders = () => admin('orders', z.array(adminOrderSchema));
@@ -208,12 +216,19 @@ export interface OrderEdit {
   courier?: string;
   awb?: string;
   notes?: string;
+  /** The parcel's weight, for an order that is packed now: that books it. */
+  grams?: number;
 }
 export const patchOrder = (id: string, body: OrderEdit) =>
-  admin(`orders/${part(id)}`, saved, { method: 'PATCH', body });
-/** Books the parcel with the courier. The answer is the order, with its tracking number. */
+  admin(`orders/${part(id)}`, adminOrderSchema, { method: 'PATCH', body });
+/** Tries a failed booking again. The answer is the order, with its tracking number or the problem. */
 export const bookParcel = (id: string, grams: number) =>
   admin(`orders/${part(id)}/parcel`, adminOrderSchema, { method: 'POST', body: { grams } });
+export const askPickup = (id: string) =>
+  admin(`orders/${part(id)}/pickup`, adminOrderSchema, { method: 'POST' });
+/** The address of a PDF to print. It works for a short time only. */
+export const getParcelLabel = (id: string) =>
+  admin(`orders/${part(id)}/label`, z.object({ url: z.url({ protocol: /^https$/ }) }));
 
 const customerSchema = z.object({
   email: z.string(),

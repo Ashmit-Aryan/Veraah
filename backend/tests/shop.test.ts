@@ -230,6 +230,9 @@ test('a database from before the admin’s own colours and announcement still wo
       number,
     );
   }
+  for (const column of ['booked_awb', 'pickup', 'parcel_problem']) {
+    db.exec(`ALTER TABLE orders DROP COLUMN ${column}`);
+  }
   db.exec('PRAGMA user_version = 1');
   db.close();
 

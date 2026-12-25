@@ -90,15 +90,14 @@ import {
   allCustomers,
   allOrders,
   billFor,
-  bookParcel,
   orderById,
   ordersOf,
-  patchOrder,
   placeOrder,
   quote,
   saveCustomerNote,
   trackOrder,
 } from './orders.ts';
+import { askPickup, bookParcel, changeOrder, parcelLabel } from './parcels.ts';
 import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
 import {
   deleteSignature,
@@ -373,12 +372,15 @@ export function routesFor({
     },
     'GET /admin/orders/:id': { handle: ({ params }) => orderById(db, params.id!) },
     'PATCH /admin/orders/:id': {
-      handle: ({ params, body }) => patchOrder(db, payments, params.id!, body),
+      handle: ({ params, body }) => changeOrder(db, { payments, courier }, params.id!, body),
     },
     'POST /admin/orders/:id/parcel': {
-      status: 201,
-      handle: ({ params, body }) => bookParcel(db, courier ?? null, params.id!, body),
+      handle: ({ params, body }) => bookParcel(db, courier, params.id!, body),
     },
+    'POST /admin/orders/:id/pickup': {
+      handle: ({ params }) => askPickup(db, courier, params.id!),
+    },
+    'GET /admin/orders/:id/label': { handle: ({ params }) => parcelLabel(db, courier, params.id!) },
 
     'GET /admin/customers': { handle: () => allCustomers(db) },
     // The email is in the body, not the address: addresses end up in logs.

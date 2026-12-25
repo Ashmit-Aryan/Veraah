@@ -212,7 +212,7 @@ function returnStockOf(db: Db, order: Order): void {
   }
 }
 
-interface OrderRow {
+export interface OrderRow {
   number: number;
   email: string;
   payment_method: PaymentMethod;
@@ -222,11 +222,16 @@ interface OrderRow {
   notes: string;
   /** The request it was made from, for a custom set. */
   custom_request: string | null;
+  /** The tracking number the shop got by booking the parcel itself. */
+  booked_awb: string | null;
+  /** What was arranged for the pickup, and what went wrong with the courier: for the team only. */
+  pickup: string | null;
+  parcel_problem: string | null;
   data: string;
 }
 
-const numberOf = (orderId: string) => Number(orderId.slice('VRH-'.length));
-const orderIn = (row: Pick<OrderRow, 'data'>) => JSON.parse(row.data) as Order;
+export const numberOf = (orderId: string) => Number(orderId.slice('VRH-'.length));
+export const orderIn = (row: Pick<OrderRow, 'data'>) => JSON.parse(row.data) as Order;
 
 export function insertOrder(
   db: Db,
@@ -257,7 +262,7 @@ export function insertOrder(
   );
 }
 
-const saveOrder = (db: Db, order: Order) =>
+export const saveOrder = (db: Db, order: Order) =>
   run(
     db,
     'UPDATE orders SET data = ? WHERE number = ?',
@@ -602,8 +607,19 @@ export const ordersOf = (db: Db, user: User): Order[] =>
     orderIn,
   );
 
-export type AdminOrder = Order & { notes: string };
-const adminView = (row: OrderRow): AdminOrder => ({ ...orderIn(row), notes: row.notes });
+export interface AdminOrder extends Order {
+  notes: string;
+  parcel: { booked: boolean; pickup: string | null; problem: string | null };
+}
+function adminView(row: OrderRow): AdminOrder {
+  const order = orderIn(row);
+  const booked = row.booked_awb !== null && row.booked_awb === order.tracking?.awb;
+  return {
+    ...order,
+    notes: row.notes,
+    parcel: { booked, pickup: row.pickup, problem: row.parcel_problem },
+  };
+}
 
 /**
  * shortcut: every order at once, filtered by the callers. 5,000 orders take 0.06 s and 6 MB; with more
@@ -616,7 +632,7 @@ export function orderById(db: Db, id: string): AdminOrder {
   return adminView(rowById(db, id));
 }
 
-function rowById(db: Db, id: string): OrderRow {
+export function rowById(db: Db, id: string): OrderRow {
   const row = orderSchema.shape.id.safeParse(id).success
     ? one<OrderRow>(db, 'SELECT * FROM orders WHERE number = ?', numberOf(id))
     : undefined;
@@ -739,6 +755,9 @@ export async function patchOrder(
     if (patch.notes !== undefined) {
       run(db, 'UPDATE orders SET notes = ? WHERE number = ?', patch.notes, row.number);
     }
+    if (next.status !== before.status || next.tracking?.awb !== before.tracking?.awb) {
+      run(db, 'UPDATE orders SET parcel_problem = NULL WHERE number = ?', row.number);
+    }
     if (next.status !== before.status) {
       // Goods that never left go back on the shelf. Once sent, the team counts what comes back, even
       // if the status is moved back afterwards.
@@ -752,63 +771,6 @@ export async function patchOrder(
     }
     return orderById(db, id);
   });
-}
-
-const parcelSchema = z.object({
-  grams: z
-    .number('Weigh the packed box first')
-    .int('Use whole grams')
-    .min(1, 'Weigh the packed box first')
-    .max(20_000, 'That is more than 20 kg'),
-});
-/** A second click while the courier is still answering. */
-const beingBooked = new Set<string>();
-
-function whyNotBook(row: OrderRow, order: Order, courier: Courier): string | null {
-  if (row.refunding) return 'A refund for this order is under way.';
-  if (order.status !== 'new' && order.status !== 'packed') {
-    return `This order is already ${order.status}.`;
-  }
-  if (order.paymentStatus !== 'paid') return 'This order isn’t paid.';
-  if (order.tracking) return 'This order already has a tracking number.';
-  if (order.items.every((item) => item.kind === 'gift-card')) return 'Gift cards go by email.';
-  if (row.custom_request) return 'Send a custom order yourself, and type its tracking number.';
-  // Made-up orders (`npm run task demo`) have no payment at all.
-  if (!courier.test && (!row.payment_id || isDemoPayment(row.payment_id))) {
-    return 'This order was paid with pretend money, so no real parcel is booked.';
-  }
-  if (beingBooked.has(order.id)) return 'This parcel is being booked. Please wait a moment.';
-  return null;
-}
-
-/** Books the parcel and saves its tracking number. The order is only "shipped" once the team says so. */
-export async function bookParcel(
-  db: Db,
-  courier: Courier | null,
-  id: string,
-  input: unknown,
-): Promise<AdminOrder> {
-  const { grams } = parcelSchema.parse(input);
-  if (!courier) throw new HttpError(503, 'No courier is connected yet.');
-  const row = rowById(db, id);
-  const order = orderIn(row);
-  const problem = whyNotBook(row, order, courier);
-  if (problem) throw new HttpError(409, problem);
-
-  beingBooked.add(id);
-  try {
-    const awb = await courier.book(order, grams);
-    // Read again, and saved whatever changed meanwhile: the parcel exists now.
-    return tx(db, () => {
-      saveOrder(db, {
-        ...orderIn(rowById(db, id)),
-        tracking: { courier: courier.name, awb },
-      });
-      return orderById(db, id);
-    });
-  } finally {
-    beingBooked.delete(id);
-  }
 }
 
 /* Customers ---------------------------------------------------------------------------------- */
