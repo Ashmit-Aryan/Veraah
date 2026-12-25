@@ -1,0 +1,17 @@
+---
+import MyCustomOrder from '@/components/islands/MyCustomOrder';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+
+const { shipping, payments } = Astro.locals.settings;
+---
+
+<FocusedLayout
+  title="Your custom order"
+  description="Follow your custom Veraah set, write to us and pay."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page py-xl lg:py-2xl">
+    <MyCustomOrder client:load payments={payments} etaDays={shipping.standardEtaDays} />
+  </section>
+</FocusedLayout>

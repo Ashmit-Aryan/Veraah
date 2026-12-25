@@ -162,8 +162,10 @@ describe('discounts', () => {
 describe('custom requests and reviews', () => {
   it('checks a quote', () => {
     const message = 'Happy to make this for you.';
-    expect(quoteSchema.safeParse({ quote: 2800, message }).success).toBe(true);
-    expect(quoteSchema.safeParse({ quote: 200, message }).error?.issues[0]?.message).toMatch(
+    const answer = { quote: 2800, makingDays: 7, message };
+    expect(quoteSchema.safeParse(answer).success).toBe(true);
+    expect(quoteSchema.safeParse({ ...answer, makingDays: 0 }).success).toBe(false);
+    expect(quoteSchema.safeParse({ ...answer, quote: 200 }).error?.issues[0]?.message).toMatch(
       /₹500/,
     );
   });

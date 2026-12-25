@@ -95,6 +95,12 @@ const accordions = [
         <p class="mt-md max-w-prose font-body text-body text-charcoal-muted">
           {product.description}
         </p>
+        {/* Not on tools: those are bought in. */}
+        {product.category === 'sets' && (
+          <p class="mt-sm font-body text-small text-charcoal-muted">
+            Hand-painted and packed in India by Veraah.
+          </p>
+        )}
 
         <div class="mt-xl">
           <ProductPurchasePanel client:load product={product} />

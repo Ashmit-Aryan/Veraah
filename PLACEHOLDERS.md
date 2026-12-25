@@ -79,8 +79,7 @@ is right.
 - [x] You answer in English and Hindi
 - [ ] The shop shows your address and a new business number. You type both in Admin → Settings, see part 6
 - [x] Orders always stay complete, with name and address: they are your sales records. Messages are deleted after 1
-      year, by the shop itself. **Mark a custom order as Accepted** in Admin → Custom orders when the customer says
-      yes, or it is deleted after 1 year too
+      year, by the shop itself. A custom order that was never paid for goes after 1 year too, with its photos
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
@@ -92,6 +91,10 @@ is right.
 - [x] Journal: write posts with photos and products, save as draft, publish
 - [x] Lookbook: photo, title and set. The page is hidden until it has a photo
 - [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
+- [x] Custom orders, all on the website. The customer sends an idea with photos and gets a private page. You write
+      to each other there, and you accept with a price or decline, in Admin → Custom orders. They pay on that page
+      and get a normal order with a bill. Start making it when it says "Paid". You send the parcel yourself: type
+      its tracking number in Admin → Orders, and the customer sees it and gets it by email
 - [x] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
 **Still needed from you before opening:** the business name and address to show, and a phone number.
@@ -208,8 +211,7 @@ A lawyer should read this part. These are questions, not legal advice.
 - [x] **What the bill says.** Bill number, date and time, serial number, item, quantity, price, discount, total,
       the customer's name, address and phone, and yours. Customers open it from their account, the "Thank you"
       page and the order email, and print it or save it as a PDF. You open it in Admin → Orders: put a printed one
-      in each parcel. A custom order has no bill in the shop yet: write that one by hand, with the same details,
-      and keep a copy
+      in each parcel. A custom order has the same bill
 - [ ] **Add your signature to the bill.** Until then a bill has none.
   - **Fix:** Sign on white paper in dark ink, take a photo and crop it close. Admin → Settings, "Your signature on
     bills", upload it. Do it again on the live shop, which starts empty (part 11). It stays out of this public
@@ -290,12 +292,11 @@ A lawyer should read this part. These are questions, not legal advice.
   - Delete each backup after a month or so: an old one still holds what the shop has deleted since
 - [ ] **Clear the `care@veraah.in` mailbox once a year.** Every message, with its photos and videos, is also there,
       and the shop can't delete those. The privacy policy says that you do it by hand.
-  - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year. Keep
-    the mails about a custom order the customer accepted: they may be the only proof of that sale
+  - **Fix:** Put a yearly reminder in your calendar: delete mails from customers that are older than a year
 - [ ] **When a customer asks you to delete their details.** The privacy policy promises it.
   - **Fix:** Check that the request came from that same email address. Then Admin → Customers, find the address,
     **Delete**. Also delete their mails from the mailbox, and their reviews in Admin → Reviews if they name them.
-    Their orders stay. Keep the mails about a custom order they accepted: those are sales records too
+    Their orders stay, and custom orders they paid for
 - [ ] **Invented people.** `npm run task demo` adds made-up customers, orders and reviews, for trying things.
   - **Fix:** Never run that command on the live server. Start the live shop with a **new database**, not with
     a copy of the one on your computer
@@ -327,12 +328,11 @@ Work for me, in the order I would do it:
 1. Real online payment, once you have test keys.
 2. Gift card codes. Until then gift cards are hidden (they only show with `PAYMENTS=demo`). You also decide
    their amounts, how long they last and their terms.
-3. Turning a custom order the customer accepted into an order they can pay. Today you arrange that by email.
-4. More in the admin: more than one photo per product, a bundle's own photo, "was"
+3. More in the admin: more than one photo per product, a bundle's own photo, "was"
    prices, labels such as Bestseller, and what is in the box of a set.
-5. Confirming email addresses, and letting shoppers download or delete their account themselves. Until then anyone can
+4. Confirming email addresses, and letting shoppers download or delete their account themselves. Until then anyone can
    type someone else's address into the newsletter form; you can remove it in Admin → Newsletter.
-6. The newsletter: photos in it, and a "send me a test" button.
+5. The newsletter: photos in it, and a "send me a test" button.
 
 ## 11. On the day
 

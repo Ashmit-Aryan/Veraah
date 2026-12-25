@@ -172,7 +172,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         ...(settings.payments.giftCards
           ? ['A gift card recipient’s name and email, used only to send them the card.']
           : []),
-        'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date.',
+        'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date, and the photos and messages we send each other. Everyone who has the link to your private page can see them.',
         'For a review: your name, city, rating and words. Your name and city are published with the review.',
         'For a problem with an order: your order number, email, the item, what happened, and the video and photos you email us.',
       ],
@@ -209,8 +209,8 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       heading: 'How long we keep it',
       paragraphs: [
         'Your account and your reviews stay until you ask us to delete them, and your newsletter address until you stop the newsletter. If you asked to be told when something is back in stock, we keep your address for that until we have told you.',
-        `Our shop deletes messages, reports of a problem and custom order requests you didn’t accept by itself after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
-        'Orders, and custom orders you accepted, stay with your name, address, phone number and email address: they are our sales records, which we must keep.',
+        `Our shop deletes messages, reports of a problem and custom order requests that were never paid for, with their photos, by itself after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
+        'Orders stay with your name, address, phone number and email address: they are our sales records, which we must keep. A custom order you paid for also stays with its messages and photos, which show what we agreed.',
       ],
     },
     {

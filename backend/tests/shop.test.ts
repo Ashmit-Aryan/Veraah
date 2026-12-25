@@ -19,6 +19,7 @@ import {
 import { routesFor } from '../src/app.ts';
 import { allOptions, allProducts } from '../src/catalogue.ts';
 import { loadConfig } from '../src/config.ts';
+import { allCustomRequests, readCustomRequest } from '../src/custom.ts';
 import { openDb, run, tx } from '../src/db.ts';
 import { seedCatalogue, seedDemo, seedShop } from '../src/seed.ts';
 import { getSettings } from '../src/settings.ts';
@@ -203,6 +204,24 @@ test('a database from before the admin’s own colours and announcement still wo
     "INSERT INTO newsletter VALUES ('a@example.com', '2026-01-01'), ('b@example.com', '2026-01-01')",
   );
   db.exec('DROP TABLE signature; DROP INDEX orders_bill');
+  db.exec('DROP TABLE custom_messages; DROP INDEX custom_requests_token');
+  for (const column of ['token', 'making_days', 'unread_team', 'unread_customer']) {
+    db.exec(`ALTER TABLE custom_requests DROP COLUMN ${column}`);
+  }
+  db.exec("ALTER TABLE custom_requests ADD COLUMN message TEXT NOT NULL DEFAULT ''");
+  db.exec('DROP INDEX orders_custom_request; ALTER TABLE orders DROP COLUMN custom_request');
+  for (const [id, message] of [
+    ['CUS-1', 'Yes, by Friday.'],
+    ['CUS-2', ''],
+  ]) {
+    run(
+      db,
+      `INSERT INTO custom_requests (id, created_at, status, quote, message, data)
+       VALUES (?, '2026-01-01T00:00:00.000Z', 'quoted', 2800, ?, '{}')`,
+      id!,
+      message!,
+    );
+  }
   for (const number of [1001, 1002]) {
     run(
       db,
@@ -235,6 +254,23 @@ test('a database from before the admin’s own colours and announcement still wo
     .map((row) => row.token);
   assert.equal(bills.length, 2, 'older orders get a bill of their own too');
   assert.ok(bills.every((token) => /^[0-9a-f]{32}$/.test(String(token))));
+  const asked = allCustomRequests(db);
+  assert.deepEqual(
+    asked.map(({ id, status, quote }) => [id, status, quote]).sort(),
+    [
+      ['CUS-1', 'quoted', 2800],
+      ['CUS-2', 'quoted', 2800],
+    ],
+    'older custom requests are kept',
+  );
+  assert.deepEqual(
+    readCustomRequest(db, 'CUS-1').messages.map(({ sender, text }) => [sender, text]),
+    [['team', 'Yes, by Friday.']],
+    'and so is what the shop wrote',
+  );
+  assert.deepEqual(readCustomRequest(db, 'CUS-2').messages, []);
+  const links = db.prepare('SELECT DISTINCT token FROM custom_requests').all();
+  assert.equal(links.length, 2);
   db.close();
 });
 

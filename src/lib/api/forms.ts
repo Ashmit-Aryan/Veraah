@@ -2,7 +2,6 @@
 import { z } from 'zod';
 import type {
   ContactInput,
-  CustomOrderInput,
   NewsletterInput,
   NotifyMeInput,
   ReturnRequestInput,
@@ -26,5 +25,3 @@ export const submitContactForm = (input: ContactInput) => post('contact', sentSc
 export const submitReview = (input: ReviewInput) => post('reviews', sentSchema, input);
 export const submitReturnRequest = (input: ReturnRequestInput) =>
   post('returns', requestSentSchema, input);
-export const submitCustomOrder = (input: CustomOrderInput) =>
-  post('custom-orders', requestSentSchema, input);

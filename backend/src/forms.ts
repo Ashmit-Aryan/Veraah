@@ -1,35 +1,31 @@
-/** What shoppers send in: messages, returns, custom orders, sign-ups for news and stock alerts. */
+/** What shoppers send in: messages, returns, sign-ups for news and stock alerts. */
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { storeConfig } from '@/data/store-config';
 import { RETURN_REASON_LABELS } from '@/lib/account';
-import { quoteSchema } from '@/lib/admin';
-import { formatINR } from '@/lib/format';
 import {
   contactInputSchema,
-  customOrderInputSchema,
   notifyMeInputSchema,
   returnRequestInputSchema,
   type ContactInput,
-  type CustomOrderInput,
   type ReturnRequestInput,
   type Settings,
 } from '@/lib/schemas';
 import { addStockAlert } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
-import { queueEmail } from './email.ts';
+import { queueEmail, type Line } from './email.ts';
 import { HttpError } from './http.ts';
 import { trackOrder } from './orders.ts';
 import { getSettings } from './settings.ts';
 
 /** "RET-K3F9A2C": short enough to read out on the phone. */
-const reference = (prefix: string) =>
+export const reference = (prefix: string) =>
   `${prefix}-${randomInt(36 ** 6, 36 ** 7)
     .toString(36)
     .toUpperCase()}`;
 
 /** Tells the team, at the shop's own support address. */
-const tellTeam = (db: Db, subject: string, lines: string[]) =>
+export const tellTeam = (db: Db, subject: string, lines: Line[]) =>
   queueEmail(db, getSettings(db).contact.supportEmail, subject, lines);
 
 function saveMessage(db: Db, kind: 'contact' | 'return', id: string, data: object): void {
@@ -142,82 +138,4 @@ export function patchMessage(db: Db, id: string, input: unknown) {
   );
   if (!row) throw new HttpError(404, 'No such message.');
   return toMessage(row);
-}
-
-/* Custom orders ------------------------------------------------------------------------------ */
-
-const customStatusSchema = z.enum(['new', 'quoted', 'accepted', 'declined']);
-
-interface CustomRow {
-  id: string;
-  created_at: string;
-  status: z.infer<typeof customStatusSchema>;
-  quote: number | null;
-  message: string;
-  data: string;
-}
-
-const toCustomRequest = ({ created_at, quote, data, ...row }: CustomRow) => ({
-  ...(JSON.parse(data) as CustomOrderInput),
-  ...row,
-  quote: quote ?? undefined,
-  createdAt: created_at,
-});
-
-export const allCustomRequests = (db: Db) =>
-  all<CustomRow>(db, 'SELECT * FROM custom_requests ORDER BY created_at DESC, rowid DESC').map(
-    toCustomRequest,
-  );
-
-export function submitCustomOrder(db: Db, input: unknown) {
-  const request = customOrderInputSchema.parse(input);
-  const id = reference('CUS');
-  tx(db, () => {
-    run(
-      db,
-      "INSERT INTO custom_requests (id, created_at, status, data) VALUES (?, ?, 'new', ?)",
-      id,
-      new Date().toISOString(),
-      JSON.stringify(request),
-    );
-    tellTeam(db, `Custom order ${id} from ${request.name}`, [
-      request.designNotes,
-      `Sizes: ${request.measurements}`,
-      `Reply to ${request.email}.`,
-    ]);
-  });
-  return {
-    reference: id,
-    message: `We will write to ${request.email} about your set ${storeConfig.brand.replyTime}. Reply to that email with photos of your nails or the looks you love.`,
-  };
-}
-
-/** Either a quote (a price and a note, sent to the customer) or a new status. */
-export function patchCustomRequest(db: Db, id: string, input: unknown) {
-  const patch =
-    typeof input === 'object' && input !== null && 'quote' in input
-      ? quoteSchema.parse(input)
-      : z.object({ status: customStatusSchema.exclude(['quoted']) }).parse(input);
-  return tx(db, () => {
-    const before = one<CustomRow>(db, 'SELECT * FROM custom_requests WHERE id = ?', id);
-    if (!before) throw new HttpError(404, 'No such request.');
-    if ('quote' in patch) {
-      run(
-        db,
-        "UPDATE custom_requests SET status = 'quoted', quote = ?, message = ? WHERE id = ?",
-        patch.quote,
-        patch.message,
-        id,
-      );
-      const { email } = toCustomRequest(before);
-      queueEmail(db, email, `Your quote for custom set ${id}`, [
-        'Hello,',
-        patch.message,
-        `Your price: ${formatINR(patch.quote)}. Reply to this email to accept it or to change something.`,
-      ]);
-    } else {
-      run(db, 'UPDATE custom_requests SET status = ? WHERE id = ?', patch.status, id);
-    }
-    return toCustomRequest(one<CustomRow>(db, 'SELECT * FROM custom_requests WHERE id = ?', id)!);
-  });
 }

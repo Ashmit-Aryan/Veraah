@@ -41,9 +41,9 @@ Milestone (h) part 3 adds reviews and custom orders:
 - **Ratings come only from review records.** The invented `rating` and `reviewCount` fields are gone from the products. Stars on product pages, the `/reviews/` summary, Home's "Worn & loved" quotes and the product's search-engine rating (`aggregateRating`) are all computed from `getReviews()` in `src/lib/api/reviews.ts`. A product or page with no reviews claims no rating.
 - **Seeded reviews are demo content.** The six reviews in `src/data/reviews.ts` only reach the shop when you run `npm run task demo` in `backend/`. Never do that on the live shop.
 - `/reviews/`: rating summary and distribution, every review, and a "Write a review" form. A sent review waits in the admin until it is published.
-- `/custom-order/`: a one-page request form covering sizes, design, budget, an optional event date (today or later, in India's time zone), name, email and an optional WhatsApp number. It confirms with a `#CUS-…` reference. There are no photo uploads, since there is no server to receive them: the confirmation asks the customer to reply to our email with photos.
+- `/custom-order/`: a one-page request form covering sizes, design, budget, an optional event date (today or later, in India's time zone), name, email and an optional WhatsApp number. It confirms with a `#CUS-…` reference. Photos can go along. The confirmation links to the request's private page, `/my-custom-order/#<token>`: the conversation, the price, paying and the progress. See "Custom orders" in `backend/API.md`.
 - Footer links to both pages. The privacy policy lists what the two forms collect.
-- Trimmed from the plan, on purpose: review filters (by rating, photos or product) and photo uploads, and the four-step custom-order wizard.
+- Trimmed from the plan, on purpose: review filters (by rating, photos or product) and photo uploads with a review, and the four-step custom-order wizard.
 - Tests: `tests/reviews.test.ts` (the launch gate, the empty summary, `aggregateRating`, the custom-order parser) and `e2e/reviews-custom-order.spec.ts`.
 
 Milestone (h) part 2 adds the editorial pages:

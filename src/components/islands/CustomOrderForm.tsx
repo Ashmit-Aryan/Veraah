@@ -1,10 +1,11 @@
 /**
- * CustomOrderForm — one-page request for a made-to-order set. Photos are
- * not uploaded here: the confirmation asks the customer to reply to our email with them.
+ * CustomOrderForm — one-page request for a made-to-order set, with photos. Everything after it happens
+ * on the request's private page (MyCustomOrder).
  */
 import { useState, type SyntheticEvent } from 'react';
-import { messageOf, submitCustomOrder } from '@/lib/api';
+import { messageOf, sendCustomMessage, submitCustomOrder } from '@/lib/api';
 import {
+  MAX_REQUEST_PHOTOS,
   parseCustomOrder,
   type CustomOrderErrors,
   type CustomOrderField,
@@ -14,6 +15,7 @@ import { toIsoDate } from '@/lib/format';
 import { CUSTOM_ORDER_BUDGETS } from '@/lib/schemas';
 import { useHydrated } from './useHydrated';
 import { ErrorText, focusFirstInvalid, SentCard } from './formKit';
+import PickedPhotos from './PickedPhotos';
 
 const empty: Values = {
   measurements: '',
@@ -31,7 +33,13 @@ export default function CustomOrderForm() {
   const [errors, setErrors] = useState<CustomOrderErrors>({});
   const [failure, setFailure] = useState('');
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<{ reference: string; message: string } | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [sent, setSent] = useState<{
+    reference: string;
+    message: string;
+    token: string;
+    lost: number;
+  } | null>(null);
 
   function change(field: CustomOrderField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -51,8 +59,15 @@ export default function CustomOrderForm() {
     setFailure('');
     setSending(true);
     try {
-      setSent(await submitCustomOrder(result.data));
+      const answer = await submitCustomOrder(result.data);
+      // The request exists now, so a photo that fails doesn't undo it.
+      let lost = 0;
+      for (const jpeg of photos) {
+        await sendCustomMessage(answer.token, { jpeg }).catch(() => (lost += 1));
+      }
+      setSent({ ...answer, lost });
       setValues(empty);
+      setPhotos([]);
     } catch (error) {
       setFailure(messageOf(error));
     } finally {
@@ -67,6 +82,15 @@ export default function CustomOrderForm() {
           Your reference is <strong className="font-medium">#{sent.reference}</strong>.
         </p>
         <p className="mt-sm font-body text-body text-charcoal-muted">{sent.message}</p>
+        {sent.lost > 0 && (
+          <p className="mt-sm font-body text-body text-error">
+            {sent.lost === 1 ? 'One photo wasn’t' : `${sent.lost} photos weren’t`} sent. Add{' '}
+            {sent.lost === 1 ? 'it' : 'them'} again on your page.
+          </p>
+        )}
+        <a href={`/my-custom-order/#${sent.token}`} className="btn btn-primary mt-lg">
+          Open your private page
+        </a>
       </SentCard>
     );
   }
@@ -111,6 +135,14 @@ export default function CustomOrderForm() {
         <textarea {...field('designNotes')} rows={5} className="field-input" />
         {below('designNotes')}
       </div>
+      <PickedPhotos
+        id="custom-photos"
+        label={`Photos of your nails or looks you love (optional, up to ${MAX_REQUEST_PHOTOS})`}
+        max={MAX_REQUEST_PHOTOS}
+        photos={photos}
+        onChange={setPhotos}
+        disabled={sending}
+      />
       <div className="grid gap-md sm:grid-cols-2">
         <div>
           <label htmlFor="custom-budget" className="field-label">
@@ -189,6 +221,5 @@ export default function CustomOrderForm() {
 const hints: Partial<Record<CustomOrderField, string>> = {
   measurements:
     'Nail widths in millimetres, thumb to little finger, or the size you usually wear (XS to L). Not sure? Start with our sizing kit.',
-  designNotes:
-    'Colours, shape, length, finish and the occasion. You can send photos after we reply.',
+  designNotes: 'Colours, shape, length, finish and the occasion.',
 };

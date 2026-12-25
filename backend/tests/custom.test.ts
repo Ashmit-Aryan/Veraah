@@ -1,0 +1,273 @@
+/** Custom orders: the private page, the conversation, and paying once and the right amount. */
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { all, one, type Db } from '../src/db.ts';
+import type { AppOptions } from '../src/app.ts';
+import { demoPayments, type Payments } from '../src/payments.ts';
+import { checkout, giftCard, start } from './helpers.ts';
+
+const EMAIL = 'ananya@example.com';
+const REQUEST = {
+  measurements: '14, 11, 12, 11, 8 mm',
+  designNotes: 'Ivory with fine gold lines',
+  budget: '₹2,500–₹3,500',
+  name: 'Ananya Mehta',
+  email: EMAIL,
+};
+const ANSWER = { quote: 2800, makingDays: 7, message: 'We can paint this for you.' };
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]).toString('base64');
+
+const mails = (db: Db) =>
+  all<{ recipient: string; subject: string; body: string }>(
+    db,
+    'SELECT recipient, subject, body FROM outbox ORDER BY id',
+  );
+
+/** A shop with one request, and shortcuts for both sides of it. */
+async function asked(t: TestContext, options?: Partial<AppOptions>) {
+  const shop = await start(t, options);
+  const as = await shop.admin();
+  const { body, status } = await shop.call('POST', '/custom-orders', REQUEST);
+  assert.equal(status, 201);
+  const token: string = body.token;
+  const path = `/admin/custom-requests/${body.reference}`;
+  return {
+    ...shop,
+    as,
+    token,
+    path,
+    id: body.reference as string,
+    open: async () => (await shop.call('POST', '/custom-orders/open', { token })).body,
+    write: (message: object) => shop.call('POST', '/custom-orders/messages', { token, ...message }),
+    accept: (patch: object = {}) => as('PATCH', path, { ...ANSWER, ...patch }),
+    pay: (patch: object = {}) =>
+      shop.call('POST', '/custom-orders/pay', {
+        ...checkout({ email: undefined, items: undefined }),
+        token,
+        expectedTotal: 2800,
+        ...patch,
+      }),
+  };
+}
+
+test('from the idea to the parcel, all on one private page', async (t) => {
+  const { db, as, call, id, token, path, open, write, accept, pay } = await asked(t);
+  const page = `/my-custom-order/#${token}`;
+
+  assert.equal((await write({ text: 'Like this', jpeg: JPEG })).status, 201);
+  assert.equal((await as('GET', '/admin/summary')).body.newCustomRequests, 1);
+  const read = (await as('GET', path)).body;
+  assert.equal(read.messages[0].hasPhoto, true);
+  assert.match(
+    (await as('GET', `${path}/photos/${read.messages[0].id}`)).body.photo,
+    /^data:image\/jpeg;base64,/,
+  );
+
+  assert.equal((await accept()).status, 200);
+  const accepted = await open();
+  assert.equal(accepted.status, 'quoted');
+  assert.deepEqual([accepted.shipping, accepted.total, accepted.makingDays], [0, 2800, 7]);
+  assert.equal(accepted.messages.at(-1).text, ANSWER.message);
+
+  const paid = await pay();
+  assert.equal(paid.status, 201, JSON.stringify(paid.body));
+  assert.equal(paid.body.status, 'accepted');
+  const { order } = paid.body;
+  assert.equal(order.paymentStatus, 'paid');
+
+  const saved = (await as('GET', `/admin/orders/${order.id}`)).body;
+  assert.equal(saved.customer.email, EMAIL);
+  assert.equal(saved.items[0].name, 'Custom nail set');
+  assert.equal(saved.total, 2800);
+  const bill = await call('POST', '/bill', { token: order.billToken });
+  assert.equal(bill.body.order.id, order.id);
+
+  const ship = { status: 'shipped', courier: 'India Post', awb: 'EM123' };
+  assert.equal((await as('PATCH', `/admin/orders/${order.id}`, ship)).status, 200);
+  assert.deepEqual((await open()).order.tracking, { courier: 'India Post', awb: 'EM123' });
+
+  const hers = mails(db).filter((mail) => mail.recipient === EMAIL);
+  assert.deepEqual(
+    hers.map(({ subject }) => subject),
+    [
+      `We have your custom order request ${id}`,
+      `Your custom order ${id} is accepted`,
+      `Your Veraah order ${order.id}`,
+      `Your Veraah order ${order.id} is on its way`,
+    ],
+  );
+  assert.ok(hers.every(({ body }) => body.includes(page)));
+  assert.match(hers.at(-1)!.body, /EM123/);
+  const team = mails(db).filter((mail) => mail.recipient !== EMAIL);
+  assert.ok(team.every(({ subject }) => subject.includes(id)));
+  assert.match(team.at(-1)!.body, /It is paid/);
+  // Only the shop's own words are emailed, and the team's emails don't hold the customer's link.
+  assert.doesNotMatch(JSON.stringify(mails(db)), /Mehta|Ivory|Like this|paint this/);
+  assert.ok(!JSON.stringify(team).includes(token));
+});
+
+test('nothing opens without the whole link', async (t) => {
+  const { as, call, id, token, write, open, accept, pay } = await asked(t);
+  await write({ jpeg: JPEG });
+  const photo = (await open()).messages[0].id;
+  for (const wrong of ['', id, token.slice(1), '%']) {
+    for (const [path, body] of Object.entries({
+      open: {},
+      photo: { id: photo },
+      messages: { text: 'Hello' },
+      pay: { ...checkout(), expectedTotal: 2800 },
+    })) {
+      const { status } = await call('POST', `/custom-orders/${path}`, { ...body, token: wrong });
+      assert.equal(status, 404, path);
+    }
+  }
+  const other = (await call('POST', '/custom-orders', REQUEST)).body;
+  const foreign = { token: other.token, id: photo };
+  assert.equal((await call('POST', '/custom-orders/photo', foreign)).status, 404);
+  assert.equal(
+    (await as('GET', `/admin/custom-requests/${other.reference}/photos/${photo}`)).status,
+    404,
+  );
+
+  await accept();
+  const { order } = (await pay()).body;
+  const tracked = await call('POST', '/orders/track', { orderNumber: order.id, email: EMAIL });
+  assert.equal(tracked.status, 200);
+  for (const answer of [tracked, await as('GET', '/admin/custom-requests')]) {
+    assert.ok(!JSON.stringify(answer.body).includes(token));
+  }
+});
+
+test('one email per turn, however much is written', async (t) => {
+  const { db, as, path, write, open } = await asked(t);
+  const count = () => mails(db).length;
+  const start = count();
+  await write({ text: 'One' });
+  await write({ text: 'Two' });
+  assert.equal(count(), start, 'the team already has news it did not open');
+  await as('GET', path);
+  await write({ text: 'Three' });
+  await write({ text: 'Four' });
+  assert.equal(count(), start + 1);
+  await open();
+  await as('POST', `${path}/messages`, { text: 'Hello Ananya' });
+  await as('POST', `${path}/messages`, { text: 'And one more' });
+  assert.equal(count(), start + 2);
+  assert.equal((await open()).messages.length, 6);
+});
+
+test('what a message may hold', async (t) => {
+  const { db, id, write } = await asked(t);
+  assert.equal((await write({ text: '  ' })).status, 400);
+  assert.equal((await write({ text: 'x'.repeat(1201) })).status, 400);
+  assert.equal((await write({ jpeg: Buffer.from('<svg>').toString('base64') })).status, 400);
+  for (let n = 0; n < 10; n++) assert.equal((await write({ jpeg: JPEG })).status, 201);
+  assert.equal((await write({ jpeg: JPEG })).status, 409);
+  assert.equal((await write({ text: 'Words still work' })).status, 201);
+  const { n } = one<{ n: number }>(
+    db,
+    'SELECT count(jpeg) AS n FROM custom_messages WHERE request_id = ?',
+    id,
+  )!;
+  assert.equal(n, 10);
+});
+
+test('it is paid once, at the price of the team', async (t) => {
+  let charged = 0;
+  const payments: Payments = {
+    ...demoPayments,
+    charge: async (payment) => {
+      charged += payment.amount;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return 'pay_1';
+    },
+  };
+  const { as, path, accept, pay, open } = await asked(t, { payments });
+  assert.equal((await pay()).status, 409, 'not before it is accepted');
+  await accept({ quote: 900 }); // under the limit for free delivery
+  assert.equal((await open()).total, 1000);
+  assert.equal((await pay({ expectedTotal: 900 })).body.code, 'total-changed');
+  await accept();
+  assert.equal((await pay({ expectedTotal: 1000 })).body.code, 'total-changed');
+  assert.equal(charged, 0);
+  assert.ok((await pay({ shippingAddress: undefined })).body.fields.shippingAddress);
+
+  const answers = await Promise.all([pay(), pay()]);
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [201, 409]);
+  assert.equal(charged, 2800);
+  assert.equal((await pay()).status, 201, 'trying again shows the paid order');
+  assert.equal(charged, 2800);
+  assert.equal((await as('GET', '/admin/orders')).body.length, 1);
+
+  assert.equal((await accept({ quote: 5000 })).status, 409, 'the price is fixed now');
+  const decline = { status: 'declined', message: 'Sorry, not possible.' };
+  assert.equal((await as('PATCH', path, decline)).status, 409);
+  assert.equal((await open()).order.total, 2800);
+});
+
+test('after a declined card it can be paid again, but not while the payment is unclear', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let result: () => Promise<string | null> = async () => null;
+  const payments: Payments = { charge: () => result(), refund: async () => {} };
+  const { as, accept, pay, open } = await asked(t, { payments });
+  await accept();
+  assert.equal((await pay()).body.code, 'payment-failed');
+  assert.equal((await open()).order, undefined);
+
+  result = () => Promise.reject(new Error('timeout'));
+  assert.equal((await pay()).body.code, 'payment-unconfirmed');
+  const { order } = await open();
+  assert.equal(order.paymentStatus, 'pending');
+  result = async () => 'pay_2';
+  assert.equal((await pay()).body.code, 'in-progress');
+  assert.equal((await accept()).status, 409);
+
+  await as('PATCH', `/admin/orders/${order.id}`, { status: 'cancelled' }); // no money had arrived
+  const paid = await pay();
+  assert.equal(paid.status, 201, JSON.stringify(paid.body));
+  assert.notEqual(paid.body.order.id, order.id);
+});
+
+test('a declined request says why, can be accepted after all, and is never paid before that', async (t) => {
+  const { db, as, path, accept, pay, open } = await asked(t);
+  const decline = (message: string) => as('PATCH', path, { status: 'declined', message });
+  assert.ok((await decline('No')).body.fields.message);
+  assert.equal((await decline('We don’t paint faces, sorry.')).status, 200);
+  assert.match(mails(db).at(-1)!.body, /can’t make this set/);
+  assert.equal((await pay()).status, 409);
+  await accept();
+  assert.equal((await open()).status, 'quoted');
+  assert.equal((await pay()).status, 201);
+});
+
+test('the bag can’t buy a custom set, and the shop never books its parcel by itself', async (t) => {
+  const courier = {
+    name: 'Delhivery',
+    test: true,
+    serves: async () => true,
+    book: async () => assert.fail('nothing is booked'),
+  };
+  const { as, call, place, id, accept, pay } = await asked(t, { courier });
+  const item = { ...giftCard(), kind: 'custom', key: `custom:${id}`, unitPrice: 1 };
+  assert.equal((await call('POST', '/quote', { items: [item] })).status, 409);
+  assert.equal((await place({ items: [item] })).status, 409);
+
+  await accept();
+  const { order } = (await pay()).body;
+  const booked = await as('POST', `/admin/orders/${order.id}/parcel`, { grams: 300 });
+  assert.equal(booked.status, 409);
+  assert.match(booked.body.error, /yourself/);
+});
+
+test('while online payment is off, nothing is ordered', async (t) => {
+  const config = {
+    shopOrigins: [],
+    trustProxy: false,
+    secureCookies: false,
+    payments: 'off' as const,
+  };
+  const { as, accept, pay } = await asked(t, { config });
+  await accept();
+  assert.equal((await pay()).body.code, 'payment-unavailable');
+  assert.deepEqual((await as('GET', '/admin/orders')).body, []);
+});

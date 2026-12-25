@@ -58,17 +58,21 @@ import {
   updatePost,
 } from './content.ts';
 import type { Db } from './db.ts';
-import { delhivery, deliveryTo, type Courier } from './delivery.ts';
 import {
   allCustomRequests,
-  allMessages,
-  notifyMe,
-  patchCustomRequest,
-  patchMessage,
-  submitContact,
+  CUSTOMER_PHOTO_LIMIT,
+  customPhoto,
+  decideCustomRequest,
+  openCustomOrder,
+  payCustomOrder,
+  photoOf,
+  readCustomRequest,
   submitCustomOrder,
-  submitReturn,
-} from './forms.ts';
+  writeAsCustomer,
+  writeAsTeam,
+} from './custom.ts';
+import { delhivery, deliveryTo, type Courier } from './delivery.ts';
+import { allMessages, notifyMe, patchMessage, submitContact, submitReturn } from './forms.ts';
 import { createHttpServer, HttpError, type Context, type Routes, type User } from './http.ts';
 import {
   allLetters,
@@ -213,6 +217,20 @@ export function routesFor({
       limit: 10,
       handle: ({ body }) => submitCustomOrder(db, body),
     },
+    // The token is in the body here too.
+    'POST /custom-orders/open': { limit: 200, handle: ({ body }) => openCustomOrder(db, body) },
+    'POST /custom-orders/photo': { limit: 600, handle: ({ body }) => customPhoto(db, body) },
+    'POST /custom-orders/messages': {
+      status: 201,
+      limit: 40,
+      bodyLimit: CUSTOMER_PHOTO_LIMIT,
+      handle: ({ body }) => writeAsCustomer(db, body),
+    },
+    'POST /custom-orders/pay': {
+      status: 201,
+      limit: 30,
+      handle: ({ body, user }) => payCustomOrder(db, payments, body, { user, courier }),
+    },
     'POST /newsletter': { status: 201, limit: 10, handle: ({ body }) => subscribe(db, body) },
     'POST /newsletter/unsubscribe': { limit: 20, handle: ({ body }) => unsubscribe(db, body) },
     'POST /notify-me': { status: 201, limit: 20, handle: ({ body }) => notifyMe(db, body) },
@@ -267,7 +285,8 @@ export function routesFor({
           statusCounts: statusCounts(orders),
           lowStock: lowStock(db),
           pendingReviews: allReviews(db).filter((r) => r.status === 'pending').length,
-          newCustomRequests: allCustomRequests(db).filter((r) => r.status === 'new').length,
+          newCustomRequests: allCustomRequests(db).filter((r) => r.status === 'new' || r.unread)
+            .length,
           openMessages: allMessages(db).filter((m) => m.status === 'open').length,
         };
       },
@@ -374,7 +393,16 @@ export function routesFor({
 
     'GET /admin/custom-requests': { handle: () => allCustomRequests(db) },
     'PATCH /admin/custom-requests/:id': {
-      handle: ({ params, body }) => patchCustomRequest(db, params.id!, body),
+      handle: ({ params, body }) => decideCustomRequest(db, params.id!, body),
+    },
+    'GET /admin/custom-requests/:id': { handle: ({ params }) => readCustomRequest(db, params.id!) },
+    'POST /admin/custom-requests/:id/messages': {
+      status: 201,
+      bodyLimit: PHOTO_BODY_LIMIT,
+      handle: ({ params, body }) => writeAsTeam(db, params.id!, body),
+    },
+    'GET /admin/custom-requests/:id/photos/:message': {
+      handle: ({ params }) => photoOf(db, params.id!, Number(params.message)),
     },
 
     'GET /admin/messages': { handle: () => allMessages(db) },

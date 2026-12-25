@@ -23,6 +23,7 @@ import {
   checkoutInputSchema,
   orderSchema,
   orderStatusSchema,
+  payingInputSchema,
   trackOrderInputSchema,
   type CartItem,
   type CheckoutInput,
@@ -158,13 +159,11 @@ export const quote = (db: Db, input: unknown, now = new Date()) =>
 /* Placing an order --------------------------------------------------------------------------- */
 
 /** What it takes to pay, for a bag and for a custom order. */
-export const payingSchema = checkoutInputSchema
-  .pick({ phone: true, shippingAddress: true, paymentMethod: true })
-  .extend({
-    paymentDetail: z.string().trim().max(40).optional(),
-    /** The total the shopper was shown. If the real one differs, they are asked to look again. */
-    expectedTotal: z.number({ error: 'Send the total the shopper was shown' }).int().nonnegative(),
-  });
+export const payingSchema = payingInputSchema.extend({
+  paymentDetail: z.string().trim().max(40).optional(),
+  /** The total the shopper was shown. If the real one differs, they are asked to look again. */
+  expectedTotal: z.number({ error: 'Send the total the shopper was shown' }).int().nonnegative(),
+});
 type Paying = z.infer<typeof payingSchema>;
 
 const orderInputSchema = checkoutInputSchema.extend({
@@ -221,6 +220,8 @@ interface OrderRow {
   holds_stock: number;
   refunding: number;
   notes: string;
+  /** The request it was made from, for a custom set. */
+  custom_request: string | null;
   data: string;
 }
 
@@ -236,12 +237,13 @@ export function insertOrder(
     userId?: number;
     idempotencyKey?: string;
     notes?: string;
+    customRequest?: string;
   },
 ): void {
   run(
     db,
-    `INSERT INTO orders (number, email, user_id, created_at, payment_method, holds_stock, idempotency_key, notes, data)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO orders (number, email, user_id, created_at, payment_method, holds_stock, idempotency_key, notes, custom_request, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     numberOf(order.id),
     order.customer.email.toLowerCase(),
     extra.userId ?? null,
@@ -250,6 +252,7 @@ export function insertOrder(
     Number(extra.holdsStock),
     extra.idempotencyKey ?? null,
     extra.notes ?? '',
+    extra.customRequest ?? null,
     JSON.stringify(orderSchema.parse(order)),
   );
 }
@@ -262,9 +265,22 @@ const saveOrder = (db: Db, order: Order) =>
     numberOf(order.id),
   );
 
+export const customPage = (token: string) => `/my-custom-order/#${token}`;
+
+/** Where the customer sees how far it is. A custom order has a private page of its own. */
+function followPage(db: Db, { id }: Order): { link: string; custom: boolean } {
+  const request = one<{ token: string }>(
+    db,
+    'SELECT token FROM custom_requests WHERE id = (SELECT custom_request FROM orders WHERE number = ?)',
+    numberOf(id),
+  );
+  return { link: request ? customPage(request.token) : '/track-order/', custom: Boolean(request) };
+}
+
 /** Nothing the shopper typed: anyone can place an order with someone else's email address. */
 function emailConfirmation(db: Db, order: Order): void {
   const nameOf = (item: CartItem) => (item.kind === 'gift-card' ? item.name : labelOf(item));
+  const { link, custom } = followPage(db, order);
   queueEmail(db, order.customer.email, `Your Veraah order ${order.id}`, [
     `Thank you. We have your order ${order.id}.`,
     order.items
@@ -272,8 +288,10 @@ function emailConfirmation(db: Db, order: Order): void {
       .join('\n'),
     `Total: ${formatINR(order.total)} (${order.paymentLabel.split(' (')[0]})`,
     `Arrives ${order.etaLabel}.`,
-    'Follow it here, with your order number and this email address:',
-    { link: '/track-order/' },
+    custom
+      ? 'Follow it on your private page:'
+      : 'Follow it here, with your order number and this email address:',
+    { link },
     'Your bill, to print or save. This link is private, so don’t share it:',
     { link: `/bill/#${order.billToken}` },
   ]);
@@ -425,6 +443,9 @@ export async function collectPayment(
     const next: Order = { ...current, paymentStatus: 'paid' };
     saveOrder(db, next);
     run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, row.number);
+    if (row.custom_request) {
+      run(db, "UPDATE custom_requests SET status = 'accepted' WHERE id = ?", row.custom_request);
+    }
     if (next.status === 'new') emailConfirmation(db, next);
     return next;
   });
@@ -657,7 +678,7 @@ function emailStatus(db: Db, order: Order): void {
   if (status === 'shipped' && tracking) {
     queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
       `Order ${id} left our atelier with ${tracking.courier}. Tracking number: ${tracking.awb}.`,
-      { link: '/track-order/' },
+      { link: followPage(db, order).link },
     ]);
   } else if (status === 'cancelled') {
     queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
@@ -743,6 +764,7 @@ function whyNotBook(row: OrderRow, order: Order, courier: Courier): string | nul
   if (order.paymentStatus !== 'paid') return 'This order isn’t paid.';
   if (order.tracking) return 'This order already has a tracking number.';
   if (order.items.every((item) => item.kind === 'gift-card')) return 'Gift cards go by email.';
+  if (row.custom_request) return 'Send a custom order yourself, and type its tracking number.';
   // Made-up orders (`npm run task demo`) have no payment at all.
   if (!courier.test && (!row.payment_id || isDemoPayment(row.payment_id))) {
     return 'This order was paid with pretend money, so no real parcel is booked.';

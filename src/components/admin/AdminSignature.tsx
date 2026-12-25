@@ -1,8 +1,8 @@
 /** The owner's signature on the bills. Kept apart from the settings, which everyone can read. */
 import { deleteSignature, getSignature, saveSignature } from '@/lib/api';
+import PhotoUpload from '../islands/PhotoUpload';
 import { useLoad } from '../islands/useLoad';
 import { card, cardTitle, Loaded } from './parts';
-import { PhotoUpload } from './PhotoField';
 import { useSave } from './useSave';
 
 export default function AdminSignature() {

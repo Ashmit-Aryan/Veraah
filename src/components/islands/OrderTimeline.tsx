@@ -1,8 +1,11 @@
 /** An order's progress steps (placed → delivered), done steps ticked. */
 import { Check } from '@/lib/icons';
-import type { OrderTimelineStep } from '@/lib/schemas';
 
-export default function OrderTimeline({ steps }: { steps: OrderTimelineStep[] }) {
+export default function OrderTimeline({
+  steps,
+}: {
+  steps: { step: string; label: string; done: boolean }[];
+}) {
   return (
     <ol className="mt-lg flex flex-col gap-xs font-body text-body" aria-label="Order progress">
       {steps.map((step) => (

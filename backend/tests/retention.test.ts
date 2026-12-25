@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { all, one, run, type Db } from '../src/db.ts';
 import { deleteOld } from '../src/retention.ts';
-import { giftCard, oxblood, PUSHER, pusher, start } from './helpers.ts';
+import { checkout, giftCard, oxblood, PUSHER, pusher, start } from './helpers.ts';
 
 const NOW = new Date('2040-03-10T12:00:00.000Z');
 const LONG_AGO = '2027-01-01T00:00:00.000Z';
@@ -29,6 +29,12 @@ test('messages, requests and sent emails go after 1 year; an accepted request st
         at,
         status,
       );
+      run(
+        db,
+        "INSERT INTO custom_messages (request_id, sender, created_at, text) VALUES (?, 'team', ?, '')",
+        `${status} ${name}`,
+        at,
+      );
     }
     run(
       db,
@@ -37,10 +43,17 @@ test('messages, requests and sent emails go after 1 year; an accepted request st
       `${name}@example.com`,
     );
   }
+  // Its payment was never confirmed. The money may have been taken, so nothing about it goes.
+  run(
+    db,
+    `INSERT INTO orders (number, email, created_at, payment_method, custom_request, data)
+     VALUES (1001, 'a@example.com', ?, 'upi', 'quoted LONG_AGO', '{}')`,
+    LONG_AGO,
+  );
   const names = (sql: string) => all<{ id: string }>(db, sql).map((row) => row.id);
   assert.deepEqual(deleteOld(db, NOW), {
     messages: 4,
-    'custom requests': 6,
+    'custom requests': 5,
     emails: 2,
   });
   assert.deepEqual(names('SELECT id FROM messages ORDER BY id'), [
@@ -54,7 +67,13 @@ test('messages, requests and sent emails go after 1 year; an accepted request st
     'declined JUST_1',
     'new JUST_1',
     'quoted JUST_1',
+    'quoted LONG_AGO',
   ]);
+  assert.deepEqual(
+    names('SELECT request_id AS id FROM custom_messages ORDER BY id'),
+    names('SELECT id FROM custom_requests ORDER BY id'),
+    'the messages go with their request',
+  );
   assert.deepEqual(names('SELECT recipient AS id FROM outbox'), ['JUST_1@example.com']);
 });
 
@@ -79,7 +98,7 @@ test('nothing recent is deleted by itself, and never an order, account or newsle
 const everythingElse = (db: Db) =>
   all<{ name: string }>(
     db,
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('orders', 'custom_requests')",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('orders', 'custom_requests', 'custom_messages')",
   )
     .map(({ name }) => JSON.stringify(all(db, `SELECT * FROM ${name}`)))
     .join('\n');
@@ -154,12 +173,25 @@ test('a customer who asks is gone from every table but the sales records', async
     (r: { email: string }) => r.email === HER,
   );
   assert.equal(mine.length, 2);
-  await as('PATCH', `/admin/custom-requests/${mine[0].id}`, { quote: 2500, message: 'For Ananya' });
-  await as('PATCH', `/admin/custom-requests/${mine[0].id}`, { status: 'accepted' });
+  const tokenOf = (id: string) =>
+    one<{ token: string }>(db, 'SELECT token FROM custom_requests WHERE id = ?', id)!.token;
+  for (const { id } of mine) {
+    const message = { token: tokenOf(id), text: `From Ananya about ${id}` };
+    assert.equal((await call('POST', '/custom-orders/messages', message)).status, 201);
+  }
+  const answer = { quote: 2500, makingDays: 5, message: 'For Ananya' };
+  await as('PATCH', `/admin/custom-requests/${mine[0].id}`, answer);
+  const paid = await call('POST', '/custom-orders/pay', {
+    ...checkout(),
+    token: tokenOf(mine[0].id),
+    expectedTotal: 2500,
+  });
+  assert.equal(paid.status, 201, JSON.stringify(paid.body));
 
   const sales = () => ({
     orders: all<object>(db, 'SELECT * FROM orders').map((row) => ({ ...row, user_id: null })),
     accepted: all(db, "SELECT * FROM custom_requests WHERE status = 'accepted'"),
+    messages: all(db, 'SELECT * FROM custom_messages WHERE request_id = ?', mine[0].id),
   });
   const before = sales();
   assert.equal((await as('POST', FORGET, { email: HER.toLowerCase() })).status, 200);
@@ -174,9 +206,10 @@ test('a customer who asks is gone from every table but the sales records', async
   for (const [table, count] of Object.entries({
     messages: 1,
     custom_requests: 3, // her sale, and the two of the other person
+    custom_messages: 2, // of her sale: hers, and the shop's answer
     newsletter: 1,
     stock_alerts: 1,
-    orders: 5,
+    orders: 6,
   })) {
     assert.equal(one<{ n: number }>(db, `SELECT count(*) AS n FROM ${table}`)!.n, count, table);
   }

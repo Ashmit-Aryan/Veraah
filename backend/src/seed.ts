@@ -174,8 +174,9 @@ export function seedDemo(db: Db, now = new Date()): void {
           : toIsoDate(new Date(now.getTime() + eventInDays * DAY));
       run(
         db,
-        "INSERT INTO custom_requests (id, created_at, status, data) VALUES (?, ?, 'new', ?)",
+        "INSERT INTO custom_requests (id, token, created_at, status, data) VALUES (?, ?, ?, 'new', ?)",
         id,
+        newToken(),
         new Date(now.getTime() - daysAgo * DAY).toISOString(),
         JSON.stringify({ ...request, eventDate }),
       );
