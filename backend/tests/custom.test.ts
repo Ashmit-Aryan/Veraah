@@ -209,7 +209,7 @@ test('after a declined card it can be paid again, but not while the payment is u
   t.mock.method(console, 'error', () => {});
   let result: () => Promise<string | null> = async () => null;
   const payments: Payments = { charge: () => result(), refund: async () => {} };
-  const { as, accept, pay, open } = await asked(t, { payments });
+  const { db, as, accept, pay, open } = await asked(t, { payments });
   await accept();
   assert.equal((await pay()).body.code, 'payment-failed');
   assert.equal((await open()).order, undefined);
@@ -223,9 +223,26 @@ test('after a declined card it can be paid again, but not while the payment is u
   assert.equal((await accept()).status, 409);
 
   await as('PATCH', `/admin/orders/${order.id}`, { status: 'cancelled' }); // no money had arrived
+  assert.match(mails(db).at(-1)!.body, /pay again.*\n\n.*\/my-custom-order\/#/);
   const paid = await pay();
   assert.equal(paid.status, 201, JSON.stringify(paid.body));
   assert.notEqual(paid.body.order.id, order.id);
+});
+
+test('a set that was cancelled while it was being paid is not made', async (t) => {
+  const payments: Payments = {
+    charge: async ({ orderId }) => {
+      await shop.as('PATCH', `/admin/orders/${orderId}`, { status: 'cancelled' });
+      return 'pay_1';
+    },
+    refund: async () => {},
+  };
+  const shop = await asked(t, { payments });
+  await shop.accept();
+  const { order } = (await shop.pay()).body;
+  assert.deepEqual([order.status, order.paymentStatus], ['cancelled', 'paid']);
+  assert.match(mails(shop.db).at(-1)!.body, /refund it/);
+  assert.equal((await shop.pay()).body.order.id, order.id, 'and it is not charged again');
 });
 
 test('a declined request says why, can be accepted after all, and is never paid before that', async (t) => {

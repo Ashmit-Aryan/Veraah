@@ -55,7 +55,12 @@ export function customSteps({ status, order }: Progress) {
     { step: 'sent', label: 'Sent', done: true },
     { step: 'accepted', label: 'Accepted', done: status !== 'new' },
     { step: 'paid', label: 'Paid', done: paid },
-    { step: 'made', label: 'Being made', done: reached('packed', 'shipped', 'delivered') },
+    {
+      step: 'made',
+      label: 'Being made',
+      done: reached('packed', 'shipped', 'delivered'),
+      now: reached('new'),
+    },
     { step: 'dispatched', label: 'Dispatched', done: reached('shipped', 'delivered') },
     { step: 'delivered', label: 'Delivered', done: reached('delivered') },
   ];

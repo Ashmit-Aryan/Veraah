@@ -675,15 +675,23 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
 
 function emailStatus(db: Db, order: Order): void {
   const { id, status, tracking, customer } = order;
+  const { link, custom } = followPage(db, order);
   if (status === 'shipped' && tracking) {
     queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
       `Order ${id} left our atelier with ${tracking.courier}. Tracking number: ${tracking.awb}.`,
-      { link: followPage(db, order).link },
+      { link },
     ]);
   } else if (status === 'cancelled') {
     queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
       `Order ${id} has been cancelled.`,
-      'If you didn’t expect this, reply to this email.',
+      ...(custom
+        ? [
+            order.paymentStatus === 'pending'
+              ? 'Your payment didn’t reach us. You can pay again, or write to us, on your private page:'
+              : 'If you didn’t expect this, write to us on your private page:',
+            { link },
+          ]
+        : ['If you didn’t expect this, reply to this email.']),
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [

@@ -339,8 +339,14 @@ export async function payCustomOrder(
     );
   });
   if (order) {
-    await collectPayment(db, provider, order, paying);
-    emailTeam(db, id, `It is paid: order ${order.id}. You can start making it.`);
+    const { status } = await collectPayment(db, provider, order, paying);
+    emailTeam(
+      db,
+      id,
+      status === 'new'
+        ? `It is paid: order ${order.id}. You can start making it.`
+        : `Order ${order.id} was paid after you cancelled it. Don’t make it: refund it in Admin → Orders.`,
+    );
   }
   return pageOf(db, rowById(db, id));
 }

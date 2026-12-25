@@ -4,14 +4,15 @@ import { Check } from '@/lib/icons';
 export default function OrderTimeline({
   steps,
 }: {
-  steps: { step: string; label: string; done: boolean }[];
+  /** `now` is the step being worked on. */
+  steps: { step: string; label: string; done: boolean; now?: boolean }[];
 }) {
   return (
     <ol className="mt-lg flex flex-col gap-xs font-body text-body" aria-label="Order progress">
       {steps.map((step) => (
         <li
           key={step.step}
-          className={`flex items-center gap-sm ${step.done ? 'text-charcoal' : 'text-charcoal-muted'}`}
+          className={`flex items-center gap-sm ${step.done || step.now ? 'text-charcoal' : 'text-charcoal-muted'}`}
         >
           {step.done ? (
             <Check
@@ -29,7 +30,11 @@ export default function OrderTimeline({
           )}
           <span>
             {step.label}
-            <span className="sr-only">{step.done ? ' (done)' : ' (not yet)'}</span>
+            {step.now ? (
+              ', now'
+            ) : (
+              <span className="sr-only">{step.done ? ' (done)' : ' (not yet)'}</span>
+            )}
           </span>
         </li>
       ))}

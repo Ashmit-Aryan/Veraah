@@ -743,6 +743,7 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   await visitor.getByLabel('Mobile number').fill('9876543210');
   await visitor.getByRole('button', { name: 'Pay ₹4,200' }).click();
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We are making your set');
+  await expect(visitor.getByText('Being made, now')).toBeVisible();
   await axe(visitor, 'the private page after paying');
 
   await open(page, '/admin/custom-orders/');
