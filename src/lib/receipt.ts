@@ -42,7 +42,7 @@ export function buildReceiptHtml(
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<title>Receipt for order ${e(order.id)}</title>
+<title>Receipt (cash memo) for order ${e(order.id)}</title>
 <style>
 body{font-family:Georgia,serif;max-width:42rem;margin:2rem auto;padding:0 1rem}
 h1{font-weight:500}table{width:100%;border-collapse:collapse;margin-top:1rem}
@@ -52,7 +52,7 @@ small{color:GrayText}
 </head>
 <body>
 <h1>Veraah</h1>
-<p><strong>Receipt for order ${e(order.id)}</strong><br>
+<p><strong>Receipt (cash memo) for order ${e(order.id)}</strong><br>
 ${e(formatDate(order.createdAt))}<br>
 ${e(order.paymentLabel)} · ${paymentText(order)}</p>
 <p><strong>Sold by</strong><br>

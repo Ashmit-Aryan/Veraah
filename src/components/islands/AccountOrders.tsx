@@ -5,35 +5,16 @@
  */
 import { useMemo } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
-import { getMyOrders, getSettings, messageOf } from '@/lib/api';
+import { getMyOrders, messageOf } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
-import { buildReceiptHtml, receiptFileName } from '@/lib/receipt';
 import type { Order } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
+import { downloadReceipt } from './downloadReceipt';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 import { useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
 import OrderTimeline from './OrderTimeline';
-
-async function downloadReceipt(order: Order) {
-  let html: string;
-  try {
-    html = buildReceiptHtml(order, await getSettings());
-  } catch (error) {
-    showToast(messageOf(error), 'error');
-    return;
-  }
-  const blob = new Blob([html], { type: 'text/html' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = receiptFileName(order);
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 async function reorder(order: Order) {
   try {

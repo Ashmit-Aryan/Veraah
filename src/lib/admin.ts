@@ -9,9 +9,6 @@ import {
   type Review,
 } from '@/lib/schemas';
 
-/** Stands in for the address of a customer whose details were deleted. No email can go there. */
-export const DELETED_EMAIL = 'deleted@veraah.invalid';
-
 const slug = z
   .string()
   .trim()
@@ -228,7 +225,6 @@ export function customersFrom(orders: Order[]): Customer[] {
   const byEmail = new Map<string, Customer>();
   for (const order of [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const email = order.customer.email.toLowerCase();
-    if (email === DELETED_EMAIL) continue;
     const customer =
       byEmail.get(email) ??
       byEmail

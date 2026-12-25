@@ -4,12 +4,12 @@ import AxeBuilder from '@axe-core/playwright';
  * last and one at a time (the `admin-changes` project in playwright.config.ts). `page` is the admin;
  * the shop is read by a visitor of its own, who shares no cookies or storage with the admin.
  */
+import { readFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '@playwright/test';
 import { ADMIN, BACKEND } from '../playwright.config';
 import {
   addVelvetOxblood,
   buyOneSet,
-  deliver,
   emailsTo,
   fillAddress,
   newEmail,
@@ -544,41 +544,47 @@ test('customers: a repeat buyer shows both orders, sizes, and keeps notes', asyn
   await expect(page.locator('#customer-notes')).toHaveValue('Prefers WhatsApp');
 });
 
-test('customers: one who asks is deleted, once the order is finished', async ({
+test('customers: one who asks loses the account, and the order stays with its receipt', async ({
   page,
   visitor,
 }) => {
   const email = newEmail();
   const number = await buyOneSet(visitor, email);
+  const deleteOf = (address: string) =>
+    page.getByRole('button', {
+      name: `Delete the account and messages of ${address}`,
+      exact: true,
+    });
   await open(page, '/admin/customers/');
-  await page.getByLabel('Search customers').fill(email);
-  await page.getByRole('button', { name: new RegExp(email) }).click();
-  const profile = page.locator('#customer-profile');
+  const search = page.getByLabel('Search customers');
+  const buyer = page.getByRole('button', { name: new RegExp(`Mehta.*${email}`) });
   // Someone else, whose address is only a part of this one, can be deleted without having ordered.
   const other = email.replace('shopper-', '');
-  await page.getByLabel('Search customers').fill(other);
-  await expect(page.getByRole('button', { name: `Delete ${other}`, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: new RegExp(`Mehta.*${email}`) })).toBeVisible();
-  await profile.getByRole('button', { name: `Delete ${email}` }).click();
+  await search.fill(other);
+  await expect(deleteOf(other)).toBeVisible();
+  await buyer.click();
+  await page.locator('#customer-notes').fill('Likes pearl');
+  await page.getByRole('button', { name: 'Save notes' }).click();
+  await says(page, 'Notes saved');
+  await deleteOf(email).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Delete' }).click();
-  await expect(dialog.getByRole('alert')).toContainText(`${number} isn’t finished`);
-  await deliver(number);
+  await expect(dialog).toContainText('they are your sales records');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await says(page, `${email} deleted`);
-  await expect(profile).toHaveCount(0);
-  await page.getByLabel('Search customers').fill(email);
 
-  // Nobody by that address any more, which is also where someone who never ordered is deleted.
-  await page.getByRole('button', { name: `Delete ${email}` }).click();
+  await buyer.click(); // still a buyer, without the note
+  await expect(page.locator('#customer-notes')).toHaveValue('');
+  await deleteOf(email).click();
   await dialog.getByRole('button', { name: 'Delete' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('holds nothing about this address');
+  await expect(dialog.getByRole('alert')).toContainText('Orders are kept as sales records');
 
   await open(page, `/admin/orders/?order=${number}`);
-  const order = page.locator('#order-detail');
-  await expect(order).toContainText('1 × Velvet Oxblood');
-  await expect(order).toContainText('The order went to Maharashtra');
-  await expect(order).not.toContainText('Pali Hill');
+  await expect(page.locator('#order-detail')).toContainText('14B Pali Hill Residences');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download receipt' }).click(),
+  ]);
+  expect(await readFile((await download.path())!, 'utf8')).toContain('14B Pali Hill Residences');
 });
 
 test('bundles: build one from products, put it on sale, change its price, take it off', async ({
