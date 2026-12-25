@@ -1,5 +1,9 @@
-/** Photos the admin uploads, and the signature. They live in the database, so a backup of it has them too. */
+/**
+ * Photos the admin uploads, and the signature. They live in the database, so a backup of it has them
+ * too. The columns named "jpeg" hold WebP.
+ */
 import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import { z } from 'zod';
 import { one, run, type Db } from './db.ts';
 import { fieldError, HttpError } from './http.ts';
@@ -9,24 +13,34 @@ export const PHOTO_BODY_LIMIT = 3_000_000;
 
 const uploadSchema = z.object({ jpeg: z.base64('Choose a photo') });
 
-export function jpegIn(input: unknown): Buffer {
+/** More than the browser ever sends (1200 x 1200): a small file can unpack to something huge. */
+const MOST_PIXELS = 4_000_000;
+
+/** The uploaded JPG as a WebP, about half the size. Done here because iPhones can't make one. */
+export async function webpIn(input: unknown): Promise<Buffer> {
   const bytes = Buffer.from(uploadSchema.parse(input).jpeg, 'base64');
   if (!bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
     throw fieldError('jpeg', 'That is not a JPG photo');
   }
-  return bytes;
+  try {
+    return await sharp(bytes, { limitInputPixels: MOST_PIXELS })
+      .webp({ quality: 80, smartSubsample: true }) // keeps the edges of deep reds sharp
+      .toBuffer();
+  } catch {
+    throw fieldError('jpeg', 'That photo can’t be read. Choose another one');
+  }
 }
 
 /**
- * Keeps the photo and gives its address in the shop (src/pages/photos/[id].jpg.ts). The address comes
+ * Keeps the photo and gives its address in the shop (src/pages/photos/[id].webp.ts). The address comes
  * from the picture itself, so the same photo twice is kept once, and an address never changes picture.
  * shortcut: photos no page uses any more stay, as old orders show them; clean up when the file grows.
  */
-export function savePhoto(db: Db, input: unknown): { src: string } {
-  const bytes = jpegIn(input);
+export async function savePhoto(db: Db, input: unknown): Promise<{ src: string }> {
+  const bytes = await webpIn(input);
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
   run(db, 'INSERT OR IGNORE INTO photos (id, jpeg) VALUES (?, ?)', id, bytes);
-  return { src: `/photos/${id}.jpg` };
+  return { src: `/photos/${id}.webp` };
 }
 
 export function photoBytes(db: Db, id: string): Uint8Array {
@@ -35,8 +49,8 @@ export function photoBytes(db: Db, id: string): Uint8Array {
   return photo.jpeg;
 }
 
-export const dataUrl = (jpeg: Uint8Array) =>
-  `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}`;
+export const dataUrl = (webp: Uint8Array) =>
+  `data:image/webp;base64,${Buffer.from(webp).toString('base64')}`;
 
 /** The owner's signature, only for the admin and on bills. Null until it is uploaded. */
 export function getSignature(db: Db): { signature: string | null } {
@@ -44,8 +58,8 @@ export function getSignature(db: Db): { signature: string | null } {
   return { signature: row ? dataUrl(row.jpeg) : null };
 }
 
-export function saveSignature(db: Db, input: unknown) {
-  run(db, 'INSERT OR REPLACE INTO signature (id, jpeg) VALUES (1, ?)', jpegIn(input));
+export async function saveSignature(db: Db, input: unknown) {
+  run(db, 'INSERT OR REPLACE INTO signature (id, jpeg) VALUES (1, ?)', await webpIn(input));
   return { ok: true };
 }
 

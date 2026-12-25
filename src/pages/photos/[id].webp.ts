@@ -1,4 +1,4 @@
-/** A photo uploaded in the admin, from the shop's own address: pages may load it, and so may WhatsApp. */
+/** A photo uploaded in the admin, from the shop's own address, which pages may load. */
 import type { APIRoute } from 'astro';
 import { backendUrl } from '@/lib/backend-url.mjs';
 
@@ -8,7 +8,7 @@ export const GET: APIRoute = async ({ params }) => {
   if (!photo.ok) return new Response(null, { status: photo.status });
   return new Response(photo.body, {
     headers: {
-      'Content-Type': 'image/jpeg',
+      'Content-Type': 'image/webp',
       'Cache-Control': 'public, max-age=31536000, immutable', // its address changes with the picture
     },
   });

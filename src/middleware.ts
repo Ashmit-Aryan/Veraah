@@ -17,7 +17,7 @@ const SECURITY_HEADERS = {
 export const onRequest = defineMiddleware(async ({ locals, url, isPrerendered }, next) => {
   // Loaded before anything is sent, so an unreachable backend gives the error page, not half a page.
   // Uploaded photos need none, and a page can have many.
-  if (!isPrerendered && !/^\/photos\/[^/]+\.jpg$/.test(url.pathname))
+  if (!isPrerendered && !/^\/photos\/[^/]+\.webp$/.test(url.pathname))
     locals.settings = await getSettings();
   const response = await next();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);

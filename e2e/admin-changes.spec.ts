@@ -225,7 +225,7 @@ test('an uploaded photo is made smaller and shows in the shop', async ({ page, v
   await file.setInputFiles('src/assets/brand/swan-painting.png');
   await says(page, 'Photo uploaded');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByLabel('Google Drive link')).toHaveValue(/^\/photos\/[0-9a-f]{32}\.jpg$/);
+  await expect(page.getByLabel('Google Drive link')).toHaveValue(/^\/photos\/[0-9a-f]{32}\.webp$/);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Brush-On');
 
@@ -238,11 +238,11 @@ test('an uploaded photo is made smaller and shows in the shop', async ({ page, v
     .toBe(1200);
   const answer = await visitor.request.get((await shown.getAttribute('src'))!);
   expect(answer.headers()).toMatchObject({
-    'content-type': 'image/jpeg',
+    'content-type': 'image/webp',
     'cache-control': 'public, max-age=31536000, immutable',
     'x-content-type-options': 'nosniff',
   });
-  for (const wrong of ['/photos/nope.jpg', '/photos/nope/', '/photos/']) {
+  for (const wrong of ['/photos/nope.webp', '/photos/nope.jpg', '/photos/nope/', '/photos/']) {
     expect((await visitor.request.get(wrong)).status(), wrong).toBe(404);
   }
 });

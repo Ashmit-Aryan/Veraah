@@ -1,6 +1,7 @@
 /** A real server on a free port with its own database in memory, for one test. */
 import type { AddressInfo } from 'node:net';
 import type { TestContext } from 'node:test';
+import sharp from 'sharp';
 import type { CartItem, Order } from '@/lib/schemas';
 import { createApp, type AppOptions } from '../src/app.ts';
 import { setAdmin } from '../src/auth.ts';
@@ -8,6 +9,14 @@ import { openDb, run } from '../src/db.ts';
 import { seedCatalogue } from '../src/seed.ts';
 
 export const SHOP = 'http://localhost:4321';
+
+/** A real photo, as the browser sends it: a JPG in base64. */
+export const jpgOf = async (width = 20, height = width) =>
+  (
+    await sharp({ create: { width, height, channels: 3, background: '#6b1020' } })
+      .jpeg()
+      .toBuffer()
+  ).toString('base64');
 
 export interface Answer {
   status: number;

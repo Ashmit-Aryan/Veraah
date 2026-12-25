@@ -33,7 +33,7 @@ import {
   saveNewOrder,
 } from './orders.ts';
 import type { Payments } from './payments.ts';
-import { dataUrl, jpegIn } from './photos.ts';
+import { dataUrl, webpIn } from './photos.ts';
 import { getSettings } from './settings.ts';
 
 /** The page makes each photo a JPG of a few hundred KB. */
@@ -198,9 +198,9 @@ function write(
   }
 }
 
-function messageIn(input: unknown) {
+async function messageIn(input: unknown) {
   const { text, jpeg } = customMessageInputSchema.parse(input);
-  return { text, jpeg: jpeg === undefined ? undefined : jpegIn({ jpeg }) };
+  return { text, jpeg: jpeg === undefined ? undefined : await webpIn({ jpeg }) };
 }
 
 /** One photo of the conversation. The request is asked for too, so an id alone opens nothing. */
@@ -257,8 +257,9 @@ export function customPhoto(db: Db, input: unknown) {
   return photoOf(db, rowByToken(db, input).id, id);
 }
 
-export function writeAsCustomer(db: Db, input: unknown): CustomOrderPage {
-  const message = messageIn(input);
+export async function writeAsCustomer(db: Db, input: unknown): Promise<CustomOrderPage> {
+  rowByToken(db, input); // before the work of converting a photo
+  const message = await messageIn(input);
   return tx(db, () => {
     const row = rowByToken(db, input);
     const sent = one<{ messages: number; photos: number }>(
@@ -370,8 +371,8 @@ export function readCustomRequest(db: Db, id: string) {
   return { ...teamView(db, rowById(db, id)), messages: messagesOf(db, id) };
 }
 
-export function writeAsTeam(db: Db, id: string, input: unknown) {
-  const message = messageIn(input);
+export async function writeAsTeam(db: Db, id: string, input: unknown) {
+  const message = await messageIn(input);
   tx(db, () => write(db, rowById(db, id), 'team', message));
   return readCustomRequest(db, id);
 }
