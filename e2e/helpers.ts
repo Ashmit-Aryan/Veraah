@@ -73,6 +73,17 @@ export async function signUp(request: APIRequestContext, email = newEmail()) {
   return email;
 }
 
+/**
+ * Signs in or out so that `url` shows its own content. Account pages send signed-out visitors to
+ * sign in, and sign-in sends signed-in visitors on: that would also break off the next page a test opens.
+ */
+export async function signInFor(page: Page, url: string) {
+  await page.goto('about:blank'); // the page before this one may still be asking who is signed in
+  if (/^\/account\/(login|reset)\//.test(url)) await page.context().clearCookies();
+  else if (url.startsWith('/account/')) await signUp(page.request);
+  else if (url.startsWith('/admin/')) await signInAdmin(page);
+}
+
 /** What the backend has written to this person. Nothing is really sent in these tests. */
 export async function emailsTo(request: APIRequestContext, email: string) {
   const emails = (await (await request.get(`${BACKEND}/test/emails`)).json()) as {

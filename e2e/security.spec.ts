@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { discounts } from '../src/data/discounts';
-import { addVelvetOxblood, open, PAGES as ALL } from './helpers';
+import { addVelvetOxblood, open, PAGES as ALL, signInFor } from './helpers';
 
 // Every page, plus a search query so its results render.
 const PAGES = [...ALL, '/search/?q=oxblood'];
@@ -24,6 +24,7 @@ test('every page carries a strict Content Security Policy and nothing breaks it'
 
   await addVelvetOxblood(page); // the drawer's progress bar sets an inline style
   for (const url of PAGES) {
+    await signInFor(page, url);
     const headers = (await open(page, url)).headers();
     // A page made at build time carries the policy inside it instead.
     const policy =

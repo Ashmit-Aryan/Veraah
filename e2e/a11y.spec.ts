@@ -1,18 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, PAGES, settled, signInAdmin, signUp } from './helpers';
+import { open, PAGES, settled, signInFor } from './helpers';
 
 test('no page has an accessibility problem axe can find (WCAG 2.2 AA and best practice)', async ({
   page,
 }) => {
   test.setTimeout(180_000);
-  // Account pages send signed-out visitors to sign in, and sign-in sends signed-in visitors on.
-  // Scan each in the state where it shows its own content.
   const problems: string[] = [];
   for (const url of PAGES) {
-    if (/^\/account\/(login|reset)\//.test(url)) await page.context().clearCookies();
-    else if (url.startsWith('/account/')) await signUp(page.request);
-    else if (url.startsWith('/admin/')) await signInAdmin(page);
+    await signInFor(page, url);
     await open(page, url);
     if (url.startsWith('/admin/')) {
       // The screen itself, not the sign-in form. Content has none: it lists what the shop publishes.
