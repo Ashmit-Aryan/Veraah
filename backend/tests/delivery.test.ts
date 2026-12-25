@@ -114,9 +114,13 @@ test('when the courier doesn’t answer, the shop still sells', async (t) => {
   assert.equal((await place()).status, 201);
 });
 
-const shipment = (AWB: string, Status: string, StatusType = 'UD', ReferenceNo = 'VRH-1001') => ({
-  Shipment: { AWB, ReferenceNo, Status: { Status, StatusType } },
-});
+const shipment = (
+  AWB: string,
+  Status: string,
+  StatusType = 'UD',
+  ReferenceNo = 'VRH-1001',
+  StatusCode = 'X-UCI',
+) => ({ Shipment: { AWB, ReferenceNo, Status: { Status, StatusType, StatusCode } } });
 
 test('an order that was booked before gets the parcel it has, never a second one', async (t) => {
   const unclear = new Error('timeout');
@@ -134,6 +138,7 @@ test('an order that was booked before gets the parcel it has, never a second one
       { ShipmentData: [] },
       { Error: 'No such waybill or Order Id found' },
       { ShipmentData: [shipment('1', 'Manifested', 'UD', 'VRH-10011')] },
+      { ShipmentData: [shipment('1', 'Not Picked', 'UD', 'VRH-1001', 'DTUP-210')] }, // cancelled
       { ShipmentData: [shipment('1', 'Manifested'), shipment('2', 'Manifested')] },
     ]) {
       await assert.rejects(book(found).answer, /Delhivery One/);
@@ -196,6 +201,9 @@ test('a parcel has left only once Delhivery has fetched it', async (t) => {
   assert.equal(await state('Delivered', 'DL'), 'left');
   assert.equal(await state('RTO', 'DL'), 'back');
   await assert.rejects(answering(t, { odd: true }).client.track(['1']));
+  await assert.rejects(answering(t, { Error: 'odd' }, 400).client.track(['1']));
+  const tooNew = { Success: false, Error: 'Data does not exists for provided Waybill(s)' };
+  assert.deepEqual(await answering(t, tooNew, 400).client.track(['1']), []);
 });
 
 /** A shop with one paid order, and the admin's calls for it. */
