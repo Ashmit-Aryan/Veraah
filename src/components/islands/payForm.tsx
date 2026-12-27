@@ -3,6 +3,7 @@
  * Card details live only in component state: they are never stored, and only the last four digits go out.
  */
 import { useId, type ReactNode } from 'react';
+import { storeConfig } from '@/lib/config';
 import { CircleAlert } from '@/lib/icons';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
 import { PAYMENT_OPTIONS } from '@/lib/pricing';
@@ -171,6 +172,19 @@ export function PaymentFields({
   method: PaymentMethod;
   onMethod: (method: PaymentMethod) => void;
 }) {
+  if (payments.byHand) {
+    return (
+      <section aria-labelledby="payment-title">
+        <h2 id="payment-title" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+          Payment by UPI
+        </h2>
+        <p className="mt-sm mb-md font-body text-body text-charcoal-muted">
+          On the next page you pay with a QR code, your UPI app or our UPI ID.
+        </p>
+        <WhyByHand />
+      </section>
+    );
+  }
   const options = PAYMENT_OPTIONS.filter((m) => payments.methods.includes(m.id));
   return (
     <fieldset className="space-y-sm">
@@ -274,6 +288,18 @@ export function PaymentFields({
     </fieldset>
   );
 }
+
+/** Why there is no payment company. The owner's words to shoppers, at the checkout and when they pay. */
+export const WhyByHand = () => (
+  <div className="rounded-md border border-champagne-gold/60 bg-ivory p-md font-body text-body text-charcoal">
+    <p className="font-medium text-burgundy">Why you pay us directly</p>
+    <p className="mt-xs">
+      We are a small atelier, and we make each set by hand. Payment companies take a fee from every
+      order, so for now you pay us directly by UPI. We check each payment ourselves and email you{' '}
+      {storeConfig.brand.replyTime}.
+    </p>
+  </div>
+);
 
 export function Row({ label, value }: { label: string; value: string }) {
   return (

@@ -69,6 +69,7 @@ test('settings have what the shop needs', async (t) => {
   assert.deepEqual(settings.payments, {
     methods: ['upi', 'card', 'wallet'],
     demo: true,
+    byHand: false,
     giftCards: true,
   });
 
@@ -76,7 +77,7 @@ test('settings have what the shop needs', async (t) => {
     config: { shopOrigins: [SHOP], trustProxy: false, secureCookies: false, payments: 'off' },
   });
   const { payments } = (await off.call('GET', '/settings')).body;
-  assert.deepEqual(payments, { methods: [], demo: false, giftCards: false });
+  assert.deepEqual(payments, { methods: [], demo: false, byHand: false, giftCards: false });
 });
 
 test('a new shop has no made-up reviews; the demo ones only show when published', async (t) => {
@@ -230,7 +231,8 @@ test('a database from before the admin’s own colours and announcement still wo
       number,
     );
   }
-  for (const column of ['booked_awb', 'pickup', 'parcel_problem']) {
+  db.exec('DROP INDEX orders_utr');
+  for (const column of ['booked_awb', 'pickup', 'parcel_problem', 'pay_by', 'refused_utr']) {
     db.exec(`ALTER TABLE orders DROP COLUMN ${column}`);
   }
   db.exec('PRAGMA user_version = 1');

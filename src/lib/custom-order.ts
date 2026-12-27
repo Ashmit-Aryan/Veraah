@@ -40,7 +40,9 @@ type Progress = Pick<CustomOrder, 'status' | 'order'>;
 /** How far it is, in a word or two, for the admin. */
 export function customLabel({ status, order }: Progress): string {
   if (!order) return CUSTOM_STATUS_LABELS[status];
-  if (order.paymentStatus === 'pending') return 'Payment not confirmed';
+  if (order.paymentStatus === 'pending') {
+    return order.utr ? 'Check the payment' : 'Payment not confirmed';
+  }
   return order.status === 'new' ? 'Paid' : ORDER_STATUS_LABELS[order.status];
 }
 

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import {
   orderSchema,
+  payPageSchema,
   trackedOrderSchema,
   type CheckoutInput,
   type Order,
@@ -34,6 +35,12 @@ export const getMyOrders = (): Promise<Order[]> => request('account/orders', z.a
 /** How far an order is; null when no order has that number and email. */
 export const trackOrder = (input: TrackOrderInput): Promise<TrackedOrder | null> =>
   requestOrNull('orders/track', trackedOrderSchema, { method: 'POST', body: input });
+
+/** Where and how to pay for an order by hand. `token` is the order's `billToken`. */
+export const getPayPage = (token: string) =>
+  request('pay', payPageSchema, { method: 'POST', body: { token } });
+export const sendUtr = (token: string, utr: string) =>
+  request('pay/utr', payPageSchema, { method: 'POST', body: { token, utr } });
 
 /** The order behind a bill's private link, and the owner's signature if there is one. */
 export const getBill = (token: string) =>

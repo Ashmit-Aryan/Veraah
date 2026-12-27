@@ -54,18 +54,19 @@ it holds customers' names and addresses, and this project is public.
 - **Only the admin reaches `/admin`.** `src/http.ts` checks that for the whole area, before it looks for
   the route.
 
-| File                                  | Holds                                                      |
-| ------------------------------------- | ---------------------------------------------------------- |
-| `src/main.ts`, `src/config.ts`        | Starting up, and the settings from `.env`                  |
-| `src/app.ts`                          | The list of addresses                                      |
-| `src/http.ts`                         | The web server: who may call, limits, errors               |
-| `src/db.ts`, `src/seed.ts`            | The tables, and the starting data                          |
-| `src/catalogue.ts`, `src/settings.ts` | Products, stock, bundles, promo codes, the shop's settings |
-| `src/orders.ts`, `src/payments.ts`    | Quotes, orders, refunds, customers                         |
-| `src/auth.ts`                         | Accounts, sign-in, forgotten passwords                     |
-| `src/reviews.ts`, `src/forms.ts`      | Reviews, messages, returns, custom orders                  |
-| `src/email.ts`                        | Emails waiting and sent                                    |
-| `src/retention.ts`                    | Deleting old messages, and a customer's account            |
+| File                                  | Holds                                                        |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `src/main.ts`, `src/config.ts`        | Starting up, and the settings from `.env`                    |
+| `src/app.ts`                          | The list of addresses                                        |
+| `src/http.ts`                         | The web server: who may call, limits, errors                 |
+| `src/db.ts`, `src/seed.ts`            | The tables, and the starting data                            |
+| `src/catalogue.ts`, `src/settings.ts` | Products, stock, bundles, promo codes, the shop's settings   |
+| `src/orders.ts`, `src/payments.ts`    | Quotes, orders, refunds, customers                           |
+| `src/upi.ts`                          | Payments by hand: the UTR, the owner's answer, unpaid orders |
+| `src/auth.ts`                         | Accounts, sign-in, forgotten passwords                       |
+| `src/reviews.ts`, `src/forms.ts`      | Reviews, messages, returns, custom orders                    |
+| `src/email.ts`                        | Emails waiting and sent                                      |
+| `src/retention.ts`                    | Deleting old messages, and a customer's account              |
 
 ## Putting it online
 

@@ -103,6 +103,7 @@ Milestone (e) adds the purchase flow:
 
 - **Search** (`/search/`): `?q=` and `?sort=` in the URL, 200 ms debounce, recent searches (max 5) and popular chips, empty state with collection suggestions. Matching is pure (`src/lib/search.ts`): every word must match by prefix, name matches rank first, "tips" finds "tip".
 - **Bag drawer and `/cart/`**: shared 44 px quantity stepper, free-shipping bar, promo code, PIN delivery estimate, summary, "You may also like", empty states.
+- **`/pay/`** (with `PAYMENTS=upi`): where an order is paid by hand, at `/pay/#<billToken>`. QR code, UPI app button, UPI ID to copy, and the form for the UTR. The owner confirms the payment in the admin.
 - **`/checkout/`** (focused layout): contact, address, UPI / card / wallet, inline validation, processing state, failed payment with Retry (card ending **0002** is declined), collapsible mobile summary and sticky Place order bar. While online payment is off (`PAYMENTS`), the page says the shop takes no orders yet. Card number, expiry and CVC live only in component state and are never stored; only the last four digits reach the order.
 - **`/order-confirmation/`**: reads the last order from storage; a direct visit shows an empty fallback.
 - **Rules in one place:** `src/lib/pricing.ts` (pure, tested) covers promo codes (the real `VERAAH10`, for a first order; the others in `src/data/discounts.ts` are for tests), shipping and totals. The backend uses the same file. The page shows its own sum at once, without the promo code, and then the backend's, which wins.

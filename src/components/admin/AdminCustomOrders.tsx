@@ -153,7 +153,7 @@ function Detail({
                 </a>
                 : {customLabel(r)}, {formatINR(r.order.total)}.{' '}
                 {r.order.paymentStatus === 'pending'
-                  ? 'Don’t start yet. Check with the payment provider whether the money arrived. If it didn’t, cancel the order there, and the customer can pay again.'
+                  ? 'Don’t start yet. Open the order to see whether the money arrived.'
                   : 'Its address, bill, status and tracking number are there.'}
               </p>
             ) : (

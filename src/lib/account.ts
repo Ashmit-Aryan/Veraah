@@ -34,8 +34,10 @@ export const ORDER_STATUS_LABELS: Record<Order['status'], string> = {
 export function paymentText({
   status,
   paymentStatus,
-}: Pick<Order, 'status' | 'paymentStatus'>): string {
+  utr,
+}: Pick<Order, 'status' | 'paymentStatus' | 'utr'>): string {
   if (paymentStatus === 'paid') return 'Paid';
   if (paymentStatus === 'refunded') return 'Refunded';
+  if (utr) return 'Payment being checked';
   return status === 'cancelled' ? 'Not paid' : 'Payment not confirmed';
 }

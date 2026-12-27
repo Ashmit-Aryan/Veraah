@@ -83,7 +83,7 @@ is right.
 - [ ] The nail tips are bought in, and painted in India. I need the country they are made in, see part 6
 - [x] You read the policies, Home, About, FAQ, guides and emails, and they are fine
 - [ ] Whether a lawyer reads the policies too: your choice
-- [x] Payment stays a demo for now, and the server comes later
+- [x] Payment by hand: customers pay your UPI ID, and you confirm each payment. The server comes later
 
 **New in the admin**
 
@@ -233,8 +233,8 @@ A lawyer should read this part. These are questions, not legal advice.
       to ask about: the law can give a buyer more than the policy says.
   - **Fix:** Send me the corrected text. I change `src/lib/policies.ts`
 - [x] The privacy policy names Resend (sends your emails) and Google (stores photos you paste from Drive).
-- [ ] **[Claude] Privacy** still needs your payment provider's name,
-      and Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
+- [ ] **[Claude] Privacy** still needs
+      Cloudflare (it forwards the emails you receive) and the company you rent the server from. The new data protection rules apply in full from about May 2027 ([summary][dpdp]).
   - **Fix:** Nothing now. I add each one when it is settled, in `src/lib/policies.ts`
 - [ ] **[Claude]** The "Last updated" date on the policies.
   - **Fix:** Nothing for you to do. I change the date in `src/data/store-config.ts` when the policies change
@@ -265,11 +265,16 @@ A lawyer should read this part. These are questions, not legal advice.
 
 ## 8. Pretend or missing services
 
-- [ ] **Online payment is pretend.** You want a demo for now: `PAYMENTS=demo` in `backend/.env`, only on your own
-      computer. Until it is real, the live shop shows everything but takes no orders.
-  - **Fix:** Open an account with Razorpay, Cashfree or another; they check your business papers and bank
-    account. Get its **test** keys and type them into `backend/.env`. Then tell me, and I build the
-    connection. Keys alone are not enough
+- [ ] **Payment by hand needs your UPI ID.** Customers pay it with a QR code or their UPI app and type in the UTR,
+      the 12-digit number of the payment. You get an email, look in your bank app, and press "Payment received" or
+      "Not received" in Admin → Orders. An order nobody pays for is cancelled after 24 hours.
+  - **Fix:** Type three lines into `backend/.env`: `PAYMENTS=upi`, your UPI ID at `UPI_ID`, and the name your UPI
+    app shows for it at `UPI_NAME`. Start the backend again. A business UPI ID is better than a personal one:
+    ask your bank
+  - Then pay for one cheap order from each app you can (GPay, PhonePe, Paytm): from the QR code, and from the
+    button on a phone. I can't test that part
+  - Check the bank app itself, for the exact amount and the UTR. Screenshots and SMS can be faked
+  - To refund, send the money from your UPI app first, then press "Issue refund" in the admin
 - [x] **Email works on your computer** (tested on 2026-12-23). The shop sends from `care@veraah.in` through
       Resend, and Cloudflare forwards what comes in. Resend's free plan sends 100 emails a day. An email that
       is told "try later" is tried again for up to 24 hours.
@@ -333,7 +338,8 @@ They work. Tell me if you want one to be different.
 
 Work for me, in the order I would do it:
 
-1. Real online payment, once you have test keys.
+1. A payment company (Razorpay, Cashfree or another), when checking payments by hand takes too long. They check
+   your business papers and take a fee from each order. I need its **test** keys.
 2. Gift card codes. Until then gift cards are hidden (they only show with `PAYMENTS=demo`). You also decide
    their amounts, how long they last and their terms.
 3. More in the admin: more than one photo per product, a bundle's own photo, "was"

@@ -10,6 +10,7 @@ import { startPost } from './email.ts';
 import { startCheckingParcels } from './parcels.ts';
 import { startDeletingOld } from './retention.ts';
 import { seedShop } from './seed.ts';
+import { startCancellingUnpaid } from './upi.ts';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -41,6 +42,7 @@ if (config.payments === 'demo')
 const courier = config.delhivery && delhivery(config.delhivery);
 let stopDeletingOld = () => {};
 let stopCheckingParcels = () => {};
+let stopCancellingUnpaid = () => {};
 const server = createApp({
   db,
   config,
@@ -66,12 +68,14 @@ server.listen(config.port, config.host, () => {
   void post.flush();
   stopDeletingOld = startDeletingOld(db);
   if (courier) stopCheckingParcels = startCheckingParcels(db, courier);
+  stopCancellingUnpaid = startCancellingUnpaid(db);
 });
 
 function stop() {
   post.stop();
   stopDeletingOld();
   stopCheckingParcels();
+  stopCancellingUnpaid();
   server.close(() => {
     db.close();
     process.exit(0);

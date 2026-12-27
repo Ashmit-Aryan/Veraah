@@ -221,6 +221,12 @@ export interface OrderEdit {
 }
 export const patchOrder = (id: string, body: OrderEdit) =>
   admin(`orders/${part(id)}`, adminOrderSchema, { method: 'PATCH', body });
+/** Whether the money for an unpaid order came, and the UTR it was looked for with. */
+export const decidePayment = (id: string, received: boolean, utr: string) =>
+  admin(`orders/${part(id)}/payment`, adminOrderSchema, {
+    method: 'POST',
+    body: { received, utr },
+  });
 /** Tries a failed booking again. The answer is the order, with its tracking number or the problem. */
 export const bookParcel = (id: string, grams: number) =>
   admin(`orders/${part(id)}/parcel`, adminOrderSchema, { method: 'POST', body: { grams } });

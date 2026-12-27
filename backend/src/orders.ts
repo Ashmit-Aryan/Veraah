@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { findOrder } from '@/lib/account';
 import { customersFrom, statusError, timelineFor } from '@/lib/admin';
-import { formatDate, formatINR, toIsoDate } from '@/lib/format';
+import { formatDate, formatINR, formatTime, toIsoDate } from '@/lib/format';
 import { giftCardLine } from '@/lib/gift-card';
 import {
   calculateTotals,
@@ -41,7 +41,7 @@ import { all, one, run, tx, type Db } from './db.ts';
 import { deliveryTo, type Courier } from './delivery.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
-import { giftCardsOpen, isDemoPayment, type Payments } from './payments.ts';
+import { giftCardsOpen, isRefundedByHand, methodsOf, type Payments } from './payments.ts';
 import { getSignature } from './photos.ts';
 import { getSettings } from './settings.ts';
 
@@ -227,6 +227,9 @@ export interface OrderRow {
   /** What was arranged for the pickup, and what went wrong with the courier: for the team only. */
   pickup: string | null;
   parcel_problem: string | null;
+  /** Until when an unpaid order is kept, and the last UTR the owner couldn't find (upi.ts). */
+  pay_by: string | null;
+  refused_utr: string | null;
   data: string;
 }
 
@@ -328,7 +331,8 @@ function earlierOrder(
     );
   }
   const order = orderIn(row);
-  if (order.paymentStatus === 'pending') {
+  // One to be paid by hand isn't being paid right now: its page says how to.
+  if (order.paymentStatus === 'pending' && !row.pay_by && !order.utr) {
     throw new HttpError(409, 'Your payment is still going through. Please wait a moment.', {
       code: 'in-progress',
     });
@@ -355,6 +359,9 @@ export function providerFor(
     throw new HttpError(503, 'We aren’t taking orders yet. Please come back soon.', {
       code: 'payment-unavailable',
     });
+  }
+  if (!methodsOf(payments).includes(paymentMethod)) {
+    throw fieldError('paymentMethod', 'We can’t take this way to pay. Please choose another one.');
   }
   return payments;
 }
@@ -389,7 +396,7 @@ export function saveNewOrder(
     id: `VRH-${number}`,
     createdAt,
     status: 'new',
-    paymentStatus: 'pending', // only the payment provider makes it "paid"
+    paymentStatus: 'pending', // only the payment provider or the owner makes it "paid"
     paymentLabel: paymentLabel(paying),
     customer: {
       name: `${shippingAddress.firstName} ${shippingAddress.lastName}`,
@@ -409,13 +416,65 @@ export function saveNewOrder(
   return order;
 }
 
-/** Charges for a saved order and marks it paid, or removes it when the payment was declined. */
+/** How long an unpaid order is kept, from now. */
+export const payDeadline = (now: Date) => new Date(now.getTime() + 24 * 3_600_000).toISOString();
+export const payPage = ({ billToken }: Order) => `/pay/#${billToken}`;
+
+/**
+ * By hand, the order waits: upi.ts takes it from here. The email is the way back to its page.
+ * shortcut: orders nobody pays for hold tools for a day and use up emails. If someone does that on
+ * purpose, ask for the payment before the order is saved, which takes a payment provider.
+ */
+function askToPay(db: Db, order: Order): Order {
+  return tx(db, () => {
+    // Which app they use isn't known.
+    const next: Order = { ...order, paymentLabel: 'UPI' };
+    const until = payDeadline(new Date(order.createdAt));
+    saveOrder(db, next);
+    run(db, 'UPDATE orders SET pay_by = ? WHERE number = ?', until, numberOf(order.id));
+    queueEmail(db, order.customer.email, `Pay for your Veraah order ${order.id}`, [
+      `Thank you. We keep order ${order.id} for you until ${formatDate(until)}, ${formatTime(until)}.`,
+      `Pay ${formatINR(order.total)} by UPI, and then type in the UTR, the 12-digit number of your payment. Both are on this page:`,
+      { link: payPage(order) },
+      'If you have already done this, you don’t need to do anything. We check your payment and email you.',
+    ]);
+    return next;
+  });
+}
+
+/** Marks an order as paid, inside a transaction. */
+export function recordPayment(
+  db: Db,
+  row: OrderRow,
+  paymentId: string,
+  changes: Partial<Order> = {},
+): Order {
+  const next: Order = { ...orderIn(row), ...changes, paymentStatus: 'paid' };
+  saveOrder(db, next);
+  run(
+    db,
+    'UPDATE orders SET payment_id = ?, pay_by = NULL, refused_utr = NULL WHERE number = ?',
+    paymentId,
+    row.number,
+  );
+  if (row.custom_request) {
+    run(db, "UPDATE custom_requests SET status = 'accepted' WHERE id = ?", row.custom_request);
+  }
+  if (next.status === 'new') emailConfirmation(db, next);
+  return next;
+}
+
+/**
+ * Charges for a saved order and marks it paid, or removes it when the payment was declined. By hand
+ * the order comes back unpaid.
+ */
 export async function collectPayment(
   db: Db,
   payments: Payments,
   order: Order,
   { paymentMethod, paymentDetail }: Paying,
 ): Promise<Order> {
+  if ('upi' in payments) return askToPay(db, order);
   let paymentId: string | null;
   try {
     paymentId = await payments.charge({
@@ -439,20 +498,12 @@ export async function collectPayment(
   // Record the payment, or undo the order. It is read again: the team may have cancelled it.
   const paid = tx(db, () => {
     const row = rowById(db, order.id);
-    const current = orderIn(row);
     if (paymentId === null) {
-      if (row.holds_stock) returnStockOf(db, current);
+      if (row.holds_stock) returnStockOf(db, orderIn(row));
       run(db, 'DELETE FROM orders WHERE number = ?', row.number);
       return null;
     }
-    const next: Order = { ...current, paymentStatus: 'paid' };
-    saveOrder(db, next);
-    run(db, 'UPDATE orders SET payment_id = ? WHERE number = ?', paymentId, row.number);
-    if (row.custom_request) {
-      run(db, "UPDATE custom_requests SET status = 'accepted' WHERE id = ?", row.custom_request);
-    }
-    if (next.status === 'new') emailConfirmation(db, next);
-    return next;
+    return recordPayment(db, row, paymentId);
   });
   if (!paid) {
     throw new HttpError(402, 'Your card was declined. Please try another card or payment method.', {
@@ -583,6 +634,10 @@ export function trackOrder(db: Db, input: unknown) {
  * shortcut: it shows who runs the shop today, so a new address also changes older bills.
  */
 export function billFor(db: Db, input: unknown) {
+  return { order: orderIn(rowByToken(db, input)), ...getSignature(db) };
+}
+
+export function rowByToken(db: Db, input: unknown): OrderRow {
   const { token } = z.object({ token: z.string() }).parse(input);
   const row = one<OrderRow>(
     db,
@@ -592,10 +647,10 @@ export function billFor(db: Db, input: unknown) {
   if (!row) {
     throw new HttpError(
       404,
-      'We couldn’t find this bill. Open the whole link from your order email, or write to us.',
+      'We couldn’t find this order. Open the whole link from your order email, or write to us.',
     );
   }
-  return { order: orderIn(row), ...getSignature(db) };
+  return row;
 }
 
 /**
@@ -707,7 +762,11 @@ function emailStatus(db: Db, order: Order): void {
               : 'If you didn’t expect this, write to us on your private page:',
             { link },
           ]
-        : ['If you didn’t expect this, reply to this email.']),
+        : order.paymentStatus === 'pending'
+          ? [
+              'Your payment didn’t reach us. If you did pay, reply to this email with the UTR, the 12-digit number of the payment in your UPI app.',
+            ]
+          : ['If you didn’t expect this, reply to this email.']),
     ]);
   } else if (status === 'refunded') {
     queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
@@ -731,8 +790,8 @@ export async function patchOrder(
     const row = rowById(db, id);
     const next = changed(row, patch, now);
     if (next.status !== 'refunded' || orderIn(row).status === 'refunded') return null;
-    if (!row.payment_id || isDemoPayment(row.payment_id)) return null;
-    if (!payments) {
+    if (!row.payment_id || isRefundedByHand(row.payment_id)) return null;
+    if (!payments || 'upi' in payments) {
       throw new HttpError(503, 'Online payment is off, so refund it with the provider directly.');
     }
     run(db, 'UPDATE orders SET refunding = 1 WHERE number = ?', row.number);

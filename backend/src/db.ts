@@ -280,6 +280,13 @@ const MIGRATIONS = [
   ALTER TABLE orders ADD COLUMN pickup TEXT;
   ALTER TABLE orders ADD COLUMN parcel_problem TEXT;
   `,
+  `
+  -- For UPI by hand: until when the shopper can pay, and the last UTR the owner couldn't find.
+  ALTER TABLE orders ADD COLUMN pay_by TEXT;
+  ALTER TABLE orders ADD COLUMN refused_utr TEXT;
+  -- One payment pays for one order.
+  CREATE UNIQUE INDEX orders_utr ON orders (json_extract(data, '$.utr'));
+  `,
 ];
 
 export function openDb(file: string): Db {

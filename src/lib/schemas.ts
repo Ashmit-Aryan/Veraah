@@ -364,12 +364,20 @@ export const orderTimelineStepSchema = z.object({
   done: z.boolean(),
 });
 
+/** Typed from a UPI app, often with spaces. */
+export const utrSchema = z
+  .string()
+  .transform((typed) => typed.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^\d{12}$/, 'Type the 12 digits of your payment’s UTR'));
+
 export const orderSchema = z.object({
   id: z.string().regex(/^VRH-\d{4,9}$/),
   createdAt: isoDateTime,
   status: orderStatusSchema,
   paymentStatus: z.enum(['paid', 'pending', 'refunded']),
   paymentLabel: z.string().min(1),
+  /** The number of a UPI payment made by hand, as the shopper sent it. Only "paid" means it was found. */
+  utr: utrSchema.optional(),
   customer: z.object({
     name: z.string().min(1),
     email: z.email(),
@@ -397,6 +405,19 @@ export const orderSchema = z.object({
 });
 
 export type Order = z.infer<typeof orderSchema>;
+
+/** The page where an order is paid by hand. */
+export const payPageSchema = orderSchema
+  .pick({ id: true, status: true, paymentStatus: true, total: true, utr: true, billToken: true })
+  .extend({
+    /** Where to pay. Null once the shop takes payments in another way. */
+    upi: z.object({ id: z.string(), name: z.string() }).nullable(),
+    /** Until when the order is kept. */
+    payBy: z.string().nullable(),
+    /** The number sent before, which the owner couldn't find. */
+    refusedUtr: z.string().nullable(),
+  });
+export type PayPage = z.infer<typeof payPageSchema>;
 
 /** What tracking shows. Order numbers can be guessed, so it holds nothing about the person. */
 export const trackedOrderSchema = orderSchema
@@ -489,6 +510,7 @@ export const customOrderSchema = customOrderInputSchema.extend({
       etaLabel: true,
       tracking: true,
       billToken: true,
+      utr: true,
     })
     .optional(),
 });
@@ -652,6 +674,8 @@ export const shopSettingsSchema = settingsSchema.extend({
     methods: z.array(paymentMethodSchema),
     /** Online payments are pretend: orders are marked paid, but no money moves. */
     demo: z.boolean(),
+    /** Shoppers pay the owner's UPI ID, and the owner confirms each payment. */
+    byHand: z.boolean(),
     /** Whether gift cards are on sale. */
     giftCards: z.boolean(),
   }),

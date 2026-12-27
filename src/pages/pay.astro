@@ -1,0 +1,15 @@
+---
+import Pay from '@/components/islands/Pay';
+import FocusedLayout from '@/layouts/FocusedLayout.astro';
+---
+
+<FocusedLayout
+  title="Pay for your order"
+  description="Pay for your Veraah order with any UPI app."
+  backHref="/"
+  backLabel="Back to store"
+>
+  <section class="container-page py-xl lg:py-2xl">
+    <Pay client:load />
+  </section>
+</FocusedLayout>

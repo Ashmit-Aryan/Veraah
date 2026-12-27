@@ -145,10 +145,15 @@ export function filterOrders<T extends Order>(
   });
 }
 
+/** Waits for the admin to look for the money in the bank. */
+export const needsPaymentCheck = ({ paymentStatus, utr }: Pick<Order, 'paymentStatus' | 'utr'>) =>
+  paymentStatus === 'pending' && utr !== undefined;
+
 /* Dashboard ---------------------------------------------------------------------------------- */
 
-/** Cancelled and refunded orders bring in nothing. */
-const earns = (order: Order) => order.status !== 'cancelled' && order.status !== 'refunded';
+/** Unpaid, cancelled and refunded orders bring in nothing. */
+const earns = ({ status, paymentStatus }: Order) =>
+  paymentStatus === 'paid' && status !== 'cancelled' && status !== 'refunded';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Takings per day (India dates) for the last `days` days, oldest first, today last. */
@@ -183,7 +188,7 @@ export function salesSummary(orders: Order[], now: Date, days: number) {
   };
 }
 
-/** Best sellers by units, across orders that were not cancelled or refunded. */
+/** Best sellers by units, across paid orders that were not cancelled. */
 export function topProducts(orders: Order[], limit = 5): { name: string; units: number }[] {
   const units = new Map<string, number>();
   for (const order of orders.filter(earns)) {
@@ -215,7 +220,7 @@ export interface Customer {
   phone: string;
   city: string;
   orders: Order[]; // newest first
-  spend: number; // orders that were not cancelled or refunded
+  spend: number; // paid orders that were not cancelled
   sizes: string[]; // nail set options they ordered, e.g. "Almond · Medium · Size M"
 }
 

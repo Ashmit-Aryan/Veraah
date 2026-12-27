@@ -143,8 +143,12 @@ export default function CheckoutForm({
     try {
       const order = await createOrder(parsed.data, totals.total, orderKey());
       forgetOrderKey();
-      lastOrderStore.set(order);
       clearCart();
+      if (order.paymentStatus === 'pending') {
+        window.location.assign(`/pay/#${order.billToken}`);
+        return;
+      }
+      lastOrderStore.set(order);
       window.location.assign('/order-confirmation/');
     } catch (error) {
       refused(error instanceof ApiError ? error : new ApiError(messageOf(error)));

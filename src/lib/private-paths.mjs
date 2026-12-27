@@ -9,6 +9,7 @@ export const PRIVATE_PATHS = [
   '/cart',
   '/order-confirmation',
   '/bill',
+  '/pay',
   '/my-custom-order',
   '/wishlist',
   '/search',

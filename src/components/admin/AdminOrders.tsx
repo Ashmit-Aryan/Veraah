@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import {
   askPickup,
   bookParcel,
+  decidePayment,
   getAdminOrders,
   getParcelLabel,
   patchOrder,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/api';
 import {
   filterOrders,
+  needsPaymentCheck,
   PARCEL_GRAMS,
   statusCounts,
   statusError,
@@ -22,7 +24,7 @@ import {
 } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUSES } from '@/lib/schemas';
-import { focusFirstInvalid } from '../islands/formKit';
+import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import Modal from '../islands/Modal';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
@@ -124,6 +126,13 @@ function Orders({ booksParcels }: { booksParcels: boolean }) {
                         <span className="block text-charcoal-muted">
                           {formatDate(order.createdAt)} · {order.customer.city}
                         </span>
+                        {needsPaymentCheck(order) ? (
+                          <span className="block font-medium text-error">Check the payment</span>
+                        ) : (
+                          order.paymentStatus === 'pending' && (
+                            <span className="block">{paymentText(order)}</span>
+                          )
+                        )}
                         {order.parcel.problem && (
                           <span className="block font-medium text-error">Parcel problem</span>
                         )}
@@ -233,6 +242,7 @@ function OrderDetail({
   };
   const bookable =
     booksParcels &&
+    order.paymentStatus === 'paid' &&
     (order.status === 'new' || order.status === 'packed') &&
     !order.tracking &&
     order.items.some((item) => item.kind !== 'gift-card' && item.kind !== 'custom');
@@ -292,6 +302,11 @@ function OrderDetail({
           Close
         </button>
       </div>
+
+      {order.paymentStatus === 'pending' && (order.status === 'new' || order.utr) && (
+        // A number the customer has corrected fills the field again.
+        <PaymentCheck key={order.utr} order={order} onSaved={onSaved} />
+      )}
 
       <div>
         <label htmlFor="order-status" className="field-label">
@@ -526,15 +541,89 @@ function OrderDetail({
               Keep the order
             </button>
             <button type="button" className="btn btn-primary" onClick={refund}>
-              Refund {formatINR(order.total)}
+              {order.utr ? 'I have sent it back' : `Refund ${formatINR(order.total)}`}
             </button>
           </>
         }
       >
-        This sends {formatINR(order.total)} back to {order.customer.name} and emails them. It can’t
-        be undone.
+        {order.utr
+          ? `First send ${formatINR(order.total)} back to ${order.customer.name} from your UPI or bank app: the shop can’t do that. Then this marks the order as refunded and emails them.`
+          : `This sends ${formatINR(order.total)} back to ${order.customer.name} and emails them.`}{' '}
+        It can’t be undone.
         {order.parcel.booked && ' Cancel its parcel in Delhivery One too.'}
       </Modal>
+    </section>
+  );
+}
+
+/** For an order paid by hand: only the owner can see whether the money came. */
+function PaymentCheck({ order, onSaved }: { order: AdminOrder; onSaved: () => void }) {
+  const { save, saving } = useSave();
+  const [utr, setUtr] = useState(order.utr ?? '');
+  const [error, setError] = useState('');
+  const decide = async (received: boolean) => {
+    const problems = await save(
+      // "Not received" is about the number the customer sent.
+      () => decidePayment(order.id, received, received ? utr : order.utr!),
+      received ? `${order.id} is paid` : `${order.customer.name} gets an email about the UTR`,
+    );
+    if (problems) focusFirstInvalid(() => setError(problems.utr ?? ''));
+    onSaved();
+  };
+  return (
+    <section
+      aria-labelledby="payment-check-title"
+      className="flex flex-col gap-sm rounded-md border border-champagne-gold p-md font-body text-small"
+    >
+      <h3 id="payment-check-title" className="font-medium text-burgundy">
+        {order.utr ? 'Did this payment arrive?' : 'Not paid yet'}
+      </h3>
+      <p>
+        {order.utr
+          ? `Look in your bank app for exactly ${formatINR(order.total)} with this UTR. Never trust a screenshot, an SMS or a call.`
+          : `The customer hasn’t sent a UTR. The shop cancels the order after 24 hours. If you see ${formatINR(order.total)} for ${order.id} in your bank app, type its UTR here.`}
+        {order.status === 'cancelled' &&
+          ' This order was already cancelled. If the money is there, press “Payment received” and then “Issue refund”.'}
+      </p>
+      <div>
+        <label htmlFor="payment-utr" className="field-label">
+          UTR
+        </label>
+        <input
+          id="payment-utr"
+          className="field-input"
+          inputMode="numeric"
+          autoComplete="off"
+          value={utr}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'payment-utr-error' : undefined}
+          onChange={(event) => {
+            setUtr(event.target.value);
+            setError('');
+          }}
+        />
+        <ErrorText id="payment-utr-error" message={error} />
+      </div>
+      <div className="flex flex-wrap gap-sm">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={saving}
+          onClick={() => void decide(true)}
+        >
+          Payment received
+        </button>
+        {order.utr && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={saving}
+            onClick={() => void decide(false)}
+          >
+            Not received
+          </button>
+        )}
+      </div>
     </section>
   );
 }
