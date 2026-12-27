@@ -21,6 +21,6 @@ COPY --from=build /app/backend backend
 ARG VERSION=unknown
 # veraah-deploy cleans up old packages with this label, and no others.
 LABEL in.veraah.shop=1 org.opencontainers.image.revision=$VERSION org.opencontainers.image.source=https://github.com/Ashmit-Aryan/Veraah
-ENV NODE_ENV=production VERSION=$VERSION
+ENV NODE_ENV=production
 USER 10001:10001
 CMD ["node", "dist/server/entry.mjs"]

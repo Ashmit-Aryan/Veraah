@@ -46,8 +46,6 @@ const schema = z.object({
     .transform((value) => value === 'true'),
   SMTP_URL: optional,
   EMAIL_FROM: z.string().default('Veraah <care@veraah.in>'),
-  /** The commit the running package was built from (Dockerfile). */
-  VERSION: z.string().default('unknown'),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('false')
@@ -93,7 +91,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     smtpUrl: data.SMTP_URL,
     emailFrom: data.EMAIL_FROM,
     trustProxy: data.TRUST_PROXY,
-    version: data.VERSION,
   };
 }
 

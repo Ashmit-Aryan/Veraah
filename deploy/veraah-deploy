@@ -105,11 +105,12 @@ shop_answers() {
   return 1
 }
 
-live_slot() { if grep -q 4322 "$CONF/caddy/shop"; then echo green; else echo blue; fi; }
+live_slot() { if grep -q :4322 "$CONF/caddy/shop"; then echo green; else echo blue; fi; }
 
 switch_shop() {
-  local old new port
+  local old new port before
   old=$(live_slot)
+  before=$(cat "$CONF/caddy/shop")
   if [ "$old" = blue ]; then new=green port=4322; else new=blue port=4321; fi
   remove "veraah-shop-$new"
   docker run -d --init --name "veraah-shop-$new" --restart unless-stopped --network host --memory 768m \
@@ -119,10 +120,10 @@ switch_shop() {
     remove "veraah-shop-$new"
     return 1
   fi
-  echo "reverse_proxy 127.0.0.1:$port" >"$CONF/caddy/shop"
+  # GitHub waits for this header: the pages change last, so then everything has.
+  printf 'header X-Version %s\nreverse_proxy 127.0.0.1:%s\n' "$(version "$1")" "$port" >"$CONF/caddy/shop"
   if ! docker exec veraah-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
-    if [ "$old" = blue ]; then port=4321; else port=4322; fi
-    echo "reverse_proxy 127.0.0.1:$port" >"$CONF/caddy/shop"
+    echo "$before" >"$CONF/caddy/shop"
     remove "veraah-shop-$new"
     return 1
   fi
@@ -142,24 +143,35 @@ go_live() {
     works_with_copy "$new" || { say "It doesn't work. Nothing was changed."; return 1; }
     saved=backups/$(date -u +%Y-%m-%dT%H-%M-%SZ).db
     stop_backend
-    # Nobody can order between this backup and the check below, so going back to it loses nothing.
-    if ! backup_to "$saved" || ! works_with "$new" veraah.db; then
+    if ! backup_to "$saved"; then
+      say "The backup failed, so the old version stays. Is the disk full?"
+      rm -f "$DATA/$saved"
+      start_backend "$old" || say "THE OLD BACKEND DOESN'T START."
+      return 1
+    fi
+    # Nobody could order since that backup, so going back to it loses nothing.
+    if ! works_with "$new" veraah.db; then
       say "It doesn't work with the real database. Going back."
-      if [ -f "$DATA/$saved" ]; then
-        rm -f "$DATA"/veraah.db "$DATA"/veraah.db-wal "$DATA"/veraah.db-shm
-        cp -p "$DATA/$saved" "$DATA/veraah.db"
+      if ! cp -p "$DATA/$saved" "$DATA/veraah.db.restore"; then
+        say "THE BACKUP COULDN'T BE PUT BACK. It is $DATA/$saved."
+        return 1
       fi
+      rm -f "$DATA"/veraah.db-wal "$DATA"/veraah.db-shm
+      mv "$DATA/veraah.db.restore" "$DATA/veraah.db"
       start_backend "$old" || say "THE OLD BACKEND DOESN'T START EITHER."
       return 1
     fi
   fi
+  # From here the database belongs to the new version: an older one may refuse it, also for a backup.
+  docker tag "$new" veraah:current
   if start_backend "$new"; then
-    docker tag "$new" veraah:current
     if switch_shop "$new"; then
       if [ -n "$old" ]; then docker tag "$old" veraah:previous; fi
       return 0
     fi
     say "The new shop pages don't work. Visitors still see the old ones."
+  else
+    say "THE NEW BACKEND DOESN'T START."
   fi
   if [ -z "$old" ]; then
     remove veraah-backend

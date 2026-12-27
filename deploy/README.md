@@ -10,7 +10,8 @@ Every change that reaches `main` goes live by itself, once its checks are green:
 5. It stops the old backend, saves a backup, and starts the new one. Visitors wait a few seconds; they see no error.
 6. The new shop pages start in the idle copy (blue or green). Visitors go there once it answers.
 
-If a step fails, the old version stays or comes back, and GitHub shows a red cross and emails you.
+If a step fails, the old version stays or comes back, and GitHub shows a red cross and emails you. If the new version had
+already changed the database, its backend stays and only the shop pages are the old ones: fix it with a new version.
 
 **One rule for changes to the database:** only add things. Never rename or remove something the version before
 still uses; do that one release later. Otherwise going back isn't possible.

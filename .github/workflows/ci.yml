@@ -59,7 +59,7 @@ jobs:
     env:
       IMAGE: ghcr.io/ashmit-aryan/veraah
       PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
-      PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+      PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://veraah.in' }}
       PUBLIC_ALLOW_INDEXING: ${{ vars.PUBLIC_ALLOW_INDEXING || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +79,7 @@ jobs:
       - name: Wait until the server has it
         run: |
           for _ in {1..60}; do
-            if curl -fsS -m 10 "$PUBLIC_API_URL/health" | grep -q "$GITHUB_SHA"; then
+            if curl -fsS -m 10 -o /dev/null -D - "$PUBLIC_SITE_URL/" | grep -qi "^x-version: $GITHUB_SHA"; then
               echo "Live."
               exit 0
             fi

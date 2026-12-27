@@ -41,7 +41,7 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /settings`          | `{ shipping, returns, contact, seller, payments, announcement, has, booksParcels }`. `shipping` holds the fees |
 | `GET /delivery/:pin`     | `{ ok, serviceable, etaLabel }`: whether we deliver there, as Delhivery says, and how long it takes            |
 | `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                                      |
-| `GET /health`            | `{ ok: true, version }`, for the host's checks. `version` is the commit it was built from                      |
+| `GET /health`            | `{ ok: true }`, for the host's checks                                                                          |
 
 `payments` is `{ methods, demo, byHand, giftCards }`: the ways to pay that are open, whether online payment is
 pretend, whether shoppers pay the owner's UPI ID (below), and whether gift cards are on sale (only while
