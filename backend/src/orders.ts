@@ -753,19 +753,23 @@ function emailStatus(db: Db, order: Order): void {
       { link },
     ]);
   } else if (status === 'cancelled') {
+    const unpaid = order.paymentStatus === 'pending';
     queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
       `Order ${id} has been cancelled.`,
+      ...(unpaid
+        ? [
+            'Your payment didn’t reach us. If you did pay, reply to this email with the UTR, the 12-digit number of the payment in your UPI app.',
+          ]
+        : []),
       ...(custom
         ? [
-            order.paymentStatus === 'pending'
-              ? 'Your payment didn’t reach us. You can pay again, or write to us, on your private page:'
+            unpaid
+              ? 'If you didn’t, you can pay again on your private page:'
               : 'If you didn’t expect this, write to us on your private page:',
             { link },
           ]
-        : order.paymentStatus === 'pending'
-          ? [
-              'Your payment didn’t reach us. If you did pay, reply to this email with the UTR, the 12-digit number of the payment in your UPI app.',
-            ]
+        : unpaid
+          ? []
           : ['If you didn’t expect this, reply to this email.']),
     ]);
   } else if (status === 'refunded') {

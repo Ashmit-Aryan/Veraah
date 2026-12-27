@@ -294,9 +294,9 @@ export const WhyByHand = () => (
   <div className="rounded-md border border-champagne-gold/60 bg-ivory p-md font-body text-body text-charcoal">
     <p className="font-medium text-burgundy">Why you pay us directly</p>
     <p className="mt-xs">
-      We are a small atelier, and we make each set by hand. Payment companies take a fee from every
-      order, so for now you pay us directly by UPI. We check each payment ourselves and email you{' '}
-      {storeConfig.brand.replyTime}.
+      We are a small atelier, and each set is finished by hand. Payment companies take a fee from
+      every order, so for now you pay us directly by UPI. We check each payment ourselves and email
+      you {storeConfig.brand.replyTime}.
     </p>
   </div>
 );

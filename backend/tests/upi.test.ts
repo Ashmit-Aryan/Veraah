@@ -217,8 +217,15 @@ test('a custom set is only made once the owner has seen the money', async (t) =>
   assert.doesNotMatch(JSON.stringify(mails(db, TEAM)), /It is paid/);
   assert.equal((await pay()).body.order.id, order.id, 'paying twice makes one order');
 
-  await sendUtr(order.billToken, UTR);
-  await decide(order.id, { received: true, utr: UTR });
+  // Not paid in time: the same page takes it again, as a new order.
+  await cancelUnpaid(db, later(25));
+  assert.match(mails(db, checkout().email).at(-1)!.body, /If you did pay, reply/);
+  const again = (await pay()).body.order;
+  assert.notEqual(again.id, order.id);
+  assert.equal(again.paymentStatus, 'pending');
+
+  await sendUtr(again.billToken, UTR);
+  await decide(again.id, { received: true, utr: UTR });
   const page = (await call('POST', '/custom-orders/open', { token })).body;
   assert.deepEqual([page.status, page.order.paymentStatus], ['accepted', 'paid']);
 });
