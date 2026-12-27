@@ -170,7 +170,9 @@ function HowToPay({ page, upi }: { page: PayPage; upi: NonNullable<PayPage['upi'
         <QrCode text={link} />
         <div className="flex flex-col gap-md font-body text-body text-charcoal">
           <p>
-            Scan the code with GPay, PhonePe, Paytm or another UPI app. The amount is filled in.
+            Use GPay, PhonePe, Paytm or another UPI app. Scan the code
+            <span className="lg:hidden">, or press the button on your phone</span>. The amount is
+            filled in.
           </p>
           <a href={link} className="btn btn-primary lg:hidden">
             Open my UPI app
@@ -213,7 +215,7 @@ function QrCode({ text }: { text: string }) {
       aria-label="QR code to pay with a UPI app"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="mx-auto w-full max-w-[15rem] rounded-xs sm:w-[15rem]"
+      className="mx-auto w-full max-w-[15rem] rounded-xs max-sm:order-last sm:w-[15rem]"
     >
       <rect width={size} height={size} className="fill-ivory" />
       <path d={dots.join('')} className="fill-charcoal" />
