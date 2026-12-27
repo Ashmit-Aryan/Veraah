@@ -115,7 +115,7 @@ import { decidePayment, openPayment, submitUtr } from './upi.ts';
 export interface AppOptions {
   db: Db;
   config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'> &
-    Partial<Pick<Config, 'smtpUrl' | 'delhivery' | 'upi'>>;
+    Partial<Pick<Config, 'smtpUrl' | 'delhivery' | 'upi' | 'version'>>;
   onWrite?(): void;
   log?(line: string): void;
   /** For tests. */
@@ -148,7 +148,9 @@ export function routesFor({
   const payments = given ?? (upi ? { upi } : config.payments === 'demo' ? demoPayments : null);
 
   const shop: Routes = {
-    'GET /health': { handle: () => ({ ok: getSettings(db) !== undefined }) },
+    'GET /health': {
+      handle: () => ({ ok: getSettings(db) !== undefined, version: config.version ?? 'unknown' }),
+    },
     'GET /products': { handle: () => shopProducts(db) },
     'GET /products/:slug': {
       handle: ({ params }) => found(findProduct(shopProducts(db), params.slug!)),

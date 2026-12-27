@@ -1,0 +1,8 @@
+[Unit]
+Description=Save a copy of the Veraah database
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/veraah-deploy backup

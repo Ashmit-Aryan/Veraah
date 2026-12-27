@@ -176,7 +176,7 @@ test('an address that is not a valid path does not stop the server', async (t) =
       .end();
   });
   assert.equal(status, 400);
-  assert.equal((await call('GET', '/health')).body.ok, true);
+  assert.deepEqual((await call('GET', '/health')).body, { ok: true, version: 'unknown' });
 });
 
 test('a surprise inside the server answers 500 and keeps its details to itself', async (t) => {

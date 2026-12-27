@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a new version of the Veraah shop every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target

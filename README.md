@@ -267,7 +267,7 @@ The checklist for replacing them is in [`PLACEHOLDERS.md`](./PLACEHOLDERS.md).
 
 ## Hosting
 
-The shop is a small Node server: run `npm run build`, then `npm start`, behind a proxy with HTTPS. It can share a server with the backend, which has [its own steps](./backend/README.md#putting-it-online). A host for static files only (such as Cloudflare Pages) can't run it.
+The shop is a small Node server: run `npm run build`, then `npm start`, behind a proxy with HTTPS. It can share a server with the backend, which has [its own steps](./backend/README.md#putting-it-online). [`deploy/`](./deploy/README.md) does all of it on one server, and puts every new version of `main` live by itself. A host for static files only (such as Cloudflare Pages) can't run it.
 
 - `PUBLIC_SITE_URL`, `PUBLIC_API_URL` and `PUBLIC_ALLOW_INDEXING` are read when you build. Build again after changing one.
 - The server sends the security headers and a short cache time itself (`src/middleware.ts`): public pages may be kept for 30 seconds, private pages never. The `/guide` redirect is in `astro.config.mjs`.

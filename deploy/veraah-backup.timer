@@ -1,0 +1,10 @@
+[Unit]
+Description=Save a copy of the Veraah database every day
+
+[Timer]
+# 3:00 at night in India.
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

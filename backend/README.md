@@ -70,14 +70,13 @@ it holds customers' names and addresses, and this project is public.
 
 ## Putting it online
 
-1. Use a server that keeps its files, with the backend on a name under the shop's domain
-   (`api.veraah.in`). Copy the whole project there: the backend needs `../src`.
-2. In `.env`, set `SHOP_ORIGINS` to the shop's address, `DATABASE_FILE` to a folder that is backed up, and
-   `SMTP_URL`. Cookies then only travel over HTTPS, and pretend payments are refused.
-3. Put a proxy with HTTPS in front (Caddy or nginx) and set `TRUST_PROXY=true`. Without that setting
-   everyone counts as one visitor, and the whole shop shares one limit of 30 orders per 15 minutes. Only
-   set it behind your own proxy, which must add the visitor's address to `X-Forwarded-For`.
-4. If the log says every email was turned away, check `EMAIL_FROM`: the mail server must allow that address.
-   Correct it and start the backend again. Emails less than a day old are then tried again.
-5. Keep it running with systemd or similar, and run `npm run task backup` every day, to another place.
-   Delete backups after a month or so: an old one still holds what the shop has deleted since.
+[`deploy/README.md`](../deploy/README.md) has the steps for a server that takes every new version by itself. What
+matters there, and on any other server:
+
+- It runs once, on a server that keeps its files, under the shop's domain (`api.veraah.in`). Two running backends
+  would send each email twice.
+- `SHOP_ORIGINS` is the shop's address. Cookies then only travel over HTTPS, and pretend payments are refused.
+- `TRUST_PROXY=true`, but only behind your own proxy, which must add the visitor's address to `X-Forwarded-For`.
+  Without it everyone counts as one visitor, and the whole shop shares one limit of 30 orders per 15 minutes.
+- If the log says every email was turned away, check `EMAIL_FROM`: the mail server must allow that address.
+  Correct it and start the backend again. Emails less than a day old are then tried again.
