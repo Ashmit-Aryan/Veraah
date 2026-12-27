@@ -176,7 +176,7 @@ test('a guest opens the bill from the last page and from the email, and prints o
   await expect(elsewhere.getByRole('article')).toContainText('14B Pali Hill Residences');
   await elsewhere.goto('about:blank'); // only a new hash would not load the page again
   await open(elsewhere, `/bill/#${'a'.repeat(32)}`);
-  await expect(elsewhere.getByRole('alert')).toContainText('couldn’t find this bill');
+  await expect(elsewhere.getByRole('alert')).toContainText('couldn’t find this order');
   await elsewhere.context().close();
 });
 

@@ -23,12 +23,16 @@ let orders: Call[];
 /** What the backend answers to POST /orders, one after the other. */
 let answers: (Response | Error)[];
 
-function show(items: CartItem[], methods: PaymentMethod[] = ['upi', 'card', 'wallet']) {
+function show(
+  items: CartItem[],
+  methods: PaymentMethod[] = ['upi', 'card', 'wallet'],
+  byHand = false,
+) {
   cartStore.set({ ...cartStore.get(), items });
   return render(
     <CheckoutForm
       shipping={shipping}
-      payments={{ methods, demo: methods.length > 1, giftCards: methods.length > 1 }}
+      payments={{ methods, demo: methods.length > 1, byHand, giftCards: methods.length > 1 }}
     />,
   );
 }
@@ -76,6 +80,13 @@ describe('ways to pay', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect((screen.getByRole('radio', { name: /Wallet/ }) as HTMLInputElement).checked).toBe(true);
     expect(document.body.textContent).not.toContain('Demo checkout');
+  });
+
+  it('by hand, it says why and asks for no app', () => {
+    show([set], ['upi'], true);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByLabelText('UPI app')).toBeNull();
+    expect(document.body.textContent).toContain('small atelier');
   });
 
   it('takes no orders, and keeps the bag, while none is open', () => {

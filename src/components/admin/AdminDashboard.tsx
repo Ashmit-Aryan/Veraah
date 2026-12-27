@@ -1,7 +1,7 @@
 /** Admin dashboard (PLAN C-42): what is waiting, takings, a 7/30-day chart, low stock, recent orders, best sellers. */
 import { useState } from 'react';
 import { getAdminOrders, getAdminSummary } from '@/lib/api';
-import { salesSummary, topProducts } from '@/lib/admin';
+import { needsPaymentCheck, salesSummary, topProducts } from '@/lib/admin';
 import { storeConfig } from '@/lib/config';
 import { formatDate, formatINR } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
@@ -34,7 +34,17 @@ function Dashboard() {
         const best = topProducts(orders);
         const sales = salesSummary(orders, new Date(), days);
         const waiting = [
-          { count: summary.statusCounts.new, one: 'new order', href: '/admin/orders/' },
+          {
+            count: orders.filter(needsPaymentCheck).length,
+            one: 'payment to check',
+            many: 'payments to check',
+            href: '/admin/orders/',
+          },
+          {
+            count: orders.filter((o) => o.status === 'new' && o.paymentStatus === 'paid').length,
+            one: 'new order',
+            href: '/admin/orders/',
+          },
           {
             count: summary.pendingReviews,
             one: 'review to read',
@@ -92,7 +102,7 @@ function Dashboard() {
               <Metric
                 label="Orders"
                 value={sales.orders}
-                note="Not counting cancelled or refunded"
+                note="Paid, and not cancelled or refunded"
               />
               <Metric label="Average order" value={formatINR(sales.average)} />
               <Metric

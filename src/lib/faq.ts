@@ -104,7 +104,7 @@ export const faqEntries = ({ shipping, returns, contact }: ShopSettings): FaqEnt
     id: 'cash-on-delivery',
     category: 'shipping',
     question: 'Can I pay cash on delivery?',
-    answer: 'No. You pay online when you order.',
+    answer: 'No. You pay online, and we start on your set once we have the payment.',
   },
   {
     id: 'where-we-ship',

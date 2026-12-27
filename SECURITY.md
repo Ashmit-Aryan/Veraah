@@ -9,8 +9,8 @@ open a public issue for a security problem. We aim to reply within 3 working day
 
 Two Node servers: the shop (Astro) and the backend in [`backend/`](./backend/README.md), which keeps
 orders, accounts and everything the admin changes in one SQLite file. The backend is the security
-boundary. It checks every request itself and trusts no price, name or role a browser sends. No real
-payment is taken yet. The bag, wishlist and last order stay in the shopper's own browser.
+boundary. It checks every request itself and trusts no price, name or role a browser sends. Payments are
+made by UPI straight to the owner, or pretend: no card number is ever taken. The bag, wishlist and last order stay in the shopper's own browser.
 
 ## Controls in place
 
@@ -28,11 +28,15 @@ payment is taken yet. The bag, wishlist and last order stay in the shopper's own
 | Code scanning            | CodeQL on every pull request and weekly                                                                                              | `.github/workflows/codeql.yml`                                           |
 | Dependencies             | `npm audit` in CI fails on high or critical; Dependabot for npm and Actions; Actions pinned to commit hashes                         | `.github/workflows/ci.yml`, `.github/dependabot.yml`                     |
 
+- **Payments by hand prove nothing by themselves.** A UTR is only a number the shopper typed. The order is paid
+  once the owner has found the money in the bank. A UTR works for one order only, and the UPI ID is in
+  `backend/.env`, not in the admin, so a stolen admin password can't send payments to someone else.
+
 ## Before a real launch
 
 These need more building or a business decision and are **not** done:
 
-- **Payments (PCI DSS).** Use the gateway's hosted payment page or hosted fields (Razorpay, Cashfree,
+- **Card payments (PCI DSS).** With `PAYMENTS=upi` there are none. Before taking any, use the gateway's hosted payment page or hosted fields (Razorpay, Cashfree,
   etc.) so card numbers never reach this site. That keeps Veraah on the shortest questionnaire,
   **SAQ A**. Building our own card form, as the demo does, would need SAQ A-EP or more.
 - **Personal data (India's DPDP Act 2023).** Orders hold name, phone, email and address. Still

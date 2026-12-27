@@ -41,7 +41,7 @@ const box = 'rounded-md border border-blush-mauve bg-ivory p-md sm:p-lg';
 const boxTitle = 'font-display text-h3-mobile text-burgundy sm:text-h3';
 
 /** What is happening now, and what comes next. */
-function newsOf({ status, order }: CustomOrderPage): [title: string, text: string] {
+function newsOf({ status, order }: CustomOrderPage, toPay: boolean): [title: string, text: string] {
   if (!order) {
     switch (status) {
       case 'new':
@@ -57,6 +57,7 @@ function newsOf({ status, order }: CustomOrderPage): [title: string, text: strin
         return ['We can’t make this set', 'You can read why below, and write back to us.'];
     }
   }
+  if (toPay) return ['Your set waits for your payment', 'We start making it once we have it.'];
   if (order.paymentStatus === 'pending') {
     return ['We are checking your payment', 'Please don’t pay again. We check it and email you.'];
   }
@@ -105,7 +106,8 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
 
   const { order } = data;
   const steps = customSteps(data);
-  const [title, text] = newsOf(data);
+  const toPay = payments.byHand && order?.paymentStatus === 'pending' && !order.utr;
+  const [title, text] = newsOf(data, toPay);
   return (
     <div className="mx-auto flex max-w-[44rem] flex-col gap-lg">
       <div role="status">
@@ -128,6 +130,14 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
               Sent with {order.tracking.courier}. Tracking number:{' '}
               <strong className="font-medium">{order.tracking.awb}</strong>
             </p>
+          )}
+          {order.paymentStatus === 'pending' && payments.byHand && (
+            <a
+              href={`/pay/#${order.billToken}`}
+              className={`btn mt-md ${toPay ? 'btn-primary' : 'btn-secondary'}`}
+            >
+              {toPay ? `Pay ${formatINR(order.total)}` : 'See your payment'}
+            </a>
           )}
           {order.paymentStatus !== 'pending' && (
             <>
@@ -251,7 +261,11 @@ function PayForm({
     }
     setPaying(true);
     try {
-      await payCustomOrder(token, parsed.data, data.total!);
+      const { order } = await payCustomOrder(token, parsed.data, data.total!);
+      if (payments.byHand && order?.paymentStatus === 'pending') {
+        window.location.assign(`/pay/#${order.billToken}`);
+        return;
+      }
       onDone();
       window.scrollTo({ top: 0 });
     } catch (error) {

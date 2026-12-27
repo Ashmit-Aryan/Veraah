@@ -32,6 +32,14 @@ test('Delhivery needs its key and its pickup place, and is off without them', ()
   assert.throws(() => loadConfig({ DELHIVERY_TOKEN: 'key' }), /need each other/);
 });
 
+test('UPI by hand needs a real UPI ID and a name, also on a live shop', () => {
+  const upi = { ...LIVE, PAYMENTS: 'upi', UPI_ID: 'veraah.shop@okaxis', UPI_NAME: 'Veraah' };
+  assert.deepEqual(loadConfig(upi).upi, { id: 'veraah.shop@okaxis', name: 'Veraah' });
+  assert.throws(() => loadConfig({ ...upi, UPI_NAME: '' }), /UPI_ID and UPI_NAME/);
+  assert.throws(() => loadConfig({ ...upi, UPI_ID: 'someone@gmail.com' }), /UPI_ID/);
+  assert.equal(loadConfig({ ...upi, PAYMENTS: 'off' }).upi, undefined);
+});
+
 test('a bad value stops it from starting, and says which one without repeating it', () => {
   assert.throws(
     () => loadConfig({ ADMIN_PASSWORD: 'hunter2' }),

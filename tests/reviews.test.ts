@@ -136,6 +136,8 @@ describe('how far a custom order is', () => {
     expect(customLabel({ status: 'quoted', order: order('new', 'pending') })).toBe(
       'Payment not confirmed',
     );
+    const sent = { ...order('new', 'pending')!, utr: '412345678901' };
+    expect(customLabel({ status: 'quoted', order: sent })).toBe('Check the payment');
     expect(customLabel({ status: 'accepted', order: order('new') })).toBe('Paid');
   });
 });

@@ -92,11 +92,22 @@ describe('policy pages', () => {
     expect(textOf('privacy-policy')).toMatch(/deletes messages, .* by itself after 1 year\./);
   });
 
+  it('says how payments by hand work, while they are', () => {
+    const byHand: ShopSettings = {
+      ...settings,
+      payments: { methods: ['upi'], demo: false, byHand: true, giftCards: false },
+    };
+    expect(textOf('terms-of-service', byHand)).toMatch(/directly to our UPI ID.*confirmed once/);
+    expect(textOf('privacy-policy', byHand)).toContain('UTR');
+    expect(textOf('privacy-policy', byHand)).not.toContain('Payment providers');
+    expect(textOf('privacy-policy')).toContain('Payment providers');
+  });
+
   it('names only the ways to pay that are open', () => {
     expect(textOf('terms-of-service')).toContain('by UPI, card or wallet');
     const off: ShopSettings = {
       ...settings,
-      payments: { methods: [], demo: false, giftCards: false },
+      payments: { methods: [], demo: false, byHand: false, giftCards: false },
     };
     expect(textOf('terms-of-service', off)).toContain('You pay online when you order.');
     for (const slug of ['shipping-policy', 'privacy-policy']) {

@@ -108,6 +108,7 @@ describe('dashboard figures', () => {
       order('C', today, { total: 9000, status: 'cancelled', items: [line('Lavender Mist')] }),
       order('D', today, { total: 9000, status: 'refunded' }),
       order('E', '2026-12-01T04:00:00Z', { total: 50 }), // before this week
+      order('F', today, { total: 9000, paymentStatus: 'pending' }), // nobody has paid yet
     ];
     const week = salesSummary(orders, now, 7);
     expect(week.series).toHaveLength(7);

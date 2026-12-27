@@ -105,6 +105,7 @@ function viewOf(db: Db, row: CustomRow): CustomOrder {
       etaLabel: order.etaLabel,
       tracking: order.tracking,
       billToken: order.billToken,
+      utr: order.utr,
     },
   };
 }
@@ -283,7 +284,7 @@ export async function writeAsCustomer(db: Db, input: unknown): Promise<CustomOrd
 }
 
 /**
- * Turns an accepted request into a paid order. The price is the team's, never the browser's, and one
+ * Turns an accepted request into an order, paid or (by hand) to be paid on the order's own page. The price is the team's, never the browser's, and one
  * request is paid once: a second try after it worked just shows the page again.
  */
 export async function payCustomOrder(
@@ -302,7 +303,7 @@ export async function payCustomOrder(
   const order = tx(db, () => {
     const row = rowById(db, id);
     const earlier = orderOf(db, id);
-    if (earlier?.paymentStatus === 'pending') {
+    if (earlier?.paymentStatus === 'pending' && !('upi' in provider)) {
       throw new HttpError(
         409,
         `We are still checking your payment for order ${earlier.id}. Please don’t pay again.`,
@@ -340,14 +341,16 @@ export async function payCustomOrder(
     );
   });
   if (order) {
-    const { status } = await collectPayment(db, provider, order, paying);
-    emailTeam(
-      db,
-      id,
-      status === 'new'
-        ? `It is paid: order ${order.id}. You can start making it.`
-        : `Order ${order.id} was paid after you cancelled it. Don’t make it: refund it in Admin → Orders.`,
-    );
+    const { status, paymentStatus } = await collectPayment(db, provider, order, paying);
+    if (paymentStatus === 'paid') {
+      emailTeam(
+        db,
+        id,
+        status === 'new'
+          ? `It is paid: order ${order.id}. You can start making it.`
+          : `Order ${order.id} was paid after you cancelled it. Don’t make it: refund it in Admin → Orders.`,
+      );
+    }
   }
   return pageOf(db, rowById(db, id));
 }

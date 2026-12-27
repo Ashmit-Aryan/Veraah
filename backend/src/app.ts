@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { filterOrders, salesSummary, statusCounts, topProducts } from '@/lib/admin';
 import { findProduct } from '@/lib/product-options';
-import { ORDER_STATUSES, PAYMENT_METHODS } from '@/lib/schemas';
+import { ORDER_STATUSES } from '@/lib/schemas';
 import {
   getProfile,
   requestPasswordReset,
@@ -98,7 +98,7 @@ import {
   trackOrder,
 } from './orders.ts';
 import { askPickup, bookParcel, changeOrder, parcelLabel } from './parcels.ts';
-import { demoPayments, giftCardsOpen, type Payments } from './payments.ts';
+import { demoPayments, giftCardsOpen, methodsOf, type Payments } from './payments.ts';
 import {
   deleteSignature,
   getSignature,
@@ -110,11 +110,12 @@ import {
 import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { forgetCustomer } from './retention.ts';
 import { getSettings, saveSettings } from './settings.ts';
+import { decidePayment, openPayment, submitUtr } from './upi.ts';
 
 export interface AppOptions {
   db: Db;
   config: Pick<Config, 'shopOrigins' | 'trustProxy' | 'secureCookies' | 'payments'> &
-    Partial<Pick<Config, 'smtpUrl' | 'delhivery'>>;
+    Partial<Pick<Config, 'smtpUrl' | 'delhivery' | 'upi'>>;
   onWrite?(): void;
   log?(line: string): void;
   /** For tests. */
@@ -143,7 +144,8 @@ export function routesFor({
   payments: given,
   courier = config.delhivery && delhivery(config.delhivery),
 }: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier'>): Routes {
-  const payments = given ?? (config.payments === 'demo' ? demoPayments : null);
+  const { upi } = config;
+  const payments = given ?? (upi ? { upi } : config.payments === 'demo' ? demoPayments : null);
 
   const shop: Routes = {
     'GET /health': { handle: () => ({ ok: getSettings(db) !== undefined }) },
@@ -166,8 +168,9 @@ export function routesFor({
         return {
           ...getSettings(db),
           payments: {
-            methods: payments ? PAYMENT_METHODS : [],
+            methods: methodsOf(payments),
             demo: payments === demoPayments,
+            byHand: payments !== null && 'upi' in payments,
             giftCards: giftCardsOpen(payments),
           },
           booksParcels: courier !== undefined,
@@ -236,6 +239,8 @@ export function routesFor({
     'POST /orders/track': { limit: 30, handle: ({ body }) => trackOrder(db, body) },
     // The token is in the body, not the address: addresses end up in logs.
     'POST /bill': { limit: 60, handle: ({ body }) => billFor(db, body) },
+    'POST /pay': { limit: 60, handle: ({ body }) => openPayment(db, payments, body) },
+    'POST /pay/utr': { limit: 20, handle: ({ body }) => submitUtr(db, payments, body) },
   };
 
   const secure = config.secureCookies;
@@ -373,6 +378,9 @@ export function routesFor({
     'GET /admin/orders/:id': { handle: ({ params }) => orderById(db, params.id!) },
     'PATCH /admin/orders/:id': {
       handle: ({ params, body }) => changeOrder(db, { payments, courier }, params.id!, body),
+    },
+    'POST /admin/orders/:id/payment': {
+      handle: ({ params, body }) => decidePayment(db, params.id!, body),
     },
     'POST /admin/orders/:id/parcel': {
       handle: ({ params, body }) => bookParcel(db, courier, params.id!, body),

@@ -169,6 +169,11 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
+        ...(settings.payments.byHand
+          ? [
+              'The UTR of your payment, the number we look for in our bank account. It stays with your order.',
+            ]
+          : []),
         ...(settings.payments.giftCards
           ? ['A gift card recipient’s name and email, used only to send them the card.']
           : []),
@@ -199,7 +204,9 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       ],
       list: [
         'Delivery partners get your name, phone number and address so they can deliver.',
-        'Payment providers handle your payment.',
+        settings.payments.byHand
+          ? 'Your UPI app and our bank handle your payment. Our bank shows us your name, your UPI ID and the amount.'
+          : 'Payment providers handle your payment.',
         'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
         'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',
       ],
@@ -267,9 +274,11 @@ const termsOfService = (settings: ShopSettings): Policy => ({
       id: 'payments',
       heading: 'Payments',
       paragraphs: [
-        settings.payments.methods.length > 0
-          ? `You pay online when you order, by ${either.format(settings.payments.methods.map((method) => WAYS_TO_PAY[method]))}.`
-          : 'You pay online when you order.',
+        settings.payments.byHand
+          ? 'You pay by UPI, directly to our UPI ID, and send us the UTR of your payment. We check each payment ourselves, so an order is confirmed once we have found yours. An order nobody pays for within 24 hours is cancelled.'
+          : settings.payments.methods.length > 0
+            ? `You pay online when you order, by ${either.format(settings.payments.methods.map((method) => WAYS_TO_PAY[method]))}.`
+            : 'You pay online when you order.',
       ],
     },
     {

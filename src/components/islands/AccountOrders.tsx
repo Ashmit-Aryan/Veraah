@@ -4,7 +4,7 @@
  * a way to ask for a return.
  */
 import { useMemo } from 'react';
-import { ORDER_STATUS_LABELS } from '@/lib/account';
+import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import { getMyOrders, messageOf } from '@/lib/api';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Order } from '@/lib/schemas';
@@ -179,13 +179,20 @@ export default function AccountOrders() {
               <h3 id="pay-title" className="font-display text-h3-mobile text-burgundy sm:text-h3">
                 Payment
               </h3>
-              <p className="mt-xs font-body text-body text-charcoal-muted">{order.paymentLabel}</p>
+              <p className="mt-xs font-body text-body text-charcoal-muted">
+                {order.paymentLabel} · {paymentText(order)}
+              </p>
             </section>
           </div>
 
           <OrderTimeline steps={order.timeline} />
 
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
+            {order.paymentStatus === 'pending' && order.status === 'new' && (
+              <a href={`/pay/#${order.billToken}`} className="btn btn-primary min-h-[48px]">
+                {order.utr ? 'See your payment' : `Pay ${formatINR(order.total)}`}
+              </a>
+            )}
             <a href={`/bill/#${order.billToken}`} className="btn btn-secondary min-h-[48px]">
               Download bill
             </a>

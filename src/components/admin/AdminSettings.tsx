@@ -167,7 +167,9 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
           ? 'Online payments are pretend for now: orders are marked paid, but no money moves.'
           : payments.methods.length === 0
             ? 'The shop is closed for orders: no payment provider is connected yet.'
-            : 'Online payments go through your payment provider.'}{' '}
+            : payments.byHand
+              ? 'Shoppers pay your UPI ID, and you confirm each payment on the Orders page.'
+              : 'Online payments go through your payment provider.'}{' '}
         How shoppers can pay is set on the server, not here.
       </p>
       <button type="submit" className="btn btn-primary self-start" disabled={saving}>

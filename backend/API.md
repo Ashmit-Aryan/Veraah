@@ -43,8 +43,9 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                                      |
 | `GET /health`            | `{ ok: true }`, for the host's checks                                                                          |
 
-`payments` is `{ methods, demo, giftCards }`: the ways to pay that are open, whether online payment is
-pretend, and whether gift cards are on sale (only while it is, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
+`payments` is `{ methods, demo, byHand, giftCards }`: the ways to pay that are open, whether online payment is
+pretend, whether shoppers pay the owner's UPI ID (below), and whether gift cards are on sale (only while
+payment is pretend, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
 `seller` is `{ name, address, phone }`, who runs the shop: empty until the admin types it, and public then.
 `booksParcels` is true when Delhivery is connected (`DELHIVERY_TOKEN` in `backend/.env`).
 `has` is `{ collections, bundles, bestsellers, sale, journal, lookbook }`: false while there are none, so the shop hides their pages.
@@ -80,6 +81,20 @@ answer is 409, with a `code`:
 | `unavailable`     | The line `key` can't be bought any more                                                                                      |
 | `in-progress`     | An earlier try with this key is still being paid                                                                             |
 | `already-ordered` | This key already bought a different bag. Show `error`. `orderId` is that order, left out if it was placed with another email |
+
+### UPI by hand
+
+With `PAYMENTS=upi` an order starts unpaid (`paymentStatus: "pending"`), and the shopper pays the owner's UPI ID
+on `/pay/#<billToken>`. An email has the same link. Both of these take `{ token }`, the `billToken`, in the
+body, and give the page (`payPageSchema`):
+
+| Address         | Also takes, and does                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `POST /pay`     | Where and how much to pay, and until when the order is kept                                        |
+| `POST /pay/utr` | `{ utr }`, the payment's 12 digits. The team gets an email. 400 when it was sent for another order |
+
+A UTR proves nothing: the order is paid once the team has found the money (`POST /admin/orders/:id/payment`).
+After 24 hours without a UTR the order is cancelled; one sent later still reaches the team.
 
 `POST /orders/track` with `{ orderNumber, email }` gives `{ id, createdAt, status, etaLabel, tracking?,
 timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
@@ -145,71 +160,72 @@ so it never reaches a server log, and sends it with the new password.
 
 Every address here needs an admin's cookie. Changes show in the shop's addresses above at once.
 
-| Address                                          | Takes and gives                                                                                                           |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/summary?days=`                       | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out                              |
-| `GET /admin/posts`                               | All posts, with `status`; the drafts first                                                                                |
-| `POST /admin/posts`                              | `{ title, text, cover, products, status }` → 201. `status` is `draft` or `published`; the title makes its address         |
-| `PUT /admin/posts/:slug`                         | The same. Its address and its first date stay                                                                             |
-| `DELETE /admin/posts/:slug`                      | `{ ok: true }`                                                                                                            |
-| `GET /admin/lookbook`                            | Every look, also those whose set isn't on sale                                                                            |
-| `PUT /admin/lookbook`                            | The whole list, in order, up to 60                                                                                        |
-| `PUT /admin/instagram`                           | The whole list, in order, up to 6                                                                                         |
-| `POST /admin/photos`                             | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                                |
-| `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`                                  |
-| `POST /admin/products`                           | `{ shapes?, lengths? }` for a set or `{ category: 'tools' }` → 201, an empty draft with its variants                      |
-| `PUT /admin/products/:slug`                      | The editor's form (`productFormSchema`), see below                                                                        |
-| `DELETE /admin/products/:slug`                   | Its variants and reviews go too. 409 while a bundle holds it                                                              |
-| `POST /admin/products/:slug/variants`            | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                                                    |
-| `DELETE /admin/variants/:variantId`              | 409 for a product's last one, or while a bundle holds it                                                                  |
-| `GET /admin/options`                             | `{ colour, finish }`: the names a product can have                                                                        |
-| `POST /admin/options/:kind`                      | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`                                |
-| `DELETE /admin/options/:kind/:name`              | Both lists. 409 while a product has it                                                                                    |
-| `POST /admin/collections`                        | `{ title, mood, description, story, image }` → 201. The title makes its address                                           |
-| `PUT /admin/collections/:slug`                   | The same. Its address stays                                                                                               |
-| `DELETE /admin/collections/:slug`                | Its products stay, without it                                                                                             |
-| `POST /admin/stock/:variantId`                   | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409. Tools only                         |
-| `GET /admin/stock-log`                           | The last 100 changes: `{ at, variantId, label, from, to }`                                                                |
-| `GET /admin/bundles`                             | All bundles, with `status`                                                                                                |
-| `POST /admin/bundles`                            | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                                             |
-| `PUT /admin/bundles/:slug`                       | The same without `slug`: a bundle's address can't change                                                                  |
-| `PATCH /admin/bundles/:slug`                     | `{ price?, status? }`                                                                                                     |
-| `DELETE /admin/bundles/:slug`                    | The products in it stay                                                                                                   |
-| `GET /admin/discounts`                           | All promo codes, newest first                                                                                             |
-| `POST /admin/discounts`                          | `discountFormSchema` → 201                                                                                                |
-| `PATCH /admin/discounts/:code`                   | `{ status }`: `active` or `paused`                                                                                        |
-| `DELETE /admin/discounts/:code`                  | Orders placed with it keep their discount                                                                                 |
-| `PUT /admin/settings`                            | The whole of `GET /settings`, changed                                                                                     |
-| `GET /admin/signature`                           | `{ signature }`: the owner's signature as a `data:` picture, or null                                                      |
-| `PUT /admin/signature`                           | `{ jpeg }`, a JPG in base64, up to about 2 MB. It shows on every bill                                                     |
-| `DELETE /admin/signature`                        | `{ ok: true }`                                                                                                            |
-| `GET /admin/orders?status=&q=&from=`             | Orders, newest first, with `notes` and `parcel`. `q` searches number, name, email and city                                |
-| `GET /admin/orders/:id`                          | One order                                                                                                                 |
-| `PATCH /admin/orders/:id`                        | `{ status?, courier?, awb?, notes?, grams? }`, see below                                                                  |
-| `POST /admin/orders/:id/parcel`                  | `{ grams? }` → the order: tries a failed booking again, see below                                                         |
-| `POST /admin/orders/:id/pickup`                  | The order: asks for the pickup of every booked parcel again                                                               |
-| `GET /admin/orders/:id/label`                    | `{ url }`: the label to print, a PDF at Delhivery that opens for a short time                                             |
-| `GET /admin/customers`                           | One per email: orders, spend, sizes, `note`                                                                               |
-| `PUT /admin/customers/note`                      | `{ email, note }`                                                                                                         |
-| `POST /admin/customers/forget`                   | `{ email }`: deletes their account, sign-ups, messages and notes. Orders stay complete. 404 if there is nothing to delete |
-| `GET /admin/reviews`                             | All reviews, with `reply`                                                                                                 |
-| `PATCH /admin/reviews/:id`                       | `{ status?, reply? }`: `published`, `pending` or `hidden`                                                                 |
-| `DELETE /admin/reviews/:id`                      | For when its writer asks; `hidden` only takes it off the shop                                                             |
-| `GET /admin/custom-requests`                     | Custom order requests (`customOrderSchema`), with `unread`                                                                |
-| `GET /admin/custom-requests/:id`                 | One request with its `messages`. Marks them as read                                                                       |
-| `POST /admin/custom-requests/:id/messages`       | `{ text?, jpeg? }` → 201. Writes to the customer                                                                          |
-| `GET /admin/custom-requests/:id/photos/:message` | `{ photo }`: the photo of one message, as a `data:` picture                                                               |
-| `PATCH /admin/custom-requests/:id`               | `{ quote, makingDays, message }` accepts it, `{ status: 'declined', message }` declines it. 409 once it is ordered        |
-| `GET /admin/messages`                            | Contact messages and reported problems (`kind`)                                                                           |
-| `PATCH /admin/messages/:id`                      | `{ status }`: `open` or `done`                                                                                            |
-| `GET /admin/newsletter`                          | Who signed up: `[{ email, createdAt }]`                                                                                   |
-| `POST /admin/newsletter/remove`                  | `{ email }` → `{ ok: true }`                                                                                              |
-| `GET /admin/letters`                             | The newsletters (`adminLetterSchema`), newest first, with how many were sent, wait or failed                              |
-| `POST /admin/letters`                            | `{ subject, text }` → 201, a draft                                                                                        |
-| `PUT /admin/letters/:id`                         | The same. 409 once it was sent                                                                                            |
-| `DELETE /admin/letters/:id`                      | A draft only                                                                                                              |
-| `POST /admin/letters/:id/send`                   | Sends it to everyone on the list, once. 409 when email isn't set up or nobody signed up                                   |
-| `POST /admin/letters/:id/stop`                   | Whoever is still waiting doesn't get it                                                                                   |
+| Address                                          | Takes and gives                                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/summary?days=`                       | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out                                          |
+| `GET /admin/posts`                               | All posts, with `status`; the drafts first                                                                                            |
+| `POST /admin/posts`                              | `{ title, text, cover, products, status }` → 201. `status` is `draft` or `published`; the title makes its address                     |
+| `PUT /admin/posts/:slug`                         | The same. Its address and its first date stay                                                                                         |
+| `DELETE /admin/posts/:slug`                      | `{ ok: true }`                                                                                                                        |
+| `GET /admin/lookbook`                            | Every look, also those whose set isn't on sale                                                                                        |
+| `PUT /admin/lookbook`                            | The whole list, in order, up to 60                                                                                                    |
+| `PUT /admin/instagram`                           | The whole list, in order, up to 6                                                                                                     |
+| `POST /admin/photos`                             | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                                            |
+| `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`                                              |
+| `POST /admin/products`                           | `{ shapes?, lengths? }` for a set or `{ category: 'tools' }` → 201, an empty draft with its variants                                  |
+| `PUT /admin/products/:slug`                      | The editor's form (`productFormSchema`), see below                                                                                    |
+| `DELETE /admin/products/:slug`                   | Its variants and reviews go too. 409 while a bundle holds it                                                                          |
+| `POST /admin/products/:slug/variants`            | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                                                                |
+| `DELETE /admin/variants/:variantId`              | 409 for a product's last one, or while a bundle holds it                                                                              |
+| `GET /admin/options`                             | `{ colour, finish }`: the names a product can have                                                                                    |
+| `POST /admin/options/:kind`                      | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`                                            |
+| `DELETE /admin/options/:kind/:name`              | Both lists. 409 while a product has it                                                                                                |
+| `POST /admin/collections`                        | `{ title, mood, description, story, image }` → 201. The title makes its address                                                       |
+| `PUT /admin/collections/:slug`                   | The same. Its address stays                                                                                                           |
+| `DELETE /admin/collections/:slug`                | Its products stay, without it                                                                                                         |
+| `POST /admin/stock/:variantId`                   | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409. Tools only                                     |
+| `GET /admin/stock-log`                           | The last 100 changes: `{ at, variantId, label, from, to }`                                                                            |
+| `GET /admin/bundles`                             | All bundles, with `status`                                                                                                            |
+| `POST /admin/bundles`                            | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                                                         |
+| `PUT /admin/bundles/:slug`                       | The same without `slug`: a bundle's address can't change                                                                              |
+| `PATCH /admin/bundles/:slug`                     | `{ price?, status? }`                                                                                                                 |
+| `DELETE /admin/bundles/:slug`                    | The products in it stay                                                                                                               |
+| `GET /admin/discounts`                           | All promo codes, newest first                                                                                                         |
+| `POST /admin/discounts`                          | `discountFormSchema` → 201                                                                                                            |
+| `PATCH /admin/discounts/:code`                   | `{ status }`: `active` or `paused`                                                                                                    |
+| `DELETE /admin/discounts/:code`                  | Orders placed with it keep their discount                                                                                             |
+| `PUT /admin/settings`                            | The whole of `GET /settings`, changed                                                                                                 |
+| `GET /admin/signature`                           | `{ signature }`: the owner's signature as a `data:` picture, or null                                                                  |
+| `PUT /admin/signature`                           | `{ jpeg }`, a JPG in base64, up to about 2 MB. It shows on every bill                                                                 |
+| `DELETE /admin/signature`                        | `{ ok: true }`                                                                                                                        |
+| `GET /admin/orders?status=&q=&from=`             | Orders, newest first, with `notes` and `parcel`. `q` searches number, name, email and city                                            |
+| `GET /admin/orders/:id`                          | One order                                                                                                                             |
+| `PATCH /admin/orders/:id`                        | `{ status?, courier?, awb?, notes?, grams? }`, see below                                                                              |
+| `POST /admin/orders/:id/payment`                 | `{ received, utr }`: whether the money for an unpaid order came. `false` asks the shopper for the UTR again; 409 when they changed it |
+| `POST /admin/orders/:id/parcel`                  | `{ grams? }` → the order: tries a failed booking again, see below                                                                     |
+| `POST /admin/orders/:id/pickup`                  | The order: asks for the pickup of every booked parcel again                                                                           |
+| `GET /admin/orders/:id/label`                    | `{ url }`: the label to print, a PDF at Delhivery that opens for a short time                                                         |
+| `GET /admin/customers`                           | One per email: orders, spend, sizes, `note`                                                                                           |
+| `PUT /admin/customers/note`                      | `{ email, note }`                                                                                                                     |
+| `POST /admin/customers/forget`                   | `{ email }`: deletes their account, sign-ups, messages and notes. Orders stay complete. 404 if there is nothing to delete             |
+| `GET /admin/reviews`                             | All reviews, with `reply`                                                                                                             |
+| `PATCH /admin/reviews/:id`                       | `{ status?, reply? }`: `published`, `pending` or `hidden`                                                                             |
+| `DELETE /admin/reviews/:id`                      | For when its writer asks; `hidden` only takes it off the shop                                                                         |
+| `GET /admin/custom-requests`                     | Custom order requests (`customOrderSchema`), with `unread`                                                                            |
+| `GET /admin/custom-requests/:id`                 | One request with its `messages`. Marks them as read                                                                                   |
+| `POST /admin/custom-requests/:id/messages`       | `{ text?, jpeg? }` → 201. Writes to the customer                                                                                      |
+| `GET /admin/custom-requests/:id/photos/:message` | `{ photo }`: the photo of one message, as a `data:` picture                                                                           |
+| `PATCH /admin/custom-requests/:id`               | `{ quote, makingDays, message }` accepts it, `{ status: 'declined', message }` declines it. 409 once it is ordered                    |
+| `GET /admin/messages`                            | Contact messages and reported problems (`kind`)                                                                                       |
+| `PATCH /admin/messages/:id`                      | `{ status }`: `open` or `done`                                                                                                        |
+| `GET /admin/newsletter`                          | Who signed up: `[{ email, createdAt }]`                                                                                               |
+| `POST /admin/newsletter/remove`                  | `{ email }` → `{ ok: true }`                                                                                                          |
+| `GET /admin/letters`                             | The newsletters (`adminLetterSchema`), newest first, with how many were sent, wait or failed                                          |
+| `POST /admin/letters`                            | `{ subject, text }` → 201, a draft                                                                                                    |
+| `PUT /admin/letters/:id`                         | The same. 409 once it was sent                                                                                                        |
+| `DELETE /admin/letters/:id`                      | A draft only                                                                                                                          |
+| `POST /admin/letters/:id/send`                   | Sends it to everyone on the list, once. 409 when email isn't set up or nobody signed up                                               |
+| `POST /admin/letters/:id/stop`                   | Whoever is still waiting doesn't get it                                                                                               |
 
 **A product.** Besides the form's own fields, these can be sent; left out, they stay as they are:
 `variantPrices` (`{ variantId: price }`, only those that cost something else), `compareAtPrice` (null
