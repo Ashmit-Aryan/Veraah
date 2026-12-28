@@ -289,8 +289,8 @@ A lawyer should read this part. These are questions, not legal advice.
   - **Fix:** Type an email and a password of 12 characters or more into `backend/.env`, at `ADMIN_EMAIL` and
     `ADMIN_PASSWORD`. Then start the backend: it creates the login
 - [ ] **No server.**
-  - **Fix:** Rent a small Linux VPS. It must keep its files, so Vercel and Netlify can't run the backend. I
-    help you set it up with the [steps](./backend/README.md#putting-it-online)
+  - **Fix:** Follow the [steps](./deploy/README.md) for your EC2 server. After that every version of `main` goes
+    live by itself. The server's settings are in `/etc/veraah/backend.env`, not in `backend/.env`
 - [ ] **`veraah.in` shows a "Coming Soon" page,** not this shop, and `api.veraah.in` doesn't exist yet.
   - **Fix:** In Cloudflare → DNS, point `veraah.in` (the shop) and `api.veraah.in` (the backend) to the server.
     On an unrelated name nobody stays signed in. Leave the email records (MX and TXT) as they are
@@ -299,9 +299,8 @@ A lawyer should read this part. These are questions, not legal advice.
       shopper's, so real buyers could read "Too many tries".
   - **Fix:** In Cloudflare → DNS, set `api.veraah.in` to **DNS only** (the grey cloud)
 - [ ] **No backups.**
-  - **Fix:** Choose a place away from the server, such as cloud storage. Then `npm run task backup` in
-    `backend/` must run every day and copy the file there; I can set that up. The file holds customers'
-    details, so keep it private
+  - **Fix:** The server saves a copy every night, but on its own disk. Turn on daily snapshots of that disk in
+    AWS too ([steps](./deploy/README.md)). They hold customers' details, so keep them private
   - Delete each backup after a month or so: an old one still holds what the shop has deleted since
 - [ ] **Clear the `care@veraah.in` mailbox once a year.** Every message, with its photos and videos, is also there,
       and the shop can't delete those. The privacy policy says that you do it by hand.
@@ -350,9 +349,8 @@ Work for me, in the order I would do it:
 
 ## 11. On the day
 
-- [ ] Put the backend online first ([steps](./backend/README.md#putting-it-online))
-- [ ] Set `PUBLIC_SITE_URL`, `PUBLIC_API_URL` and `PUBLIC_ALLOW_INDEXING=true`, then build the shop
-- [ ] Send `www.veraah.in` to `veraah.in`
+- [ ] Put the shop online first, still closed ([steps](./deploy/README.md))
+- [ ] On GitHub, set the variable `PUBLIC_ALLOW_INDEXING` to `true` and run the newest CI on `main` again
 - [ ] Type in who runs the shop, in Admin → Settings **of the live shop**. Then check the foot of Home and the
       terms: empty fields are simply not shown, and nothing warns you
 - [ ] Place one real order yourself, from paying to refund, and check that each email arrives and not in spam

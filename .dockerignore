@@ -1,0 +1,22 @@
+# Only code goes in the package: never settings, keys or the database.
+**/.env
+**/.env.*
+backend/data
+**/node_modules
+**/*.db*
+.git
+.github
+.claude
+.agents
+.astro
+.data
+dist
+dist-e2e
+e2e
+tests
+backend/tests
+playwright-report
+test-results
+veraah
+*.jpg
+*.log

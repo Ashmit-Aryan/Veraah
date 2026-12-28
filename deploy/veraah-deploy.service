@@ -1,0 +1,12 @@
+[Unit]
+Description=Put the newest version of the Veraah shop live
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Where docker keeps the login, if the package is private.
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/veraah-deploy
+TimeoutStartSec=15min

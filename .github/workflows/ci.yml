@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck deploy/setup.sh deploy/veraah-deploy
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -42,3 +43,47 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Every version of main that passed goes live by itself: the server looks for a new "live" package every
+  # minute (deploy/README.md). Skipped until the repository variable PUBLIC_API_URL is set.
+  release:
+    name: Release
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLIC_API_URL != ''
+    # An ARM server needs SERVER_RUNNER=ubuntu-24.04-arm.
+    runs-on: ${{ vars.SERVER_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ashmit-aryan/veraah
+      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+      PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://veraah.in' }}
+      PUBLIC_ALLOW_INDEXING: ${{ vars.PUBLIC_ALLOW_INDEXING || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >
+          docker build -t "$IMAGE:$GITHUB_SHA" --build-arg VERSION="$GITHUB_SHA"
+          --build-arg PUBLIC_API_URL --build-arg PUBLIC_SITE_URL --build-arg PUBLIC_ALLOW_INDEXING .
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      # "live" last: it is what the server looks at.
+      - run: |
+          docker push -q "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:live"
+          docker push -q "$IMAGE:live"
+      - name: Wait until the server has it
+        run: |
+          for _ in {1..60}; do
+            if curl -fsS -m 10 -o /dev/null -D - "$PUBLIC_SITE_URL/" | grep -qi "^x-version: $GITHUB_SHA"; then
+              echo "Live."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The server didn't take this version. On the server: journalctl -u veraah-deploy"
+          exit 1

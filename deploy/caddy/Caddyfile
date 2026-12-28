@@ -1,0 +1,23 @@
+# The web server in front: HTTPS, and which copy of the shop visitors see.
+veraah.in {
+	encode zstd gzip
+	# The live copy, blue (4321) or green (4322). veraah-deploy writes this file.
+	import shop
+}
+
+www.veraah.in {
+	redir https://veraah.in{uri} permanent
+}
+
+api.veraah.in {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:4500 {
+		# While the backend is being replaced, visitors wait instead of seeing an error.
+		lb_try_duration 60s
+		lb_try_interval 200ms
+		transport http {
+			# A kept connection could be to the backend that has just stopped.
+			keepalive off
+		}
+	}
+}

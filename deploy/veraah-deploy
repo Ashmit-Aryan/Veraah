@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# Puts the newest version of the shop live. A timer runs it every minute, on the server, as root.
+#
+#   veraah-deploy            take the newest version, if there is one
+#   veraah-deploy rollback   go back to the version before
+#   veraah-deploy status     what is live
+#   veraah-deploy backup     save a copy of the database
+#
+# The shop's pages have two copies, blue and green: the new version starts in the idle one, and visitors
+# go there once it answers. The backend can't run twice (two would send each email twice), so the old one
+# stops before the new one starts, and the web server lets visitors wait for those few seconds.
+#
+# shortcut: if the server itself dies in the middle of a release, the newest file in data/backups may have to
+# be put back by hand (deploy/README.md). Worth automating only if that ever happens.
+set -euo pipefail
+
+IMAGE=${IMAGE:-ghcr.io/ashmit-aryan/veraah}
+API_HOST=${API_HOST:-api.veraah.in}
+CONF=/etc/veraah
+STATE=/var/lib/veraah
+DATA=$STATE/data
+KEEP_DAYS=14
+SAFE=(--user 10001:10001 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
+  --log-opt max-size=10m --log-opt max-file=3)
+BACKEND=(-w /app/backend -v "$DATA:/data" -v "$CONF/backend.env:/app/backend/.env:ro"
+  -e HOST=127.0.0.1 -e PORT=4500 -e TRUST_PROXY=true)
+NODE=(node --disable-warning=ExperimentalWarning --import ./src/alias.mjs)
+
+say() { echo "$*"; }
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+version() {
+  docker image inspect "$1" >/dev/null 2>&1 || { echo none; return; }
+  docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1"
+}
+# False as soon as it has stopped or keeps restarting, so visitors never wait for something that is dead.
+running() { [ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$1" 2>/dev/null)" = "true 0" ]; }
+remove() { docker rm -f "$@" >/dev/null 2>&1 || true; }
+
+# Always with the live version: a newer one would change the live database just by opening it.
+backup_to() {
+  docker run --rm --network none "${SAFE[@]}" "${BACKEND[@]}" -e DATABASE_FILE=/data/veraah.db \
+    veraah:current "${NODE[@]}" src/tasks.ts backup "/data/$1" >/dev/null
+}
+
+healthy() {
+  for _ in {1..30}; do
+    if docker exec "$1" node -e '
+      Promise.all(["health", "settings", "products"].map(async (path) => {
+        const answer = await fetch(`http://127.0.0.1:4500/${path}`);
+        if (!answer.ok) throw new Error(path);
+      })).catch(() => process.exit(1))' 2>/dev/null; then return 0; fi
+    running "$1" || break
+    sleep 0.5
+  done
+  docker logs --tail 30 "$1" 2>&1 || true
+  return 1
+}
+
+# Starts a version on a database file, cut off from the internet and from visitors, and checks that it works.
+works_with() {
+  local ok=0
+  remove veraah-trial
+  docker run -d --init --name veraah-trial --network none "${SAFE[@]}" "${BACKEND[@]}" \
+    -e DATABASE_FILE="/data/$2" -e SMTP_URL= -e DELHIVERY_TOKEN= -e DELHIVERY_PICKUP= \
+    "$1" "${NODE[@]}" src/main.ts >/dev/null
+  healthy veraah-trial || ok=1
+  docker stop -t 20 veraah-trial >/dev/null || true
+  remove veraah-trial
+  return $ok
+}
+
+works_with_copy() {
+  local ok=0
+  rm -rf "$DATA/trial"
+  install -d -m 700 -o 10001 -g 10001 "$DATA/trial"
+  backup_to trial/veraah.db && works_with "$1" trial/veraah.db || ok=1
+  rm -rf "$DATA/trial"
+  return $ok
+}
+
+stop_backend() {
+  docker stop -t 20 veraah-backend >/dev/null 2>&1 || true
+  remove veraah-backend
+}
+
+start_backend() {
+  remove veraah-backend
+  docker run -d --init --name veraah-backend --restart unless-stopped --network host --memory 512m \
+    "${SAFE[@]}" "${BACKEND[@]}" -e DATABASE_FILE=/data/veraah.db \
+    "$1" "${NODE[@]}" src/main.ts >/dev/null
+  healthy veraah-backend
+}
+
+shop_answers() {
+  local path
+  for _ in {1..30}; do
+    for path in / /shop/ /checkout/; do
+      curl -fsS -m 10 -o /dev/null "http://127.0.0.1:$1$path" 2>/dev/null && continue
+      running "$2" || return 1
+      sleep 0.5
+      continue 2
+    done
+    return 0
+  done
+  return 1
+}
+
+live_slot() { if grep -q :4322 "$CONF/caddy/shop"; then echo green; else echo blue; fi; }
+
+switch_shop() {
+  local old new port before
+  old=$(live_slot)
+  before=$(cat "$CONF/caddy/shop")
+  if [ "$old" = blue ]; then new=green port=4322; else new=blue port=4321; fi
+  remove "veraah-shop-$new"
+  docker run -d --init --name "veraah-shop-$new" --restart unless-stopped --network host --memory 768m \
+    "${SAFE[@]}" --add-host "$API_HOST:127.0.0.1" -e HOST=127.0.0.1 -e PORT="$port" "$1" >/dev/null
+  if ! shop_answers "$port" "veraah-shop-$new"; then
+    docker logs --tail 30 "veraah-shop-$new" 2>&1 || true
+    remove "veraah-shop-$new"
+    return 1
+  fi
+  # GitHub waits for this header: the pages change last, so then everything has.
+  printf 'header X-Version %s\nreverse_proxy 127.0.0.1:%s\n' "$(version "$1")" "$port" >"$CONF/caddy/shop"
+  if ! docker exec veraah-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+    echo "$before" >"$CONF/caddy/shop"
+    remove "veraah-shop-$new"
+    return 1
+  fi
+  sleep 10 # pages that were being sent
+  docker stop -t 20 "veraah-shop-$old" >/dev/null 2>&1 || true
+  remove "veraah-shop-$old"
+  say "Visitors now see the $new copy."
+}
+
+# The database changes only ever add things, so an old shop works with a new backend. The other way
+# round is checked first: a backend refuses a database that is newer than itself.
+go_live() {
+  local new=$1 old saved
+  old=$(image_id veraah:current)
+  if [ -n "$old" ]; then
+    say "Trying it on a copy of the database."
+    works_with_copy "$new" || { say "It doesn't work. Nothing was changed."; return 1; }
+    saved=backups/$(date -u +%Y-%m-%dT%H-%M-%SZ).db
+    stop_backend
+    if ! backup_to "$saved"; then
+      say "The backup failed, so the old version stays. Is the disk full?"
+      rm -f "$DATA/$saved"
+      start_backend "$old" || say "THE OLD BACKEND DOESN'T START."
+      return 1
+    fi
+    # Nobody could order since that backup, so going back to it loses nothing.
+    if ! works_with "$new" veraah.db; then
+      say "It doesn't work with the real database. Going back."
+      if ! cp -p "$DATA/$saved" "$DATA/veraah.db.restore"; then
+        say "THE BACKUP COULDN'T BE PUT BACK. It is $DATA/$saved."
+        return 1
+      fi
+      rm -f "$DATA"/veraah.db-wal "$DATA"/veraah.db-shm
+      mv "$DATA/veraah.db.restore" "$DATA/veraah.db"
+      start_backend "$old" || say "THE OLD BACKEND DOESN'T START EITHER."
+      return 1
+    fi
+  fi
+  # From here the database belongs to the new version: an older one may refuse it, also for a backup.
+  docker tag "$new" veraah:current
+  if start_backend "$new"; then
+    if switch_shop "$new"; then
+      if [ -n "$old" ]; then docker tag "$old" veraah:previous; fi
+      return 0
+    fi
+    say "The new shop pages don't work. Visitors still see the old ones."
+  else
+    say "THE NEW BACKEND DOESN'T START."
+  fi
+  if [ -z "$old" ]; then
+    remove veraah-backend
+    docker rmi veraah:current >/dev/null 2>&1 || true
+    return 1
+  fi
+  # Customers may have ordered by now, so the database stays as it is.
+  if works_with_copy "$old"; then
+    stop_backend
+    start_backend "$old" || say "THE OLD BACKEND DOESN'T START."
+    docker tag "$old" veraah:current
+    say "The old backend is back."
+  else
+    say "The database has changed, so the new backend stays. Fix it with a new version."
+  fi
+  return 1
+}
+
+deploy() {
+  local new current
+  current=$(image_id veraah:current)
+  if [ -n "$current" ] && [ -z "$(docker ps -q -f 'name=^veraah-backend$')" ]; then
+    say "The backend wasn't running. Starting it."
+    start_backend veraah:current || true
+  fi
+  docker pull -q "$IMAGE:live" >/dev/null
+  new=$(image_id "$IMAGE:live")
+  if [ "$new" = "$current" ] || [ "$new" = "$(cat "$STATE/failed" 2>/dev/null)" ]; then return 0; fi
+  say "New version: $(version "$new")"
+  if go_live "$new"; then
+    say "Live."
+    docker image prune -f --filter 'label=in.veraah.shop' >/dev/null
+    return 0
+  fi
+  # Not tried again: the next version is. The first one ever is, as the web address may not be ready yet.
+  if [ -n "$current" ]; then echo "$new" >"$STATE/failed"; fi
+  return 1
+}
+
+rollback() {
+  local current previous
+  current=$(image_id veraah:current)
+  previous=$(image_id veraah:previous)
+  if [ -z "$previous" ] || [ "$previous" = "$current" ]; then say "There is no version before this one."; return 1; fi
+  go_live "$previous" || return 1
+  echo "$current" >"$STATE/failed" # or the timer would bring it right back
+  say "Back on $(version "$previous")."
+}
+
+backup() {
+  backup_to "backups/$(date -u +%Y-%m-%dT%H-%M-%SZ).db"
+  find "$DATA/backups" -name '*.db' -mtime "+$KEEP_DAYS" -delete
+  say "Saved. It is on this server only: see deploy/README.md for a copy somewhere else."
+}
+
+status() {
+  say "Live:    $(version veraah:current)"
+  say "Before:  $(version veraah:previous)"
+  say "Copy:    $(live_slot)"
+  if [ -s "$STATE/failed" ]; then say "Refused: $(version "$(cat "$STATE/failed")")"; fi
+  docker ps --filter name=veraah- --format '{{.Names}}: {{.Status}}'
+}
+
+[ "$(id -u)" = 0 ] || { say "Run it with sudo."; exit 1; }
+command=${1:-deploy}
+case $command in
+  status) status; exit ;;
+  deploy | rollback | backup) ;;
+  *) say "veraah-deploy [rollback | status | backup]"; exit 1 ;;
+esac
+exec 9>"$STATE/lock"
+if [ "$command" = deploy ]; then flock -n 9 || exit 0; else flock 9; fi
+$command
