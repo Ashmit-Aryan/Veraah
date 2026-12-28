@@ -26,6 +26,14 @@ www.veraah.in {
 
 api.veraah.in {
 	encode zstd gzip
+	# Only for the shop: its own server, and browsers with one of its pages open. This stops other websites and
+	# simple bots. A program can still pretend to be such a browser, so private data also needs a sign-in, an
+	# order's email or its secret link.
+	@stranger {
+		not remote_ip 127.0.0.1 ::1
+		not header Origin https://veraah.in
+	}
+	respond @stranger 403
 	reverse_proxy 127.0.0.1:4500 {
 		# The backend limits tries per visitor.
 		header_up X-Forwarded-For {client_ip}
