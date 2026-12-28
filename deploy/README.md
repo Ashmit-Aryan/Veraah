@@ -20,7 +20,8 @@ still uses; do that one release later. Otherwise going back isn't possible.
 
 **On AWS**
 
-- Ubuntu 24.04, 2 GB of memory and 20 GB of disk. Give the server an **Elastic IP**, or its address changes when it
+- Ubuntu 24.04 and 20 GB of disk. 1 GB of memory is enough (a release under load needed about 510 MB besides
+  Ubuntu's own services), with 2 GB of swap as a reserve. Give the server an **Elastic IP**, or its address changes when it
   restarts.
 - Security group: ports 80 and 443 open to everyone. Port 22 only to your own address.
 - Turn on daily snapshots of the disk (EC2 → Lifecycle Manager). The server also saves a copy of the database each
