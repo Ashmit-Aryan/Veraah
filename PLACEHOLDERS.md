@@ -278,7 +278,7 @@ A lawyer should read this part. These are questions, not legal advice.
 - [x] **Email works on your computer** (tested on 2026-12-23). The shop sends from `care@veraah.in` through
       Resend, and Cloudflare forwards what comes in. Resend's free plan sends 100 emails a day. An email that
       is told "try later" is tried again for up to 24 hours.
-- [ ] **Email on the live server.** The setting on your computer doesn't go there by itself.
+- [x] **Email on the live server.** The setting on your computer doesn't go there by itself.
   - **Fix:** In Resend, make a new key with **Sending access** only, for `veraah.in`. Type it into the server's
     `backend/.env`: `SMTP_URL=smtps://resend:YOUR_KEY@smtp.resend.com:465`. Start the backend, check that an
     email arrives, then delete the old key "Onboarding"
