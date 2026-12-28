@@ -293,11 +293,8 @@ A lawyer should read this part. These are questions, not legal advice.
     live by itself. The server's settings are in `/etc/veraah/backend.env`, not in `backend/.env`
 - [ ] **`veraah.in` shows a "Coming Soon" page,** not this shop, and `api.veraah.in` doesn't exist yet.
   - **Fix:** In Cloudflare → DNS, point `veraah.in` (the shop) and `api.veraah.in` (the backend) to the server.
-    On an unrelated name nobody stays signed in. Leave the email records (MX and TXT) as they are
-- [ ] **Behind Cloudflare, many shoppers can count as one visitor.** The backend limits tries per visitor (30
-      orders in 15 minutes). With Cloudflare's proxy on, it sees Cloudflare's address instead of the
-      shopper's, so real buyers could read "Too many tries".
-  - **Fix:** In Cloudflare → DNS, set `api.veraah.in` to **DNS only** (the grey cloud)
+    On an unrelated name nobody stays signed in. Leave the email records (MX and TXT) as they are. The proxy
+    (orange cloud) can stay on, with [these settings](./deploy/README.md)
 - [ ] **No backups.**
   - **Fix:** The server saves a copy every night, but on its own disk. Turn on daily snapshots of that disk in
     AWS too ([steps](./deploy/README.md)). They hold customers' details, so keep them private
