@@ -27,8 +27,16 @@ still uses; do that one release later. Otherwise going back isn't possible.
 - Turn on daily snapshots of the disk (EC2 → Lifecycle Manager). The server also saves a copy of the database each
   night, but on the same disk.
 
-**In Cloudflare → DNS**, all three as "DNS only" (grey cloud), with the server's address: `veraah.in`,
-`www.veraah.in` and `api.veraah.in`. Leave the email records as they are. This replaces the "Coming Soon" page.
+**In Cloudflare**
+
+- DNS: `veraah.in`, `www.veraah.in` and `api.veraah.in`, all three with the server's address and the proxy on (orange
+  cloud). Leave the email records as they are. This replaces the "Coming Soon" page.
+- SSL/TLS: **Full**, and once the shop is online **Full (strict)**. Never Flexible: the page would then send visitors
+  in circles.
+- Security → Settings: turn **Bot Fight Mode** off. It can stop GitHub from checking a release and shoppers from
+  reaching `api.veraah.in`, and the free plan allows no exceptions.
+- Security → Settings: turn **Email Address Obfuscation** off. It rewrites the pages, which can break the parts that
+  React runs.
 
 **On the server**
 
