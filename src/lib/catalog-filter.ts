@@ -6,6 +6,16 @@
 import { inPriceRange, parsePriceRange, type PriceRange } from '@/lib/price-scale';
 import { LENGTHS, SHAPES, type Length, type Product, type Shape } from '@/lib/schemas';
 
+/** The shapes these products come in: the usual ones in their order, then the others by name. */
+export function shapesOf(products: Product[]): Shape[] {
+  const all = [...new Set(products.flatMap((p) => p.shapes))];
+  const place = (shape: string) => {
+    const i = (SHAPES as readonly string[]).indexOf(shape);
+    return i === -1 ? SHAPES.length : i;
+  };
+  return all.sort((a, b) => place(a) - place(b) || a.localeCompare(b));
+}
+
 export const PAGE_SIZE = 6;
 
 export const SORTS = ['featured', 'newest', 'price-asc', 'price-desc'] as const;
@@ -82,7 +92,7 @@ export function filtersFromParams(params: URLSearchParams, products: Product[]):
   const sort = params.get('sort');
   return {
     category: params.get('category') === 'tools' ? 'tools' : 'sets',
-    shapes: csv(params.get('shape'), SHAPES),
+    shapes: csv(params.get('shape'), shapesOf(products)),
     lengths: csv(params.get('length'), LENGTHS),
     colours: csv(
       params.get('colour'),

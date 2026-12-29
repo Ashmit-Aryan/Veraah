@@ -8,7 +8,8 @@ z.config({ jitless: true });
    Shared option lists (single source of truth for selectors, filters & data)
    ========================================================================== */
 
-export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval'] as const;
+/** The shapes a new shop starts with, in this order. The admin adds and deletes shapes (Products). */
+export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval', 'stiletto'] as const;
 export const LENGTHS = ['short', 'medium', 'long'] as const;
 /** 'Custom': the shopper chooses a size for each finger. */
 export const SIZE_SETS = ['XS', 'S', 'M', 'L', 'Custom'] as const;
@@ -34,7 +35,11 @@ export const MAX_ANNOUNCEMENTS = 10;
 /** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
 export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
-export const shapeSchema = z.enum(SHAPES);
+/** Written the way web addresses are ("long-almond"), as the shop's filters use it. */
+export const shapeSchema = z
+  .string()
+  .max(30)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Choose a shape');
 export const lengthSchema = z.enum(LENGTHS);
 /** The full set is no longer made; sets and orders from before may still have it. */
 export const sizeSetSchema = z.enum([...SIZE_SETS, '24-Nail Full Set']);

@@ -211,6 +211,7 @@ test('an older database: what is on sale counts as published now, and every addr
   // Back to how the version before left it.
   db.exec('ALTER TABLE products DROP COLUMN published_at');
   db.exec('ALTER TABLE bundles DROP COLUMN published_at');
+  db.exec("DELETE FROM options WHERE kind = 'shape'"); // the next version's
   db.exec('PRAGMA user_version = 9');
   db.close();
 

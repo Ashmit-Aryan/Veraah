@@ -24,7 +24,6 @@ import {
   PRODUCT_CATEGORIES,
   productSchema,
   shapeSchema,
-  SHAPES,
   SIZE_SETS,
   sizeSetSchema,
   type Bundle,
@@ -223,10 +222,8 @@ const insertVariant = (db: Db, productId: string, v: Variant) =>
 
 const newProductSchema = z.object({
   category: z.enum(PRODUCT_CATEGORIES).default('sets'),
-  shapes: z
-    .array(shapeSchema)
-    .min(1, 'Choose a shape')
-    .default([...SHAPES.slice(0, 2)]),
+  /** Left out: the first two shapes of the list. */
+  shapes: z.array(shapeSchema).min(1, 'Choose a shape').optional(),
   lengths: z
     .array(lengthSchema)
     .min(1, 'Choose a length')
@@ -258,7 +255,8 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
     const code = newCode();
     const id = `${kind}-${code}`; // the slug follows the name; this never changes
     const price = kind === 'tool' ? 199 : 1499;
-    const { colour, finish } = allOptions(db);
+    const { colour, finish, shape: known } = allOptions(db);
+    if (shapes) checkShapes(db, shapes, 'shapes');
     const product: AdminProduct = {
       id,
       slug: `new-${kind}-${n}`,
@@ -271,7 +269,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
       currency: 'INR',
       colorFamily: colour.find((name) => name === 'assorted') ?? colour[0]!,
       finish: finish[0]!,
-      shapes: [...new Set(shapes)],
+      shapes: [...new Set(shapes ?? known.slice(0, 2))],
       lengths: [...new Set(lengths)],
       sizeSets: [...SIZE_SETS],
       images: [],
@@ -499,6 +497,7 @@ const variantInputSchema = z.object({
 export function addVariant(db: Db, slug: string, input: unknown): Variant {
   const { price, ...options } = variantInputSchema.parse(input);
   return tx(db, () => {
+    checkShapes(db, [options.shape], 'shape');
     const product = productBySlug(db, slug);
     if (product.category !== 'sets') throw new HttpError(400, 'Only nail sets have variants.');
     if (findVariant(product, options)) {
@@ -529,15 +528,31 @@ export function deleteVariant(db: Db, variantId: string) {
   });
 }
 
-/* Colours and finishes ----------------------------------------------------------------------- */
+/* Colours, finishes and shapes --------------------------------------------------------------- */
 
-const optionKindSchema = z.enum(['colour', 'finish']);
+const optionKindSchema = z.enum(['colour', 'finish', 'shape']);
+type OptionKind = z.infer<typeof optionKindSchema>;
 
-export function allOptions(db: Db): Record<z.infer<typeof optionKindSchema>, string[]> {
+export function allOptions(db: Db): Record<OptionKind, string[]> {
   const rows = all<{ kind: string; name: string }>(db, 'SELECT * FROM options ORDER BY id');
   const names = (kind: string) => rows.filter((o) => o.kind === kind).map((o) => o.name);
-  return { colour: names('colour'), finish: names('finish') };
+  return { colour: names('colour'), finish: names('finish'), shape: names('shape') };
 }
+
+/** Someone may have deleted a shape while a form with it was open. */
+function checkShapes(db: Db, shapes: string[], field: string) {
+  const known = allOptions(db).shape;
+  if (shapes.some((shape) => !known.includes(shape))) {
+    throw fieldError(field, 'This shape was deleted. Choose another');
+  }
+}
+
+const usesOption = (product: Product, kind: OptionKind, name: string) =>
+  kind === 'colour'
+    ? product.colorFamily === name
+    : kind === 'finish'
+      ? product.finish === name
+      : product.shapes.includes(name) || product.variants.some((v) => v.shape === name);
 
 /** Saved the way web addresses are written ("Mint Green" → "mint-green"), as the shop's filters use it. */
 export function addOption(db: Db, kindInput: string, input: unknown) {
@@ -558,8 +573,7 @@ export function deleteOption(db: Db, kindInput: string, name: string) {
   return tx(db, () => {
     const names = allOptions(db)[kind];
     if (!names.includes(name)) throw new HttpError(404, `No such ${kind}.`);
-    const field = kind === 'colour' ? 'colorFamily' : 'finish';
-    const users = allProducts(db).filter((p) => p[field] === name);
+    const users = allProducts(db).filter((p) => usesOption(p, kind, name));
     if (users.length > 0) {
       const list = users.map((p) => p.name).join(', ');
       throw new HttpError(409, `Still used by: ${list}. Give them another ${kind} first.`);
