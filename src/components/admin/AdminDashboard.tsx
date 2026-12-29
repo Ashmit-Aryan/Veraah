@@ -88,7 +88,7 @@ function Dashboard() {
               ) : (
                 <ul className="mt-xs flex flex-wrap gap-x-lg">
                   {waiting.map(({ count, one, many = `${one}s`, href }) => (
-                    <li key={href}>
+                    <li key={one}>
                       <a className={link} href={href}>
                         {count} {count === 1 ? one : many}
                       </a>

@@ -7,7 +7,7 @@ import { formatINR } from '@/lib/format';
 import { storeConfig } from '@/lib/config';
 import type { PaymentMethod, ShopSettings } from '@/lib/schemas';
 
-export interface PolicySection {
+interface PolicySection {
   id: string;
   heading: string;
   paragraphs: string[];

@@ -62,6 +62,18 @@ describe('filterProducts', () => {
     ]);
   });
 
+  it('sorts by the day a set was first on sale, however many are marked new', () => {
+    const on = (slug: string, publishedAt: string) => ({
+      ...products[0]!,
+      slug,
+      publishedAt,
+      tags: ['new' as const],
+    });
+    const shop = [on('older', '2026-12-01T00:00:00Z'), on('latest', '2026-12-28T00:00:00Z')];
+    const sorted = filterProducts(shop, { ...emptyFilters(), sort: 'newest' });
+    expect(sorted.map((p) => p.slug)).toEqual(['latest', 'older']);
+  });
+
   it('pages at PAGE_SIZE', () => {
     expect(PAGE_SIZE).toBe(6);
   });

@@ -24,6 +24,12 @@ describe('searchProducts', () => {
     expect(find('french')).toContain('rose-wax-french');
   });
 
+  it('finds a name with an accent, typed with or without it', () => {
+    const rose = { ...products[0]!, slug: 'rose-gold', name: 'Rosé Gold' };
+    for (const query of ['rose gold', 'rosé', 'ROSÉ GOLD'])
+      expect(searchProducts([rose], [], query)).toEqual([rose]);
+  });
+
   it('returns nothing for an empty or symbol-only query', () => {
     expect(find('')).toEqual([]);
     expect(find('  !! ')).toEqual([]);

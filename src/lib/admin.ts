@@ -1,6 +1,6 @@
 /** The admin's rules, shared by its screens and the backend: what may be saved, and the figures. */
 import { z } from 'zod';
-import { formatINR, toIsoDate } from '@/lib/format';
+import { formatINR, toIsoDate, withoutAccents } from '@/lib/format';
 import {
   ORDER_STATUSES,
   discountSchema,
@@ -16,9 +16,7 @@ const slug = z
 
 /** A name as it appears in a web address: "Rosé Gold" → "rose-gold". */
 export const slugOf = (name: string) =>
-  name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '') // accents
+  withoutAccents(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
@@ -155,11 +153,7 @@ const earns = ({ status, paymentStatus }: Order) =>
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Takings per day (India dates) for the last `days` days, oldest first, today last. */
-export function salesSeries(
-  orders: Order[],
-  now: Date,
-  days: number,
-): { date: string; total: number }[] {
+function salesSeries(orders: Order[], now: Date, days: number): { date: string; total: number }[] {
   const series = Array.from({ length: days }, (_, i) => ({
     date: toIsoDate(new Date(now.getTime() - (days - 1 - i) * DAY)),
     total: 0,
@@ -294,7 +288,6 @@ export const CUSTOM_STATUS_LABELS = {
   accepted: 'Accepted',
   declined: 'Declined',
 } as const;
-export type CustomStatus = keyof typeof CUSTOM_STATUS_LABELS;
 
 /** Accepting a request: whole rupees within reason, the time it takes, and a note for the customer. */
 export const quoteSchema = z.object({

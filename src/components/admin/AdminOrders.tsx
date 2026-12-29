@@ -216,9 +216,9 @@ function OrderDetail({
     setGramsError('');
     onSaved();
   };
-  /** A booking fills in the number. */
+  /** A booking fills in the number, and a cancelled parcel takes it away. What was typed stays. */
   const showTracking = ({ tracking }: AdminOrder) => {
-    if (!tracking) return;
+    if (!tracking) return setAwb((typed) => (typed === order.tracking?.awb ? '' : typed));
     setCourier(tracking.courier);
     setAwb(tracking.awb);
   };

@@ -21,7 +21,7 @@ function browserStorage(): Storage | null {
 }
 
 /** The stored text for a key, or null when missing. */
-export function readRaw(key: string): string | null {
+function readRaw(key: string): string | null {
   try {
     const storage = browserStorage();
     return storage ? storage.getItem(key) : (memory.get(key) ?? null);

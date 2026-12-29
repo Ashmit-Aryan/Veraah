@@ -3,6 +3,7 @@
  * CatalogExplorer island and tests. Within one filter group the match is "any
  * of", across groups it is "all of".
  */
+import { byNewest } from '@/lib/hot-drops';
 import { inPriceRange, parsePriceRange, type PriceRange } from '@/lib/price-scale';
 import { LENGTHS, SHAPES, type Length, type Product, type Shape } from '@/lib/schemas';
 
@@ -77,7 +78,8 @@ export function filterProducts(products: Product[], f: CatalogFilters): Product[
   if (f.sort === 'price-asc') sorted.sort((a, b) => a.price - b.price);
   if (f.sort === 'price-desc') sorted.sort((a, b) => b.price - a.price);
   if (f.sort === 'newest') {
-    sorted.sort((a, b) => Number(b.tags.includes('new')) - Number(a.tags.includes('new')));
+    const isNew = (p: Product) => Number(p.tags.includes('new'));
+    sorted.sort((a, b) => byNewest(a, b) || isNew(b) - isNew(a));
   }
   return sorted;
 }

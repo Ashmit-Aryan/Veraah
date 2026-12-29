@@ -7,7 +7,6 @@ import { storeConfig } from '@/data/store-config';
 import type { ShopSettings } from '@/lib/schemas';
 
 export { storeConfig };
-export type { StoreConfig } from '@/data/store-config';
 
 /** Production launch flag. Defaults to `false`: every page is noindex until explicitly opened. */
 export const allowIndexing = import.meta.env?.PUBLIC_ALLOW_INDEXING === 'true';

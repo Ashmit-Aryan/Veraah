@@ -1,6 +1,4 @@
-/**
- * Wishlist store (milestone b skeleton) — persisted product slugs.
- */
+/** The wishlist: the slugs of the saved products, kept in the browser. */
 import { z } from 'zod';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { persistedAtom } from './persist';

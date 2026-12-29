@@ -82,5 +82,16 @@ describe('toNationalMobile', () => {
     expect(toNationalMobile('98765-43210')).toBe('9876543210');
     expect(toNationalMobile('9123456789')).toBe('9123456789'); // a real number that starts with 91
     expect(toNationalMobile('98765432101234')).toBe('9876543210');
+    for (const filledIn of ['919876543210', '09876543210', '0091 98765 43210'])
+      expect(toNationalMobile(filledIn)).toBe('9876543210');
+    expect(toNationalMobile('919123456789')).toBe('9123456789');
+  });
+
+  it('gives the same number typed one key at a time', () => {
+    const typed = (keys: string) =>
+      [...keys].reduce((shown, key) => toNationalMobile(shown + key), '');
+    for (const keys of ['+91 98765 43210', '919876543210', '09876543210', '9876543210'])
+      expect(typed(keys)).toBe('9876543210');
+    expect(typed('9198765432')).toBe('9198765432');
   });
 });

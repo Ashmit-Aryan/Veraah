@@ -45,10 +45,11 @@ export default function SearchExperience({ products, collections, bundles }: Pro
 
   // Debounce typing into the URL.
   useEffect(() => {
-    if (draft === null || draft.trim() === urlQuery.trim()) return;
+    if (draft === null || draft === urlQuery) return;
     const timer = setTimeout(() => {
       const next = new URLSearchParams(window.location.search);
-      if (draft.trim()) next.set('q', draft.trim());
+      if (draft.trim())
+        next.set('q', draft); // with the space at its end: another word may follow
       else next.delete('q');
       setQuery(next);
       setDraft(null);

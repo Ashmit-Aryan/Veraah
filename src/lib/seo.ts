@@ -20,9 +20,9 @@ import { postLines } from '@/lib/post-text';
 
 const { name: BRAND } = storeConfig.brand;
 /** Google cuts longer ones off. */
-export const TITLE_MAX = 60;
-export const DESCRIPTION_MIN = 70;
-export const DESCRIPTION_MAX = 155;
+const TITLE_MAX = 60;
+const DESCRIPTION_MIN = 70;
+const DESCRIPTION_MAX = 155;
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
