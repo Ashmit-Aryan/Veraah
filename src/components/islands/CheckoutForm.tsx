@@ -3,7 +3,8 @@
  * Card details live only in component state: they are never stored, and only the last four digits
  * reach `createOrder`.
  */
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
 import { ApiError, createOrder, messageOf, quoteSchema, validateDiscount } from '@/lib/api';
@@ -58,6 +59,7 @@ export default function CheckoutForm({
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [code, setCode] = useState('');
   const [promoError, setPromoError] = useState('');
+  const problem = useRef<HTMLDivElement>(null);
 
   // Coming back from the confirmation page via the browser's Back button can restore
   // this page frozen mid-order; unfreeze the Place order button.
@@ -173,7 +175,9 @@ export default function CheckoutForm({
     if (now.success) quote.accept(now.data);
     // That order exists: buying again on purpose is a new one.
     if (error.code === 'already-ordered') forgetOrderKey();
-    setFailure(error);
+    // The message is at the top of the page, and the button they pressed at the bottom.
+    flushSync(() => setFailure(error));
+    problem.current?.focus();
   }
 
   async function applyPromo() {
@@ -191,9 +195,23 @@ export default function CheckoutForm({
 
   function removeCode() {
     removePromo();
-    setFailure(null);
+    // Any other failure still holds, such as a payment that may have gone through.
+    setFailure((now) => (now?.code === 'promo' ? null : now));
   }
 
+  /** From the message, which then goes away: on to the button that orders without the code. */
+  function goOnWithoutCode() {
+    flushSync(removeCode);
+    // One for phones and one for wide screens. Only the one that shows takes the focus.
+    document
+      .querySelectorAll<HTMLElement>('#checkout-form .btn-primary, [form="checkout-form"]')
+      .forEach((button) => button.focus());
+  }
+
+  /** A code that doesn't count is a problem before they order too: the total is higher than they think. */
+  const refusal =
+    failure ??
+    (totals.promoError ? new ApiError(totals.promoError, undefined, { code: 'promo' }) : null);
   const placeLabel = processing ? 'Processing…' : `Place order — ${formatINR(totals.total)}`;
 
   return (
@@ -201,9 +219,11 @@ export default function CheckoutForm({
       <form id="checkout-form" onSubmit={submit} noValidate className="space-y-xl pb-24 lg:pb-0">
         <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">Checkout</h1>
 
-        {(failure || quote.error || quote.changes.length > 0) && (
+        {(refusal || quote.error || quote.changes.length > 0) && (
           <div
+            ref={problem}
             role="alert"
+            tabIndex={-1}
             className="flex flex-wrap items-center justify-between gap-md rounded-md border border-error bg-ivory p-md"
           >
             <p className="flex items-start gap-xs font-body text-small text-error">
@@ -214,11 +234,15 @@ export default function CheckoutForm({
                 focusable="false"
                 className="mt-0.5 shrink-0"
               />
-              {failure?.message || quote.error || 'Some prices in your bag have changed.'}
+              <span>
+                {refusal?.message || quote.error || 'Some prices in your bag have changed.'}
+                {refusal?.code === 'promo' &&
+                  ` Without the code, your total is ${formatINR(totals.total)}.`}
+              </span>
             </p>
             <PriceChanges changes={quote.changes} />
-            {failure ? (
-              <NextStep failure={failure} disabled={processing} onRemovePromo={removeCode} />
+            {refusal ? (
+              <NextStep failure={refusal} disabled={processing} onRemovePromo={goOnWithoutCode} />
             ) : (
               quote.error && <ReviewBag />
             )}
@@ -288,13 +312,35 @@ export default function CheckoutForm({
             </span>
           </summary>
           <div className="border-t border-blush-mauve p-md">
-            <Summary {...{ cart, totals, code, setCode, promoError, setPromoError, applyPromo }} />
+            <Summary
+              {...{
+                cart,
+                totals,
+                code,
+                setCode,
+                promoError,
+                setPromoError,
+                applyPromo,
+                removeCode,
+              }}
+            />
           </div>
         </details>
         <div className="hidden rounded-md border border-blush-mauve bg-ivory p-lg lg:block">
           <h2 className="font-display text-h3 text-burgundy">Order summary</h2>
           <div className="mt-md">
-            <Summary {...{ cart, totals, code, setCode, promoError, setPromoError, applyPromo }} />
+            <Summary
+              {...{
+                cart,
+                totals,
+                code,
+                setCode,
+                promoError,
+                setPromoError,
+                applyPromo,
+                removeCode,
+              }}
+            />
           </div>
         </div>
       </aside>
@@ -357,6 +403,7 @@ function Summary({
   promoError,
   setPromoError,
   applyPromo,
+  removeCode,
 }: {
   cart: ReturnType<typeof cartStore.get>;
   totals: Totals;
@@ -365,6 +412,7 @@ function Summary({
   promoError: string;
   setPromoError: (v: string) => void;
   applyPromo: () => void;
+  removeCode: () => void;
 }) {
   const id = useId();
   return (
@@ -395,21 +443,19 @@ function Summary({
         <div className="mt-md">
           <p className="flex items-center justify-between gap-sm rounded-xs bg-parchment px-md py-sm font-body text-small">
             <span>
-              {cart.promoCode} · {cart.discountLabel}
+              {cart.promoCode}
+              {!totals.promoError && ` · ${cart.discountLabel}`}
             </span>
             <button
               type="button"
               className="min-h-[44px] underline underline-offset-4"
-              onClick={removePromo}
+              onClick={removeCode}
             >
               Remove
             </button>
           </p>
-          {totals.promoError && (
-            <p role="alert" className="field-error">
-              {totals.promoError}
-            </p>
-          )}
+          {/* The message above the form has announced it. */}
+          {totals.promoError && <p className="field-error">{totals.promoError}</p>}
         </div>
       ) : (
         <div className="mt-md">

@@ -120,13 +120,13 @@ export async function deliver(number: string) {
   await admin.dispose();
 }
 
-/** Someone new each time: a first-order code looks at the email and the phone number. */
+/** Someone new each time: a code works once per email address, phone number and address. */
 export async function fillAddress(page: Page, email = newEmail()) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Mobile number').fill(`9${randomInt(1e8, 1e9)}`);
   await page.getByLabel('First name').fill('Ananya');
   await page.getByLabel('Last name').fill('Mehta');
-  await page.getByLabel('Street address').fill('14B Pali Hill Residences');
+  await page.getByLabel('Street address').fill(`14B Pali Hill Residences, Flat ${randomInt(1e8)}`);
   await page.getByLabel('City').fill('Mumbai');
   await page.getByLabel('State').selectOption('Maharashtra');
   await page.getByLabel('PIN code').fill('400050');

@@ -5,7 +5,13 @@ import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { backendUrl } from './src/lib/backend-url.mjs';
-import { JS_FLAG_SCRIPT, REVEAL_SCRIPT, scriptHash } from './src/lib/inline-scripts.mjs';
+import {
+  ADMIN_MENU_SCRIPT,
+  ADMIN_MORE_SCRIPT,
+  JS_FLAG_SCRIPT,
+  REVEAL_SCRIPT,
+  scriptHash,
+} from './src/lib/inline-scripts.mjs';
 
 // PUBLIC_* values come from the environment or a local .env file.
 // Defaults: placeholder production domain and indexing disabled until launch.
@@ -85,7 +91,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   },
   // Content Security Policy, sent as a header with every page. Astro hashes the scripts and styles it
-  // bundles; the two layout scripts are hashed from src/lib/inline-scripts.mjs. Everything else may
+  // bundles; the layouts’ own scripts are hashed from src/lib/inline-scripts.mjs. Everything else may
   // only come from this site (photos also from Google Drive: src/lib/drive-photo.ts), and the browser
   // may only call this site and the backend. `style` attributes (star ratings, progress bars) are
   // allowed because they cannot run code. The other security headers, and frame-ancestors, are in
@@ -106,7 +112,9 @@ export default defineConfig({
           : []),
       ],
       scriptDirective: {
-        hashes: [scriptHash(JS_FLAG_SCRIPT), scriptHash(REVEAL_SCRIPT)],
+        hashes: [JS_FLAG_SCRIPT, REVEAL_SCRIPT, ADMIN_MENU_SCRIPT, ADMIN_MORE_SCRIPT].map(
+          scriptHash,
+        ),
       },
       styleDirective: {
         resources: [

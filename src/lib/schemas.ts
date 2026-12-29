@@ -244,6 +244,10 @@ export const discountSchema = z.object({
 
 export type Discount = z.infer<typeof discountSchema>;
 
+/** A code as the admin sees it, with how many orders used it. Cancelled and refunded ones don't count. */
+export const adminDiscountSchema = discountSchema.extend({ uses: z.number().int().nonnegative() });
+export type AdminDiscount = z.infer<typeof adminDiscountSchema>;
+
 /* ==========================================================================
    Reviews
    ========================================================================== */

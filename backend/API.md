@@ -60,8 +60,9 @@ An order holds up to 10 items, gift cards not counted. A bigger bag answers 400 
 1. `POST /quote` with `{ items, promoCode? }`. `items` are the bag's lines; one in the size `Custom` needs
    `nailSizes`, a size 0 to 9 for each finger. It answers `{ items, changes, totals }`: the lines at today's prices, what changed
    (`[{ label, from, to }]`), and the totals. A code that doesn't apply is explained in
-   `totals.promoError`. This is the only way to check a code: the shop can't ask for a list of them. A
-   first-order code is checked again with the order, when the email and phone are known.
+   `totals.promoError`. This is the only way to check a code: the shop can't ask for a list of them. Each
+   code works once per customer, and some only for a first order. Someone signed in hears it here. For
+   others it is checked with the order, when the email, phone and address are known (`src/lib/same-person.ts`).
 2. Show `totals.total`.
 3. `POST /orders` with the checkout form (`checkoutInputSchema`) and `expectedTotal`, the total that was
    shown. It answers 201 and the order (`orderSchema`).
@@ -193,7 +194,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PUT /admin/bundles/:slug`                       | The same without `slug`: a bundle's address can't change                                                                              |
 | `PATCH /admin/bundles/:slug`                     | `{ price?, status? }`                                                                                                                 |
 | `DELETE /admin/bundles/:slug`                    | The products in it stay                                                                                                               |
-| `GET /admin/discounts`                           | All promo codes, newest first                                                                                                         |
+| `GET /admin/discounts`                           | All promo codes, newest first, with `uses`: how many orders used each                                                                 |
 | `POST /admin/discounts`                          | `discountFormSchema` → 201                                                                                                            |
 | `PATCH /admin/discounts/:code`                   | `{ status }`: `active` or `paused`                                                                                                    |
 | `DELETE /admin/discounts/:code`                  | Orders placed with it keep their discount                                                                                             |

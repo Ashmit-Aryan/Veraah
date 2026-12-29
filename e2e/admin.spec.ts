@@ -182,3 +182,84 @@ test('phone: More opens the other admin sections', async ({ page }) => {
   await nav.getByRole('link', { name: 'Messages' }).click();
   await expect(page).toHaveURL(/\/admin\/messages\/$/);
 });
+
+test('the side menu stays where it was after moving to another section', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile', 'the side menu is desktop-only');
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await signInAdmin(page);
+  await open(page, '/admin/');
+  const menu = page.getByRole('navigation', { name: 'Admin', exact: true });
+  const at = () => menu.evaluate((nav) => nav.scrollTop);
+  const bottom = await menu.evaluate((nav) => (nav.scrollTop = nav.scrollHeight));
+  expect(await at()).toBeGreaterThan(0);
+  const end = await at();
+  expect(end).toBeLessThanOrEqual(bottom);
+  await menu.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/$/);
+  expect(await at()).toBe(end);
+  await expect(menu.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
+
+  // Not only at an end: a place in the middle is kept too, also after a reload and after going back.
+  await menu.evaluate((nav) => (nav.scrollTop = 200));
+  await menu.getByRole('link', { name: 'Customers' }).click();
+  await expect(page).toHaveURL(/\/admin\/customers\/$/);
+  expect(await at()).toBe(200);
+  await page.reload();
+  expect(await at()).toBe(200);
+  await menu.evaluate((nav) => (nav.scrollTop = 230));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/settings\/$/);
+  // Settings would be out of sight at 230, so the menu moves just far enough to show it.
+  await expect(menu.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the side menu shows the section you are in, with or without storage', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile', 'the side menu is desktop-only');
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await signInAdmin(page);
+  const current = page
+    .getByRole('navigation', { name: 'Admin', exact: true })
+    .locator('[aria-current="page"]');
+  await open(page, '/admin/settings/');
+  await expect(current).toBeInViewport({ ratio: 1 });
+
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'sessionStorage', {
+      get: () => {
+        throw new Error('blocked');
+      },
+    }),
+  );
+  await open(page, '/admin/content/');
+  await expect(current).toBeInViewport({ ratio: 1 });
+  expect(errors.filter((message) => message === 'blocked')).toEqual([]);
+});
+
+test('phone: More fits a short screen and closes on a tap outside or Escape', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile', 'the bottom bar is phone-only');
+  await page.setViewportSize({ width: 360, height: 480 });
+  await signInAdmin(page);
+  await open(page, '/admin/settings/');
+  const nav = page.getByRole('navigation', { name: 'Admin mobile' });
+  const more = nav.locator('summary');
+  const list = nav.locator('details ul');
+  await more.click();
+
+  const [box, bar] = [(await list.boundingBox())!, (await nav.boundingBox())!];
+  expect(box.y).toBeGreaterThan(0); // room left above to tap outside
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(await list.evaluate((ul) => ul.scrollHeight > ul.clientHeight)).toBe(true);
+  // The section you are in is marked, and in sight without scrolling for it.
+  const current = list.locator('[aria-current="page"]');
+  await expect(current).toHaveText('Settings');
+  await expect(current).toBeInViewport({ ratio: 1 });
+
+  await page.mouse.click(180, box.y / 2);
+  await expect(list).toBeHidden();
+  await more.click();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(more).toBeFocused();
+});
