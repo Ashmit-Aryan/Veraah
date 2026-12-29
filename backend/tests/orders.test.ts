@@ -129,17 +129,27 @@ test('Custom needs a size for each finger, and the order says which', async (t) 
   assert.match(emails(db)[0]!.body, /Custom · left 1-5-4-6-8, right 0-5-4-6-8/);
 });
 
-test('VERAAH10 is for a first order: the email and the phone both count', async (t) => {
+test('VERAAH10 is for a first order: the email, the phone and the address all count', async (t) => {
   const { place, db } = await start(t);
   const promoCode = 'VERAAH10';
   assert.equal((await place({ promoCode })).status, 201);
-  for (const other of [{ phone: '9000000001' }, { email: 'new@example.com' }]) {
+  for (const other of [
+    { phone: '9000000001' },
+    { email: 'new@example.com' },
+    { email: 'new@example.com', phone: '9000000001' }, // to the same address
+  ]) {
     const { status, body } = await place({ promoCode, ...other });
     assert.equal(status, 409);
     assert.equal(body.code, 'promo');
     assert.match(body.error, /only for your first order/);
   }
-  const stranger = { promoCode, email: 'new@example.com', phone: '9000000001' };
+  const { shippingAddress } = checkout();
+  const stranger = {
+    promoCode,
+    email: 'new@example.com',
+    phone: '9000000001',
+    shippingAddress: { ...shippingAddress, street: '2 Lake Road' },
+  };
   assert.equal((await place(stranger)).status, 201);
   // An order that was called off doesn't use it up.
   for (const id of ['VRH-1001', 'VRH-1002']) {

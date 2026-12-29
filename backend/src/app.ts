@@ -19,7 +19,6 @@ import {
   addVariant,
   allBundles,
   allCollections,
-  allDiscounts,
   allOptions,
   allProducts,
   createBundle,
@@ -90,6 +89,7 @@ import {
   allCustomers,
   allOrders,
   billFor,
+  discountsWithUses,
   orderById,
   ordersOf,
   placeOrder,
@@ -193,7 +193,7 @@ export function routesFor({
       limit: 60,
       handle: ({ params }) => deliveryTo(params.pin!, getSettings(db).shipping, courier ?? null),
     },
-    'POST /quote': { limit: 300, handle: ({ body }) => quote(db, body) },
+    'POST /quote': { limit: 300, handle: ({ body, user }) => quote(db, body, new Date(), user) },
     'POST /orders': {
       status: 201,
       limit: 30,
@@ -354,7 +354,7 @@ export function routesFor({
     },
     'DELETE /admin/bundles/:slug': { handle: ({ params }) => deleteBundle(db, params.slug!) },
 
-    'GET /admin/discounts': { handle: () => allDiscounts(db) },
+    'GET /admin/discounts': { handle: () => discountsWithUses(db) },
     'POST /admin/discounts': { status: 201, handle: ({ body }) => createDiscount(db, body) },
     'PATCH /admin/discounts/:code': {
       handle: ({ params, body }) => patchDiscount(db, params.code!, body),
