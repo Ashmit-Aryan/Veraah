@@ -51,7 +51,7 @@ export default function ProductCard({
                 loading={priority ? 'eager' : 'lazy'}
                 fetchPriority={priority ? 'high' : 'auto'}
                 decoding="async"
-                className={`h-full w-full object-cover transition-[transform,opacity] duration-300 ease-brand group-hover:scale-[1.04] ${
+                className={`h-full w-full object-cover transition-[transform,opacity] duration-200 ease-brand group-hover:scale-[1.04] ${
                   secondary ? 'group-hover:opacity-0' : ''
                 }`}
               />
@@ -65,7 +65,7 @@ export default function ProductCard({
                 height="1000"
                 loading="lazy"
                 decoding="async"
-                className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 ease-brand group-hover:opacity-100"
+                className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-200 ease-brand group-hover:opacity-100"
               />
             )}
           </div>
