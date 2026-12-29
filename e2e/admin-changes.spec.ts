@@ -184,6 +184,14 @@ test('a new tool is made, put on sale and shown in the shop', async ({ page, vis
   await expect(visitor).toHaveURL(/\/products\/nail-file\/$/);
   await visitor.getByText("What's in the box").click();
   await expect(visitor.getByText('Two nail files.')).toBeVisible();
+
+  // Put on sale last, so it leads the home page's hot drops.
+  await open(visitor, '/');
+  const drops = visitor.getByRole('region', { name: 'Hot drops' });
+  await expect(drops.getByRole('heading', { level: 3 }).first()).toHaveText('Nail File');
+  await expect(drops.getByRole('article')).toHaveCount(3);
+  await drops.getByRole('link', { name: /See the whole shop/ }).click();
+  await expect(visitor).toHaveURL(/\/shop\/$/);
   await deleteIt(page, 'Nail File');
 });
 

@@ -1,0 +1,44 @@
+---
+/**
+ * Hot drops, right after the hero: the three products put on sale last, then a tile to the whole shop.
+ * Hidden while the shop has nothing on sale.
+ */
+import ProductCard from '@/components/ProductCard.astro';
+import SectionHeading from '@/components/ui/SectionHeading.astro';
+import { ArrowRight } from '@/lib/icons';
+import type { Product } from '@/lib/schemas';
+
+interface Props {
+  products: Product[];
+}
+
+const { products } = Astro.props;
+---
+
+{products.length > 0 && (
+  <section class="section-y bg-ivory" aria-labelledby="hot-drops-title">
+    <div class="container-page reveal">
+      <SectionHeading id="hot-drops-title" eyebrow="Just in" title="Hot drops" />
+      <ul class="mt-xl grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
+        {products.map((product) => (
+          <li>
+            <ProductCard product={product} />
+          </li>
+        ))}
+        <li>
+          <a
+            href="/shop/"
+            class="group flex aspect-[4/5] h-auto w-full flex-col items-start justify-end gap-sm rounded-md bg-deep-oxblood p-lg text-parchment"
+            data-surface="dark"
+          >
+            <span class="font-display text-h3-mobile sm:text-h3">See the whole shop</span>
+            <span class="flex items-center gap-xs font-body text-small underline-offset-4 group-hover:underline">
+              Every set and tool
+              <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
+            </span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
+)}

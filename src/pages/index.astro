@@ -1,6 +1,6 @@
 ---
 /**
- * Home — the 12 sections from SCREEN.md / DESIGN.md in order. Announcement
+ * Home — the 12 sections from SCREEN.md / DESIGN.md in order, with Hot drops after the hero. Announcement
  * bar, navbar and footer come from StorefrontLayout.
  */
 import { jsonLdHtml, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
@@ -9,6 +9,7 @@ import ProductCard from '@/components/ProductCard.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import Hero from '@/components/sections/Hero.astro';
 import CollectionsRow from '@/components/sections/CollectionsRow.astro';
+import HotDrops from '@/components/sections/HotDrops.astro';
 import BrandStoryBand from '@/components/sections/BrandStoryBand.astro';
 import ApplyStrip from '@/components/sections/ApplyStrip.astro';
 import SizingTeaser from '@/components/sections/SizingTeaser.astro';
@@ -18,9 +19,11 @@ import NewsletterBand from '@/components/sections/NewsletterBand.astro';
 import { getCollections, getInstagramTiles, getProducts, getReviews } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { ArrowRight } from '@/lib/icons';
+import { hotDrops } from '@/lib/hot-drops';
 import { findProduct } from '@/lib/product-options';
 
-const [collections, bestsellers, tools, reviews, tiles] = await Promise.all([
+const [onSale, collections, bestsellers, tools, reviews, tiles] = await Promise.all([
+  getProducts(),
   getCollections(),
   getProducts({ category: 'sets', tags: ['bestseller'], limit: 4 }),
   getProducts({ category: 'tools' }),
@@ -43,6 +46,7 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
   />
   <script slot="head" type="application/ld+json" set:html={jsonLdHtml(websiteJsonLd(site))} />
   <Hero />
+  <HotDrops products={hotDrops(onSale)} />
   <CollectionsRow collections={collections} />
 
   {bestsellers.length > 0 && (
