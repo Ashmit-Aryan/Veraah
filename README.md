@@ -86,7 +86,7 @@ Milestone (g) part 2 is an accessibility and motion pass, checked by browser tes
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
 - **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. Product pages get a fuller search snippet built from their own facts. `e2e/seo.spec.ts` checks every built page for a unique title, a description, a canonical link, a share image and JSON-LD that parses.
-- **Content Security Policy** on every page: scripts and styles only from this site or by exact hash, no `eval`, no plugins. The two inline layout scripts live in `src/lib/inline-scripts.mjs` so their hashes are computed, not copied. `e2e/security.spec.ts` opens every built page and fails on any blocked script. `src/middleware.ts` adds HSTS, `frame-ancestors 'none'` and the other headers.
+- **Content Security Policy** on every page: scripts and styles only from this site or by exact hash, no `eval`, no plugins. The inline layout scripts live in `src/lib/inline-scripts.mjs` so their hashes are computed, not copied. `e2e/security.spec.ts` opens every built page and fails on any blocked script. `src/middleware.ts` adds HSTS, `frame-ancestors 'none'` and the other headers.
 - **Scanning:** CodeQL on every pull request, `npm audit` (high and critical) in CI, Dependabot for npm and Actions with a 7-day cooldown, and `/.well-known/security.txt` for reporting problems.
 - **Privacy:** signing out now leaves nothing about the shopper in the browser.
 

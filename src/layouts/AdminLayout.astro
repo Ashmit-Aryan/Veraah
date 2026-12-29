@@ -6,6 +6,7 @@
  * its data in the browser: nothing private is ever in the page itself.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ADMIN_MENU_SCRIPT, ADMIN_MORE_SCRIPT } from '@/lib/inline-scripts.mjs';
 import {
   ArrowUpRight,
   BadgePercent,
@@ -143,7 +144,6 @@ const moreActive = moreNav.some((item) => item.id === active);
           </>
         ))}
       </nav>
-
       <div class="border-t border-champagne-gold/40 px-lg py-md">
         <a
           href="/"
@@ -153,6 +153,8 @@ const moreActive = moreNav.some((item) => item.id === active);
           View storefront
         </a>
       </div>
+      <!-- After the whole sidebar: the footer sets how tall the menu is. -->
+      <script is:inline set:html={ADMIN_MENU_SCRIPT} />
     </aside>
 
     <!-- Mobile top bar -->
@@ -215,7 +217,8 @@ const moreActive = moreNav.some((item) => item.id === active);
           );
         })}
         <li>
-          <!-- No script: a details element opens the list of the other sections above the bar. -->
+          <!-- A details element opens the list of the other sections above the bar, with or without
+               scripts. It scrolls inside itself on a short screen, leaving room above to tap out. -->
           <details class="group">
             <summary
               class:list={[
@@ -226,17 +229,17 @@ const moreActive = moreNav.some((item) => item.id === active);
               <Menu size={20} strokeWidth={1.5} aria-hidden="true" focusable="false" />
               More
             </summary>
-            <ul class="absolute inset-x-0 bottom-full border-t border-champagne-gold/40 bg-deep-oxblood px-base py-sm">
+            <ul class="absolute inset-x-0 bottom-full max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain border-t border-champagne-gold/40 bg-deep-oxblood px-base py-sm">
               {moreNav.map((item) => (
                 <li>
                   <a
                     href={item.href}
                     aria-current={active === item.id ? 'page' : undefined}
                     class:list={[
-                      'flex min-h-[44px] items-center gap-sm font-body text-small font-medium',
+                      'flex min-h-[44px] items-center gap-sm rounded-xs px-sm font-body text-small font-medium',
                       active === item.id
-                        ? 'text-champagne-gold'
-                        : 'text-blush-mauve hover:text-parchment',
+                        ? 'border-l-2 border-champagne-gold bg-parchment/10 text-champagne-gold'
+                        : 'border-l-2 border-transparent text-blush-mauve hover:text-parchment',
                     ]}
                   >
                     <item.Icon size={18} strokeWidth={1.5} aria-hidden="true" focusable="false" />
@@ -249,5 +252,6 @@ const moreActive = moreNav.some((item) => item.id === active);
         </li>
       </ul>
     </nav>
+    <script is:inline set:html={ADMIN_MORE_SCRIPT} />
   </div>
 </BaseLayout>
