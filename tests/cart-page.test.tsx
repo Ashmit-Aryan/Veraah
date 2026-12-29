@@ -60,6 +60,37 @@ describe('CartPage free-shipping bar', () => {
   });
 });
 
+describe('CartPage with a promo code', () => {
+  afterEach(() => {
+    cleanup();
+    clearCart();
+  });
+
+  it('keeps a place for the discount until the backend answers, so nothing jumps', async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const items = [line({})];
+    const code = { promoCode: 'WELCOME10', discountLabel: '10% off' };
+    cartStore.set({ ...cartStore.get(), items, ...code });
+    render(<CartPage suggestions={[]} shipping={settings.shipping} />);
+    const discount = () => screen.getByText('Discount (WELCOME10)').nextElementSibling?.textContent;
+    expect(discount()).toBe('…');
+    const totals = {
+      subtotal: 1000,
+      discount: 100,
+      discountCode: 'WELCOME10',
+      discountLabel: '10% off',
+      promoError: null,
+      shipping: 100,
+      total: 1000,
+      freeShippingRemaining: 599,
+      itemCount: 1,
+    };
+    answer(Response.json({ items, changes: [], totals }));
+    await vi.waitFor(() => expect(discount()).toBe('−₹100'));
+  });
+});
+
 describe('CartPage when the backend refuses the bag', () => {
   afterEach(() => {
     cleanup();

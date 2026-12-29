@@ -178,10 +178,10 @@
   --ease-*: initial;
   --ease-brand: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --animate-fade-up: fade-up 500ms var(--ease-brand) both;
-  --animate-fade-in: fade-in 600ms var(--ease-brand) both;
-  --animate-slide-in-right: slide-in-right 300ms var(--ease-brand) both;
-  --animate-zoom-subtle: zoom-subtle 300ms var(--ease-brand) both;
+  --animate-fade-up: fade-up var(--motion-reveal) var(--ease-brand) both;
+  --animate-fade-in: fade-in var(--motion-drawer) var(--ease-brand) both;
+  --animate-slide-in-right: slide-in-right var(--motion-drawer) var(--ease-brand) both;
+  --animate-zoom-subtle: zoom-subtle var(--motion-state) var(--ease-brand) both;
 
   @keyframes fade-up {
     from {
@@ -203,9 +203,10 @@
     }
   }
 
+  /* Starts mostly in view: the first frame after the tap already shows the bag. */
   @keyframes slide-in-right {
     from {
-      transform: translateX(100%);
+      transform: translateX(33%);
     }
     to {
       transform: none;
@@ -222,12 +223,12 @@
   }
 }
 
-/* Motion durations from the design-system YAML (available in custom CSS and components). */
+/* Motion durations: short, so nobody waits for them. Classes in components use duration-200. */
 :root {
   --motion-micro: 200ms;
-  --motion-state: 300ms;
-  --motion-reveal: 500ms;
-  --motion-page: 600ms;
+  --motion-state: 200ms;
+  --motion-reveal: 180ms;
+  --motion-drawer: 150ms;
 }
 
 /* ==========================================================================
@@ -794,19 +795,12 @@
     font-weight: 500;
   }
 
-  .reveal {
-    opacity: 1;
-    transform: none;
-  }
-
-  html.js .reveal {
+  /* Only sections below the first screen get these classes (REVEAL_SCRIPT). */
+  .reveal.is-waiting {
     opacity: 0;
-    transform: translateY(12px);
   }
 
-  html.js .reveal.is-visible {
-    opacity: 1;
-    transform: none;
+  .reveal.is-visible {
     animation: fade-up var(--motion-reveal) var(--ease-brand) both;
   }
 }
@@ -829,10 +823,8 @@
     scroll-behavior: auto !important;
   }
 
-  html.js .reveal,
-  html.js .reveal.is-visible {
+  .reveal {
     opacity: 1 !important;
-    transform: none !important;
     animation: none !important;
   }
 }
