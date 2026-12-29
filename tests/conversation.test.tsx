@@ -24,7 +24,9 @@ const saved = (id: number, { text = '', clientId }: CustomMessageInput): CustomM
 describe('Conversation', () => {
   it('shows a message the moment it is sent, and once only when it arrives', async () => {
     let arrive = () => {};
-    const onSend = vi.fn(() => new Promise<void>((resolve) => (arrive = () => resolve())));
+    const onSend = vi.fn<(message: CustomMessageInput) => Promise<void>>(
+      () => new Promise<void>((resolve) => (arrive = () => resolve())),
+    );
     const props = { me: 'customer', other: 'Veraah', loadPhoto: vi.fn(), onSend } as const;
     const { rerender } = render(<Conversation messages={[]} {...props} />);
     write('Can it be shorter?');
