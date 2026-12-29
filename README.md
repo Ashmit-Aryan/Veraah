@@ -81,7 +81,8 @@ Milestone (g) part 2 is an accessibility and motion pass, checked by browser tes
 
 - `e2e/a11y.spec.ts` runs axe (WCAG 2.2 AA plus best practice) on every page and allows no issues at all. Fixes: "Add to bag" buttons now announce their visible words first, then the product (WCAG 2.5.3 Label in Name), the announcement bar is a landmark, and the sizing guide and product grids have the headings screen readers navigate by.
 - `e2e/keyboard.spec.ts`: no console errors or hydration warnings on any page; every Tab stop shows a focus ring; every tap target on a phone is at least 44 px (FAQ "All" chip widened); the skip link comes first; the bag drawer and mobile menu keep focus inside, close on Escape and hand focus back.
-- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections fade in as they scroll into view and product images zoom gently on hover.
+- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections below the first screen fade in just before they scroll into view, and product images zoom gently on hover. No movement takes longer than 200 ms (the tokens are in `src/styles/global.css`).
+- `e2e/performance.spec.ts`: the bag opens at once with its pictures, also when it is tapped before the page's scripts have loaded; `/cart/` and `/checkout/` show the bag without waiting for the backend, and nothing jumps when it answers.
 
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
@@ -259,6 +260,7 @@ Reusable brand assets copied unchanged from the export (read-only source) into `
 
 Derived/generated assets (all local, no remote Stitch image URLs):
 
+- `src/assets/brand/*-<width>.webp` — the sizes the pages show, made from the PNG next to them, because the server would otherwise make them again for every visitor. After replacing a PNG, make its sizes again: `node -e "require('sharp')('src/assets/brand/swan-painting.png').resize(640).webp().toFile('src/assets/brand/swan-painting-640.webp')"`.
 - `public/favicon.svg`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` — VE monogram app icon based on the export monogram.
 - `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
 - `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `apply/step-01…06`, `remove/step-01…06`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.

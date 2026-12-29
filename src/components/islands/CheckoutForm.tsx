@@ -73,9 +73,9 @@ export default function CheckoutForm({
   /** Missing while no payment provider is connected: the shop then takes no orders. */
   const payment = chosenPayment ?? payments.methods[0];
   const quote = useQuote(shippingRules);
-  const { totals } = quote;
+  const { totals, waiting } = quote;
 
-  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (!hydrated) return <div className="min-h-dvh" aria-busy="true" />;
 
   if (cart.items.length === 0 && !processing) {
     return (
@@ -288,13 +288,17 @@ export default function CheckoutForm({
             </span>
           </summary>
           <div className="border-t border-blush-mauve p-md">
-            <Summary {...{ cart, totals, code, setCode, promoError, setPromoError, applyPromo }} />
+            <Summary
+              {...{ cart, totals, waiting, code, setCode, promoError, setPromoError, applyPromo }}
+            />
           </div>
         </details>
         <div className="hidden rounded-md border border-blush-mauve bg-ivory p-lg lg:block">
           <h2 className="font-display text-h3 text-burgundy">Order summary</h2>
           <div className="mt-md">
-            <Summary {...{ cart, totals, code, setCode, promoError, setPromoError, applyPromo }} />
+            <Summary
+              {...{ cart, totals, waiting, code, setCode, promoError, setPromoError, applyPromo }}
+            />
           </div>
         </div>
       </aside>
@@ -352,6 +356,7 @@ const ReviewBag = () => (
 function Summary({
   cart,
   totals,
+  waiting,
   code,
   setCode,
   promoError,
@@ -360,6 +365,7 @@ function Summary({
 }: {
   cart: ReturnType<typeof cartStore.get>;
   totals: Totals;
+  waiting: boolean;
   code: string;
   setCode: (v: string) => void;
   promoError: string;
@@ -443,10 +449,10 @@ function Summary({
 
       <dl className="mt-md space-y-sm border-t border-blush-mauve pt-md font-body text-body text-charcoal">
         <Row label="Subtotal" value={formatINR(totals.subtotal)} />
-        {totals.discount > 0 && (
+        {(totals.discount > 0 || (waiting && cart.promoCode)) && (
           <Row
-            label={`Discount (${totals.discountCode})`}
-            value={`−${formatINR(totals.discount)}`}
+            label={`Discount (${totals.discountCode ?? cart.promoCode})`}
+            value={waiting ? '…' : `−${formatINR(totals.discount)}`}
           />
         )}
         <Row

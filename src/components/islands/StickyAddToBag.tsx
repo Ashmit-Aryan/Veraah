@@ -17,7 +17,7 @@ export default function StickyAddToBag({ hidden, name, price, children }: Props)
     <div
       aria-hidden={hidden}
       inert={hidden}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-champagne-gold bg-ivory px-base pt-sm pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-popover transition-transform duration-300 ease-brand lg:hidden ${hidden ? 'translate-y-full' : ''}`}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-champagne-gold bg-ivory px-base pt-sm pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-popover transition-transform duration-200 ease-brand lg:hidden ${hidden ? 'translate-y-full' : ''}`}
     >
       <div className="flex items-center gap-md">
         <div className="min-w-0">

@@ -5,7 +5,7 @@ import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { backendUrl } from './src/lib/backend-url.mjs';
-import { JS_FLAG_SCRIPT, REVEAL_SCRIPT, scriptHash } from './src/lib/inline-scripts.mjs';
+import { EARLY_TAP_SCRIPT, REVEAL_SCRIPT, scriptHash } from './src/lib/inline-scripts.mjs';
 
 // PUBLIC_* values come from the environment or a local .env file.
 // Defaults: placeholder production domain and indexing disabled until launch.
@@ -106,7 +106,7 @@ export default defineConfig({
           : []),
       ],
       scriptDirective: {
-        hashes: [scriptHash(JS_FLAG_SCRIPT), scriptHash(REVEAL_SCRIPT)],
+        hashes: [scriptHash(EARLY_TAP_SCRIPT), scriptHash(REVEAL_SCRIPT)],
       },
       styleDirective: {
         resources: [

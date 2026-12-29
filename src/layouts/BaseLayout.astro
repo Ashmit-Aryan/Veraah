@@ -12,7 +12,7 @@ import { Font } from 'astro:assets';
 import '../styles/global.css';
 import { allowIndexing, isPrivatePath } from '@/lib/config';
 import ToastHost from '@/components/islands/ToastHost';
-import { JS_FLAG_SCRIPT, REVEAL_SCRIPT } from '@/lib/inline-scripts.mjs';
+import { EARLY_TAP_SCRIPT, REVEAL_SCRIPT } from '@/lib/inline-scripts.mjs';
 
 interface Props {
   /** Page title. The brand suffix is added unless `title` already contains it. */
@@ -92,8 +92,8 @@ const robots = !allowIndexing
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <!-- Flag JS early so scroll-reveal elements only hide when JS can reveal them -->
-    <script is:inline set:html={JS_FLAG_SCRIPT} />
+    <!-- First, so it is there before anything can be tapped -->
+    <script is:inline set:html={EARLY_TAP_SCRIPT} />
     <slot name="head" />
   </head>
   <body>

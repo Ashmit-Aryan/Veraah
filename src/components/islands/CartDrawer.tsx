@@ -4,7 +4,7 @@
  * scroll lock, focus return, free-shipping progress, line items and quantity
  * steppers when the cart store has content.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from '@nanostores/react';
 import { ShoppingBag, X } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
@@ -19,9 +19,12 @@ import { cartDrawerOpen, closeCartDrawer } from '@/stores/ui';
 import QuantityStepper from './QuantityStepper';
 import { useDialog } from './useDialog';
 
+const EMPTY_BAG = '/illustrations/empty/empty-bag.svg';
+
 export default function CartDrawer({ shipping }: { shipping: ShippingSettings }) {
   const { freeShippingThreshold } = shipping;
-  const open = useStore(cartDrawerOpen);
+  // It can be opened before this part of the page is ready; the server always sends it closed.
+  const open = useStore(cartDrawerOpen, { ssr: 'initial' });
   const cart = useStore(cartStore);
   const count = useStore(cartCount);
   const subtotal = useStore(cartSubtotal);
@@ -33,6 +36,20 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
   });
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  // Loaded before the bag is opened, and kept, so they show together with it.
+  const pictures = useRef<HTMLImageElement[]>([]);
+  const addresses = (
+    cart.items.length > 0 ? cart.items.map((item) => item.image || EMPTY_BAG) : [EMPTY_BAG]
+  ).join('\n');
+  useEffect(() => {
+    pictures.current = addresses.split('\n').map((src) => {
+      const picture = new Image();
+      picture.fetchPriority = 'low';
+      picture.src = src;
+      return picture;
+    });
+  }, [addresses]);
 
   useDialog(open, closeCartDrawer, panelRef, closeRef);
 
@@ -113,7 +130,7 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
             className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
           >
             <div
-              className="h-full rounded-full bg-burgundy transition-[width] duration-300 ease-brand"
+              className="h-full rounded-full bg-burgundy transition-[width] duration-200 ease-brand"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -123,8 +140,9 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
           {cart.items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-lg py-xl text-center">
               <img
-                src="/illustrations/empty/empty-bag.svg"
+                src={EMPTY_BAG}
                 alt=""
+                decoding="sync"
                 width="200"
                 height="160"
                 aria-hidden="true"
@@ -157,8 +175,9 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
                     className="block w-20 shrink-0 self-start overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve"
                   >
                     <img
-                      src={item.image || '/illustrations/empty/empty-bag.svg'}
+                      src={item.image || EMPTY_BAG}
                       alt={item.name}
+                      decoding="sync"
                       width="160"
                       height="200"
                       className="aspect-[4/5] h-auto w-full object-cover"
