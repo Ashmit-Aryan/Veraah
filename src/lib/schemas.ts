@@ -15,7 +15,7 @@ export const LENGTHS = ['short', 'medium', 'long'] as const;
 export const SIZE_SETS = ['XS', 'S', 'M', 'L', 'Custom'] as const;
 
 export const PRODUCT_CATEGORIES = ['sets', 'tools'] as const;
-export const PRODUCT_TAGS = ['new', 'bestseller', 'sale', 'bundle', 'tool'] as const;
+const PRODUCT_TAGS = ['new', 'bestseller', 'sale', 'bundle', 'tool'] as const;
 
 export const ORDER_STATUSES = [
   'new',
@@ -29,11 +29,11 @@ export const PAYMENT_METHODS = ['upi', 'card', 'wallet'] as const;
 
 export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
 /** The lowest budget for a custom set, in rupees. */
-export const CUSTOM_BUDGET_MIN = 500;
+const CUSTOM_BUDGET_MIN = 500;
 /** How many announcements the bar can take turns with. */
 export const MAX_ANNOUNCEMENTS = 10;
 /** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
-export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
+const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
 /** Written the way web addresses are ("long-almond"), as the shop's filters use it. */
 export const shapeSchema = z
@@ -44,7 +44,7 @@ export const lengthSchema = z.enum(LENGTHS);
 /** The full set is no longer made; sets and orders from before may still have it. */
 export const sizeSetSchema = z.enum([...SIZE_SETS, '24-Nail Full Set']);
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
-export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 
 export type Shape = z.infer<typeof shapeSchema>;
 export type Length = z.infer<typeof lengthSchema>;
@@ -72,7 +72,7 @@ const emailAddress = (error = 'Enter a valid email address') => z.email(error).m
 const money = z.number().int().nonnegative();
 
 const nailSize = z.number().int().min(0).max(9);
-export const handSizesSchema = z.object({
+const handSizesSchema = z.object({
   thumb: nailSize,
   index: nailSize,
   middle: nailSize,
@@ -175,7 +175,7 @@ export type InstagramTile = z.infer<typeof instagramTileSchema>;
    Catalogue
    ========================================================================== */
 
-export const variantSchema = z.object({
+const variantSchema = z.object({
   id: z.string().min(1), // `${productId}:${shape}:${length}:${sizeSet}`
   sku: z.string().min(1), // e.g. VRH-VO-AMM
   shape: shapeSchema,
@@ -188,7 +188,7 @@ export const variantSchema = z.object({
 
 export type Variant = z.infer<typeof variantSchema>;
 
-export const productDetailsSchema = z.object({
+const productDetailsSchema = z.object({
   inTheBox: z.string().min(1),
   howToApply: z.string().min(1),
   howToRemove: z.string().min(1),
@@ -407,7 +407,7 @@ export const payingInputSchema = checkoutInputSchema.pick({
 });
 export type PayingInput = z.infer<typeof payingInputSchema>;
 
-export const orderTimelineStepSchema = z.object({
+const orderTimelineStepSchema = z.object({
   step: z.enum(['placed', 'packed', 'shipped', 'out_for_delivery', 'delivered']),
   label: z.string().min(1),
   timestamp: z.string().optional(),
@@ -687,7 +687,7 @@ export const reviewInputSchema = z.object({
 
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 
-export const savedAddressSchema = addressSchema.extend({
+const savedAddressSchema = addressSchema.extend({
   id: z.string().min(1),
   label: z.string().optional(),
   isDefault: z.boolean().default(false),

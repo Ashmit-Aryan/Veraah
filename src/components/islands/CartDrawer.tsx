@@ -1,6 +1,6 @@
 /**
  * CartDrawer — slide-in shopping bag dialog (full width on mobile, 420px from
- * `sm:` up). Empty shell works end to end: focus trap, Escape, backdrop click,
+ * `sm:` up): focus trap, Escape, backdrop click,
  * scroll lock, focus return, free-shipping progress, line items and quantity
  * steppers when the cart store has content.
  */

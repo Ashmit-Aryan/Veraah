@@ -2,54 +2,13 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OrderConfirmation from '../src/components/islands/OrderConfirmation';
-import type { Order } from '../src/lib/schemas';
-import { settings } from './setup';
+import { paidOrder as order, settings } from './setup';
 import { lastOrderStore } from '../src/stores/orders';
 import { hydrateStores } from '../src/stores/persist';
 
-const PLACED_AT = new Date('2026-12-14T09:00:00.000Z');
+const PLACED_AT = new Date(order.createdAt);
 const MINUTE = 60_000;
 const props = { suggestions: [], ...settings, instagramHandle: '@veraahh' };
-
-const order: Order = {
-  id: 'VRH-2049',
-  createdAt: PLACED_AT.toISOString(),
-  status: 'new',
-  paymentStatus: 'paid',
-  paymentLabel: 'UPI (GPay)',
-  customer: {
-    name: 'Ananya Mehta',
-    email: 'ananya@example.com',
-    phone: '9876543210',
-    city: 'Mumbai',
-  },
-  shippingAddress: {
-    firstName: 'Ananya',
-    lastName: 'Mehta',
-    street: '14B Pali Hill Residences',
-    city: 'Mumbai',
-    state: 'Maharashtra',
-    pin: '400050',
-    phone: '9876543210',
-  },
-  items: [
-    {
-      key: 'k',
-      kind: 'variant',
-      name: 'Velvet Oxblood',
-      image: '/x.svg',
-      unitPrice: 1299,
-      qty: 1,
-    },
-  ],
-  subtotal: 1299,
-  discount: 0,
-  shipping: 79,
-  total: 1378,
-  etaLabel: '21 Dec 2026 – 23 Dec 2026',
-  timeline: [{ step: 'placed', label: 'Order placed', done: true }],
-  billToken: 'b'.repeat(32),
-};
 
 describe('OrderConfirmation expiry', () => {
   beforeEach(() => {

@@ -271,13 +271,11 @@ export const patchReview = (id: string, body: { status?: AdminReview['status']; 
 export const deleteReview = (id: string) => remove(`reviews/${part(id)}`);
 
 const customRequestSchema = customOrderSchema.extend({ unread: z.boolean() });
-export type AdminCustomRequest = z.infer<typeof customRequestSchema>;
 const openRequestSchema = customRequestSchema.extend({
   messages: z.array(customMessageSchema),
   /** Says which state of it this is, for asking what is newer. */
   version: z.string().default(''),
 });
-export type AdminOpenRequest = z.infer<typeof openRequestSchema>;
 const requestListSchema = z.object({ requests: z.array(customRequestSchema), version: z.string() });
 
 export const getAdminCustomRequests = () => admin('custom-requests', z.array(customRequestSchema));

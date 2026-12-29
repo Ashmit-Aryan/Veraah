@@ -12,9 +12,9 @@ function ageMs(order: Order, now: number): number {
   return now - Date.parse(order.createdAt);
 }
 
-/** An order from the future (the clock moved) is not recent either. */
+/** The server says when it was placed, so on a phone whose clock is behind it can be in the future. */
 export function isRecentOrder(order: Order | null, now: number): order is Order {
-  return order !== null && ageMs(order, now) >= 0 && ageMs(order, now) < CONFIRMATION_WINDOW_MS;
+  return order !== null && Math.abs(ageMs(order, now)) < CONFIRMATION_WINDOW_MS;
 }
 
 /** Milliseconds until the stored order stops being shown (0 if it already has). */

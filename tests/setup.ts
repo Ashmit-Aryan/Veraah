@@ -7,7 +7,7 @@ import { products } from '@/data/products';
 import { reviews } from '@/data/reviews';
 import { storeConfig } from '@/data/store-config';
 import { calculateTotals, type TotalsInput } from '@/lib/pricing';
-import { PAYMENT_METHODS, type ShopSettings } from '@/lib/schemas';
+import { PAYMENT_METHODS, type Order, type ShopSettings } from '@/lib/schemas';
 
 const { brand, policies } = storeConfig;
 export const settings: ShopSettings = {
@@ -47,6 +47,48 @@ export const changedSettings: ShopSettings = {
     refundTimeline: '2 weeks',
   },
 };
+export const paidOrder: Order = {
+  id: 'VRH-2049',
+  createdAt: '2026-12-14T09:00:00.000Z',
+  status: 'new',
+  paymentStatus: 'paid',
+  paymentLabel: 'UPI (GPay)',
+  customer: {
+    name: 'Ananya Mehta',
+    email: 'ananya@example.com',
+    phone: '9876543210',
+    city: 'Mumbai',
+  },
+  shippingAddress: {
+    firstName: 'Ananya',
+    lastName: 'Mehta',
+    street: '14B Pali Hill Residences',
+    city: 'Mumbai',
+    state: 'Maharashtra',
+    pin: '400050',
+    phone: '9876543210',
+  },
+  items: [
+    {
+      key: 'k',
+      kind: 'variant',
+      productSlug: products[0]!.slug,
+      variantId: products[0]!.variants[0]!.id,
+      name: 'Velvet Oxblood',
+      image: '/x.svg',
+      unitPrice: 1299,
+      qty: 1,
+    },
+  ],
+  subtotal: 1299,
+  discount: 0,
+  shipping: 79,
+  total: 1378,
+  etaLabel: '21 Dec 2026 – 23 Dec 2026',
+  timeline: [{ step: 'placed', label: 'Order placed', done: true }],
+  billToken: 'b'.repeat(32),
+};
+
 const lists: Record<string, object[]> = { products, collections, bundles, reviews };
 
 /** What POST /quote answers when no price has changed. */

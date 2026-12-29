@@ -4,6 +4,7 @@
  * description). Name matches rank first. Pure, so it is shared by the island
  * and tests.
  */
+import { withoutAccents } from '@/lib/format';
 import type { Collection, Product } from '@/lib/schemas';
 
 export const SEARCH_SORTS = ['relevance', 'price-asc', 'price-desc'] as const;
@@ -18,7 +19,7 @@ export const SEARCH_SORT_LABELS: Record<SearchSort, string> = {
 export const POPULAR_SEARCHES = ['Oxblood', 'Swan pearl', 'French tips'] as const;
 
 const words = (text: string) =>
-  text
+  withoutAccents(text)
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);

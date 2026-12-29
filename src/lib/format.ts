@@ -74,6 +74,10 @@ export function readingTime(text: string): number {
   return Math.max(1, Math.ceil(words / 200));
 }
 
+/** "Rosé" → "Rose". */
+export const withoutAccents = (text: string): string =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 /** Join conditional class names. */
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');

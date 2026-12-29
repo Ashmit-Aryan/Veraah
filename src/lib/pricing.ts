@@ -17,7 +17,7 @@ export interface ShippingSettings {
 }
 
 /** What prices a bag: the promo codes and the shipping settings. */
-export interface PricingRules {
+interface PricingRules {
   discounts: Discount[];
   shipping: ShippingSettings;
 }

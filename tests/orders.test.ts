@@ -25,6 +25,7 @@ describe('isRecentOrder', () => {
     expect(isRecentOrder(order, at(60))).toBe(false); // the same boundary as msUntilOrderExpires
     expect(isRecentOrder(order, at(61))).toBe(false);
     expect(isRecentOrder(null, at(1))).toBe(false);
-    expect(isRecentOrder(order, at(-5))).toBe(false); // created "in the future": the clock moved
+    expect(isRecentOrder(order, at(-5))).toBe(true); // the phone's clock is behind the server's
+    expect(isRecentOrder(order, at(-61))).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Demo orders for the admin (milestone i). Dates are days before "now", so the dashboard always
+ * Demo orders for the admin. Dates are days before "now", so the dashboard always
  * has recent activity. Their numbers are far above VRH-1001, where real orders start.
  */
 import type { CustomOrder, CustomOrderInput, Order, PaymentMethod, Review } from '@/lib/schemas';

@@ -9,7 +9,7 @@ import { cartItemSchema, type CartItem } from '@/lib/schemas';
 import { STORAGE_KEYS } from '@/lib/storage';
 import { persistedAtom } from './persist';
 
-export const cartStateSchema = z.object({
+const cartStateSchema = z.object({
   items: z.array(cartItemSchema),
   promoCode: z.string().nullable(),
   discountLabel: z.string().nullable(),

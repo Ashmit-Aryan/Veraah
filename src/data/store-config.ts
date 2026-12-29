@@ -64,5 +64,3 @@ export const storeConfig = {
     maxPromoPerOrder: 1,
   },
 } as const;
-
-export type StoreConfig = typeof storeConfig;
