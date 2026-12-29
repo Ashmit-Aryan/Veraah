@@ -449,6 +449,16 @@ test.describe('content pages', () => {
     );
     expect(await noSidewaysScroll(page)).toBe(true);
 
+    // Each shape and length has its own chart, and the address leads back to it.
+    const pick = (name: string) => page.getByRole('button', { name, exact: true });
+    await pick('Stiletto').click();
+    await expect(page.getByText('Showing sizes for Stiletto, long.')).toBeVisible();
+    await expect(pick('Short')).toHaveCount(0); // no stiletto that short
+    await pick('Medium').click();
+    await page.reload();
+    await expect(page.getByText('Showing sizes for Stiletto, medium.')).toBeVisible();
+    await expect(pick('Medium')).toHaveAttribute('aria-pressed', 'true');
+
     const addKit = page.getByRole('button', { name: /^add sizing kit/i });
     await addKit.scrollIntoViewIfNeeded(); // the button wakes up once it is on screen
     await page.waitForFunction(

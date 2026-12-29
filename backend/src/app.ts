@@ -45,6 +45,7 @@ import {
 import type { Config } from './config.ts';
 import {
   allLooks,
+  allSizeCharts,
   allPosts,
   createPost,
   deletePost,
@@ -52,6 +53,7 @@ import {
   instagramTiles,
   saveInstagramTiles,
   saveLooks,
+  saveSizeCharts,
   shopLooks,
   shopPosts,
   updatePost,
@@ -200,6 +202,7 @@ export function routesFor({
       },
     },
     'GET /posts': { handle: () => shopPosts(db) },
+    'GET /size-charts': { handle: () => allSizeCharts(db) },
     'GET /lookbook': { handle: () => shopLooks(db) },
     'GET /instagram': { handle: () => instagramTiles(db) },
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
@@ -326,6 +329,7 @@ export function routesFor({
       handle: ({ params, body }) => updatePost(db, params.slug!, body),
     },
     'DELETE /admin/posts/:slug': { handle: ({ params }) => deletePost(db, params.slug!) },
+    'PUT /admin/size-charts': { handle: ({ body }) => saveSizeCharts(db, body) },
     'GET /admin/lookbook': { handle: () => allLooks(db) },
     'PUT /admin/lookbook': { handle: ({ body }) => saveLooks(db, body) },
     'PUT /admin/instagram': { handle: ({ body }) => saveInstagramTiles(db, body) },

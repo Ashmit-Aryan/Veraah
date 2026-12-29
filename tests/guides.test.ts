@@ -1,12 +1,15 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import SizeCharts from '../src/components/islands/SizeCharts';
 import { storeConfig } from '../src/data/store-config';
 import { formatINR } from '../src/lib/format';
 import { APPLY_STEPS, REMOVE_STEPS } from '../src/lib/guide';
 import { POLICY_SLUGS, policyPages } from '../src/lib/policies';
-import type { ShopSettings } from '../src/lib/schemas';
-import { FINGERS, MEASURE_STEPS, SET_FITS, SIZE_CHART } from '../src/lib/sizing';
+import { sizeChartSchema, type ShopSettings } from '../src/lib/schemas';
+import { FIRST_SIZE_CHARTS, fingersOf, MEASURE_STEPS } from '../src/lib/sizing';
 import { changedSettings, settings } from './setup';
 
 const textOf = (slug: string, from = changedSettings) => {
@@ -14,21 +17,42 @@ const textOf = (slug: string, from = changedSettings) => {
   return policy.sections.flatMap((s) => [...s.paragraphs, ...(s.list ?? [])]).join('\n');
 };
 
-describe('size chart', () => {
-  it('has sizes 0 to 9 in order, each 1 mm narrower than the last', () => {
-    expect(SIZE_CHART.map((row) => row.size)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    const widths = SIZE_CHART.map((row) => row.widthMm);
-    // Even 1 mm steps, so a measured width always has one closest size.
-    expect(widths).toEqual([18, 17, 16, 15, 14, 13, 12, 11, 10, 9]);
-    expect(SIZE_CHART.map((row) => row.finger)).not.toContain('');
+describe('size charts', () => {
+  it('starts with the tips the shop uses, each chart whole and right', () => {
+    expect(FIRST_SIZE_CHARTS.map((chart) => `${chart.shape} ${chart.length}`)).toEqual([
+      'almond long',
+      'almond medium',
+      'almond short',
+      'coffin long',
+      'coffin medium',
+      'coffin short',
+      'stiletto long',
+      'stiletto medium',
+    ]);
+    for (const chart of FIRST_SIZE_CHARTS) {
+      expect(sizeChartSchema.safeParse(chart).success).toBe(true);
+      expect(chart.widths.map((_, size) => fingersOf(chart, size))).not.toContain('');
+    }
   });
 
-  it('gives every finger a size in XS to L, and no finger a narrower one in a bigger set', () => {
-    const fits = Object.values(SET_FITS);
-    for (const [i, fit] of fits.entries()) {
-      expect(fit).toHaveLength(FINGERS.length);
-      fit.forEach((size, finger) => expect(size).toBeLessThanOrEqual(fits[i - 1]?.[finger] ?? 9));
-    }
+  it('refuses a size that is not narrower than the one before', () => {
+    const [chart] = FIRST_SIZE_CHARTS;
+    const widths = chart!.widths.with(4, 15); // the same as size 3
+    const { error } = sizeChartSchema.safeParse({ ...chart, widths });
+    expect(error?.issues.map((issue) => issue.path)).toEqual([['widths', 4]]);
+  });
+
+  it('shows the chart the link asks for, or says there is none', () => {
+    const shown = (shape: string | null, length: string | null) =>
+      renderToStaticMarkup(
+        createElement(SizeCharts, { charts: FIRST_SIZE_CHARTS, shape, length }),
+      ).replace(/<[^>]+>/g, '');
+    expect(shown(null, null)).toContain('Showing sizes for Almond, long.');
+    expect(shown('stiletto', 'medium')).toContain('Showing sizes for Stiletto, medium.');
+    expect(shown('stiletto', 'short')).toContain(
+      'We have no chart for stiletto, short yet. Showing sizes for Stiletto, long.',
+    );
+    expect(shown('oval', 'short')).toContain('Showing sizes for Almond, long.');
   });
 });
 

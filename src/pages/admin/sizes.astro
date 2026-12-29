@@ -1,0 +1,16 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import AdminSizes from '@/components/admin/AdminSizes';
+---
+
+<AdminLayout title="Admin · Size guide" active="sizes">
+  <header class="mb-lg max-w-[44rem]">
+    <p class="font-body text-eyebrow uppercase tracking-eyebrow text-burgundy">Catalogue</p>
+    <h1 class="mt-sm font-display text-h2-mobile text-burgundy sm:text-h2">Size guide</h1>
+    <p class="mt-sm font-body text-body text-charcoal-muted">
+      The numbers shoppers choose their size by, for each shape and length of tip you use. Measure
+      your own tips: another maker’s size 3 can be a different width.
+    </p>
+  </header>
+  <AdminSizes client:load />
+</AdminLayout>

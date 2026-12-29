@@ -17,6 +17,7 @@ import {
 } from '@/lib/product-card';
 import { closestVariant, needsNailSizes, type OptionKey } from '@/lib/product-options';
 import { nailSizesSchema, type Product } from '@/lib/schemas';
+import { sizeGuideFor } from '@/lib/sizing';
 import AddToBagButton from './AddToBagButton';
 import { focusFirstInvalid } from './formKit';
 import NailSizesPicker, { NO_SIZES } from './NailSizesPicker';
@@ -90,7 +91,7 @@ export default function ProductPurchasePanel({ product }: Props) {
                 <legend className="eyebrow text-burgundy">{group.legend}</legend>
                 {group.key === 'sizeSet' && (
                   <a
-                    href="/sizing-guide/"
+                    href={sizeGuideFor(variant)}
                     className="inline-flex min-h-[44px] items-center gap-xs font-body text-small font-medium text-burgundy underline decoration-champagne-gold underline-offset-4 hover:text-rose-wax"
                   >
                     <Ruler size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
