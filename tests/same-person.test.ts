@@ -40,6 +40,8 @@ describe('the form used to compare', () => {
   it('address: a street of fewer than eight letters and digits says too little', () => {
     expect(canonicalAddress({ pin: '400050', street: 'Flat - 123' })).toBe('');
     expect(canonicalAddress({ pin: '400050', street: 'Flat - 1234' })).toBe('400050 flat1234');
+    // Neighbours who type only the building's name
+    expect(canonicalAddress({ pin: '400050', street: 'Pali Hill Residences' })).toBe('');
   });
 });
 

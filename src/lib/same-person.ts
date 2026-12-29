@@ -26,7 +26,7 @@ export function canonicalEmail(typed: string): string {
 export const canonicalPhone = (typed: string) =>
   /\d{10}$/.exec(typed.replace(/\D/g, ''))?.[0] ?? '';
 
-/** Shorter ones, such as "Flat 12", are the same for many homes. */
+/** Shorter ones, such as "Flat 12", are the same for many homes. So is a building's name without a number. */
 const MIN_STREET = 8;
 
 /** Spaces, commas and capitals don't make another address. Empty when it says too little. */
@@ -35,7 +35,7 @@ export function canonicalAddress({ street, pin }: { street: string; pin: string 
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]/gu, ''); // \p{M}: the vowel signs of Hindi and other scripts
-  return letters.length < MIN_STREET ? '' : `${pin} ${letters}`;
+  return letters.length < MIN_STREET || !/\p{N}/u.test(letters) ? '' : `${pin} ${letters}`;
 }
 
 /** Everything that says who someone is. Two people are the same when they share any of it. */
