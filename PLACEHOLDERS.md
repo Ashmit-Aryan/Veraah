@@ -132,8 +132,8 @@ It is empty and waits for you. An update never changes what is already saved, so
   | M   | 1 (17 mm) | 5 (13 mm) | 4 (14 mm) | 6 (12 mm) | 8 (10 mm)     |
   | L   | 0 (18 mm) | 4 (14 mm) | 3 (15 mm) | 5 (13 mm) | 7 (11 mm)     |
 
-- [ ] **Delhivery is built in, but not connected yet.** Until then the shop says yes to every PIN code starting
-      with 1 to 8, and you type tracking numbers yourself. It is tested with pretend answers only, not with
+- [ ] **Delhivery is built in, but not connected yet.** The checkout already fills in the city and state of a PIN
+      code. But until Delhivery is connected, the shop says yes to every PIN code starting with 1 to 8, and you type tracking numbers yourself. It is tested with pretend answers only, not with
       Delhivery itself.
   - **Fix:** Open an account at one.delhivery.com, add your pickup address and put money in its wallet. Copy
     the key from Settings → API Setup. Type both into `backend/.env`: the key at `DELHIVERY_TOKEN`, and the

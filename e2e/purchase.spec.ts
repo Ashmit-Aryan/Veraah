@@ -318,6 +318,38 @@ test('the confirmation page forgets an order after an hour', async ({ page }) =>
   expect(JSON.parse(stored ?? 'null')).toBeNull(); // removed, or stored as null
 });
 
+test('a PIN code at the checkout fills in the city and state, and never what is typed', async ({
+  page,
+}) => {
+  await addVelvetOxblood(page);
+  await open(page, '/checkout/');
+  const pin = page.getByLabel('PIN code');
+  const city = page.getByLabel('City');
+  const state = page.getByLabel('State');
+  await pin.fill('400050');
+  await expect(page.getByText('Mumbai, Maharashtra. We deliver here.')).toBeVisible();
+  await expect(city).toHaveValue('Mumbai');
+  await expect(state).toHaveValue('Maharashtra');
+
+  await pin.fill('190001'); // the tests' courier doesn't go there
+  await expect(
+    page.getByText('Srinagar, Jammu and Kashmir. We don’t deliver to this PIN code yet.'),
+  ).toBeVisible();
+  await expect(city).toHaveValue('Srinagar');
+
+  await city.fill('Bandra');
+  await pin.fill('400050');
+  await expect(state).toHaveValue('Maharashtra');
+  await expect(city).toHaveValue('Bandra');
+
+  // Without an answer the form still works, and nothing is claimed.
+  await page.route('**/delivery/*', (route) => route.abort());
+  await pin.fill('411001');
+  await expect(page.getByText('We deliver here.')).toBeHidden();
+  await expect(page.getByText('Looking up your PIN code…')).toBeHidden();
+  await expect(state).toHaveValue('Maharashtra');
+});
+
 test('the PIN result stays when a non-digit is typed, and a pasted +91 number keeps its digits', async ({
   page,
 }) => {

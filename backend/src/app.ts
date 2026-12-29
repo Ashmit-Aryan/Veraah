@@ -116,6 +116,7 @@ import {
   savePhoto,
   saveSignature,
 } from './photos.ts';
+import { placeOf } from './pins.ts';
 import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { forgetCustomer } from './retention.ts';
 import { getSettings, saveSettings } from './settings.ts';
@@ -208,7 +209,10 @@ export function routesFor({
     'GET /reviews': { handle: ({ query }) => shopReviews(db, query.get('product')) },
     'GET /delivery/:pin': {
       limit: 60,
-      handle: ({ params }) => deliveryTo(params.pin!, getSettings(db).shipping, courier ?? null),
+      handle: async ({ params }) => ({
+        ...(await deliveryTo(params.pin!, getSettings(db).shipping, courier ?? null)),
+        place: placeOf(params.pin!),
+      }),
     },
     'POST /quote': { limit: 300, handle: ({ body, user }) => quote(db, body, new Date(), user) },
     'POST /orders': {

@@ -1,6 +1,8 @@
 /** Delhivery: what it is asked, what its answers mean, and who may have a parcel booked. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
+import { INDIAN_STATES } from '@/lib/india';
 import type { Order } from '@/lib/schemas';
 import { one, run } from '../src/db.ts';
 import { delhivery, nextPickup, type Courier } from '../src/delivery.ts';
@@ -104,6 +106,20 @@ test('the courier decides which PIN codes can be ordered to', async (t) => {
   assert.equal(status, 409);
   assert.match(body.fields['shippingAddress.pin'], /don’t deliver/);
   assert.equal((await place({ items: [giftCard()] })).status, 201, 'gift cards go by email');
+});
+
+test('a PIN code gives its city and state, named as in the address form', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const down = fake({ serves: () => Promise.reject(new Error('down')) });
+  const { call } = await start(t, { courier: down }); // India Post's directory doesn't need it
+  const placeAt = async (pin: string) => (await call('GET', `/delivery/${pin}`)).body.place;
+  assert.deepEqual(await placeAt('400050'), { city: 'Mumbai', state: 'Maharashtra' });
+  assert.deepEqual(await placeAt('201301'), { city: 'Noida', state: 'Uttar Pradesh' });
+  assert.equal(await placeAt('110050'), undefined, 'not in the directory');
+  assert.equal(await placeAt('4000'), undefined);
+
+  const directory = JSON.parse(readFileSync(new URL('../src/pins.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(directory).sort(), [...INDIAN_STATES].sort());
 });
 
 test('when the courier doesn’t answer, the shop still sells', async (t) => {

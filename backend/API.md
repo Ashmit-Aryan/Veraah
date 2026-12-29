@@ -26,23 +26,23 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 
 ## The shop
 
-| Address                  | Gives                                                                                                          |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `GET /products`          | Products on sale (`productSchema`)                                                                             |
-| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on                      |
-| `GET /posts`             | The published Journal posts, newest first (`postSchema`). How `text` is written: `src/lib/post-text.ts`        |
-| `GET /lookbook`          | `[{ photo, title, productSlug }]`, only sets on sale                                                           |
-| `GET /size-charts`       | The size guide: a chart for each tip shape and length (`sizeChartSchema`)                                      |
-| `GET /instagram`         | `[{ photo, alt, url }]`, the tiles on Home                                                                     |
-| `GET /photos/:id`        | An uploaded photo, as a WebP. The shop shows it at `/photos/:id.webp`                                          |
-| `GET /collections`       | Collections (`collectionSchema`)                                                                               |
-| `GET /collections/:slug` | One of them                                                                                                    |
-| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing                 |
-| `GET /bundles/:slug`     | One of them                                                                                                    |
-| `GET /settings`          | `{ shipping, returns, contact, seller, payments, announcement, has, booksParcels }`. `shipping` holds the fees |
-| `GET /delivery/:pin`     | `{ ok, serviceable, etaLabel }`: whether we deliver there, as Delhivery says, and how long it takes            |
-| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                                      |
-| `GET /health`            | `{ ok: true }`, for the host's checks                                                                          |
+| Address                  | Gives                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /products`          | Products on sale (`productSchema`)                                                                                                         |
+| `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on                                                  |
+| `GET /posts`             | The published Journal posts, newest first (`postSchema`). How `text` is written: `src/lib/post-text.ts`                                    |
+| `GET /lookbook`          | `[{ photo, title, productSlug }]`, only sets on sale                                                                                       |
+| `GET /size-charts`       | The size guide: a chart for each tip shape and length (`sizeChartSchema`)                                                                  |
+| `GET /instagram`         | `[{ photo, alt, url }]`, the tiles on Home                                                                                                 |
+| `GET /photos/:id`        | An uploaded photo, as a WebP. The shop shows it at `/photos/:id.webp`                                                                      |
+| `GET /collections`       | Collections (`collectionSchema`)                                                                                                           |
+| `GET /collections/:slug` | One of them                                                                                                                                |
+| `GET /bundles`           | Bundles on sale (`bundleSchema`). Left out: one with a part not on sale, or that saves nothing                                             |
+| `GET /bundles/:slug`     | One of them                                                                                                                                |
+| `GET /settings`          | `{ shipping, returns, contact, seller, payments, announcement, has, booksParcels }`. `shipping` holds the fees                             |
+| `GET /delivery/:pin`     | `{ ok, serviceable, etaLabel, place }`: whether we deliver there, as Delhivery says, how long it takes, and its `{ city, state }` if known |
+| `GET /reviews?product=`  | Published reviews, newest first; for one product if given                                                                                  |
+| `GET /health`            | `{ ok: true }`, for the host's checks                                                                                                      |
 
 `payments` is `{ methods, demo, byHand, giftCards }`: the ways to pay that are open, whether online payment is
 pretend, whether shoppers pay the owner's UPI ID (below), and whether gift cards are on sale (only while

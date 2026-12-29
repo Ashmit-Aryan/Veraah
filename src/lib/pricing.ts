@@ -187,8 +187,15 @@ export function deliveryWindowLabel(
   return `${after('min')} – ${after('max')}`;
 }
 
+export interface Place {
+  city: string;
+  state: string;
+}
+
+/** `place` is missing for a PIN code the shop doesn't know. */
 export type DeliveryEstimate =
-  { ok: true; serviceable: boolean; etaLabel: string } | { ok: false; error: string };
+  | { ok: true; serviceable: boolean; etaLabel: string; place?: Place }
+  | { ok: false; error: string };
 
 /** `served` is the courier's answer. Without one it is a guess: Indian PIN codes start 1–8. */
 export function estimateDeliveryForPin(
