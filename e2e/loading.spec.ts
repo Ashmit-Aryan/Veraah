@@ -37,13 +37,11 @@ test('a bar shows the moment a link is tapped, and not for a place on the same p
   await expect(bar).toBeHidden();
 
   // After "open": hovering a link fetches its page early, so nothing else may ask for it before.
-  const go = await hold(page, '**/shop/');
-  await page.locator('main, footer').getByRole('link', { name: 'Shop' }).first().click({
-    noWaitAfter: true,
-  });
+  const go = await hold(page, '**/about/');
+  await page.locator('footer a[href="/about/"]').first().click({ noWaitAfter: true });
   await expect(bar).toBeVisible();
   go();
-  await expect(page).toHaveURL(/\/shop\/$/);
+  await expect(page).toHaveURL(/\/about\/$/);
   await expect(bar).toBeHidden();
 });
 
