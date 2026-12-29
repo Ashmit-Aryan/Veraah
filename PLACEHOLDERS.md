@@ -133,22 +133,24 @@ It is empty and waits for you. An update never changes what is already saved, so
   | L   | 0 (18 mm) | 4 (14 mm) | 3 (15 mm) | 5 (13 mm) | 7 (11 mm)     |
 
 - [ ] **Delhivery is built in, but not connected yet.** The checkout already fills in the city and state of a PIN
-      code. But until Delhivery is connected, the shop says yes to every PIN code starting with 1 to 8, and you type tracking numbers yourself. It is tested with pretend answers only, not with
-      Delhivery itself.
+      code. But until Delhivery is connected, the shop says yes to every PIN code starting with 1 to 8, and you
+      type tracking numbers yourself. It is tested with pretend answers only, not with Delhivery itself.
   - **Fix:** Open an account at one.delhivery.com, add your pickup address and put money in its wallet. Copy
     the key from Settings → API Setup. Type both into `backend/.env`: the key at `DELHIVERY_TOKEN`, and the
     name of your pickup place, letter for letter, at `DELHIVERY_PICKUP`. Start the backend again
   - PIN codes are then checked for real at once. Booking waits for real payment: an order paid with pretend money
     never books a real parcel. To try booking earlier, ask Delhivery for a **test** key and set
     `DELHIVERY_TEST=true`
-  - How it works then: in Admin → Orders, check the weight (300 g is filled in) and press "Packed: book it". The shop
-    books the parcel, saves the tracking number and asks for the pickup. Press "Print the label" and stick it on
-    the box. Once Delhivery has fetched it, the order says "Shipped" and the customer gets an email, within
-    half an hour
-  - If Delhivery refuses, the order says why. Press "Try booking again" when it is solved
+  - How it works then: once you confirm a payment, the shop books the parcel by itself, also for a custom order,
+    and saves the tracking number. In Admin → Orders you press "Print the label". When the box is ready, press
+    "Packed": the shop then asks for the pickup. Correct the weight there if it isn't about 300 g. Once Delhivery
+    has fetched it, the order says "Shipped" and the customer gets an email, within half an hour
+  - If Delhivery refuses, the order says why. Press "Book the parcel" when it is solved. If it only didn't
+    answer, the shop tries again by itself every half hour
   - Packed before noon, the pickup is asked for the same day, or else for the next one, never on a Sunday. **Ask
     Delhivery** if that suits your address, and tell me if not
-  - If an order is cancelled or refunded, cancel its parcel in Delhivery One yourself
+  - If an order is cancelled or refunded before the parcel left, the shop cancels the parcel too. Once it has
+    left, look in Delhivery One whether it can still be sent back
   - After trying it with a real parcel, tell me before you start with an empty database: the order numbers
     would start again, and Delhivery would take a new order for the old one
 - [ ] **Ask Delhivery about the nail glue.** Every box has some in it. Planes may refuse glue, so the shop books

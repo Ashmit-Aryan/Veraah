@@ -33,6 +33,7 @@ import {
   payingSchema,
   providerFor,
   saveNewOrder,
+  sentWith,
 } from './orders.ts';
 import type { Payments } from './payments.ts';
 import { dataUrl, webpIn } from './photos.ts';
@@ -116,7 +117,7 @@ function viewOf(db: Db, row: CustomRow): CustomOrder {
       paymentStatus: order.paymentStatus,
       total: order.total,
       etaLabel: order.etaLabel,
-      tracking: order.tracking,
+      tracking: sentWith(order),
       billToken: order.billToken,
       utr: order.utr,
     },

@@ -234,7 +234,7 @@ function OrderDetail({
     if (blocked(status)) return;
     // Refunding sends money back, so it is always asked twice.
     if (status === 'refunded' && order.status !== 'refunded') setRefunding(true);
-    else if (picked === 'packed' && bookable) pack();
+    else if (picked === 'packed' && (bookable || here)) pack();
     else void store({ ...typed, ...(picked && { status: picked }) }, `${order.id} saved`);
   };
   const markShipped = () => {
@@ -246,8 +246,11 @@ function OrderDetail({
     order.paymentStatus === 'paid' &&
     (order.status === 'new' || order.status === 'packed') &&
     !order.tracking &&
-    order.items.some((item) => item.kind !== 'gift-card' && item.kind !== 'custom');
-  const waiting = order.parcel.booked && order.status === 'packed';
+    order.items.some((item) => item.kind !== 'gift-card');
+  const { booked } = order.parcel;
+  /** Booked, and still in the shop. */
+  const here = booked && (order.status === 'new' || order.status === 'packed');
+  const bookNow = () => void ask(() => bookParcel(order.id, Number(grams)));
   const pack = () =>
     void store(
       { ...typed, status: 'packed', grams: Number(grams) },
@@ -386,33 +389,70 @@ function OrderDetail({
             {order.parcel.problem}
           </p>
         )}
-        {bookable && (
+        {here && (
+          <div className="flex flex-col gap-sm font-body text-small text-charcoal-muted sm:col-span-2">
+            <p>
+              {order.status === 'new'
+                ? 'The parcel is booked with Delhivery. Print the label, and press “Packed” once the box is ready: that asks for the pickup.'
+                : `${order.parcel.pickup ?? ''} Print the label and stick it on the box. The order is marked as shipped by itself once Delhivery has fetched it.`}
+            </p>
+            <div className="flex flex-wrap gap-sm">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={printLabel}
+                disabled={saving}
+              >
+                Print the label
+              </button>
+              {order.status === 'packed' && (
+                <button
+                  type="button"
+                  className="btn btn-text"
+                  onClick={() => void ask(() => askPickup(order.id))}
+                  disabled={saving}
+                >
+                  Ask for a pickup again
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {(bookable || (here && order.status === 'new')) && (
           <div className="sm:col-span-2">
             <label htmlFor="order-grams" className="field-label">
               Weight of the packed box, in grams
             </label>
-            <div className="flex gap-sm">
+            <div className="flex flex-wrap gap-sm">
               <input
                 id="order-grams"
-                className="field-input min-w-0"
+                className="field-input min-w-0 flex-1"
                 inputMode="numeric"
                 value={grams}
                 aria-invalid={gramsError ? true : undefined}
                 aria-describedby={gramsError ? 'order-grams-error' : 'order-grams-help'}
                 onChange={(event) => setGrams(event.target.value.replace(/\D/g, ''))}
               />
-              <button
-                type="button"
-                className="btn btn-secondary shrink-0"
-                onClick={() =>
-                  order.status === 'new'
-                    ? pack()
-                    : void ask(() => bookParcel(order.id, Number(grams)))
-                }
-                disabled={saving}
-              >
-                {order.status === 'new' ? 'Packed: book it' : 'Try booking again'}
-              </button>
+              {order.status === 'new' && (
+                <button
+                  type="button"
+                  className="btn btn-primary shrink-0"
+                  onClick={pack}
+                  disabled={saving}
+                >
+                  Packed
+                </button>
+              )}
+              {bookable && (
+                <button
+                  type="button"
+                  className="btn btn-secondary shrink-0"
+                  onClick={bookNow}
+                  disabled={saving}
+                >
+                  Book the parcel
+                </button>
+              )}
             </div>
             {gramsError ? (
               <p id="order-grams-error" className="field-error">
@@ -420,42 +460,11 @@ function OrderDetail({
               </p>
             ) : (
               <p id="order-grams-help" className="mt-xs text-small text-charcoal-muted">
-                {order.status === 'new'
-                  ? 'Marks the order as packed and books the parcel and its pickup with Delhivery. To send it another way, type the tracking number below first.'
-                  : 'Or type a tracking number below and press “Mark as shipped” once it has left.'}
+                {here
+                  ? 'Correct the weight if the box is lighter or heavier.'
+                  : 'The shop books the parcel by itself once the order is paid. To send it another way, type the tracking number below and press “Mark as shipped” once it has left.'}
               </p>
             )}
-          </div>
-        )}
-        {order.parcel.booked && order.status !== 'delivered' && (
-          <div className="flex flex-col gap-sm font-body text-small text-charcoal-muted sm:col-span-2">
-            {waiting && (
-              <>
-                <p>
-                  {order.parcel.pickup} Print the label and stick it on the box. The order is marked
-                  as shipped by itself once Delhivery has fetched it.
-                </p>
-                <div className="flex flex-wrap gap-sm">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={printLabel}
-                    disabled={saving}
-                  >
-                    Print the label
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-text"
-                    onClick={() => void ask(() => askPickup(order.id))}
-                    disabled={saving}
-                  >
-                    Ask for a pickup again
-                  </button>
-                </div>
-              </>
-            )}
-            <p>If this order is cancelled or refunded, cancel the parcel in Delhivery One too.</p>
           </div>
         )}
         <div>
@@ -551,7 +560,10 @@ function OrderDetail({
           ? `First send ${formatINR(order.total)} back to ${order.customer.name} from your UPI or bank app: the shop can’t do that. Then this marks the order as refunded and emails them.`
           : `This sends ${formatINR(order.total)} back to ${order.customer.name} and emails them.`}{' '}
         It can’t be undone.
-        {order.parcel.booked && ' Cancel its parcel in Delhivery One too.'}
+        {here && ' Its parcel is cancelled with Delhivery too.'}
+        {booked &&
+          !here &&
+          ' Its parcel has left: look in Delhivery One whether it can still be sent back.'}
       </Modal>
     </section>
   );

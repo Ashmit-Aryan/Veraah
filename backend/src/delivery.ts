@@ -1,6 +1,6 @@
 /**
  * Delhivery: which PIN codes it serves, booking a parcel, its label, the pickup, and where it is.
- * Cancelling a parcel is done in Delhivery One. How it works:
+ * How it works:
  * https://one.delhivery.com/developer-portal/documents/b2c/. What it answers is explained by its MCP server
  * (https://mcp-client-integration.delhivery.com/mcp). An answer that isn't as expected is a failure,
  * never a guess.
@@ -21,8 +21,15 @@ export interface Courier {
   test: boolean;
   /** Whether it delivers prepaid parcels there today. Throws when it doesn't answer. */
   serves(pin: string): Promise<boolean>;
-  /** Books a parcel and gives its tracking number: the one it has, when it was booked before. */
-  book(order: Order, grams: number): Promise<string>;
+  /**
+   * Books a parcel and gives its tracking number: the one it has, when it was booked before. `contents`
+   * is what the box holds, for the label.
+   */
+  book(order: Order, grams: number, contents: string): Promise<string>;
+  /** Tells it that a booked parcel weighs something else. */
+  reweigh(awb: string, grams: number): Promise<void>;
+  /** Takes back a booking that hasn't been fetched. Also when it was taken back before. */
+  cancel(awb: string): Promise<void>;
   /** Asks to have the parcels fetched. Says what was arranged. */
   pickup(parcels: number): Promise<string>;
   /** The address of the label to print. It works for a short time only. */
@@ -104,7 +111,7 @@ export function nextPickup(now: Date): string {
 /** "Seller cancelled the order": its status stays Manifested or Not Picked. */
 const CANCELLED = 'DTUP-210';
 const BY_HAND =
-  'Wait 10 minutes, then press “Try booking again”: if Delhivery has the parcel, the shop finds its number. If that doesn’t work, look in Delhivery One. If it is there, type its tracking number here, print the label and ask for the pickup there, and press “Mark as shipped” once it was fetched.';
+  'Wait 10 minutes, then press “Book the parcel”: if Delhivery has the parcel, the shop finds its number. If that doesn’t work, look in Delhivery One. If it is there, type its tracking number here, print the label and ask for the pickup there, and press “Mark as shipped” once it was fetched.';
 
 export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
   const base = test ? 'https://staging-express.delhivery.com' : 'https://track.delhivery.com';
@@ -136,6 +143,21 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
     trackedSchema
       .parse(await ask(`/api/v1/packages/json/?${query}`, 10))
       .ShipmentData.map(({ Shipment }) => Shipment);
+  /** Changes a booked parcel. An unclear answer is a failure, so it is tried again. */
+  const edit = async (awb: string, change: Record<string, string | number>, failed: string) => {
+    let text;
+    try {
+      const response = await send('/api/p/edit', 20, JSON.stringify({ waybill: awb, ...change }));
+      text = await response.text();
+      if (response.status >= 500) throw new Error(`Delhivery answered ${response.status}`);
+      if (response.ok && /"?status"?\s*[:>]\s*"?(true|success)\b/i.test(text)) return;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      console.error('Changing a parcel with Delhivery failed:', error);
+      throw new HttpError(502, 'Delhivery didn’t answer.');
+    }
+    throw new HttpError(409, `${failed}: ${text.slice(0, 300) || 'no reason given'}`);
+  };
   /** The number an order was booked with before, when there is exactly one. */
   const bookedBefore = async (orderId: string) => {
     try {
@@ -157,7 +179,7 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
       const found = answer.delivery_codes.find((code) => code.postal_code.pin === pin)?.postal_code;
       return found?.pre_paid === 'Y' && !found.remarks?.trim();
     },
-    async book(order, grams) {
+    async book(order, grams, contents) {
       const { street, city, state, pin, phone } = order.shippingAddress;
       const shipment = {
         order: order.id,
@@ -170,8 +192,10 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
         phone,
         payment_mode: 'Prepaid',
         total_amount: String(order.total),
-        products_desc: 'Press-on nails, nail glue and nail tools',
-        quantity: String(order.items.reduce((sum, item) => sum + item.qty, 0)),
+        products_desc: `Press-on nails, nail glue and nail tools: ${contents}`,
+        quantity: String(
+          order.items.reduce((sum, { kind, qty }) => sum + (kind === 'gift-card' ? 0 : qty), 0),
+        ),
         weight: String(grams),
         shipping_mode: 'Surface', // by road: every box has nail glue in it, which planes may refuse
       };
@@ -197,6 +221,16 @@ export function delhivery({ token, pickup, test }: DelhiveryAccount): Courier {
       const awb = await bookedBefore(order.id);
       if (awb) return awb;
       throw new HttpError(409, `${order.id} is already booked. ${BY_HAND}`);
+    },
+    reweigh: (awb, grams) => edit(awb, { gm: grams }, 'Delhivery kept the old weight'),
+    async cancel(awb) {
+      try {
+        await edit(awb, { cancellation: 'true' }, 'Delhivery didn’t cancel it');
+      } catch (error) {
+        // The answer to an earlier try may have been lost on the way.
+        const before = await tracked(`waybill=${encodeURIComponent(awb)}`).catch(() => []);
+        if (!before.some(({ Status }) => Status.StatusCode === CANCELLED)) throw error;
+      }
     },
     async pickup(parcels) {
       const day = nextPickup(new Date());

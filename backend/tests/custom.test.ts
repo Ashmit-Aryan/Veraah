@@ -1,7 +1,7 @@
 /** Custom orders: the private page, the conversation, and paying once and the right amount. */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { customOrderPageSchema, customOrderSchema } from '@/lib/schemas';
+import { customOrderPageSchema, customOrderSchema, type Order } from '@/lib/schemas';
 import { all, one, type Db } from '../src/db.ts';
 import type { AppOptions } from '../src/app.ts';
 import { demoPayments, type Payments } from '../src/payments.ts';
@@ -286,28 +286,35 @@ test('a declined request says why, can be accepted after all, and is never paid 
   assert.equal((await pay()).status, 201);
 });
 
-test('the bag can’t buy a custom set, and the shop never books its parcel by itself', async (t) => {
+test('the bag can’t buy a custom set, and once paid its parcel is booked like any other', async (t) => {
+  const booked: [number, string][] = [];
   const courier = {
     name: 'Delhivery',
     test: true,
     serves: async () => true,
-    book: async () => assert.fail('nothing is booked'),
-    pickup: async () => assert.fail('nothing is fetched'),
+    book: async (_: Order, grams: number, contents: string) => {
+      booked.push([grams, contents]);
+      return 'AWB1';
+    },
+    reweigh: async () => {},
+    cancel: async () => {},
+    pickup: async () => 'Pickup asked for tomorrow.',
     label: async () => '',
     track: async () => [],
   };
-  const { as, call, place, id, accept, pay } = await asked(t, { courier });
+  const { as, call, place, id, token, accept, pay } = await asked(t, { courier });
   const item = { ...giftCard(), kind: 'custom', key: `custom:${id}`, unitPrice: 1 };
   assert.equal((await call('POST', '/quote', { items: [item] })).status, 409);
   assert.equal((await place({ items: [item] })).status, 409);
 
   await accept();
   const { order } = (await pay()).body;
+  assert.deepEqual(booked, [[300, id]]);
+  const { body } = await call('POST', '/custom-orders/open', { token });
+  assert.equal(body.order.tracking, undefined, 'the customer isn’t told before it leaves');
   const packed = await as('PATCH', `/admin/orders/${order.id}`, { status: 'packed' });
-  assert.deepEqual([packed.body.status, packed.body.tracking], ['packed', undefined]);
-  const booked = await as('POST', `/admin/orders/${order.id}/parcel`, { grams: 300 });
-  assert.equal(booked.status, 409);
-  assert.match(booked.body.error, /yourself/);
+  assert.equal(packed.body.tracking.awb, 'AWB1');
+  assert.equal(packed.body.parcel.pickup, 'Pickup asked for tomorrow.');
 });
 
 test('while online payment is off, nothing is ordered', async (t) => {

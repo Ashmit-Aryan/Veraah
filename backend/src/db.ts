@@ -321,6 +321,10 @@ const MIGRATIONS = [
   ALTER TABLE custom_requests ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE SET NULL;
   CREATE INDEX custom_requests_user ON custom_requests (user_id);
   `,
+  `
+  -- 1 while the courier still has to be told that a booked parcel isn't sent after all.
+  ALTER TABLE orders ADD COLUMN parcel_cancel INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(file: string): Db {

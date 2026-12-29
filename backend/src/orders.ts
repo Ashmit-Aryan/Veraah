@@ -267,6 +267,8 @@ export interface OrderRow {
   /** What was arranged for the pickup, and what went wrong with the courier: for the team only. */
   pickup: string | null;
   parcel_problem: string | null;
+  /** 1 while the courier still has to be told that the booked parcel isn't sent after all. */
+  parcel_cancel: number;
   /** Until when an unpaid order is kept, and the last UTR the owner couldn't find (upi.ts). */
   pay_by: string | null;
   refused_utr: string | null;
@@ -312,6 +314,10 @@ export const saveOrder = (db: Db, order: Order) =>
     JSON.stringify(orderSchema.parse(order)),
     numberOf(order.id),
   );
+
+/** What the customer is told: a parcel is booked long before it leaves. */
+export const sentWith = ({ status, tracking }: Order) =>
+  status === 'new' || status === 'packed' ? undefined : tracking;
 
 export const customPage = (token: string) => `/my-custom-order/#${token}`;
 
@@ -657,13 +663,13 @@ export function trackOrder(db: Db, input: unknown) {
   const order = findOrder(rows.map(orderIn), orderNumber, email);
   // The same answer for a wrong number and a wrong email, so neither can be guessed.
   if (!order) throw new HttpError(404, 'We couldn’t find that order. Check the number and email.');
-  const { id, createdAt, status, etaLabel, tracking, timeline, items } = order;
+  const { id, createdAt, status, etaLabel, timeline, items } = order;
   return {
     id,
     createdAt,
     status,
     etaLabel,
-    tracking,
+    tracking: sentWith(order),
     timeline,
     items: items.map(({ key, name, image, qty }) => ({ key, name, image, qty })),
   };
@@ -896,13 +902,18 @@ export async function patchOrder(
     if (next.status !== before.status || next.tracking?.awb !== before.tracking?.awb) {
       run(db, 'UPDATE orders SET parcel_problem = NULL WHERE number = ?', row.number);
     }
+    // Booked, but it never left: the order is over, or goes with another courier (parcels.ts).
+    const unsent = before.status === 'new' || before.status === 'packed';
+    const over = next.status === 'cancelled' || next.status === 'refunded';
+    if (row.booked_awb && unsent && (over || next.tracking?.awb !== row.booked_awb)) {
+      run(db, 'UPDATE orders SET parcel_cancel = 1 WHERE number = ?', row.number);
+    }
     if (next.status !== before.status) {
       // Goods that never left go back on the shelf. Once sent, the team counts what comes back, even
       // if the status is moved back afterwards.
       const sent = next.status === 'shipped' || next.status === 'delivered';
-      const closed = next.status === 'cancelled' || next.status === 'refunded';
-      if (row.holds_stock && (sent || closed)) {
-        if (closed) returnStockOf(db, next);
+      if (row.holds_stock && (sent || over)) {
+        if (over) returnStockOf(db, next);
         run(db, 'UPDATE orders SET holds_stock = 0 WHERE number = ?', row.number);
       }
       emailStatus(db, next);

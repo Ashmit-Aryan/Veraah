@@ -211,7 +211,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `GET /admin/orders/:id`                          | One order                                                                                                                                 |
 | `PATCH /admin/orders/:id`                        | `{ status?, courier?, awb?, notes?, grams? }`, see below                                                                                  |
 | `POST /admin/orders/:id/payment`                 | `{ received, utr }`: whether the money for an unpaid order came. `false` asks the shopper for the UTR again; 409 when they changed it     |
-| `POST /admin/orders/:id/parcel`                  | `{ grams? }` → the order: tries a failed booking again, see below                                                                         |
+| `POST /admin/orders/:id/parcel`                  | `{ grams? }` → the order: books its parcel now, see below                                                                                 |
 | `POST /admin/orders/:id/pickup`                  | The order: asks for the pickup of every booked parcel again                                                                               |
 | `GET /admin/orders/:id/label`                    | `{ url }`: the label to print, a PDF at Delhivery that opens for a short time                                                             |
 | `GET /admin/customers`                           | One per email: orders, spend, sizes, `note`                                                                                               |
@@ -259,12 +259,14 @@ its items back in stock; one that was ever marked shipped or delivered doesn't, 
 back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
 would keep the money. Refunding sends the money back first and only then says so. The shopper is emailed when the order is shipped, cancelled or refunded.
 
-**A parcel.** With Delhivery connected, an order that becomes `packed` is booked at once: `grams` is the
-weight, 300 without it. Its tracking number is saved, and then the pickup is asked for: today before noon in
-India, or else the next day, never on a Sunday. The order's `parcel` says how that went:
-`{ booked, pickup, problem }`. A refusal is no error: the order stays packed and `problem` says why, in
-Delhivery's words. Custom orders, gift cards, orders that have a tracking number and orders paid with pretend
-money (without `DELHIVERY_TEST=true`) are packed without a booking; `/parcel` then answers 409 with the
-reason. When an answer isn't clear, or Delhivery says that it knows the order, the shop looks up the parcel
-instead of booking a second one. Every half hour it asks where the packed parcels are, and marks those that
-were fetched as shipped. When Delhivery doesn't answer about a PIN code, the shop guesses, so it can still sell.
+**A parcel.** With Delhivery connected, an order is booked as soon as it is paid, also one for a custom set:
+its tracking number is saved and its label can be printed. When it becomes `packed`, the pickup is asked for:
+today before noon in India, or else the next day, never on a Sunday. `grams` corrects the weight, 300 without
+it. The order's `parcel` says how that went: `{ booked, pickup, problem }`. A refusal is no error: `problem`
+says why, in Delhivery's words, and `/parcel` tries again. What Delhivery didn't answer is tried again every
+half hour. When an answer isn't clear, or Delhivery says that it knows the order, the shop looks up the parcel
+instead of booking a second one. An order that is cancelled, refunded or sent another way before the parcel
+left has it cancelled. Gift cards, orders that have a tracking number and orders paid with pretend money
+(without `DELHIVERY_TEST=true`) are not booked; `/parcel` then answers 409 with the reason. Every half hour the
+shop asks where the packed parcels are, and marks those that were fetched as shipped. Only then does the
+customer see the tracking number. When Delhivery doesn't answer about a PIN code, the shop guesses, so it can still sell.
