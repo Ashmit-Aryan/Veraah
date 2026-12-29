@@ -2,7 +2,7 @@
  * Demo orders for the admin (milestone i). Dates are days before "now", so the dashboard always
  * has recent activity. Their numbers are far above VRH-1001, where real orders start.
  */
-import type { CustomOrderInput, Order, PaymentMethod, Review } from '@/lib/schemas';
+import type { CustomOrder, CustomOrderInput, Order, PaymentMethod, Review } from '@/lib/schemas';
 
 export interface DemoOrderSeed {
   id: string;
@@ -158,7 +158,8 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
 ];
 
 /** Demo custom order requests. The shop's form stores nothing, so the admin shows these. */
-export interface DemoCustomRequest extends Omit<CustomOrderInput, 'eventDate'> {
+export interface DemoCustomRequest extends Omit<CustomOrderInput, 'budget' | 'eventDate'> {
+  budget: CustomOrder['budget'];
   id: string;
   daysAgo: number;
   eventInDays?: number;
@@ -172,7 +173,7 @@ export const demoCustomRequests: DemoCustomRequest[] = [
     name: 'Nisha Verma',
     email: 'nisha.verma@example.com',
     whatsapp: '9811234567',
-    budget: '₹3,500+ (Bridal)',
+    budget: 5000,
     measurements: 'Thumb 16, index 12, middle 13, ring 12, little 9 (mm), both hands the same',
     designNotes:
       'Bridal set in deep red and gold to match my lehenga, with a small hand-painted paisley on the ring fingers. Almond, medium.',
@@ -182,7 +183,7 @@ export const demoCustomRequests: DemoCustomRequest[] = [
     daysAgo: 3,
     name: 'Aisha Qureshi',
     email: 'aisha.q@example.com',
-    budget: '₹2,500–₹3,500',
+    budget: 3500,
     measurements: 'I usually wear size S in your sets',
     designNotes: 'Soft pearl chrome with a thin champagne line at the tip, short squoval for work.',
   },
@@ -193,7 +194,7 @@ export const demoCustomRequests: DemoCustomRequest[] = [
     name: 'Divya Menon',
     email: 'divya.menon@example.com',
     whatsapp: '9847012345',
-    budget: '₹1,800–₹2,500',
+    budget: '₹1,800–₹2,500', // as requests from before the price slider have it
     measurements: 'Size M, but my thumbs are wider: about 17 mm',
     designNotes:
       "Lavender milky base with tiny white florals on two nails for my sister's sangeet.",

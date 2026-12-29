@@ -52,13 +52,31 @@ test('custom order: errors on an empty form, then a reference', async ({ page })
   await open(page, '/custom-order/');
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByLabel('Your sizes')).toBeFocused();
-  await expect(page.locator('#custom-budget-error')).toHaveText('Choose a budget');
 
   await page.getByLabel('Your sizes').fill('M, thumbs L');
   await page.getByLabel('The set you have in mind').fill('Oxblood with gold leaf for my sangeet');
-  await page.getByLabel('Budget').selectOption('₹3,500+ (Bridal)');
   await page.getByLabel('Name').fill('Ana Rao');
   await page.getByLabel('Email').fill('ana@example.com');
+
+  const budget = page.getByRole('slider', { name: 'Your budget' });
+  await expect(page.getByText('Your budget: up to ₹2,500')).toBeVisible();
+  await budget.focus();
+  await page.keyboard.press('Home');
+  await expect(budget).toHaveAttribute('aria-valuetext', 'Up to ₹0');
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.locator('#custom-budget-error')).toHaveText(
+    'Our custom sets start at ₹500. Please choose a higher budget',
+  );
+  await expect(budget).toBeFocused();
+  const box = (await budget.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a tap on the line
+  await expect(page.locator('#custom-budget-error')).toBeHidden();
+  await expect(budget).toHaveAttribute('aria-valuetext', 'Up to ₹3,800');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Your budget: up to ₹3,900')).toBeVisible();
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('status')).toContainText(/Your reference is #CUS-[0-9A-Z]+\./);
+
+  await page.getByRole('link', { name: 'Open your private page' }).click();
+  await expect(page.getByText('Up to ₹3,900', { exact: true })).toBeVisible();
 });

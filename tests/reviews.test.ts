@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { reviews } from '../src/data/reviews';
 import { getProduct, getReviews, summarizeReviews } from '../src/lib/api';
 import {
+  budgetLabel,
   customLabel,
   customSteps,
   parseCustomOrder,
   type CustomOrderForm,
 } from '../src/lib/custom-order';
 import type { CustomOrder } from '../src/lib/schemas';
-import { reviewInputSchema, reviewSchema, type Review } from '../src/lib/schemas';
+import {
+  customOrderInputSchema,
+  reviewInputSchema,
+  reviewSchema,
+  type Review,
+} from '../src/lib/schemas';
 import { productJsonLd } from '../src/lib/seo';
 
 const review = (over: Partial<Review>): Review =>
@@ -79,7 +85,7 @@ describe('custom order form', () => {
   const form: CustomOrderForm = {
     measurements: 'Size M, thumbs L',
     designNotes: 'Oxblood with gold leaf for my sangeet',
-    budget: '₹2,500–₹3,500',
+    budget: '2500',
     eventDate: '',
     name: 'Ana Rao',
     email: 'ana@example.com',
@@ -94,17 +100,32 @@ describe('custom order form', () => {
     expect(withPhone.ok && withPhone.data.whatsapp).toBe('9876543210');
   });
 
-  it('rejects a past event date (in India), a bad number and a missing budget', () => {
+  it('rejects a past event date (in India), a bad number and a budget that is too low', () => {
     const result = parseCustomOrder(
-      { ...form, eventDate: '2026-12-24', whatsapp: '12345', budget: '' },
+      { ...form, eventDate: '2026-12-24', whatsapp: '12345', budget: '400' },
       now,
     );
     expect(!result.ok && result.errors).toEqual({
       eventDate: 'Choose today or a later date',
       whatsapp: 'Enter a valid 10-digit Indian mobile number',
-      budget: 'Choose a budget',
+      budget: 'Our custom sets start at ₹500. Please choose a higher budget',
     });
     expect(parseCustomOrder({ ...form, eventDate: '2026-12-25' }, now).ok).toBe(true);
+  });
+});
+
+describe('the budget of a custom order', () => {
+  it('is whole rupees from ₹500 to ₹50,000', () => {
+    const budget = customOrderInputSchema.shape.budget;
+    for (const ok of [500, 2500, 50_000]) expect(budget.safeParse(ok).success).toBe(true);
+    for (const bad of [0, 499, 50_001, 2500.5, '2500', '₹2,500–₹3,500', undefined, null, NaN]) {
+      expect(budget.safeParse(bad).success, String(bad)).toBe(false);
+    }
+  });
+
+  it('is shown in words, also when it was sent before the slider', () => {
+    expect(budgetLabel(2500)).toBe('Up to ₹2,500');
+    expect(budgetLabel('₹1,800–₹2,500')).toBe('₹1,800–₹2,500');
   });
 });
 

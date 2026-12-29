@@ -1,7 +1,7 @@
 /** Custom orders: the request form's checks, and how far one is. */
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { CUSTOM_STATUS_LABELS } from '@/lib/admin';
-import { toIsoDate } from '@/lib/format';
+import { formatINR, toIsoDate } from '@/lib/format';
 import { toNationalMobile } from '@/lib/india';
 import { customOrderInputSchema, type CustomOrder, type CustomOrderInput } from '@/lib/schemas';
 
@@ -17,6 +17,7 @@ export function parseCustomOrder(
   const errors: CustomOrderErrors = {};
   const parsed = customOrderInputSchema.safeParse({
     ...form,
+    budget: Number(form.budget),
     // Empty optional fields arrive as '' from the inputs.
     eventDate: form.eventDate || undefined,
     whatsapp: form.whatsapp.trim() ? toNationalMobile(form.whatsapp) : undefined,
@@ -31,6 +32,10 @@ export function parseCustomOrder(
   if (Object.keys(errors).length > 0 || !parsed.success) return { ok: false, errors };
   return { ok: true, data: parsed.data };
 }
+
+/** "Up to ₹2,500", or the words of a request from before the price slider. */
+export const budgetLabel = (budget: CustomOrder['budget']): string =>
+  typeof budget === 'number' ? `Up to ${formatINR(budget)}` : budget;
 
 /** How many photos can go along with a request. More can follow on its page. */
 export const MAX_REQUEST_PHOTOS = 5;

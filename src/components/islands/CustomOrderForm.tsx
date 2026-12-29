@@ -11,16 +11,16 @@ import {
   type CustomOrderField,
   type CustomOrderForm as Values,
 } from '@/lib/custom-order';
-import { toIsoDate } from '@/lib/format';
-import { CUSTOM_ORDER_BUDGETS } from '@/lib/schemas';
+import { formatINR, toIsoDate } from '@/lib/format';
 import { useHydrated } from './useHydrated';
 import { ErrorText, focusFirstInvalid, SentCard } from './formKit';
 import PickedPhotos from './PickedPhotos';
+import PriceSlider from './PriceSlider';
 
 const empty: Values = {
   measurements: '',
   designNotes: '',
-  budget: '',
+  budget: '2500',
   eventDate: '',
   name: '',
   email: '',
@@ -145,17 +145,21 @@ export default function CustomOrderForm() {
       />
       <div className="grid gap-md sm:grid-cols-2">
         <div>
-          <label htmlFor="custom-budget" className="field-label">
-            Budget
-          </label>
-          <select {...field('budget')} className="field-input">
-            <option value="">Choose a budget</option>
-            {CUSTOM_ORDER_BUDGETS.map((budget) => (
-              <option key={budget} value={budget}>
-                {budget}
-              </option>
-            ))}
-          </select>
+          <p className="field-label">
+            <label htmlFor="custom-budget">Your budget:</label>{' '}
+            {/* The slider says it to screen readers. */}
+            <span aria-hidden="true">up to {formatINR(Number(values.budget))}</span>
+          </p>
+          <PriceSlider
+            thumbs={[
+              {
+                input: field('budget'),
+                price: Number(values.budget),
+                text: `Up to ${formatINR(Number(values.budget))}`,
+                onPrice: (price) => change('budget', String(price)),
+              },
+            ]}
+          />
           {below('budget')}
         </div>
         <div>
