@@ -6,6 +6,7 @@ import { getBill } from '@/lib/api';
 import { paymentText } from '@/lib/account';
 import { formatDate, formatINR, formatTime } from '@/lib/format';
 import type { ShopSettings } from '@/lib/schemas';
+import { Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
 import { useHydrated } from './useHydrated';
 
@@ -38,7 +39,16 @@ export default function Bill({ seller, supportEmail }: Props) {
             .
           </p>
         ) : (
-          <p role="status">Loading…</p>
+          <Loading className="bg-ivory p-base sm:p-xl">
+            <Shape className="h-8 w-32" />
+            <div className="mt-lg grid gap-lg sm:grid-cols-2">
+              <Lines widths={['w-1/2', 'w-3/4', 'w-2/3']} />
+              <Lines widths={['w-1/2', 'w-3/4', 'w-2/3']} />
+            </div>
+            <div className="mt-xl">
+              <Lines widths={['w-full', 'w-full', 'w-full', 'w-1/2']} />
+            </div>
+          </Loading>
         )}
       </div>
     );

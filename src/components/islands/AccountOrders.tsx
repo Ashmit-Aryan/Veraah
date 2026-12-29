@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
 import { getMyOrders, messageOf } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
 import { formatDate, formatINR } from '@/lib/format';
 import type { Order } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
@@ -13,6 +14,7 @@ import { openCartDrawer, showToast } from '@/stores/ui';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 import { useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
+import { box, ItemShape, Line, Lines, Loading, Shape } from './Skeleton';
 import OrderTimeline from './OrderTimeline';
 
 async function reorder(order: Order) {
@@ -37,11 +39,18 @@ export default function AccountOrders() {
 
   if (me.error) return <LoadFailed error={me.error} onRetry={me.reload} />;
   if (error) return <LoadFailed error={error} onRetry={reload} />;
-  if (!orders) return <div className="min-h-[24rem]" aria-busy="true" />;
 
   const heading = (
     <h1 className="font-display text-display-mobile text-burgundy sm:text-display">Your orders.</h1>
   );
+  if (!orders) {
+    return (
+      <div>
+        {heading}
+        <OrdersShapes />
+      </div>
+    );
+  }
 
   if (orders.length === 0) {
     return (
@@ -199,7 +208,7 @@ export default function AccountOrders() {
             {order.items.some((item) => item.kind !== 'custom') && (
               <button
                 type="button"
-                onClick={() => void reorder(order)}
+                onClick={() => void whileBusy(() => reorder(order))}
                 className="btn btn-primary min-h-[48px]"
               >
                 Reorder
@@ -216,3 +225,27 @@ export default function AccountOrders() {
     </div>
   );
 }
+
+const OrdersShapes = () => (
+  <Loading className="mt-xl grid gap-xl lg:grid-cols-[18rem_1fr]">
+    <div className="flex flex-col gap-sm">
+      {[1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="rounded-md border border-blush-mauve bg-parchment p-md font-body text-small"
+        >
+          <Line className="w-1/3" />
+          <Line className="w-4/5" />
+        </div>
+      ))}
+    </div>
+    <div className={box}>
+      <Shape className="h-7 w-40" />
+      <div className="my-lg flex flex-col gap-lg">
+        <ItemShape picture="h-[70px] w-14" />
+        <ItemShape picture="h-[70px] w-14" />
+      </div>
+      <Lines widths={['w-full', 'w-full', 'w-1/2', 'w-2/3', 'w-1/2']} />
+    </div>
+  </Loading>
+);

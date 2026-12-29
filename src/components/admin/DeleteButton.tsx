@@ -2,6 +2,7 @@
  * things that can't be undone: give it another `verb` and what to say when it is `done`. */
 import { useState, type ReactNode } from 'react';
 import { messageOf } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
 import { showToast } from '@/stores/ui';
 import { ErrorText } from '../islands/formKit';
 import Modal from '../islands/Modal';
@@ -31,7 +32,7 @@ export default function DeleteButton({
   const remove = async () => {
     setDeleting(true);
     try {
-      await action();
+      await whileBusy(action);
     } catch (problem) {
       setError(messageOf(problem));
       return;

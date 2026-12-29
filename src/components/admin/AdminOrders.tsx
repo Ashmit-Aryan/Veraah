@@ -29,6 +29,7 @@ import Modal from '../islands/Modal';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, Loaded, StatusChip } from './parts';
 import { useSave } from './useSave';
 
@@ -37,7 +38,7 @@ const COURIERS = ['Delhivery', 'BlueDart', 'India Post', 'Shiprocket'];
 /** `booksParcels`: a courier is connected (Delhivery). */
 export default function AdminOrders({ booksParcels }: { booksParcels: boolean }) {
   return (
-    <AdminGate>
+    <AdminGate loading="split">
       <Orders booksParcels={booksParcels} />
     </AdminGate>
   );
@@ -60,7 +61,7 @@ function Orders({ booksParcels }: { booksParcels: boolean }) {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="split" />}>
       {(orders) => {
         const counts = statusCounts(orders);
         const shown = filterOrders(orders, { status, query, from });

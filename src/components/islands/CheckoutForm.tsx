@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { useStore } from '@nanostores/react';
 import { ChevronDown, CircleAlert } from '@/lib/icons';
 import { ApiError, createOrder, messageOf, quoteSchema, validateDiscount } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
 import { validateCard } from '@/lib/card';
 import { formatINR } from '@/lib/format';
 import { forgetOrderKey, orderKey } from '@/lib/order-key';
@@ -27,6 +28,7 @@ import {
   Row,
   type PayerErrors,
 } from './payForm';
+import { box, FieldShape, ItemShape, Lines, Loading, Shape } from './Skeleton';
 import { useHydrated } from './useHydrated';
 import { PriceChanges, useQuote } from './useQuote';
 
@@ -77,7 +79,31 @@ export default function CheckoutForm({
   const quote = useQuote(shippingRules);
   const { totals, waiting } = quote;
 
-  if (!hydrated) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!hydrated) {
+    return (
+      <Loading className="grid min-h-dvh content-start gap-xl lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+        <div className="space-y-xl">
+          <h1 className="font-display text-h2-mobile text-burgundy sm:text-h2">Checkout</h1>
+          {[2, 4].map((fields) => (
+            <div key={fields} className="space-y-md">
+              <Shape className="h-6 w-32" />
+              {Array.from({ length: fields }, (_, i) => (
+                <FieldShape key={i} />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className={`${box} max-lg:hidden`}>
+          <Shape className="mb-md h-6 w-40" />
+          <ItemShape picture="h-20 w-16" />
+          <div className="mt-lg">
+            <Lines widths={['w-full', 'w-full', 'w-full']} />
+          </div>
+        </div>
+        <Shape className="h-12.5 w-full lg:hidden" />
+      </Loading>
+    );
+  }
 
   if (cart.items.length === 0 && !processing) {
     return (
@@ -415,7 +441,7 @@ function Summary({
   setCode: (v: string) => void;
   promoError: string;
   setPromoError: (v: string) => void;
-  applyPromo: () => void;
+  applyPromo: () => Promise<void>;
   removeCode: () => void;
 }) {
   const id = useId();
@@ -479,7 +505,11 @@ function Summary({
               aria-invalid={promoError ? 'true' : undefined}
               aria-describedby={promoError ? `${id}-error` : undefined}
             />
-            <button type="button" className="btn btn-secondary shrink-0" onClick={applyPromo}>
+            <button
+              type="button"
+              className="btn btn-secondary shrink-0"
+              onClick={() => void whileBusy(applyPromo)}
+            >
               Apply
             </button>
           </div>

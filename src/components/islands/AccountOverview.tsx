@@ -2,6 +2,8 @@
 import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { getMyOrders } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
+import { box, Line, Lines, Loading, Shape } from './Skeleton';
 import { signOut, useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
 
@@ -14,7 +16,26 @@ export default function AccountOverview() {
   const { data: orders, error, reload } = useLoad(user ? 'orders' : null, getMyOrders);
 
   if (me.error) return <LoadFailed error={me.error} onRetry={me.reload} />;
-  if (!user) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (!user) {
+    return (
+      <Loading>
+        <Shape className="h-10 w-4/5 max-w-[28rem] sm:h-[3.85rem]" />
+        <span className="mt-sm block font-body text-body-lg">
+          <Line className="w-3/5 max-w-[20rem]" />
+        </span>
+        <div className="mt-xl grid gap-lg sm:grid-cols-2">
+          {[1, 2].map((i) => (
+            <div key={i} className={`${box} min-h-[14rem]`}>
+              <Shape className="h-6 w-32" />
+              <div className="mt-md">
+                <Lines widths={['w-full', 'w-3/4', 'w-1/2']} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Loading>
+    );
+  }
   const latest = orders?.[0];
 
   return (
@@ -35,7 +56,9 @@ export default function AccountOverview() {
           {error ? (
             <LoadFailed error={error} onRetry={reload} />
           ) : !orders ? (
-            <p className="mt-sm font-body text-body text-charcoal-muted">Loading…</p>
+            <Loading className="mt-sm">
+              <Lines widths={['w-full', 'w-1/2']} />
+            </Loading>
           ) : latest ? (
             <p className="mt-sm font-body text-body text-charcoal-muted">
               {orders.length} {orders.length === 1 ? 'order' : 'orders'}. Latest: {latest.id},{' '}
@@ -79,7 +102,11 @@ export default function AccountOverview() {
         </section>
       </div>
 
-      <button type="button" onClick={signOut} className="btn btn-secondary mt-xl min-h-[48px]">
+      <button
+        type="button"
+        onClick={() => void whileBusy(signOut)}
+        className="btn btn-secondary mt-xl min-h-[48px]"
+      >
         Sign out
       </button>
     </div>

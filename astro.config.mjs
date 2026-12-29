@@ -9,6 +9,7 @@ import {
   ADMIN_MENU_SCRIPT,
   ADMIN_MORE_SCRIPT,
   EARLY_TAP_SCRIPT,
+  PROGRESS_SCRIPT,
   REVEAL_SCRIPT,
   scriptHash,
 } from './src/lib/inline-scripts.mjs';
@@ -112,9 +113,13 @@ export default defineConfig({
           : []),
       ],
       scriptDirective: {
-        hashes: [EARLY_TAP_SCRIPT, REVEAL_SCRIPT, ADMIN_MENU_SCRIPT, ADMIN_MORE_SCRIPT].map(
-          scriptHash,
-        ),
+        hashes: [
+          EARLY_TAP_SCRIPT,
+          PROGRESS_SCRIPT,
+          REVEAL_SCRIPT,
+          ADMIN_MENU_SCRIPT,
+          ADMIN_MORE_SCRIPT,
+        ].map(scriptHash),
       },
       styleDirective: {
         resources: [

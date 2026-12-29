@@ -14,6 +14,7 @@ import { filterReviews } from '@/lib/admin';
 import { formatDate } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { card, Loaded } from './parts';
 import { useSave } from './useSave';
@@ -23,7 +24,7 @@ const LABELS = { all: 'All', pending: 'Waiting', published: 'Published', hidden:
 
 export default function AdminReviews() {
   return (
-    <AdminGate>
+    <AdminGate loading="list">
       <Reviews />
     </AdminGate>
   );
@@ -36,7 +37,7 @@ function Reviews() {
   const [product, setProduct] = useState('');
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="list" />}>
       {([list, products]) => {
         const nameOf = (slug: string) => products.find((p) => p.slug === slug)?.name ?? slug;
         const shown = filterReviews(list, { status, rating, product });

@@ -1,6 +1,7 @@
 /** The owner's signature on the bills. Kept apart from the settings, which everyone can read. */
 import { deleteSignature, getSignature, saveSignature } from '@/lib/api';
 import PhotoUpload from '../islands/PhotoUpload';
+import { FieldShape, Loading } from '../islands/Skeleton';
 import { useLoad } from '../islands/useLoad';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
@@ -21,7 +22,14 @@ export default function AdminSignature() {
         Sign on white paper in dark ink, take a photo and crop it close. Only you and people with a
         bill see it.
       </p>
-      <Loaded from={loaded}>
+      <Loaded
+        from={loaded}
+        shapes={
+          <Loading>
+            <FieldShape />
+          </Loading>
+        }
+      >
         {({ signature }) => (
           <>
             {signature && (

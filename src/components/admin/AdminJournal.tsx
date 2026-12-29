@@ -17,6 +17,7 @@ import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import PostText from '../ui/PostText';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { ALT_HINT, card, cardTitle, link, Loaded, PageAddress } from './parts';
 import PhotoField from './PhotoField';
@@ -24,7 +25,7 @@ import { useSave, useWarnBeforeLeaving } from './useSave';
 
 export default function AdminJournal() {
   return (
-    <AdminGate>
+    <AdminGate loading="list">
       <Journal />
     </AdminGate>
   );
@@ -40,7 +41,7 @@ function Journal() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="list" />}>
       {([posts, products]) =>
         editing ? (
           <PostEditor

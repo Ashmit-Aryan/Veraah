@@ -25,6 +25,7 @@ import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AddVariant from './AddVariant';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { ALT_HINT, card, cardTitle, Loaded, PageAddress, td, th } from './parts';
 import PhotoField from './PhotoField';
@@ -33,7 +34,7 @@ import { useSave } from './useSave';
 
 export default function AdminProducts() {
   return (
-    <AdminGate>
+    <AdminGate loading="editor">
       <Products />
     </AdminGate>
   );
@@ -52,7 +53,7 @@ function Products() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="editor" />}>
       {([products, options, collections]) => {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const shown = products.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));

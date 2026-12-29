@@ -12,7 +12,7 @@ import { Font } from 'astro:assets';
 import '../styles/global.css';
 import { allowIndexing, storeConfig } from '@/lib/config';
 import ToastHost from '@/components/islands/ToastHost';
-import { EARLY_TAP_SCRIPT, REVEAL_SCRIPT } from '@/lib/inline-scripts.mjs';
+import { EARLY_TAP_SCRIPT, PROGRESS_SCRIPT, REVEAL_SCRIPT } from '@/lib/inline-scripts.mjs';
 import { robotsFor } from '@/lib/robots';
 import type { ImageRef } from '@/lib/schemas';
 import { pageTitle } from '@/lib/seo';
@@ -106,6 +106,8 @@ const robots = robotsFor({
     <slot name="head" />
   </head>
   <body>
+    <div id="page-progress" class="page-progress" aria-hidden="true" hidden></div>
+    <script is:inline set:html={PROGRESS_SCRIPT} />
     {showSkipLink && (
       <a
         href="#main"

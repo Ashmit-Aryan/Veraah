@@ -4,11 +4,21 @@
  */
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { getMe, messageOf, signedOut, signIn, signOut as endSession } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
 import { showToast } from '@/stores/ui';
 import { ErrorText } from '../islands/formKit';
+import { Shape } from '../islands/Skeleton';
 import { LoadFailed, useLoad } from '../islands/useLoad';
+import { AdminSkeleton, type SkeletonKind } from './AdminSkeleton';
 
-export default function AdminGate({ children }: { children: ReactNode }) {
+export default function AdminGate({
+  loading,
+  children,
+}: {
+  /** The shapes to show meanwhile: the same as the screen's own. */
+  loading: SkeletonKind;
+  children: ReactNode;
+}) {
   const { data: user, error, reload } = useLoad('me', getMe);
   const [opened, setOpened] = useState(false);
   const isAdmin = user?.role === 'admin';
@@ -23,7 +33,10 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     return error ? (
       <LoadFailed error={error} onRetry={reload} />
     ) : (
-      <p className="font-body text-body text-charcoal-muted">Loading admin…</p>
+      <>
+        <Shape className="mb-lg h-13.5 w-full" />
+        <AdminSkeleton kind={loading} />
+      </>
     );
   }
 
@@ -43,7 +56,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
             Signed in as <strong className="font-medium text-burgundy">{user.name}</strong>. What
             you save here shows in the shop.
           </p>
-          <button type="button" className="btn btn-text" onClick={() => void signOut()}>
+          <button type="button" className="btn btn-text" onClick={() => void whileBusy(signOut)}>
             Sign out
           </button>
         </div>
@@ -81,7 +94,7 @@ function SignIn({ onDone, notAdmin }: { onDone: () => void; notAdmin: string | u
 
   return (
     <form
-      onSubmit={(event) => void submit(event)}
+      onSubmit={(event) => void whileBusy(() => submit(event))}
       className="flex max-w-[28rem] flex-col gap-md rounded-md border border-blush-mauve bg-ivory p-lg"
     >
       <h2 className="font-display text-h3-mobile text-burgundy sm:text-h3">Sign in to the admin</h2>

@@ -5,6 +5,7 @@ import { formatDate, formatTime } from '@/lib/format';
 import type { CustomMessage } from '@/lib/schemas';
 import { ErrorText } from './formKit';
 import PickedPhotos from './PickedPhotos';
+import { Loading, Shape } from './Skeleton';
 import { useLoad } from './useLoad';
 
 interface Props {
@@ -176,6 +177,8 @@ function Photo({ id, load }: { id: number; load: Props['loadPhoto'] }) {
       className="mt-sm max-h-80 max-w-full rounded-xs"
     />
   ) : (
-    <span className="mt-sm block h-40 w-32 rounded-xs bg-blush-mauve/40" aria-hidden="true" />
+    <Loading className="mt-sm">
+      <Shape className="h-40 w-32" />
+    </Loading>
   );
 }

@@ -1,6 +1,7 @@
 /** Saving on every admin screen: one save at a time, and a message when it worked or didn't. */
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, messageOf } from '@/lib/api';
+import { whileBusy } from '@/lib/busy-button';
 import { showToast } from '@/stores/ui';
 
 /** `save` gives null once it is saved, or else what is wrong with each form field (often nothing). */
@@ -15,7 +16,7 @@ export function useSave() {
     running.current = true;
     setSaving(true);
     try {
-      await action();
+      await whileBusy(action);
       showToast(done, 'success');
       return null;
     } catch (error) {

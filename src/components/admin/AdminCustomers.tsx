@@ -5,13 +5,14 @@ import { formatDate, formatINR } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, link, Loaded, StatusChip } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminCustomers() {
   return (
-    <AdminGate>
+    <AdminGate loading="split">
       <Customers />
     </AdminGate>
   );
@@ -28,7 +29,7 @@ function Customers() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="split" />}>
       {(customers) => {
         const typed = query.trim().toLowerCase();
         const words = typed.split(/\s+/).filter(Boolean);

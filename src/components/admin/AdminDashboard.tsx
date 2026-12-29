@@ -6,6 +6,7 @@ import { storeConfig } from '@/lib/config';
 import { formatDate, formatINR } from '@/lib/format';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, link, Loaded, Metric, StatusChip, td, th } from './parts';
 
 const RANGES = [7, 30] as const;
@@ -17,7 +18,7 @@ const dayLabel = new Intl.DateTimeFormat('en-IN', {
 
 export default function AdminDashboard() {
   return (
-    <AdminGate>
+    <AdminGate loading="dashboard">
       <Dashboard />
     </AdminGate>
   );
@@ -28,7 +29,7 @@ function Dashboard() {
   const loaded = useLoad('dashboard', () => Promise.all([getAdminSummary(), getAdminOrders()]));
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="dashboard" />}>
       {([summary, orders]) => {
         const low = summary.lowStock;
         const best = topProducts(orders);
