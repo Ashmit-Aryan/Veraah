@@ -101,7 +101,7 @@ export default function ReturnRequestForm() {
             {...field('orderNumber')}
             type="text"
             autoComplete="off"
-            placeholder="VRH-1001"
+            placeholder="Like VRH-1001"
             className="field-input"
           />
           {error('orderNumber')}
@@ -126,7 +126,7 @@ export default function ReturnRequestForm() {
           <input
             {...field('item')}
             type="text"
-            placeholder="Velvet Oxblood, Almond · Medium · M"
+            placeholder="Like Velvet Oxblood, Almond · Medium · M"
             className="field-input"
           />
           {error('item')}

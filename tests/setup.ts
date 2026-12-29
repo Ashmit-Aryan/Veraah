@@ -25,6 +25,7 @@ export const settings: ShopSettings = {
     sale: true,
     journal: true,
     lookbook: true,
+    sizingKit: true,
   },
 };
 /** Settings nobody wrote in the code: a page that shows them has read them, not a copy. */

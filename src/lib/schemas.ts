@@ -804,6 +804,7 @@ export const shopSettingsSchema = settingsSchema.extend({
     sale: z.boolean(),
     journal: z.boolean(),
     lookbook: z.boolean(),
+    sizingKit: z.boolean(),
   }),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;

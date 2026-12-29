@@ -86,7 +86,7 @@ export default function OrderTracking() {
             {...field('orderNumber')}
             type="text"
             autoComplete="off"
-            placeholder="VRH-2048"
+            placeholder="Like VRH-2048"
             className="field-input"
           />
           {error('orderNumber')}
