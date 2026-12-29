@@ -43,9 +43,21 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
 
   <section class="container-page pb-xl" aria-labelledby="apply-title">
     <SectionHeading id="apply-title" eyebrow="Part one" title="Apply" />
+    <p class="mt-lg max-w-prose rounded-md border border-champagne-gold/60 bg-ivory p-lg font-body text-body text-charcoal-muted">
+      <strong class="font-medium text-burgundy">Before you start:</strong> Dry-fit every press-on
+      before you stick anything. Match each one to a finger, and keep them in order. If one doesn’t
+      fit, see{' '}
+      <a
+        href="/sizing-guide/"
+        class="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
+      >
+        how to find your size
+      </a>
+      .
+    </p>
     <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
       {APPLY_STEPS.map((step, index) => (
-        <StepCard number={index + 1} {...step} />
+        <StepCard number={index + 1} {...step} large />
       ))}
     </ol>
   </section>
@@ -56,7 +68,7 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
     <SectionHeading id="remove-title" eyebrow="Part two" title="Remove" />
     <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
       {REMOVE_STEPS.map((step, index) => (
-        <StepCard number={index + 1} {...step} />
+        <StepCard number={index + 1} {...step} large />
       ))}
     </ol>
   </section>
@@ -65,14 +77,17 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
     <div class="flex flex-col items-start gap-md">
       <Image
         src={instructionCard}
-        alt="Veraah application instruction card with sizing and care steps"
+        alt="The Veraah instruction card, with six steps to apply and six to remove"
         widths={[320, 640]}
         sizes="(min-width: 64rem) 30vw, 80vw"
         class="h-auto w-full max-w-[20rem] rounded-xs border border-blush-mauve"
       />
       <p class="font-body text-body text-charcoal-muted">
-        This card shows the same steps. Keep it with your set.
+        All twelve steps on one card, the same as in your box. Save it to your phone for next time.
       </p>
+      <a href={instructionCard.src} download="veraah-nail-guide.png" class="btn btn-text">
+        Save this card
+      </a>
       <div class="flex flex-col gap-sm sm:flex-row">
         <Button href="/care-guide/" variant="secondary">
           Care guide

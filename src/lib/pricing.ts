@@ -62,6 +62,7 @@ export function evaluateDiscount(
   discounts: Discount[],
   orderedBefore = false,
   now = new Date(),
+  usedCodes: string[] = [],
 ): DiscountResult {
   const code = rawCode.trim().toUpperCase();
   if (!code) return { ok: false, error: 'Enter a promo code.' };
@@ -80,6 +81,12 @@ export function evaluateDiscount(
 
   if (discount.firstOrder && orderedBefore) {
     return { ok: false, error: `${code} is only for your first order.` };
+  }
+  if (usedCodes.includes(code)) {
+    return {
+      ok: false,
+      error: `You have already used ${code}. Each code works once per customer.`,
+    };
   }
 
   // Gift cards are money, not merchandise: no discount on them, and they don't count to a minimum.
@@ -106,17 +113,27 @@ export function evaluateDiscount(
 export interface TotalsInput {
   items: CartItem[];
   promoCode?: string | null;
-  /** Whether this shopper has ordered before. Known once they give their email address. */
+  /**
+   * Whether this shopper has ordered before, and the codes they ordered with. Known when they are
+   * signed in, or once they give their details.
+   */
   orderedBefore?: boolean;
+  usedCodes?: string[];
   rules: PricingRules;
 }
 
-export function calculateTotals({ items, promoCode, orderedBefore, rules }: TotalsInput): Totals {
+export function calculateTotals({
+  items,
+  promoCode,
+  orderedBefore,
+  usedCodes,
+  rules,
+}: TotalsInput): Totals {
   const { shipping: shippingPolicy } = rules;
   const subtotal = sum(items);
   const shippable = sum(items, isShippable);
   const promo = promoCode
-    ? evaluateDiscount(promoCode, items, rules.discounts, orderedBefore)
+    ? evaluateDiscount(promoCode, items, rules.discounts, orderedBefore, undefined, usedCodes)
     : null;
   const discount = promo?.ok ? promo.discount : 0;
 
