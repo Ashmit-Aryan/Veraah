@@ -1,8 +1,10 @@
 /** Starts the backend: `npm start`. */
 import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { hasAdmin, setAdmin } from './auth.ts';
+import { bridgeIn } from './bridge.ts';
 import { loadConfig } from './config.ts';
 import { openDb, run } from './db.ts';
 import { delhivery } from './delivery.ts';
@@ -11,6 +13,7 @@ import { startCheckingParcels } from './parcels.ts';
 import { startDeletingOld } from './retention.ts';
 import { seedShop } from './seed.ts';
 import { startCancellingUnpaid } from './upi.ts';
+import { createWhatsApp } from './whatsapp.ts';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -39,6 +42,14 @@ if (!config.smtpUrl)
 if (config.payments === 'demo')
   console.warn('PAYMENTS=demo: orders are marked paid, but no money moves.');
 
+const whatsAppKeys = join(dirname(config.databaseFile), 'whatsapp');
+const whatsapp = createWhatsApp(db, {
+  start: bridgeIn(whatsAppKeys),
+  hasKeys: () => existsSync(whatsAppKeys),
+  shop: config.shopOrigins[0]!,
+  onEmail: () => void post.flush(),
+});
+
 const courier = config.delhivery && delhivery(config.delhivery);
 const stopping = new AbortController();
 let stopDeletingOld = () => {};
@@ -48,7 +59,11 @@ const server = createApp({
   db,
   config,
   courier,
-  onWrite: () => void post.flush({ onlyNew: true }),
+  whatsapp,
+  onWrite: () => {
+    void post.flush({ onlyNew: true });
+    void whatsapp.flush();
+  },
   log: (line) => console.log(line),
   stopping: stopping.signal,
 });
@@ -75,6 +90,7 @@ server.listen(config.port, config.host, () => {
 
 function stop() {
   post.stop();
+  whatsapp.stop();
   stopDeletingOld();
   stopCheckingParcels();
   stopCancellingUnpaid();
