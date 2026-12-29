@@ -1,24 +1,29 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CatalogExplorer from '@/components/islands/CatalogExplorer';
+import ItemList from '@/components/ui/ItemList.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
-import { getCollection, getProducts } from '@/lib/api';
-import { formatINR } from '@/lib/format';
+import { getCollection, getCollections, getProducts } from '@/lib/api';
+import { collectionMetaDescription, collectionTitle, nameAmong } from '@/lib/seo';
 
 const collection = await getCollection(Astro.params.slug!);
 if (!collection) return new Response(null, { status: 404 }); // shows the 404 page
-const products = await getProducts({ collection: collection.slug, category: 'sets' });
-const sets = products.length
-  ? ` ${products.length} reusable press-on nail set${products.length === 1 ? '' : 's'} from ${formatINR(Math.min(...products.map((p) => p.price)))}, delivered across India.`
-  : '';
+const [products, all] = await Promise.all([
+  getProducts({ collection: collection.slug, category: 'sets' }),
+  getCollections(),
+]);
+const named = { ...collection, title: nameAmong(all, collection, ({ title }) => title) };
 ---
 
 <StorefrontLayout
-  title={`${collection.title} press-on nail collection`}
-  description={collection.description + sets}
+  title={collectionTitle(named)}
+  description={collectionMetaDescription(named, products)}
+  photo={collection.image}
+  noindex={products.length === 0}
 >
+  <ItemList slot="head" folder="products" records={products} />
   <section class="bg-parchment">
     <div class="container-page pt-xl pb-2xl">
       <Breadcrumbs

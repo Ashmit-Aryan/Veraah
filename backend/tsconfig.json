@@ -7,6 +7,7 @@
     "types": ["node"],
     "strict": true,
     "allowImportingTsExtensions": true,
+    "allowJs": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,

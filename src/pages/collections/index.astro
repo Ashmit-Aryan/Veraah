@@ -1,20 +1,22 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import ItemList from '@/components/ui/ItemList.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getCollections, getProducts } from '@/lib/api';
 import { pluralize } from '@/lib/format';
+import { collectionsMetaDescription } from '@/lib/seo';
 
 const collections = await getCollections();
 const sets = await getProducts({ category: 'sets' });
 const countFor = (slug: string) => sets.filter((p) => p.collectionSlugs.includes(slug)).length;
-const names = new Intl.ListFormat('en-IN').format(collections.map((c) => c.title));
 ---
 
 <StorefrontLayout
   title="Press-on nail collections"
-  description={`Shop Veraah’s reusable press-on nail collections${names && `: ${names}`}, hand-finished in small batches and delivered across India.`}
+  description={collectionsMetaDescription(collections)}
 >
+  <ItemList slot="head" folder="collections" records={collections} />
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Collections' }]} />
     <SectionHeading

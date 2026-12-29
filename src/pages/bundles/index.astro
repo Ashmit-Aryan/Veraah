@@ -3,6 +3,7 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import AddBundleButton from '@/components/islands/AddBundleButton';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Price from '@/components/ui/Price.astro';
+import ItemList from '@/components/ui/ItemList.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { bundleLine, getBundles, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
@@ -15,6 +16,7 @@ const catalogue = await getProducts();
   title="Bundles and gift sets"
   description="Curated Veraah bundles of hand-painted press-on nail sets for brides, evenings and everyday gifting, priced lower than buying each set alone."
 >
+  <ItemList slot="head" folder="bundles" records={bundles} />
   <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Bundles' }]} />
     <SectionHeading

@@ -98,8 +98,6 @@ const adminProductSchema = productSchema.extend({
   description: z.string(),
   images: z.array(imageRefSchema),
   status,
-  metaTitle: z.string(),
-  metaDescription: z.string(),
 });
 export type AdminProduct = z.infer<typeof adminProductSchema>;
 
@@ -166,13 +164,12 @@ export const deleteCollection = (slug: string) => remove(`collections/${part(slu
 
 /* Bundles and codes -------------------------------------------------------------------------- */
 
-const adminBundleSchema = bundleSchema.extend({ status });
+const adminBundleSchema = bundleSchema.extend({ status, publishedAt: z.string().optional() });
 export type AdminBundle = z.infer<typeof adminBundleSchema>;
 
 export const getAdminBundles = () => admin('bundles', z.array(adminBundleSchema));
 
 export interface BundleForm {
-  slug: string;
   name: string;
   description: string;
   price: number;

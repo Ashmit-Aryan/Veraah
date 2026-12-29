@@ -10,8 +10,7 @@ import PostText from '@/components/ui/PostText';
 import { getPosts, getProduct } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate, readingTime } from '@/lib/format';
-import { postSummary } from '@/lib/post-text';
-import { articleJsonLd, jsonLdHtml } from '@/lib/seo';
+import { articleJsonLd, jsonLdHtml, nameAmong, postMetaDescription, postTitle } from '@/lib/seo';
 
 const posts = await getPosts();
 const post = posts.find(({ slug }) => slug === Astro.params.slug);
@@ -20,11 +19,17 @@ const products = (await Promise.all(post.products.map(getProduct))).filter(
   (product) => product !== null,
 );
 const readNext = posts.filter((other) => other !== post).slice(0, 2);
-const description = postSummary(post.text) || post.title;
+const named = { ...post, title: nameAmong(posts, post, ({ title }) => title) };
+const description = postMetaDescription(named);
 const site = Astro.site ?? new URL(storeConfig.site.url);
 ---
 
-<StorefrontLayout title={post.title} description={description} ogType="article">
+<StorefrontLayout
+  title={postTitle(named)}
+  description={description}
+  photo={post.cover}
+  ogType="article"
+>
   <script
     slot="head"
     type="application/ld+json"

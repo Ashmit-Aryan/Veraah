@@ -13,8 +13,7 @@ import {
   type AdminBundle,
   type AdminProduct,
 } from '@/lib/api';
-import { bundlePriceError, slugOf } from '@/lib/admin';
-import { siteUrl } from '@/lib/config';
+import { bundlePriceError } from '@/lib/admin';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions } from '@/lib/product-card';
@@ -22,7 +21,7 @@ import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
-import { card, cardTitle, Loaded } from './parts';
+import { card, cardTitle, Loaded, PageAddress } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminBundles() {
@@ -182,7 +181,6 @@ function BundleEditor({
     ),
   );
   const [name, setName] = useState(bundle?.name ?? '');
-  const [slug, setSlug] = useState<string | null>(bundle?.slug ?? null); // null: follows the name
   const [description, setDescription] = useState(bundle?.description ?? '');
   const [price, setPrice] = useState(bundle ? String(bundle.price) : '');
   const [rows, setRows] = useState<PartRow[]>(() => {
@@ -233,7 +231,7 @@ function BundleEditor({
     if (priceProblem) problems.price = priceProblem;
     let failed: Record<string, string> | null = problems;
     if (Object.keys(problems).length === 0) {
-      const body = { slug: slug ?? slugOf(name), name, description, price: amount, items };
+      const body = { name, description, price: amount, items };
       failed = await send(
         () =>
           bundle
@@ -258,37 +256,22 @@ function BundleEditor({
       <h2 id="bundle-editor-title" className={cardTitle}>
         {bundle ? `Edit ${bundle.name}` : 'New bundle'}
       </h2>
-      <div className="grid gap-md sm:grid-cols-2">
-        <div>
-          <label htmlFor="bundle-name" className="field-label">
-            Name
-          </label>
-          <input
-            {...describe('name')}
-            className="field-input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {error('name')}
-        </div>
-        {!bundle && (
-          <div>
-            <label htmlFor="bundle-slug" className="field-label">
-              Web address
-            </label>
-            <input
-              {...describe('slug')}
-              className="field-input"
-              value={slug ?? slugOf(name)}
-              onChange={(event) => setSlug(event.target.value)}
-            />
-            {error('slug')}
-            <p className="field-hint break-words">
-              The page’s link: {siteUrl.replace('https://', '')}/bundles/{slug ?? slugOf(name)}/. It
-              follows the name, so you can leave it. It can’t change later.
-            </p>
-          </div>
-        )}
+      <div>
+        <label htmlFor="bundle-name" className="field-label">
+          Name
+        </label>
+        <input
+          {...describe('name')}
+          className="field-input"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        {error('name')}
+        <PageAddress
+          path={bundle && `/bundles/${bundle.slug}/`}
+          open={bundle?.status === 'active' && bundle.savings > 0}
+          stays={Boolean(bundle?.publishedAt)}
+        />
       </div>
       <div>
         <label htmlFor="bundle-description" className="field-label">

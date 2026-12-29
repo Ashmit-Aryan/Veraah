@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin';
 import { isPhotoAddress, photoAddress } from '@/lib/drive-photo';
 import { findProduct, findVariant, needsNailSizes } from '@/lib/product-options';
+import { photoAltFor } from '@/lib/seo';
 import {
   bundleItemSchema,
   bundleSchema,
@@ -43,9 +44,42 @@ export type Status = 'active' | 'draft';
 /** A product as the admin sees it: the shop's record plus what only the admin needs. */
 export interface AdminProduct extends Product {
   status: Status;
-  metaTitle: string;
-  metaDescription: string;
 }
+
+/* Addresses ---------------------------------------------------------------------------------- */
+
+const LONGEST_ADDRESS = 60;
+
+/**
+ * A page's address, made from its name: "Rosé Gold" → "rose-gold", or "rose-gold-2" when that is taken.
+ * `fallback` is for a name without English letters or digits.
+ */
+function addressFor(name: string, fallback: string, taken: (slug: string) => boolean): string {
+  let base = slugOf(name);
+  if (base.length > LONGEST_ADDRESS) {
+    base = base.slice(0, LONGEST_ADDRESS + 1).replace(/-[^-]*$/, ''); // cut between words
+    base = base.slice(0, LONGEST_ADDRESS); // one very long word
+  }
+  base ||= fallback;
+  let slug = base;
+  for (let n = 2; taken(slug); n += 1) slug = `${base}-${n}`;
+  return slug;
+}
+
+const newCode = () => randomUUID().slice(0, 6);
+
+/** For the tables that remember no former addresses. `own` is the record's address now, if it has one. */
+export const addressIn = (
+  db: Db,
+  table: 'collections' | 'bundles' | 'posts',
+  name: string,
+  own?: string,
+) =>
+  addressFor(
+    name,
+    own ?? `${table.slice(0, -1)}-${newCode()}`, // "bundle-3fa92c"
+    (slug) => slug !== own && one(db, `SELECT 1 FROM ${table} WHERE slug = ?`, slug) !== undefined,
+  );
 
 /* Products ----------------------------------------------------------------------------------- */
 
@@ -55,8 +89,7 @@ interface ProductRow {
   status: Status;
   price: number;
   compare_at_price: number | null;
-  meta_title: string;
-  meta_description: string;
+  published_at: string | null;
   data: string;
 }
 interface VariantRow {
@@ -83,8 +116,7 @@ const COLUMNS = [
   'lengths',
   'sizeSets',
   'status',
-  'metaTitle',
-  'metaDescription',
+  'publishedAt',
 ] as const;
 type ProductData = Omit<AdminProduct, (typeof COLUMNS)[number]>;
 
@@ -94,6 +126,10 @@ const productData = (product: AdminProduct) =>
       Object.entries(product).filter(([key]) => !(COLUMNS as readonly string[]).includes(key)),
     ),
   );
+
+/** The shop writes these now. An admin page opened before that refuses an answer without them, and the
+ * owner would think that nothing was saved. Remove them once no such page can be open any more. */
+const NO_SEARCH_TEXTS = { metaTitle: '', metaDescription: '' };
 
 export function allProducts(db: Db): AdminProduct[] {
   const variants = Map.groupBy(
@@ -125,8 +161,8 @@ export function allProducts(db: Db): AdminProduct[] {
         stock: data.category !== 'sets' ? v.stock : data.soldOut ? 0 : MADE_TO_ORDER_STOCK,
       })),
       status: row.status,
-      metaTitle: row.meta_title,
-      metaDescription: row.meta_description,
+      publishedAt: row.published_at ?? undefined,
+      ...NO_SEARCH_TEXTS,
     };
   });
 }
@@ -137,26 +173,31 @@ const MADE_TO_ORDER_STOCK = 1000;
 /** What is on sale. */
 export const shopProducts = (db: Db) => allProducts(db).filter((p) => p.status === 'active');
 
+/** Also by an address it had before: another admin page may have changed its name meanwhile. */
 function productBySlug(db: Db, slug: string): AdminProduct {
-  const product = allProducts(db).find((p) => p.slug === slug);
+  const product = findProduct(allProducts(db), slug);
   if (!product) throw new HttpError(404, 'No such product.');
   return product;
 }
 
-export function insertProduct(db: Db, product: AdminProduct, position: number): void {
+export function insertProduct(
+  db: Db,
+  product: AdminProduct,
+  position: number,
+  now = new Date(),
+): void {
   const { id, variants } = product;
   run(
     db,
-    `INSERT INTO products (id, slug, position, status, price, compare_at_price, meta_title, meta_description, data)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO products (id, slug, position, status, price, compare_at_price, published_at, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     product.slug,
     position,
     product.status,
     product.price,
     product.compareAtPrice ?? null,
-    product.metaTitle,
-    product.metaDescription,
+    product.status === 'active' ? now.toISOString() : null,
     productData(product),
   );
   variants.forEach((v) => insertVariant(db, id, v));
@@ -214,8 +255,8 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
     const products = allProducts(db);
     let n = 1;
     while (findProduct(products, `new-${kind}-${n}`)) n += 1;
-    const code = randomUUID().slice(0, 6);
-    const id = `${kind}-${code}`; // the slug can change later; this never does
+    const code = newCode();
+    const id = `${kind}-${code}`; // the slug follows the name; this never changes
     const price = kind === 'tool' ? 199 : 1499;
     const { colour, finish } = allOptions(db);
     const product: AdminProduct = {
@@ -239,8 +280,7 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
       details: products.find((p) => p.category === 'sets')?.details ?? SET_DETAILS,
       variants: [],
       status: 'draft',
-      metaTitle: '',
-      metaDescription: '',
+      ...NO_SEARCH_TEXTS,
     };
     if (kind === 'tool') {
       Object.assign(product, TOOL_DEFAULTS, {
@@ -267,12 +307,14 @@ export function createProduct(db: Db, input: unknown): AdminProduct {
 const nextPosition = (db: Db, table: 'products' | 'collections' | 'bundles' | 'discounts') =>
   one<{ next: number }>(db, `SELECT coalesce(max(position), 0) + 1 AS next FROM ${table}`)!.next;
 
-/** A picture from the shop itself or from Google Drive: the pages refuse to load any other. */
+/** A picture from the shop itself or from Google Drive: the pages refuse to load any other. What it
+ * shows may be left empty: the shop then writes it. */
 export const photoSchema = imageRefSchema.extend({
   src: z
     .string()
     .transform(photoAddress)
     .refine(isPhotoAddress, 'Upload a photo, or paste the Google Drive link of one'),
+  alt: z.string().trim().default(''),
 });
 
 /** The product editor's fields, plus the ones a new set needs before it can go on sale. */
@@ -295,14 +337,27 @@ const productInputSchema = productFormSchema.extend({
     .partial().shape,
 });
 
-export function updateProduct(db: Db, slug: string, input: unknown): AdminProduct {
+/** Home and the sizing guide find the kit by this address, so it never changes. */
+const SIZING_KIT = 'sizing-kit';
+
+export function updateProduct(
+  db: Db,
+  slug: string,
+  input: unknown,
+  now = new Date(),
+): AdminProduct {
   const { variantPrices, compareAtPrice, collection, ...form } = productInputSchema.parse(input);
   return tx(db, () => {
     const before = productBySlug(db, slug);
     const rest = allProducts(db).filter((p) => p.id !== before.id);
-    if (form.slug !== slug && findProduct(rest, form.slug)) {
-      throw fieldError('slug', 'Another product has this address, or had it before', 409);
-    }
+    const address =
+      before.publishedAt || before.slug === SIZING_KIT
+        ? before.slug
+        : addressFor(
+            form.name,
+            before.id,
+            (s) => (s === SIZING_KIT && before.category !== 'tools') || !!findProduct(rest, s),
+          );
     const unknown = Object.keys(variantPrices ?? {}).find(
       (id) => !before.variants.some((v) => v.id === id),
     );
@@ -342,13 +397,22 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
     const product: AdminProduct = {
       ...before,
       ...form,
-      formerSlugs: [...new Set([...(before.formerSlugs ?? []), slug])].filter(
-        (s) => s !== form.slug,
+      slug: address,
+      // Also a draft's: the lookbook and the Journal may already name it.
+      formerSlugs: [...new Set([...(before.formerSlugs ?? []), before.slug])].filter(
+        (s) => s !== address,
       ),
+      publishedAt: before.publishedAt ?? (form.status === 'active' ? now.toISOString() : undefined),
+      updatedAt: now.toISOString(),
       shortDescription:
         form.shortDescription ??
         (before.shortDescription || form.description.split(/(?<=[.!?])\s/)[0]!),
       collectionSlugs,
+      // What the shop wrote under a photo follows the name. The owner's own words stay.
+      images: (form.images ?? before.images).map(({ src, alt }) => ({
+        src,
+        alt: alt && alt !== photoAltFor(before) ? alt : photoAltFor({ ...before, ...form }),
+      })),
       compareAtPrice: wasFor(form.price),
       variants: before.variants.map((v) => {
         const price = apart[v.id] ?? form.price;
@@ -364,14 +428,13 @@ export function updateProduct(db: Db, slug: string, input: unknown): AdminProduc
 
     run(
       db,
-      `UPDATE products SET slug = ?, status = ?, price = ?, compare_at_price = ?, meta_title = ?,
-         meta_description = ?, data = ? WHERE id = ?`,
+      `UPDATE products SET slug = ?, status = ?, price = ?, compare_at_price = ?, published_at = ?,
+         data = ? WHERE id = ?`,
       product.slug,
       product.status,
       product.price,
       product.compareAtPrice ?? null,
-      product.metaTitle,
-      product.metaDescription,
+      product.publishedAt ?? null,
       productData(product),
       product.id,
     );
@@ -653,30 +716,41 @@ const collectionBySlug = (db: Db, slug: string) => {
   return found;
 };
 
-export function createCollection(db: Db, input: unknown): Collection {
-  const collection = collectionInputSchema.parse(input);
-  const slug = slugOf(collection.title);
-  if (!slug) throw fieldError('title', 'Use some English letters: they make its web address');
+type CollectionInput = z.infer<typeof collectionInputSchema>;
+const withAlt = ({ image, ...collection }: CollectionInput) => ({
+  ...collection,
+  image: { ...image, alt: image.alt || `${collection.title} press-on nails` },
+});
+
+export function createCollection(db: Db, input: unknown, now = new Date()): Collection {
+  const collection = withAlt(collectionInputSchema.parse(input));
   return tx(db, () => {
-    if (one(db, 'SELECT 1 FROM collections WHERE slug = ?', slug)) {
-      throw fieldError('title', 'Another collection has this name', 409);
-    }
+    const slug = addressIn(db, 'collections', collection.title);
     run(
       db,
       'INSERT INTO collections (slug, position, data) VALUES (?, ?, ?)',
       slug,
       nextPosition(db, 'collections'),
-      JSON.stringify({ ...collection, slug }),
+      JSON.stringify({ ...collection, slug, updatedAt: now.toISOString() }),
     );
     return collectionBySlug(db, slug);
   });
 }
 
-/** Its address stays, also under a new name: links already point at it. */
-export function updateCollection(db: Db, slug: string, input: unknown): Collection {
-  const collection = collectionInputSchema.parse(input);
+/** Its address stays, also under a new name: it is in the shop from the start. */
+export function updateCollection(
+  db: Db,
+  slug: string,
+  input: unknown,
+  now = new Date(),
+): Collection {
+  const collection = withAlt(collectionInputSchema.parse(input));
   return tx(db, () => {
-    const data = { ...collectionBySlug(db, slug), ...collection };
+    const data = {
+      ...collectionBySlug(db, slug),
+      ...collection,
+      updatedAt: now.toISOString(),
+    };
     run(db, 'UPDATE collections SET data = ? WHERE slug = ?', JSON.stringify(data), slug);
     return collectionBySlug(db, slug);
   });
@@ -700,6 +774,8 @@ export function deleteCollection(db: Db, slug: string) {
 
 export interface AdminBundle extends Bundle {
   status: Status;
+  /** When it was first on sale. From then on its address stays. */
+  publishedAt?: string;
 }
 
 /** What `bundles.data` holds. `contents` is only there when the admin wrote their own list. */
@@ -708,6 +784,7 @@ interface BundleData {
   description: string;
   image: Bundle['image'];
   contents?: string[];
+  updatedAt?: string;
 }
 
 interface Part {
@@ -740,10 +817,14 @@ function bundlesWithParts(db: Db): { bundle: AdminBundle; parts: Part[] }[] {
     ),
     (row) => row.bundle_slug,
   );
-  return all<{ slug: string; status: Status; price: number; data: string }>(
-    db,
-    'SELECT * FROM bundles ORDER BY position',
-  ).map(({ slug, status, price, data }) => {
+  return all<{
+    slug: string;
+    status: Status;
+    price: number;
+    published_at: string | null;
+    data: string;
+  }>(db, 'SELECT * FROM bundles ORDER BY position').map((row) => {
+    const { slug, status, price, data } = row;
     const parts = (items.get(slug) ?? []).map((i) => ({
       ...byVariant.get(i.variant_id)!,
       qty: i.qty,
@@ -756,6 +837,7 @@ function bundlesWithParts(db: Db): { bundle: AdminBundle; parts: Part[] }[] {
         ...rest,
         slug,
         status,
+        publishedAt: row.published_at ?? undefined,
         price,
         compareAtPrice: worth > price ? worth : undefined,
         savings: Math.max(0, worth - price),
@@ -789,14 +871,16 @@ export function insertBundle(
   bundle: { slug: string; status: Status; price: number; data: BundleData },
   items: BundleItem[],
   position: number,
+  now = new Date(),
 ): void {
   run(
     db,
-    'INSERT INTO bundles (slug, position, status, price, data) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO bundles (slug, position, status, price, published_at, data) VALUES (?, ?, ?, ?, ?, ?)',
     bundle.slug,
     position,
     bundle.status,
     bundle.price,
+    bundle.status === 'active' ? now.toISOString() : null,
     JSON.stringify(bundle.data),
   );
   insertBundleItems(db, bundle.slug, partsFor(db, items));
@@ -836,7 +920,6 @@ function partsFor(db: Db, items: BundleItem[]): Part[] {
 }
 
 const bundleInputSchema = z.object({
-  slug: bundleSchema.shape.slug.max(60),
   name: z.string().trim().min(2, 'Enter a name').max(80),
   description: z.string().trim().min(10, 'Write at least a sentence').max(1000),
   price: z.number({ error: 'Enter a price' }),
@@ -861,43 +944,59 @@ const bundleBySlug = (db: Db, slug: string) => {
   return found;
 };
 
-export function createBundle(db: Db, input: unknown): AdminBundle {
-  const { slug, status, price, items, image, ...text } = bundleInputSchema.parse(input);
+const FIRST_ON_SALE =
+  "published_at = CASE WHEN ? = 'active' THEN coalesce(published_at, ?) ELSE published_at END";
+
+const bundleImage = (image: Bundle['image'], name: string) => ({
+  ...image,
+  alt: image.alt || `${name}: press-on nail bundle`,
+});
+
+export function createBundle(db: Db, input: unknown, now = new Date()): AdminBundle {
+  const { status, price, items, image, ...text } = bundleInputSchema.parse(input);
   return tx(db, () => {
-    if (one(db, 'SELECT 1 FROM bundles WHERE slug = ?', slug)) {
-      throw fieldError('slug', 'Another bundle already has this address', 409);
-    }
+    const slug = addressIn(db, 'bundles', text.name);
     const parts = partsFor(db, items);
     checkBundle(price, status, parts);
     const picture = image ?? parts.find((p) => p.product.images[0])?.product.images[0];
     if (!picture) throw fieldError('image', 'Add a photo');
-    const data = { ...text, image: picture };
-    insertBundle(db, { slug, status, price, data }, items, nextPosition(db, 'bundles'));
+    const data = {
+      ...text,
+      image: bundleImage(picture, text.name),
+      updatedAt: now.toISOString(),
+    };
+    insertBundle(db, { slug, status, price, data }, items, nextPosition(db, 'bundles'), now);
     return bundleBySlug(db, slug).bundle;
   });
 }
 
-/** Replace a bundle's details. Its address stays: bags and links already point at it. */
-export function updateBundle(db: Db, slug: string, input: unknown): AdminBundle {
-  const { status, price, items, image, ...text } = bundleInputSchema
-    .omit({ slug: true })
-    .parse(input);
+/** Replace a bundle's details. Once it was on sale its address stays: bags and links point at it. */
+export function updateBundle(db: Db, slug: string, input: unknown, now = new Date()): AdminBundle {
+  const { status, price, items, image, ...text } = bundleInputSchema.parse(input);
   return tx(db, () => {
     const { bundle } = bundleBySlug(db, slug);
+    const address = bundle.publishedAt ? slug : addressIn(db, 'bundles', text.name, slug);
     const parts = partsFor(db, items);
     checkBundle(price, status, parts);
-    const data = { ...text, image: image ?? bundle.image } satisfies BundleData;
+    const data = {
+      ...text,
+      image: bundleImage(image ?? bundle.image, text.name),
+      updatedAt: now.toISOString(),
+    } satisfies BundleData;
+    run(db, 'DELETE FROM bundle_items WHERE bundle_slug = ?', slug); // before the address they name
     run(
       db,
-      'UPDATE bundles SET status = ?, price = ?, data = ? WHERE slug = ?',
+      `UPDATE bundles SET slug = ?, status = ?, price = ?, data = ?, ${FIRST_ON_SALE} WHERE slug = ?`,
+      address,
       status,
       price,
       JSON.stringify(data),
+      status,
+      now.toISOString(),
       slug,
     );
-    run(db, 'DELETE FROM bundle_items WHERE bundle_slug = ?', slug);
-    insertBundleItems(db, slug, parts);
-    return bundleBySlug(db, slug).bundle;
+    insertBundleItems(db, address, parts);
+    return bundleBySlug(db, address).bundle;
   });
 }
 
@@ -907,14 +1006,24 @@ const bundlePatchSchema = bundleInputSchema
   .extend({ status: z.enum(['active', 'draft']).optional() });
 
 /** Change only the price, or put a bundle on or off sale. */
-export function patchBundle(db: Db, slug: string, input: unknown): AdminBundle {
+export function patchBundle(db: Db, slug: string, input: unknown, now = new Date()): AdminBundle {
   const patch = bundlePatchSchema.parse(input);
   return tx(db, () => {
     const { bundle, parts } = bundleBySlug(db, slug);
     const { price, status } = { ...bundle, ...patch };
     // Taking a bundle off sale must always work, even when a price cut made it poor value.
     if (patch.price !== undefined || status === 'active') checkBundle(price, status, parts);
-    run(db, 'UPDATE bundles SET price = ?, status = ? WHERE slug = ?', price, status, slug);
+    run(
+      db,
+      `UPDATE bundles SET price = ?, status = ?, data = json_set(data, '$.updatedAt', ?), ${FIRST_ON_SALE}
+       WHERE slug = ?`,
+      price,
+      status,
+      now.toISOString(),
+      status,
+      now.toISOString(),
+      slug,
+    );
     return bundleBySlug(db, slug).bundle;
   });
 }

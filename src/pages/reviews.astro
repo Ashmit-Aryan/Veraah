@@ -13,8 +13,9 @@ const bySlug = new Map(products.map((product) => [product.slug, product]));
 ---
 
 <StorefrontLayout
-  title="Reviews"
+  title="Press-on nail reviews"
   description="What Veraah customers say about our reusable press-on nail sets: fit, wear and finish. Read their reviews, or write your own."
+  noindex={summary.count === 0}
 >
   <section class="container-page pt-lg pb-2xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Reviews' }]} />
