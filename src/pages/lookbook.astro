@@ -10,8 +10,8 @@ if (tiles.length === 0) return new Response(null, { status: 404 }); // nothing y
 ---
 
 <StorefrontLayout
-  title="Lookbook"
-  description="Veraah press-on nail sets in photos. Tap a photo to see the set."
+  title="Press-on nail lookbook"
+  description="Veraah press-on nail sets in photos, worn for festivals, weddings and every day. Tap a photo to see the set."
 >
   <section class="container-page pt-lg pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Lookbook' }]} />
@@ -34,7 +34,7 @@ if (tiles.length === 0) return new Response(null, { status: 404 }); // nothing y
               width="800"
               height="1000"
               loading={index < 2 ? 'eager' : 'lazy'}
-              class="h-auto w-full rounded-xs border border-blush-mauve transition-transform duration-500 ease-brand group-hover:scale-[1.02]"
+              class="h-auto w-full rounded-xs border border-blush-mauve transition-transform duration-200 ease-brand group-hover:scale-[1.02]"
             />
             <h2 class="mt-sm font-display text-h3-mobile text-burgundy group-hover:underline sm:text-h3">
               {look.title}

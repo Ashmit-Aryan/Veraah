@@ -81,11 +81,13 @@ Milestone (g) part 2 is an accessibility and motion pass, checked by browser tes
 
 - `e2e/a11y.spec.ts` runs axe (WCAG 2.2 AA plus best practice) on every page and allows no issues at all. Fixes: "Add to bag" buttons now announce their visible words first, then the product (WCAG 2.5.3 Label in Name), the announcement bar is a landmark, and the sizing guide and product grids have the headings screen readers navigate by.
 - `e2e/keyboard.spec.ts`: no console errors or hydration warnings on any page; every Tab stop shows a focus ring; every tap target on a phone is at least 44 px (FAQ "All" chip widened); the skip link comes first; the bag drawer and mobile menu keep focus inside, close on Escape and hand focus back.
-- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections fade in as they scroll into view and product images zoom gently on hover.
+- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections below the first screen fade in just before they scroll into view, and product images zoom gently on hover. No movement takes longer than 200 ms (the tokens are in `src/styles/global.css`).
+- `e2e/performance.spec.ts`: the bag opens at once with its pictures, also when it is tapped before the page's scripts have loaded; `/cart/` and `/checkout/` show the bag without waiting for the backend, and nothing jumps when it answers.
 
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
-- **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. Product pages get a fuller search snippet built from their own facts. `e2e/seo.spec.ts` checks every built page for a unique title, a description, a canonical link, a share image and JSON-LD that parses.
+- **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. ItemList on the pages that list products, collections, bundles or posts, and Article on posts. The same file writes the title (at most 60 characters) and description (70 to 155) of products, bundles, collections and posts from what the owner typed, and describes photos nobody described: the admin has no SEO fields. `e2e/seo.spec.ts` checks every page for these, a canonical link, one main heading, a share image and valid JSON-LD.
+- **Addresses** (`addressFor` in `backend/src/catalogue.ts`): made from the name, never one that is or was another record's. An address follows the name until the page is first public (`published_at`), then it stays.
 - **Content Security Policy** on every page: scripts and styles only from this site or by exact hash, no `eval`, no plugins. The inline layout scripts live in `src/lib/inline-scripts.mjs` so their hashes are computed, not copied. `e2e/security.spec.ts` opens every built page and fails on any blocked script. `src/middleware.ts` adds HSTS, `frame-ancestors 'none'` and the other headers.
 - **Scanning:** CodeQL on every pull request, `npm audit` (high and critical) in CI, Dependabot for npm and Actions with a 7-day cooldown, and `/.well-known/security.txt` for reporting problems.
 - **Privacy:** signing out now leaves nothing about the shopper in the browser.
@@ -197,8 +199,8 @@ npm start            # serve the production build (HOST and PORT set the address
 ### Indexing flag (`PUBLIC_ALLOW_INDEXING`)
 
 - **Default (`false` or unset):** every page (including Home, Shop, About) emits `<meta name="robots" content="noindex, nofollow">`, the generated `/robots.txt` is exactly `User-agent: *` + `Disallow: /`, and there is no sitemap.
-- **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap, and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
-- **Where it applies:** `src/pages/sitemap-index.xml.ts`, `src/lib/config.ts` (`allowIndexing`), `src/layouts/BaseLayout.astro` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
+- **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap (as are pages with nothing to show yet; those and filtered views, like `/shop/?shape=almond`, are `noindex` too), and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
+- **Where it applies:** `src/pages/sitemap-index.xml.ts`, `src/lib/config.ts` (`allowIndexing`), `src/lib/robots.ts` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
 
 ## Tech notes and pinning decisions
 
@@ -259,6 +261,7 @@ Reusable brand assets copied unchanged from the export (read-only source) into `
 
 Derived/generated assets (all local, no remote Stitch image URLs):
 
+- `src/assets/brand/*-<width>.webp` — the sizes the pages show, made from the PNG next to them, because the server would otherwise make them again for every visitor. After replacing a PNG, make its sizes again: `node -e "require('sharp')('src/assets/brand/swan-painting.png').resize(640).webp().toFile('src/assets/brand/swan-painting-640.webp')"`.
 - `public/favicon.svg`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` — VE monogram app icon based on the export monogram.
 - `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
 - `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.

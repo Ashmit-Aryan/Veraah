@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import PostText from '@/components/ui/PostText';
-import { postSummary, postTextProblem } from '@/lib/post-text';
+import { postSummary, postTextProblem, withPhotoAlts } from '@/lib/post-text';
 
 const html = (text: string) => renderToStaticMarkup(<PostText text={text} />);
 
@@ -33,9 +33,16 @@ describe('the text of a Journal post', () => {
     expect(postTextProblem('Fine. [a](https://x.in) [b](mailto:a@b.in) [c](/faq/)')).toBeNull();
     expect(postTextProblem('![A hand](/photos/a.jpg)')).toBeNull();
     expect(postTextProblem('[a](https://)')).toContain('https://');
-    expect(postTextProblem('![](/photos/a.jpg)')).toContain('what each photo');
+    expect(postTextProblem('![](/photos/a.jpg)')).toBeNull();
     expect(postTextProblem('![A hand](https://evil.example/a.jpg)')).toContain('wrong address');
     expect(postTextProblem('Look: ![A hand](/photos/a.jpg)')).toContain('line of its own');
+  });
+
+  it('describes a photo nobody described with the title of the post', () => {
+    const text = 'Hi ![](x)\n![ ](/photos/a.jpg)\n![A hand](/photos/b.jpg)';
+    expect(withPhotoAlts(text, 'My [first] post')).toBe(
+      'Hi ![](x)\n![My first post](/photos/a.jpg)\n![A hand](/photos/b.jpg)',
+    );
   });
 
   it('sums up with the start of the text, cut between words', () => {

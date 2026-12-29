@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { open } from './helpers';
+import { addVelvetOxblood, open } from './helpers';
 
 // Pages with the most text above the fold, where a font swap would move things.
 const PAGES = ['/', '/shop/', '/products/velvet-oxblood/', '/faq/', '/sizing-guide/', '/checkout/'];
@@ -47,3 +47,146 @@ test('the two main fonts are preloaded and nothing loads from another site', asy
   await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(2);
   expect([...hosts]).toEqual([new URL(page.url()).host]);
 });
+
+test('the hero and home artwork are ready-made small files the browser may keep', async ({
+  page,
+}) => {
+  const answer = page.waitForResponse(/editorial-wax-seal/);
+  await open(page, '/');
+  expect((await answer).headers()['cache-control']).toContain('immutable');
+  for (const alt of [/wax-sealed Veraah letter/, /instruction card/]) {
+    const picture = page.getByAltText(alt);
+    await expect(picture).toHaveAttribute('src', /^\/_astro\/.*\.webp$/);
+    await expect(picture).toHaveAttribute('srcset', /\.webp 480w, .*\.webp \d+w$/);
+  }
+  await expect(page.getByAltText(/wax-sealed Veraah letter/)).toHaveAttribute(
+    'fetchpriority',
+    'high',
+  );
+});
+
+test('the bag opens at once, with its pictures', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await addVelvetOxblood(page);
+  await open(page, '/');
+  await page.waitForLoadState('networkidle');
+  // Measured inside the page, from the tap to the first frame that has the drawer on the screen.
+  const measured = page.evaluate(
+    () =>
+      new Promise<{ ms: number; slide: number; pictures: boolean }>((resolve) => {
+        document.addEventListener(
+          'click',
+          () => {
+            const start = performance.now();
+            const look = () => {
+              const drawer = document.getElementById('cart-drawer');
+              if (!drawer || drawer.getBoundingClientRect().left >= innerWidth) {
+                requestAnimationFrame(look);
+                return;
+              }
+              resolve({
+                ms: performance.now() - start,
+                slide: Number(drawer.getAnimations()[0]?.effect?.getTiming().duration ?? 0),
+                pictures: [...drawer.querySelectorAll('img')].every((img) => img.naturalWidth > 0),
+              });
+            };
+            requestAnimationFrame(look);
+          },
+          { capture: true, once: true },
+        );
+      }),
+  );
+  await page.getByRole('button', { name: /^Open shopping bag/ }).click();
+  const { ms, slide, pictures } = await measured;
+  expect(ms).toBeLessThan(500); // generous: test computers are busy
+  expect(slide).toBeLessThanOrEqual(150);
+  expect(pictures).toBe(true);
+});
+
+test('a tap on the bag before the page’s scripts have loaded still opens it', async ({ page }) => {
+  let load = () => {};
+  const tapped = new Promise<void>((resolve) => (load = resolve));
+  await page.route(/\/_astro\/.*\.js/, async (route) => {
+    await tapped;
+    await route.continue();
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.getByRole('button', { name: /^Open shopping bag/ }).click();
+  load();
+  await expect(page.getByRole('dialog', { name: 'Your bag' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('nothing on the first screen starts hidden, and lower sections show before you reach them', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 2000 }); // several sections
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const sections = await page.locator('.reveal').evaluateAll((all) =>
+    all.map((el) => ({
+      onScreen: el.getBoundingClientRect().top < innerHeight,
+      shown: getComputedStyle(el).opacity === '1' && el.getAnimations().length === 0,
+    })),
+  );
+  expect(sections.filter(({ onScreen }) => onScreen).length).toBeGreaterThan(0);
+  expect(sections.filter(({ onScreen, shown }) => onScreen && !shown)).toEqual([]);
+
+  // A section that is still a little below the screen has already begun to show, and quickly.
+  const last = page.locator('.reveal').last();
+  await expect(last).not.toHaveClass(/is-visible/);
+  await last.evaluate((el) =>
+    scrollTo({
+      top: el.getBoundingClientRect().top + scrollY - innerHeight - 100,
+      behavior: 'instant',
+    }),
+  );
+  await expect(last).toHaveClass(/is-visible/);
+  expect(await last.evaluate((el) => el.getBoundingClientRect().top - innerHeight)).toBeGreaterThan(
+    0,
+  );
+  const length = await last.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+  expect(length).toBeLessThanOrEqual(0.18);
+});
+
+for (const path of ['/cart/', '/checkout/']) {
+  test(`${path} shows the bag without waiting for the backend, and nothing jumps`, async ({
+    page,
+  }) => {
+    await addVelvetOxblood(page);
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/quote', async (route) => {
+      await asked;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const shifts = { total: 0 };
+      Object.assign(window, { shifts });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          shifts.total += (entry as PerformanceEntry & { value: number }).value;
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await open(page, path);
+    const main = page.locator('main');
+    // On a phone the checkout keeps its lines in a closed summary, so look for the total, with delivery.
+    await expect(
+      main
+        .getByText(/₹1,[23]99/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    const answered = page.waitForResponse('**/quote');
+    answer();
+    await answered;
+    await page.waitForTimeout(300); // time for a late jump to happen
+    const total = await page.evaluate(
+      () => (window as unknown as { shifts: { total: number } }).shifts.total,
+    );
+    expect(total).toBeLessThan(0.02);
+  });
+}

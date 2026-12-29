@@ -31,13 +31,14 @@ test('the catalogue arrives exactly as the shop knows it', async (t) => {
 
   const list = await call('GET', '/products');
   assert.equal(list.status, 200);
-  const noSearchText = { metaTitle: '', metaDescription: '' }; // the admin writes these
+  const { publishedAt } = list.body[0];
+  assert.ok(publishedAt);
   assert.deepEqual(
     z.array(productSchema).parse(list.body),
     plain(
       products.map((product) => ({
         ...product,
-        ...noSearchText,
+        publishedAt, // all put on sale when the database was filled
         // Nail sets are made to order: the count says only whether they are sold out.
         variants: product.variants.map((v) =>
           product.category === 'sets' ? { ...v, stock: product.soldOut ? 0 : 1000 } : v,
@@ -235,6 +236,8 @@ test('a database from before the admin’s own colours and announcement still wo
   for (const column of ['booked_awb', 'pickup', 'parcel_problem', 'pay_by', 'refused_utr']) {
     db.exec(`ALTER TABLE orders DROP COLUMN ${column}`);
   }
+  db.exec('ALTER TABLE products DROP COLUMN published_at');
+  db.exec('ALTER TABLE bundles DROP COLUMN published_at');
   db.exec('PRAGMA user_version = 1');
   db.close();
 
@@ -311,13 +314,10 @@ test('a real shop opens without the made-up catalogue', async (t) => {
   assert.ok(variants.length > 0);
   const saved = await owner('PUT', `/admin/products/${slug}`, {
     name: 'First set',
-    slug: 'first-set',
     description: 'Painted by hand.',
     price,
     collection: '',
     status: 'active',
-    metaTitle: '',
-    metaDescription: '',
     images: [{ src: '/images/products/velvet-oxblood.svg', alt: 'First set' }],
   });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));

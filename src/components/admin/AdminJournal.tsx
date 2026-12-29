@@ -18,7 +18,7 @@ import { useLoad } from '../islands/useLoad';
 import PostText from '../ui/PostText';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
-import { card, cardTitle, link, Loaded } from './parts';
+import { ALT_HINT, card, cardTitle, link, Loaded, PageAddress } from './parts';
 import PhotoField from './PhotoField';
 import { useSave, useWarnBeforeLeaving } from './useSave';
 
@@ -115,7 +115,7 @@ function PostEditor({
   onClose: () => void;
 }) {
   const { save: send, saving } = useSave();
-  const [slug, setSlug] = useState(post?.slug ?? null); // a new post has none until it is saved
+  const [saved, setSaved] = useState(post); // a new post has no address until it is saved
   const [form, setForm] = useState({
     title: post?.title ?? '',
     text: post?.text ?? '',
@@ -137,14 +137,15 @@ function PostEditor({
     const src = photoAddress(form.cover);
     const problems = await send(
       async () => {
-        const saved = await savePost(slug, {
-          title: form.title,
-          text: form.text,
-          cover: src ? { src, alt: form.coverAlt } : null,
-          products: form.products,
-          status: form.status,
-        });
-        setSlug(saved.slug);
+        setSaved(
+          await savePost(saved?.slug ?? null, {
+            title: form.title,
+            text: form.text,
+            cover: src ? { src, alt: form.coverAlt } : null,
+            products: form.products,
+            status: form.status,
+          }),
+        );
         setSavedForm(form);
       },
       form.status === 'published' ? 'Saved. It is in the shop' : 'Draft saved',
@@ -174,7 +175,7 @@ function PostEditor({
       onSubmit={(event) => void save(event)}
     >
       <h2 id="post-editor-title" className={cardTitle}>
-        {slug ? `Edit ${savedForm.title}` : 'New post'}
+        {saved ? `Edit ${savedForm.title}` : 'New post'}
       </h2>
       <div>
         <label htmlFor="post-title" className="field-label">
@@ -186,12 +187,14 @@ function PostEditor({
           value={form.title}
           onChange={(event) => change({ title: event.target.value })}
           aria-invalid={errors.title ? true : undefined}
-          aria-describedby={errors.title ? 'post-title-error' : 'post-title-hint'}
+          aria-describedby={errors.title ? 'post-title-error' : undefined}
         />
         <ErrorText id="post-title-error" message={errors.title} />
-        <p id="post-title-hint" className="field-hint">
-          The first title you save makes the post’s web address, which then stays.
-        </p>
+        <PageAddress
+          path={saved ? `/journal/${saved.slug}/` : undefined}
+          open={saved?.status === 'published'}
+          stays={Boolean(saved?.publishedAt)}
+        />
       </div>
       <fieldset className="grid gap-md sm:grid-cols-2">
         <legend className="field-label">Cover photo</legend>
@@ -216,6 +219,7 @@ function PostEditor({
             aria-describedby={errors.coverAlt ? 'post-coverAlt-error' : undefined}
           />
           <ErrorText id="post-coverAlt-error" message={errors.coverAlt} />
+          <p className="field-hint">{ALT_HINT}</p>
         </div>
       </fieldset>
       <TextEditor value={form.text} error={errors.text} onChange={(text) => change({ text })} />
@@ -350,10 +354,11 @@ function TextEditor({
             value={photo.alt}
             onChange={(event) => setPhoto({ ...photo, alt: event.target.value })}
           />
+          <p className="field-hint">{ALT_HINT}</p>
           <button
             type="button"
             className="btn btn-secondary mt-md"
-            disabled={!src || !photo.alt.trim()}
+            disabled={!src}
             onClick={() => {
               const alt = photo.alt.replace(/[[\]\n]/g, ' ').trim(); // these would end it early
               insert('\n\n', `![${alt}](${src})`, '\n\n');

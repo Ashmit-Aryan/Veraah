@@ -111,7 +111,8 @@ It is empty and waits for you. An update never changes what is already saved, so
   - **Fix:** The easy way, as nothing else is saved yet: stop the shop, rename `backend/data/veraah.db` to
     `veraah-old.db`, and start again. A new database has all of it right, and makes your admin login from
     `backend/.env`. If you have added sets by then, don't do this: change the settings in Admin → Settings
-    (also Couriers, to "Delhivery"), and add the code in Admin → Discounts. Make the sizing kit with New tool, with the URL slug `sizing-kit`: Home and the sizing guide find it by that
+    (also Couriers, to "Delhivery"), and add the code in Admin → Discounts. Make the sizing kit with New tool, and name it `Sizing kit`: that makes its address, and Home and the sizing
+    guide find it by that
 - [ ] **Emails are real, also from your computer.** The link that stops the newsletter only works for others once
       the shop is online.
   - **Fix:** Until then, keep only your own address in Admin → Newsletter, "Who gets it"
@@ -155,9 +156,9 @@ It is empty and waits for you. An update never changes what is already saved, so
   - **Fix:** Ask them if that is right, how to pack it, and which tax details they need from you. Tell me what
     they say
 - [ ] **Your sets, prices and tools.** The live shop opens empty.
-  - **Fix:** Admin → Products → New set, for each set you make: name, texts, price, photo, shapes and lengths. Change "URL slug" too, for example `rose-french`: it is the page's address, and it doesn't follow the name.
-    Every set gets XS, S, M, L and Custom by itself. Then choose Published
-  - New tool, for each tool you sell: name, URL slug, texts, price, photo and what is in the box. Then type how many you
+  - **Fix:** Admin → Products → New set, for each set you make: name, texts, price, photo, shapes and lengths. The page's address comes
+    from the name, and stays once you publish the set. Every set gets XS, S, M, L and Custom by itself. Then choose Published
+  - New tool, for each tool you sell: name, texts, price, photo and what is in the box. Then type how many you
     have in Admin → Inventory
 
 ## 2. The sizing kit
@@ -251,8 +252,8 @@ A lawyer should read this part. These are questions, not legal advice.
 - [ ] The Journal is empty, so it is hidden.
   - **Fix:** Admin → Journal → New post. Save it as a draft as often as you like, then choose Published
 - [ ] **[Claude]** What Google and shared links show: a title and a description on each page.
-  - **Fix:** Products: Admin → Products, "Page title" and "Meta description". For Home
-    (`src/data/store-config.ts`) and the other pages (`src/pages/`), send me your words
+  - **Fix:** Nothing for products, bundles, collections and posts: the shop writes both from your names and texts. For
+    Home (`src/data/store-config.ts`) and the other pages (`src/pages/`), send me your words
 - [ ] **[Design]** The newsletter promises "early access to limited drops, and nail care notes".
   - **Fix:** Write one now and then: Admin → Newsletter. It is plain text, without photos. If you promise
     something else, send me the words. I change `src/components/sections/NewsletterBand.astro`

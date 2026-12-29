@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { renderRobotsTxt } from '../src/lib/robots';
+import { renderRobotsTxt, robotsFor } from '../src/lib/robots';
 import { isNavActive, isPrivatePath } from '../src/lib/config';
+import { settings } from './setup';
 
 describe('robots.txt rendering', () => {
   it('disallows everything when indexing is off', () => {
@@ -18,6 +19,32 @@ describe('robots.txt rendering', () => {
     expect(txt).toContain('Disallow: /admin/');
     expect(txt).toContain('Disallow: /search/');
     expect(txt).toContain('Sitemap: https://veraah.in/sitemap-index.xml');
+  });
+});
+
+describe('the robots tag of a page', () => {
+  const robots = (path: string, patch: Partial<Parameters<typeof robotsFor>[0]> = {}) =>
+    robotsFor({ allowIndexing: true, url: new URL(path, 'https://veraah.in'), settings, ...patch });
+
+  it('keeps everything out of search engines until the shop opens', () => {
+    expect(robots('/', { allowIndexing: false })).toBe('noindex, nofollow');
+  });
+
+  it('shows public pages, also when a link was tagged for counting', () => {
+    for (const path of ['/', '/shop/', '/products/velvet-oxblood/?utm_source=instagram']) {
+      expect(robots(path), path).toBeNull();
+    }
+  });
+
+  it('hides private, empty and filtered pages, but follows their links', () => {
+    const has = { ...settings.has, bundles: false };
+    expect(robots('/cart/')).toBe('noindex, follow');
+    expect(robots('/search/?q=red')).toBe('noindex, follow');
+    expect(robots('/shop/?shape=almond&price=under-1200')).toBe('noindex, follow');
+    expect(robots('/bundles/', { settings: { ...settings, has } })).toBe('noindex, follow');
+    expect(robots('/reviews/', { noindex: true })).toBe('noindex, follow');
+    expect(robots('/404/', { noindex: true, nofollow: true })).toBe('noindex, nofollow');
+    expect(robots('/500/', { settings: undefined })).toBe('noindex, follow');
   });
 });
 

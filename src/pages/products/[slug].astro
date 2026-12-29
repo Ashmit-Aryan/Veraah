@@ -13,20 +13,28 @@ import {
   getCollection,
   getCompleteTheLook,
   getProduct,
+  getProducts,
   getRelatedProducts,
   getReviews,
   summarizeReviews,
 } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatINR } from '@/lib/format';
-import { jsonLdHtml, productJsonLd, productMetaDescription } from '@/lib/seo';
+import {
+  jsonLdHtml,
+  nameAmong,
+  productJsonLd,
+  productMetaDescription,
+  productTitle,
+} from '@/lib/seo';
 
 const product = await getProduct(Astro.params.slug!);
 if (!product) return new Response(null, { status: 404 }); // shows the 404 page
 if (product.slug !== Astro.params.slug) {
   return Astro.redirect(`/products/${product.slug}/${Astro.url.search}`, 301); // an old address
 }
-const [related, completeTheLook, collection, reviews] = await Promise.all([
+const [all, related, completeTheLook, collection, reviews] = await Promise.all([
+  getProducts(),
   getRelatedProducts(product.slug),
   getCompleteTheLook(product.slug),
   product.collectionSlugs[0] ? getCollection(product.collectionSlugs[0]) : null,
@@ -35,6 +43,7 @@ const [related, completeTheLook, collection, reviews] = await Promise.all([
 const rating = summarizeReviews(reviews);
 const { shipping, returns } = Astro.locals.settings;
 
+const named = { ...product, name: nameAmong(all, product, ({ name }) => name) };
 const image = product.images[0];
 const site = Astro.site ?? new URL(storeConfig.site.url);
 const crumbs = [
@@ -55,11 +64,9 @@ const accordions = [
 ---
 
 <StorefrontLayout
-  title={
-    product.metaTitle ||
-    (product.category === 'sets' ? `${product.name} press-on nails` : product.name)
-  }
-  description={productMetaDescription(product)}
+  title={productTitle(named)}
+  description={productMetaDescription(named)}
+  photo={image}
   ogType="product"
 >
   <script

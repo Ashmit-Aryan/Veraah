@@ -86,19 +86,23 @@ test('a review waits for the admin, shows once published with its reply, and hid
   await expect(card).toHaveCount(0);
 });
 
-test('a product’s name, price and search title change in the shop', async ({ page, visitor }) => {
+test('a product’s name and price change in the shop and in search results, not its address', async ({
+  page,
+  visitor,
+}) => {
   await open(page, '/admin/products/');
   await page.getByRole('button', { name: /Champagne Silk/ }).click();
   await page.getByLabel('Name', { exact: true }).fill('Champagne Satin');
   await page.getByLabel('Base price (₹)').fill('1777');
-  await page.getByLabel('Page title').fill('Champagne Satin nails by Veraah');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Champagne Satin');
 
   await open(visitor, '/products/champagne-silk/');
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Champagne Satin');
   await expect(visitor.getByText('₹1,777').first()).toBeVisible();
-  await expect(visitor).toHaveTitle('Champagne Satin nails by Veraah');
+  await expect(visitor).toHaveTitle('Champagne Satin almond press-on nails — Veraah');
+  await expect(visitor.locator('meta[name="description"]')).toHaveAttribute('content', /₹1,777/);
+  await expect(page.getByRole('link', { name: /products\/champagne-silk/ })).toBeVisible();
 
   await page
     .getByRole('group', { name: 'In the shop' })
@@ -108,37 +112,33 @@ test('a product’s name, price and search title change in the shop', async ({ p
   await expect.poll(async () => (await visitor.reload())!.status()).toBe(404);
 });
 
-test('a changed address: old links, saved sets and the lookbook lead to the new one', async ({
+test('an address from before: old links, saved sets and the lookbook lead to today’s', async ({
   page,
   visitor,
 }) => {
-  await open(visitor, '/products/rose-wax-french/');
-  await visitor
-    .getByRole('button', { name: /^Save Rose Wax French/ })
-    .first()
-    .click();
-  const move = async (slug: string) => {
-    await page.getByLabel('URL slug').fill(slug);
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect
-      .poll(async () => (await page.request.get(`${BACKEND}/products/${slug}`)).json())
-      .toMatchObject({ slug });
-  };
-  await open(page, '/admin/products/');
-  await page.getByRole('button', { name: /Rose Wax French/ }).click();
-  await move('rose-wax-classic');
-
-  await open(visitor, '/products/rose-wax-french/?from=instagram');
-  await expect(visitor).toHaveURL('/products/rose-wax-classic/?from=instagram');
+  await visitor.addInitScript(() => {
+    if (!localStorage.getItem('veraah:wishlist:v1'))
+      localStorage.setItem('veraah:wishlist:v1', '["rose-wax-classic"]');
+  });
+  await open(visitor, '/products/rose-wax-classic/?from=instagram');
+  await expect(visitor).toHaveURL('/products/rose-wax-french/?from=instagram');
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Rose Wax French');
+
+  const looks: { productSlug: string }[] = await (
+    await page.request.get(`${BACKEND}/admin/lookbook`)
+  ).json();
+  const old = looks.map((look) =>
+    look.productSlug === 'rose-wax-french' ? { ...look, productSlug: 'rose-wax-classic' } : look,
+  );
+  expect((await page.request.put(`${BACKEND}/admin/lookbook`, { data: old })).ok()).toBe(true);
   await open(visitor, '/lookbook/');
-  await expect(visitor.locator('main a[href="/products/rose-wax-classic/"]')).toHaveCount(1);
+  await expect(visitor.locator('main a[href="/products/rose-wax-french/"]')).toHaveCount(1);
+
   await open(visitor, '/wishlist/');
   await expect(visitor.getByText('1 saved item')).toBeVisible();
   await visitor.getByRole('button', { name: 'Remove Rose Wax French from wishlist' }).click();
   await expect(visitor.getByText('Nothing saved yet')).toBeVisible();
-
-  await move('rose-wax-french');
+  await page.request.put(`${BACKEND}/admin/lookbook`, { data: looks });
 });
 
 test('a new set starts as a draft that can’t go on sale without a photo', async ({ page }) => {
@@ -163,7 +163,6 @@ test('a new tool is made, put on sale and shown in the shop', async ({ page, vis
   await page.getByRole('button', { name: 'New tool' }).click();
   await expect(page.getByRole('heading', { name: 'Untitled tool' })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Nail File');
-  await page.getByLabel('URL slug').fill('nail-file');
   await page.getByLabel('Description', { exact: true }).fill('A fine file for the edges.');
   await page.getByLabel('Google Drive link').fill('/images/products/cuticle-pusher.svg');
   await page.getByLabel('What the photo shows').fill('A nail file');
@@ -178,6 +177,7 @@ test('a new tool is made, put on sale and shown in the shop', async ({ page, vis
   await box.fill('Two nail files.');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Nail File');
+  await expect(page.getByRole('link', { name: /products\/nail-file\// })).toBeVisible();
 
   await open(visitor, '/shop/?category=tools');
   await visitor.getByRole('link', { name: 'Nail File' }).first().click();
@@ -900,14 +900,15 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await page.getByLabel('Finish', { exact: true }).selectOption('Matte');
   await page.getByLabel('Collection', { exact: true }).selectOption('Monsoon Days');
   await page.getByLabel('Google Drive link').fill('/images/products/velvet-oxblood.svg');
-  await page.getByLabel('What the photo shows').fill('Green nails');
-  await page.getByLabel('URL slug').fill('monsoon-jade');
   await page
     .getByRole('group', { name: 'In the shop' })
     .getByRole('button', { name: 'Published' })
     .click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Monsoon Jade');
+  await expect(page.getByLabel('What the photo shows')).toHaveValue(
+    'Monsoon Jade press-on nail set',
+  );
   // It was left empty, so the backend wrote it, and a second save isn't refused for it.
   await expect(page.getByLabel(/^Short line/)).toHaveValue('Deep green for a grey day.');
   await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toHaveCount(0); // in use

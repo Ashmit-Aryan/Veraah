@@ -84,6 +84,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
 
   const matches = useMemo(() => filterProducts(products, filters), [products, filters]);
   const shown = matches.slice(0, visible);
+  const others = products.filter((product) => !shown.includes(product));
   const activeCount = activeFilterCount(filters);
   const noun = filters.category === 'tools' ? 'tool' : 'set';
   const showAttributes = filters.category === 'sets';
@@ -202,6 +203,15 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
             </ul>
           </>
         )}
+
+        {/* Search engines follow links and press no buttons: these lead them to every product. */}
+        <ul hidden>
+          {others.map(({ slug, name }) => (
+            <li key={slug}>
+              <a href={`/products/${slug}/`}>{name}</a>
+            </li>
+          ))}
+        </ul>
 
         {matches.length > shown.length && (
           <div className="mt-xl flex justify-center">

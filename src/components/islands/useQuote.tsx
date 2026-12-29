@@ -61,6 +61,8 @@ export function useQuote(shipping: ShippingSettings) {
   const now = known ? answer : null;
   return {
     totals: now?.totals ?? calculateTotals({ items, rules: { discounts: [], shipping } }),
+    /** The backend hasn't answered for this bag yet. */
+    waiting: items.length > 0 && !known,
     /** Prices that were different from the ones in the bag. */
     changes: now?.changes ?? [],
     /** Why the bag can't be ordered as it is, or that the backend can't be reached. */

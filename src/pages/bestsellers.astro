@@ -3,6 +3,7 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import CatalogExplorer from '@/components/islands/CatalogExplorer';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import CatalogTabs from '@/components/ui/CatalogTabs.astro';
+import ItemList from '@/components/ui/ItemList.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getProducts } from '@/lib/api';
 
@@ -14,6 +15,7 @@ const products = await getProducts({ category: 'sets', tags: ['bestseller'] });
   title="Bestselling press-on nail sets"
   description="Veraah's most-loved reusable press-on nail sets: the hand-painted sets our customers come back for."
 >
+  <ItemList slot="head" folder="products" records={products} />
   <section class="container-page pt-xl pb-2xl lg:pt-2xl lg:pb-3xl">
     <Breadcrumbs
       items={[

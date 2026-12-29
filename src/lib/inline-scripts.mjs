@@ -6,29 +6,52 @@
  */
 import { createHash } from 'node:crypto';
 
-/** Runs before first paint so scroll-reveal content is only hidden when JS can reveal it. */
-export const JS_FLAG_SCRIPT = "document.documentElement.classList.add('js');";
+/**
+ * A tap on a button whose script hasn't loaded yet (the bag, the menu, Add to bag) would be lost. This
+ * remembers the last one and taps it again as soon as the button works.
+ */
+export const EARLY_TAP_SCRIPT = `(() => {
+  let last = null;
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('astro-island[ssr] button[type="button"]');
+    if (!button) return;
+    last = button;
+    button.closest('astro-island').addEventListener(
+      'astro:hydrate',
+      () => {
+        if (last !== button) return;
+        last = null;
+        button.click();
+      },
+      { once: true },
+    );
+  });
+})();`;
 
-/** Reveals `.reveal` elements as they scroll into view (all at once with reduced motion). */
+/**
+ * Fades `.reveal` sections in as they scroll up. What is on the first screen is never hidden, and a
+ * section starts a third of a screen early, so its text is there when the shopper is.
+ */
 export const REVEAL_SCRIPT = `(() => {
-  const items = document.querySelectorAll('.reveal');
-  if (!items.length) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || !('IntersectionObserver' in window)) {
-    items.forEach((item) => item.classList.add('is-visible'));
-    return;
-  }
+  if (reduced || !('IntersectionObserver' in window)) return;
+  const items = [...document.querySelectorAll('.reveal')].filter(
+    (item) => item.getBoundingClientRect().top >= window.innerHeight,
+  );
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
+        entry.target.classList.replace('is-waiting', 'is-visible');
         observer.unobserve(entry.target);
       });
     },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+    { rootMargin: '0px 0px 35% 0px' },
   );
-  items.forEach((item) => observer.observe(item));
+  items.forEach((item) => {
+    item.classList.add('is-waiting');
+    observer.observe(item);
+  });
 })();`;
 
 /**

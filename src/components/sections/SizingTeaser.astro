@@ -1,7 +1,6 @@
 ---
 /** Home sizing teaser. The kit price comes from the catalogue, never from copy. */
-import { Image } from 'astro:assets';
-import kitImage from '@/assets/brand/instruction-card.png';
+import Artwork from '@/components/ui/Artwork.astro';
 import Button from '@/components/ui/Button.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { formatINR } from '@/lib/format';
@@ -40,11 +39,10 @@ const { kit } = Astro.props;
         )}
       </div>
     </div>
-    <Image
-      src={kitImage}
+    <Artwork
+      name="instruction-card"
       alt="Veraah application instruction card with sizing and care steps"
-      widths={[480, 929]}
-      sizes="(min-width: 64rem) 50vw, 100vw"
+      sizes="(min-width: 31rem) 28rem, calc(100vw - 3rem)"
       class="mx-auto h-auto w-full max-w-[28rem] rounded-xs border border-blush-mauve"
     />
   </div>

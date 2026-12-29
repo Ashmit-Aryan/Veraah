@@ -6,7 +6,7 @@
 import { setAdmin, userFor } from '../src/auth.ts';
 import { routesFor } from '../src/app.ts';
 import { createPost, saveInstagramTiles, saveLooks } from '../src/content.ts';
-import { openDb } from '../src/db.ts';
+import { openDb, run } from '../src/db.ts';
 import { letterEmail, waitingEmails, waitingLetters } from '../src/email.ts';
 import { createHttpServer, HttpError } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
@@ -16,6 +16,12 @@ const { PORT, SHOP_ORIGIN, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 const db = openDb(':memory:');
 seedCatalogue(db);
 seedDemo(db);
+// An address the owner typed and changed, when the admin still could.
+run(
+  db,
+  `UPDATE products SET data = json_set(data, '$.formerSlugs', json('["rose-wax-classic"]'))
+   WHERE slug = 'rose-wax-french'`,
+);
 for (const post of samplePosts) createPost(db, post);
 saveLooks(db, sampleLooks);
 saveInstagramTiles(db, sampleTiles);
