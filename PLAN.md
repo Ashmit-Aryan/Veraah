@@ -352,8 +352,8 @@ Veraah/                               # project root (PLAN.md lives here at appr
 │   └── illustrations/
 │       ├── wax-seal-rose.svg         # recurring brand mark (loader, brand band, 404, badges)
 │       ├── floral-flourish.svg       # low-opacity Burgundy corner ornament (from floral frame ref)
-│       ├── apply/step-01-buff.svg … step-06-press-hold.svg        # 6 line illustrations
-│       ├── remove/step-01-soak.svg … step-06-store.svg            # 6 line illustrations
+│       ├── apply/step-1-buff.webp … step-6-press.webp            # 6 pictures cut out of the instruction card
+│       ├── remove/step-1-soak.webp … step-6-store.webp           # 6 pictures cut out of the instruction card
 │       ├── sizing/step-01-measure.svg, step-02-compare.svg, step-03-fit.svg
 │       ├── care/clean.svg, store.svg, reapply.svg, daily.svg
 │       └── empty/empty-bag.svg, empty-search.svg, empty-wishlist.svg

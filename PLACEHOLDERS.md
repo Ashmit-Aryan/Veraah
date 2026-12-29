@@ -185,8 +185,8 @@ Best: JPG or WebP, 1200 px or more, 4:5 for products.
   - **Fix:** Admin → Lookbook, "Add a photo" for each photo of a set being worn. Ask the person in it first
 - [ ] Home shows no Instagram photos yet.
   - **Fix:** Admin → Lookbook, "Instagram on Home": add up to 6 photos with the link of each post
-- [ ] **[Claude]** The drawn steps for sizing, applying, removing and care.
-  - **Fix:** Look at them on the sizing, guide and care pages. If they are fine, just tick this. If not, send
+- [ ] **[Claude]** The drawn steps for sizing and care.
+  - **Fix:** Look at them on the sizing and care pages. If they are fine, just tick this. If not, send
     me your own for `public/illustrations/`
 - [ ] **[Design] May you use the brand pictures?** The swan painting came from an AI tool (Gemini), and the
       terms page says all pictures belong to Veraah.
@@ -314,8 +314,9 @@ A lawyer should read this part. These are questions, not legal advice.
 
 They work. Tell me if you want one to be different.
 
-1. "First order" looks at the email and the phone number. Someone with a new email **and** a new number can use
-   `VERAAH10` again. An order you cancelled or refunded doesn't count.
+1. Every promo code works once per customer. The shop knows a customer by their account, email, phone or address:
+   one match is enough, also for "first order". Someone with a new email, a new number **and** another address
+   can use a code again. An order you cancelled or refunded doesn't count, an unpaid one does.
 2. One order holds up to 10 items.
 3. A tool from a cancelled order goes back into stock if it hasn't left. After it is marked shipped, you count
    it in yourself.

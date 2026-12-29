@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { storeConfig } from '../src/data/store-config';
 import { formatINR } from '../src/lib/format';
@@ -39,6 +40,39 @@ describe('illustrated steps', () => {
     for (const step of [...MEASURE_STEPS, ...APPLY_STEPS, ...REMOVE_STEPS]) {
       expect(existsSync(`public${step.image}`), step.image).toBe(true);
       expect(step.title.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('says the same as the printed card, step by step', () => {
+    const says = (steps: typeof APPLY_STEPS, words: RegExp[]) =>
+      words.forEach((word, i) => expect(`${steps[i]!.title} ${steps[i]!.text}`).toMatch(word));
+    says(APPLY_STEPS, [
+      /buff/i,
+      /push back.*cuticle pusher/i,
+      /alcohol pad.*let it dry/i,
+      /sticky tab.*or.*nail glue/i,
+      /base.*45°/i,
+      /hold for 30 seconds/i,
+    ]);
+    says(REMOVE_STEPS, [
+      /warm, soapy water with a little oil for 10 to 15 minutes/i,
+      /lift.*cuticle pusher.*do not force/i,
+      /your own nails.*alcohol pad/i,
+      /file the back/i,
+      /wipe the back.*alcohol pad/i,
+      /box/i,
+    ]);
+  });
+
+  it('shows 6 + 6 different pictures, all of one size and quick to load', async () => {
+    const files = [...APPLY_STEPS, ...REMOVE_STEPS].map((step) => `public${step.image}`);
+    const contents = files.map((file) => readFileSync(file).toString('base64'));
+    expect(new Set(contents).size).toBe(12);
+    for (const file of files) {
+      const { format, width, height } = await sharp(file).metadata();
+      // The width and height StepCard gives a large picture.
+      expect({ format, width, height }, file).toEqual({ format: 'webp', width: 800, height: 640 });
+      expect(statSync(file).size, file).toBeLessThan(60_000);
     }
   });
 });
