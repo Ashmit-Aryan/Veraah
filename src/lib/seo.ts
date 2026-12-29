@@ -31,10 +31,24 @@ function wholeWords(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max + 1).replace(/\s+\S*$/, '');
   if (cut.length > max) return ''; // one endless word
-  return cut.replace(
-    /(?:[\s,;:&(–—-]+|\s(?:a|an|and|at|for|in|is|of|on|or|the|to|with|your))+$/i,
-    '',
-  );
+  return withoutLooseEnd(cut);
+}
+
+const LOOSE = /[\s,;:&(–—-]/;
+const LOOSE_WORDS = new Set('a an and at for in is of on or the to with your'.split(' '));
+
+/** A text without the commas, dashes and little words ("and", "the") it would end on. */
+function withoutLooseEnd(text: string): string {
+  let end = text.length;
+  for (;;) {
+    while (end > 0 && LOOSE.test(text[end - 1]!)) end--;
+    let start = end;
+    while (start > 0 && !/\s/.test(text[start - 1]!)) start--;
+    if (start === 0 || !LOOSE_WORDS.has(text.slice(start, end).toLowerCase())) {
+      return text.slice(0, end);
+    }
+    end = start - 1;
+  }
 }
 
 /** The whole <title>: the brand is added when there is room and the title doesn't say it. */

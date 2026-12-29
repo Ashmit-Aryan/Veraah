@@ -9,12 +9,15 @@ import { PAGES } from './helpers';
 const SITE = 'https://veraah.in';
 const attr = (html: string, pattern: RegExp) => {
   const text = pattern.exec(html)?.[1];
-  return text
-    ?.replaceAll('&#39;', "'")
-    .replaceAll('&#38;', '&')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#34;', '"')
-    .replaceAll('&amp;', '&');
+  // In one pass, so "&amp;quot;" stays "&quot;".
+  return text?.replace(/&(?:#39|#38|quot|#34|amp);/g, (entity) => ENTITIES[entity]!);
+};
+const ENTITIES: Record<string, string> = {
+  '&#39;': "'",
+  '&#38;': '&',
+  '&quot;': '"',
+  '&#34;': '"',
+  '&amp;': '&',
 };
 const meta = (html: string, name: string) =>
   attr(html, new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`));
