@@ -7,7 +7,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { createDiscount, deleteDiscount, getAdminDiscounts, patchDiscount } from '@/lib/api';
 import { discountFormSchema } from '@/lib/admin';
 import { formatDate, formatINR } from '@/lib/format';
-import type { Discount } from '@/lib/schemas';
+import type { AdminDiscount, Discount } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
@@ -28,6 +28,9 @@ const EMPTY: Record<Field, string> = {
 
 const amount = (d: Discount) =>
   d.type === 'percent' ? `${d.value}% off` : `${formatINR(d.value)} off`;
+
+const usesLabel = ({ uses }: AdminDiscount) =>
+  uses === 0 ? 'Not used yet' : `Used in ${uses} ${uses === 1 ? 'order' : 'orders'}`;
 
 export default function AdminDiscounts() {
   return (
@@ -116,6 +119,7 @@ function Discounts() {
                             {d.minOrder > 0 && ` · from ${formatINR(d.minOrder)}`}
                             {d.firstOrder && ' · first order only'}
                           </span>
+                          <span className="block text-charcoal-muted">{usesLabel(d)}</span>
                         </td>
                         <td className={`${td} hidden sm:table-cell`}>
                           {d.startsAt || d.endsAt
@@ -161,6 +165,10 @@ function Discounts() {
               <h2 id="new-code-title" className={cardTitle}>
                 New code
               </h2>
+              <p className="mt-xs font-body text-small text-charcoal-muted">
+                Each customer can use a code once. We know a customer by their account, email, phone
+                or address. If you cancel or refund the order, they can use the code again.
+              </p>
               {created && (
                 <div className="mt-sm">
                   <SentCard title={`${created} created`} heading="h3">

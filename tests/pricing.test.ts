@@ -84,6 +84,28 @@ describe('promo codes', () => {
     expect(again).toMatchObject({ discount: 0, promoError: expect.stringMatching(/first order/) });
   });
 
+  it('every code works once per customer, before anything else is asked of the bag', () => {
+    const error = 'You have already used VELVET250. Each code works once per customer.';
+    const totals = (usedCodes: string[], items = [line(2000)]) =>
+      calculateTotals({ rules, items, promoCode: ' velvet250 ', orderedBefore: true, usedCodes });
+    expect(totals(['VERAAH10'])).toMatchObject({ discount: 250, promoError: null });
+    expect(totals(['VERAAH10', 'VELVET250'])).toMatchObject({
+      discount: 0,
+      total: 2000,
+      promoError: error,
+    });
+    expect(totals(['VELVET250'], [line(100)]).promoError).toBe(error);
+    // A first-order code has its own words for it.
+    const first = calculateTotals({
+      rules,
+      items: [line(1000)],
+      promoCode: 'VERAAH10',
+      orderedBefore: true,
+      usedCodes: ['VERAAH10'],
+    });
+    expect(first.promoError).toBe('VERAAH10 is only for your first order.');
+  });
+
   it('VELVET250 is ₹250 off from ₹1,999 and never exceeds the subtotal', () => {
     expect(evaluateDiscount('VELVET250', [line(1998)], discounts)).toMatchObject({ ok: false });
     expect(evaluateDiscount('VELVET250', [line(1999)], discounts)).toMatchObject({

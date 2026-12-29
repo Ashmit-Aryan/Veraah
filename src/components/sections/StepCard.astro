@@ -1,5 +1,5 @@
 ---
-/** One illustrated step: number, title, text and a decorative line illustration. */
+/** One illustrated step: number, title, text and a decorative picture. */
 import StepNumber from '@/components/ui/StepNumber.astro';
 
 interface Props {
@@ -7,19 +7,24 @@ interface Props {
   title: string;
   text: string;
   image: string;
+  /** Painted artwork (800 × 640) that fills the card's width, instead of a small line drawing. */
+  large?: boolean;
 }
 
-const { number, title, text, image } = Astro.props;
+const { number, title, text, image, large = false } = Astro.props;
 ---
 
 <li class="flex flex-col gap-md rounded-md border border-blush-mauve bg-ivory p-lg">
   <img
     src={image}
     alt=""
-    width="320"
-    height="240"
+    width={large ? 800 : 320}
+    height={large ? 640 : 240}
     loading="lazy"
-    class="mx-auto aspect-[4/3] w-full max-w-[16rem] object-contain"
+    class:list={[
+      'mx-auto w-full object-contain',
+      large ? 'aspect-[5/4]' : 'aspect-[4/3] max-w-[16rem]',
+    ]}
   />
   <div class="flex items-center gap-sm">
     <StepNumber number={number} label="Step" />

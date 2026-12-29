@@ -10,6 +10,8 @@ import {
   noSidewaysScroll,
   open,
   placeOrder,
+  settled,
+  smallTargets,
 } from './helpers';
 
 test('a chosen option doesn’t look sold out', async ({ page }) => {
@@ -232,6 +234,48 @@ test('a promo that stops applying can be removed, and a pasted PIN keeps its dig
   await expect(page.getByLabel('Estimate delivery by PIN code')).toHaveValue('400050');
 });
 
+test('a code works once: at checkout it is refused, and the order goes on without it', async ({
+  page,
+}) => {
+  const email = newEmail();
+  const toCheckoutWithCode = async () => {
+    await addVelvetOxblood(page);
+    await open(page, '/cart/');
+    await page.getByRole('button', { name: 'Increase quantity for Velvet Oxblood' }).click();
+    await page.getByLabel('Promo code').fill('velvet250');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText('−₹250')).toBeVisible();
+    await open(page, '/checkout/');
+  };
+  await toCheckoutWithCode();
+  await fillAddress(page, email);
+  await placeOrder(page);
+
+  // The same person again, with another phone number and address. Not signed in, so the bag can't know.
+  await toCheckoutWithCode();
+  await fillAddress(page, email.toUpperCase());
+  const place = page.getByRole('button', { name: /place order/i });
+  await expect(place).toHaveText('Place order — ₹2,348');
+  await place.click();
+  const refusal = page.getByRole('alert');
+  await expect(refusal).toContainText(
+    'You have already used VELVET250. Each code works once per customer. Without the code, your total is ₹2,598.',
+  );
+  await expect(refusal).toBeInViewport({ ratio: 1 });
+  await expect(place).toHaveText('Place order — ₹2,598');
+  expect(await noSidewaysScroll(page)).toBe(true);
+  expect(await smallTargets(page)).toEqual([]);
+  await settled(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Remove the code' }).click();
+  await expect(refusal).toHaveCount(0);
+  await expect(place).toBeFocused();
+  await expect(place).toBeInViewport();
+  await placeOrder(page);
+  await expect(page.getByText('−₹250')).toHaveCount(0);
+});
+
 test('clearing the search box leaves no empty ?q= in the URL', async ({ page }) => {
   await open(page, '/search/?q=pearl');
   await page.getByRole('button', { name: 'Clear search' }).click();
@@ -421,7 +465,33 @@ test.describe('content pages', () => {
     await expect(
       page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
     ).toHaveCount(2);
-    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+      'Buff',
+      'Push back cuticles',
+      'Wipe',
+      'Add tabs or glue',
+      'Place at 45°',
+      'Press and hold',
+      'Soak',
+      'Lift',
+      'Wipe your nails',
+      'File the back',
+      'Wipe the back',
+      'Store',
+    ]);
+    // Every step has its own picture, and each one loads.
+    const pictures = page.locator('main ol.grid > li img');
+    await expect(pictures).toHaveCount(12);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect(picture).toHaveJSProperty('naturalWidth', 800);
+    }
+    // Trying the size first isn't on the card, so it is a note above step 1.
+    await expect(page.getByText('Dry-fit every press-on')).toContainText('Before you start:');
+    await expect(page.getByRole('link', { name: 'how to find your size' })).toHaveAttribute(
+      'href',
+      '/sizing-guide/',
+    );
     // The link in the opening sentence is separated from the words before it.
     await expect(page.getByText('Not sure of your size yet?')).toContainText(
       'Start with the sizing guide.',
