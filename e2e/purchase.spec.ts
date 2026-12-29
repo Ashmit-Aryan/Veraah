@@ -10,6 +10,8 @@ import {
   noSidewaysScroll,
   open,
   placeOrder,
+  settled,
+  smallTargets,
 } from './helpers';
 
 test('a chosen option doesn’t look sold out', async ({ page }) => {
@@ -230,6 +232,48 @@ test('a promo that stops applying can be removed, and a pasted PIN keeps its dig
 
   await page.getByLabel('Estimate delivery by PIN code').fill('400 050');
   await expect(page.getByLabel('Estimate delivery by PIN code')).toHaveValue('400050');
+});
+
+test('a code works once: at checkout it is refused, and the order goes on without it', async ({
+  page,
+}) => {
+  const email = newEmail();
+  const toCheckoutWithCode = async () => {
+    await addVelvetOxblood(page);
+    await open(page, '/cart/');
+    await page.getByRole('button', { name: 'Increase quantity for Velvet Oxblood' }).click();
+    await page.getByLabel('Promo code').fill('velvet250');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText('−₹250')).toBeVisible();
+    await open(page, '/checkout/');
+  };
+  await toCheckoutWithCode();
+  await fillAddress(page, email);
+  await placeOrder(page);
+
+  // The same person again, with another phone number and address. Not signed in, so the bag can't know.
+  await toCheckoutWithCode();
+  await fillAddress(page, email.toUpperCase());
+  const place = page.getByRole('button', { name: /place order/i });
+  await expect(place).toHaveText('Place order — ₹2,348');
+  await place.click();
+  const refusal = page.getByRole('alert');
+  await expect(refusal).toContainText(
+    'You have already used VELVET250. Each code works once per customer. Without the code, your total is ₹2,598.',
+  );
+  await expect(refusal).toBeInViewport({ ratio: 1 });
+  await expect(place).toHaveText('Place order — ₹2,598');
+  expect(await noSidewaysScroll(page)).toBe(true);
+  expect(await smallTargets(page)).toEqual([]);
+  await settled(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Remove the code' }).click();
+  await expect(refusal).toHaveCount(0);
+  await expect(place).toBeFocused();
+  await expect(place).toBeInViewport();
+  await placeOrder(page);
+  await expect(page.getByText('−₹250')).toHaveCount(0);
 });
 
 test('clearing the search box leaves no empty ?q= in the URL', async ({ page }) => {
