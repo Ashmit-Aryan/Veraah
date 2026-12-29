@@ -19,7 +19,7 @@ test('a changed setting shows everywhere on the next visit, with no restart', as
     returns: { ...before.returns, cancelWindowHours: 11 },
     contact: { ...before.contact, supportEmail: 'hello@example.com', instagramHandle: '@newname' },
     seller: { name: 'Test Owner', address: '1 Test Lane, Pune', phone: '+91 98765 43210' },
-    announcement: { show: true, text: '' },
+    announcement: { show: true, messages: [] },
   });
   try {
     for (const [path, ...texts] of [

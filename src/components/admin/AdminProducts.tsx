@@ -19,7 +19,7 @@ import { photoAddress } from '@/lib/drive-photo';
 import { formatINR } from '@/lib/format';
 import { Plus } from '@/lib/icons';
 import { formatVariantOptions, titleCase } from '@/lib/product-card';
-import { LENGTHS, SHAPES, type Collection, type Product } from '@/lib/schemas';
+import { LENGTHS, type Collection, type Product } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
@@ -61,6 +61,7 @@ function Products() {
           <div className="grid gap-lg lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-md">
               <NewProduct
+                shapes={options.shape}
                 onCreated={(id) => {
                   loaded.reload();
                   select(id);
@@ -128,7 +129,7 @@ function Products() {
                   onSaved={loaded.reload}
                 />
                 {selected.category === 'sets' && (
-                  <AddVariant product={selected} onSaved={loaded.reload} />
+                  <AddVariant product={selected} shapes={options.shape} onSaved={loaded.reload} />
                 )}
                 <section className={card} aria-labelledby="delete-product-title">
                   <h2 id="delete-product-title" className={cardTitle}>
@@ -198,9 +199,16 @@ function Options<T extends string>({
 }
 
 /** Starts a draft: a tool, or a set with every combination of the chosen shapes and lengths, in every size. */
-function NewProduct({ onCreated }: { onCreated: (id: string) => void }) {
+function NewProduct({
+  shapes: all,
+  onCreated,
+}: {
+  /** All the shop's shapes. */
+  shapes: string[];
+  onCreated: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const [shapes, setShapes] = useState<Product['shapes']>([...SHAPES.slice(0, 2)]);
+  const [shapes, setShapes] = useState<Product['shapes']>(all.slice(0, 2));
   const [lengths, setLengths] = useState<Product['lengths']>([...LENGTHS.slice(0, 2)]);
   const { save, saving } = useSave();
   const create = async (input: Parameters<typeof createAdminProduct>[0], done: string) => {
@@ -236,7 +244,7 @@ function NewProduct({ onCreated }: { onCreated: (id: string) => void }) {
       </div>
       {open && (
         <div className={`${card} flex flex-col gap-md`}>
-          <Options label="Shapes" all={SHAPES} chosen={shapes} onChange={setShapes} />
+          <Options label="Shapes" all={all} chosen={shapes} onChange={setShapes} />
           <Options label="Lengths" all={LENGTHS} chosen={lengths} onChange={setLengths} />
           <p className="font-body text-small text-charcoal-muted">
             Each comes in sizes XS to L and Custom. You can add and delete variants later.

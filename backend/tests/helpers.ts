@@ -5,10 +5,23 @@ import sharp from 'sharp';
 import type { CartItem, Order } from '@/lib/schemas';
 import { createApp, type AppOptions } from '../src/app.ts';
 import { setAdmin } from '../src/auth.ts';
-import { openDb, run } from '../src/db.ts';
+import { openDb, run, type Db } from '../src/db.ts';
 import { seedCatalogue } from '../src/seed.ts';
 
 export const SHOP = 'http://localhost:4321';
+
+/** What takes back each version of the database after the ninth, in the order of MIGRATIONS (db.ts). */
+const TAKE_BACK = [
+  'ALTER TABLE products DROP COLUMN published_at; ALTER TABLE bundles DROP COLUMN published_at',
+  "DELETE FROM options WHERE kind = 'shape'",
+  'DROP INDEX custom_messages_client; ALTER TABLE custom_messages DROP COLUMN client_id',
+];
+
+/** Leaves the database as an older version did, for tests of what the newer ones do with it. */
+export function backTo(db: Db, version: number) {
+  for (const sql of TAKE_BACK.slice(version - 9).reverse()) db.exec(sql);
+  db.exec(`PRAGMA user_version = ${version}`);
+}
 
 /** A real photo, as the browser sends it: a JPG in base64. */
 export const jpgOf = async (width = 20, height = width) =>
