@@ -43,7 +43,11 @@ const link =
       title="Announcement bar"
       rows={[
         ['Shown', announcement.show ? 'Yes' : 'No'],
-        ['Text', announcement.text || 'The free shipping message'],
+        [
+          'Announcements',
+          announcement.messages.filter((message) => !message.hidden).length ||
+            'The free shipping message',
+        ],
       ]}
     >
       <a class={link} href="/admin/settings/">

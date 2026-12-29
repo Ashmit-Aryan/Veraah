@@ -2,24 +2,26 @@
 import { useState, type SyntheticEvent } from 'react';
 import { addVariant, type AdminProduct } from '@/lib/api';
 import { formatVariantOptions, titleCase } from '@/lib/product-card';
-import { LENGTHS, SHAPES, SIZE_SETS, type Variant } from '@/lib/schemas';
+import { LENGTHS, SIZE_SETS, type Variant } from '@/lib/schemas';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { card, cardTitle } from './parts';
 import { useSave } from './useSave';
 
-const CHOICES = [
-  ['shape', 'Shape', SHAPES],
-  ['length', 'Length', LENGTHS],
-  ['sizeSet', 'Size', SIZE_SETS],
-] as const;
-
 export default function AddVariant({
   product,
+  shapes,
   onSaved,
 }: {
   product: AdminProduct;
+  /** All the shop's shapes (Products, "Colours, finishes and shapes"). */
+  shapes: string[];
   onSaved: () => void;
 }) {
+  const choices = [
+    ['shape', 'Shape', shapes],
+    ['length', 'Length', LENGTHS],
+    ['sizeSet', 'Size', SIZE_SETS],
+  ] as const;
   const { save, saving } = useSave();
   const [form, setForm] = useState({
     shape: product.shapes[0]!,
@@ -68,7 +70,7 @@ export default function AddVariant({
         Add a variant
       </h2>
       <div className="grid gap-md sm:grid-cols-3">
-        {CHOICES.map(([name, label, values]) => (
+        {choices.map(([name, label, values]) => (
           <div key={name}>
             <label htmlFor={`variant-${name}`} className="field-label">
               {label}

@@ -301,7 +301,33 @@ test('settings change what the shop says and charges, and nonsense is refused', 
   await refused({ shipping: { ...shipping, standardEtaDays } }, 'shipping.standardEtaDays.max');
   const instagramUrl = 'javascript:alert(1)';
   await refused({ contact: { ...settings.contact, instagramUrl } }, 'contact.instagramUrl');
-  await refused({ announcement: { show: true, text: 'x'.repeat(121) } }, 'announcement.text');
+  const announcement = (...texts: string[]) => ({
+    show: true,
+    messages: texts.map((text) => ({ text, hidden: false })),
+  });
+  await refused({ announcement: announcement('x'.repeat(121)) }, 'announcement.messages.0.text');
+  await refused({ announcement: announcement('Sale', ' ') }, 'announcement.messages.1.text');
+  const eleven = announcement(...Array.from({ length: 11 }, (_, i) => `News ${i}`));
+  await refused({ announcement: eleven }, 'announcement.messages');
+  // The bar of a shop from before it took several: its one text is the first.
+  const old = {
+    ...settings,
+    shipping,
+    announcement: { show: false, text: 'Diwali orders close soon' },
+  };
+  assert.deepEqual((await as('PUT', '/admin/settings', old)).body.announcement, {
+    show: false,
+    messages: [{ text: 'Diwali orders close soon', hidden: false }],
+  });
+  run(
+    db,
+    `UPDATE settings SET data = json_set(data, '$.announcement', json('{"show":true,"text":""}'))`,
+  );
+  assert.deepEqual((await call('GET', '/settings')).body.announcement, {
+    show: true,
+    messages: [],
+  });
+  await as('PUT', '/admin/settings', { ...settings, shipping });
   assert.deepEqual(settings.seller, { name: '', address: '', phone: '' }, 'nothing made up');
   await refused({ seller: { ...settings.seller, phone: 'call me' } }, 'seller.phone');
   // Settings saved before the seller's details existed still open.
@@ -779,6 +805,44 @@ test('colours and finishes are added, used, and deleted only when nothing uses t
   assert.equal((await as('DELETE', '/admin/options/colour/mint-green')).status, 200);
   assert.equal((await as('DELETE', '/admin/options/colour/mint-green')).status, 404);
   assert.ok(!(await as('GET', '/admin/options')).body.colour.includes('mint-green'));
+});
+
+test('shapes are added, used for a new set and a variant, and deleted only when nothing uses them', async (t) => {
+  const { call, admin } = await start(t);
+  const as = await admin();
+  const shapes = async () => (await as('GET', '/admin/options')).body.shape as string[];
+  assert.deepEqual(await shapes(), ['almond', 'coffin', 'oval', 'square', 'squoval', 'stiletto']);
+
+  assert.ok((await as('POST', '/admin/products', { shapes: ['ballerina'] })).body.fields.shapes);
+  const added = await as('POST', '/admin/options/shape', { name: 'Ballerina' });
+  assert.equal(added.status, 201);
+  assert.equal(added.body.shape.at(-1), 'ballerina');
+  assert.equal((await as('POST', '/admin/options/shape', { name: 'ballerina' })).status, 409);
+
+  const made = await as('POST', '/admin/products', { shapes: ['ballerina'], lengths: ['short'] });
+  assert.equal(made.status, 201);
+  assert.ok(made.body.variants.every((v: { shape: string }) => v.shape === 'ballerina'));
+  const inUse = await as('DELETE', '/admin/options/shape/ballerina');
+  assert.equal(inUse.status, 409);
+  assert.match(inUse.body.error, /Untitled set/);
+  assert.equal((await as('DELETE', `/admin/products/${made.body.slug}`)).status, 200);
+
+  // A variant alone holds on to its shape too.
+  const silk = (await call('GET', '/products/champagne-silk')).body as Product;
+  const variant = { shape: 'ballerina', length: silk.lengths[0], sizeSet: 'M', price: 1599 };
+  assert.equal((await as('POST', '/admin/products/champagne-silk/variants', variant)).status, 201);
+  assert.equal((await as('DELETE', '/admin/options/shape/ballerina')).status, 409);
+  const shown = (await call('GET', '/products/champagne-silk')).body as Product;
+  const id = shown.variants.find((v) => v.shape === 'ballerina')!.id;
+  assert.equal((await as('DELETE', `/admin/variants/${id}`)).status, 200);
+  assert.equal((await as('DELETE', '/admin/options/shape/ballerina')).status, 200);
+  const gone = { ...variant, shape: 'ballerina' };
+  const refused = await as('POST', '/admin/products/champagne-silk/variants', gone);
+  assert.ok(refused.body.fields.shape);
+  // Stiletto is there for every shop, and a new set starts with the first two shapes.
+  assert.ok((await shapes()).includes('stiletto'));
+  const plain = await as('POST', '/admin/products', {});
+  assert.deepEqual(plain.body.shapes, ['almond', 'coffin']);
 });
 
 test('collections are made, changed and deleted; their products stay', async (t) => {

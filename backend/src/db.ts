@@ -295,6 +295,22 @@ const MIGRATIONS = [
   ALTER TABLE bundles ADD COLUMN published_at TEXT;
   UPDATE bundles SET published_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
   `,
+  `
+  -- Shapes join the colours and finishes, so the admin can add and delete them. The table is made
+  -- again because its check names the kinds; every row stays, with its id.
+  CREATE TABLE options_new (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('colour', 'finish', 'shape')),
+    name TEXT NOT NULL,
+    UNIQUE (kind, name)
+  ) STRICT;
+  INSERT INTO options_new (id, kind, name) SELECT id, kind, name FROM options;
+  DROP TABLE options;
+  ALTER TABLE options_new RENAME TO options;
+  INSERT INTO options (kind, name) VALUES
+    ('shape', 'almond'), ('shape', 'coffin'), ('shape', 'oval'), ('shape', 'square'),
+    ('shape', 'squoval'), ('shape', 'stiletto');
+  `,
 ];
 
 export function openDb(file: string): Db {

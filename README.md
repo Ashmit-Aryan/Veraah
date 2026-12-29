@@ -81,7 +81,8 @@ Milestone (g) part 2 is an accessibility and motion pass, checked by browser tes
 
 - `e2e/a11y.spec.ts` runs axe (WCAG 2.2 AA plus best practice) on every page and allows no issues at all. Fixes: "Add to bag" buttons now announce their visible words first, then the product (WCAG 2.5.3 Label in Name), the announcement bar is a landmark, and the sizing guide and product grids have the headings screen readers navigate by.
 - `e2e/keyboard.spec.ts`: no console errors or hydration warnings on any page; every Tab stop shows a focus ring; every tap target on a phone is at least 44 px (FAQ "All" chip widened); the skip link comes first; the bag drawer and mobile menu keep focus inside, close on Escape and hand focus back.
-- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections fade in as they scroll into view and product images zoom gently on hover.
+- With "reduce motion" switched on, every section shows at once and nothing animates; otherwise sections below the first screen fade in just before they scroll into view, and product images zoom gently on hover. No movement takes longer than 200 ms (the tokens are in `src/styles/global.css`).
+- `e2e/performance.spec.ts`: the bag opens at once with its pictures, also when it is tapped before the page's scripts have loaded; `/cart/` and `/checkout/` show the bag without waiting for the backend, and nothing jumps when it answers.
 
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
@@ -134,13 +135,13 @@ Milestone (c) adds the full Home page (`src/pages/index.astro`) with the 12 sect
 The **admin** at `/admin/` reads and saves through the backend. Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`; what you save shows in the shop on the next visit (a shared cache in front of it may keep a page for 30 seconds).
 
 - **Dashboard:** what is waiting for you, takings for the last 7 or 30 days, low stock, recent orders and best sellers.
-- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published, Sold out or Draft. A new set starts as a draft, in XS, S, M, L and Custom. Sets are made to order: they have no count. Variants can be added and deleted one at a time, and so can the colours and finishes to choose from (not one a product still uses). Deleting a product takes its variants and reviews with it; past orders keep their own copy. Shapes, lengths and sizes are fixed lists in `src/lib/schemas.ts`.
+- **Products:** name, texts, price, photo, colour, finish, collection, search-engine fields, per-variant prices, and Published, Sold out or Draft. A new set starts as a draft, in XS, S, M, L and Custom. Sets are made to order: they have no count. Variants can be added and deleted one at a time, and so can the colours, finishes and shapes to choose from (not one a product or variant still uses; a shop starts with almond, coffin, oval, square, squoval and stiletto). Deleting a product takes its variants and reviews with it; past orders keep their own copy. Lengths and sizes are fixed lists in `src/lib/schemas.ts`.
 - **Inventory:** the count of every tool, a low-stock filter and a change log. Change any number of counts, then save them with one button. A count that a sale changed in between is refused, and the new count shown.
 - **Collections:** add, edit and delete them. The products of a deleted one stay on sale.
 - **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
 - **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
-- **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, the announcement bar).
+- **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, and the announcement bar, which takes turns with as many as ten announcements and has a pause button).
 - **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
 - **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
 - **Content** is read-only: the FAQ answers live in the code.
@@ -260,6 +261,7 @@ Reusable brand assets copied unchanged from the export (read-only source) into `
 
 Derived/generated assets (all local, no remote Stitch image URLs):
 
+- `src/assets/brand/*-<width>.webp` — the sizes the pages show, made from the PNG next to them, because the server would otherwise make them again for every visitor. After replacing a PNG, make its sizes again: `node -e "require('sharp')('src/assets/brand/swan-painting.png').resize(640).webp().toFile('src/assets/brand/swan-painting-640.webp')"`.
 - `public/favicon.svg`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` — VE monogram app icon based on the export monogram.
 - `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
 - `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.

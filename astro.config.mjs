@@ -8,7 +8,7 @@ import { backendUrl } from './src/lib/backend-url.mjs';
 import {
   ADMIN_MENU_SCRIPT,
   ADMIN_MORE_SCRIPT,
-  JS_FLAG_SCRIPT,
+  EARLY_TAP_SCRIPT,
   REVEAL_SCRIPT,
   scriptHash,
 } from './src/lib/inline-scripts.mjs';
@@ -112,7 +112,7 @@ export default defineConfig({
           : []),
       ],
       scriptDirective: {
-        hashes: [JS_FLAG_SCRIPT, REVEAL_SCRIPT, ADMIN_MENU_SCRIPT, ADMIN_MORE_SCRIPT].map(
+        hashes: [EARLY_TAP_SCRIPT, REVEAL_SCRIPT, ADMIN_MENU_SCRIPT, ADMIN_MORE_SCRIPT].map(
           scriptHash,
         ),
       },
