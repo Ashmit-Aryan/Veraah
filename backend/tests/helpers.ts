@@ -96,7 +96,7 @@ export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
     return (method: string, path: string, body?: unknown) => call(method, path, body, cookie);
   }
 
-  return { db, base, call, place, shopper, admin, stockOf, setStock };
+  return { db, server, base, call, place, shopper, admin, stockOf, setStock };
 }
 
 export const OXBLOOD = 'set-velvet-oxblood:almond:medium:S';

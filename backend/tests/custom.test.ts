@@ -115,6 +115,8 @@ test('nothing opens without the whole link', async (t) => {
       open: {},
       photo: { id: photo },
       messages: { text: 'Hello' },
+      wait: { seen: '' },
+      read: { last: photo },
       pay: { ...checkout(), expectedTotal: 2800 },
     })) {
       const { status } = await call('POST', `/custom-orders/${path}`, { ...body, token: wrong });

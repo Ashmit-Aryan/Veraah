@@ -287,6 +287,11 @@ const MIGRATIONS = [
   -- One payment pays for one order.
   CREATE UNIQUE INDEX orders_utr ON orders (json_extract(data, '$.utr'));
   `,
+  `
+  -- Named by the page that sends the message, so that trying again never sends it twice.
+  ALTER TABLE custom_messages ADD COLUMN client_id TEXT;
+  CREATE UNIQUE INDEX custom_messages_client ON custom_messages (request_id, sender, client_id);
+  `,
 ];
 
 export function openDb(file: string): Db {
