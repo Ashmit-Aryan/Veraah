@@ -59,6 +59,7 @@ export {
   Package,
   PackageCheck,
   PanelRight,
+  Pause,
   Pencil,
   Phone,
   Play,

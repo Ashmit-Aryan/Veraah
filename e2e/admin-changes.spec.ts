@@ -1047,7 +1047,7 @@ test('the signature: uploaded in the settings, shown on a bill, and gone when re
   await expect(bill.getByRole('img')).toHaveCount(0);
 });
 
-test('the announcement bar: own words, hidden, and back to the free shipping line', async ({
+test('the announcement bar: several take turns, and can be moved, hidden and deleted', async ({
   page,
   visitor,
 }) => {
@@ -1057,17 +1057,45 @@ test('the announcement bar: own words, hidden, and back to the free shipping lin
     await says(page, 'Settings saved');
     await open(visitor, '/');
   };
+  const add = async (text: string) => {
+    await page.getByRole('button', { name: 'Add an announcement' }).click();
+    await page
+      .getByRole('textbox', { name: /^Announcement \d+$/ })
+      .last()
+      .fill(text);
+  };
   await open(page, '/admin/settings/');
-  await page.getByLabel(/^Text \(empty/).fill('Diwali orders close on 1 November');
+  await add('Diwali orders close on 1 November');
   await save();
-  await expect(bar).toHaveText(/Diwali orders close on 1 November/);
+  await expect(bar).toHaveText('Diwali orders close on 1 November');
+  await expect(bar.getByRole('button')).toHaveCount(0); // one needs no pause button
+
+  await add('New drops every Friday');
+  await save();
+  await expect(bar.getByText('Diwali orders close on 1 November')).toBeVisible();
+  await expect(bar.getByText('New drops every Friday')).toBeVisible({ timeout: 10_000 });
+  await bar.getByRole('button', { name: 'Pause the announcements' }).click();
+  await expect(bar.getByRole('button', { name: 'Play the announcements' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Move up announcement 2' }).click();
+  await expect(page.getByLabel('Announcement 1', { exact: true })).toHaveValue(
+    'New drops every Friday',
+  );
+  await page.getByLabel('Hide it for now').first().check();
+  await save();
+  await expect(bar).toHaveText('Diwali orders close on 1 November');
+
+  await page.getByRole('button', { name: 'Delete announcement 2' }).click();
+  await save();
+  await expect(bar).toHaveText(/Complimentary shipping across India above ₹1,499/);
   await page.getByLabel(/^Show the bar/).uncheck();
   await save();
   await expect(bar).toHaveCount(0);
+
   await page.getByLabel(/^Show the bar/).check();
-  await page.getByLabel(/^Text \(empty/).fill('');
+  await page.getByRole('button', { name: 'Delete announcement 1' }).click();
   await save();
-  await expect(bar).toHaveText(/Complimentary shipping across India above ₹1,499/);
+  await expect(bar).toHaveText(/Complimentary shipping/);
 });
 
 test('newsletter: write it, send it to who signed up, and stop it with the link', async ({
