@@ -40,6 +40,8 @@ const routes = routesFor({
       }
       return `TEST${order.id.slice(4)}`;
     },
+    reweigh: async () => {},
+    cancel: async () => {},
     pickup: async () => 'Pickup asked for tomorrow.',
     label: async () => 'https://labels.example.com/label.pdf',
     track: async () => [],

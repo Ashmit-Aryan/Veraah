@@ -479,28 +479,18 @@ test('an order bought in the shop arrives, and its tracking reaches the shopper'
   expect(emails.some((e) => e.body.includes('5550 1234 0001'))).toBe(true);
 });
 
-test('packing an order books its parcel with Delhivery, and a refusal says why', async ({
+test('a paid order has its parcel and label, “Packed” asks for the pickup, and a refusal says why', async ({
   page,
   visitor,
 }) => {
   const number = await buyOneSet(visitor);
   await open(page, `/admin/orders/?order=${number}`);
+  const detail = page.locator('#order-detail');
   const weight = page.getByLabel('Weight of the packed box, in grams');
-  const pack = page.getByRole('button', { name: 'Packed: book it' });
-  await expect(weight).toHaveValue('300');
-  await weight.fill('');
-  await pack.click();
-  await expect(page.locator('#order-grams-error')).toHaveText('Weigh the packed box first');
-  await expect(weight).toBeFocused();
-  await weight.fill('180');
-  await pack.click();
-  await says(page, `${number} marked as packed`);
+  const pack = page.getByRole('button', { name: 'Packed', exact: true });
   await expect(page.locator('#order-awb')).toHaveValue(`TEST${number.slice(4)}`);
   await expect(page.locator('#order-courier')).toHaveValue('Delhivery');
-  await expect(page.getByText('Pickup asked for tomorrow.')).toBeVisible();
-  await expect(pack).toHaveCount(0);
-  const { violations } = await new AxeBuilder({ page }).include('#order-detail').analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
+  await expect(detail).toContainText('The parcel is booked with Delhivery.');
 
   await page
     .context()
@@ -510,19 +500,30 @@ test('packing an order books its parcel with Delhivery, and a refusal says why',
   const opened = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Print the label' }).click();
   await expect((await opened).getByText('The label')).toBeVisible();
+
+  await expect(weight).toHaveValue('300');
+  await weight.fill('');
+  await pack.click();
+  await expect(page.locator('#order-grams-error')).toHaveText('Weigh the packed box first');
+  await expect(weight).toBeFocused();
+  await weight.fill('180');
+  await pack.click();
+  await says(page, `${number} marked as packed`);
+  await expect(page.getByText('Pickup asked for tomorrow.')).toBeVisible();
+  await expect(pack).toHaveCount(0);
+  const { violations } = await new AxeBuilder({ page }).include('#order-detail').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   await page.getByRole('button', { name: 'Mark as shipped' }).click();
   await says(page, `${number} marked as shipped`);
 
   const refused = await buyOneSet(visitor, 'refused@example.com');
   await open(page, `/admin/orders/?order=${refused}`);
-  await pack.click();
-  const detail = page.locator('#order-detail');
   await expect(detail.getByRole('alert')).toHaveText('Delhivery didn’t book it: Wallet is empty');
   await expect(page.getByText('Parcel problem')).toBeVisible();
-  await expect(page.getByLabel('Status', { exact: true })).toHaveValue('packed');
-  await page.getByRole('button', { name: 'Try booking again' }).click();
+  await page.getByRole('button', { name: 'Book the parcel' }).click();
   await says(page, `Delhivery was asked about ${refused}`);
   await expect(detail.getByRole('alert')).toContainText('Wallet is empty');
+  await expect(page.getByLabel('Status', { exact: true })).toHaveValue('new');
 });
 
 test('orders: ship with tracking, refund after confirming, and the customer is told', async ({

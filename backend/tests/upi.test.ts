@@ -230,20 +230,28 @@ test('a custom set is only made once the owner has seen the money', async (t) =>
   assert.deepEqual([page.status, page.order.paymentStatus], ['accepted', 'paid']);
 });
 
-test('once confirmed, packing it books a real parcel', async (t) => {
+test('only the owner’s word that the money came books a real parcel', async (t) => {
+  let booked = 0;
   const { place, decide, owner } = await shopByHand(t, {
     courier: {
       name: 'Delhivery',
       test: false,
       serves: async () => true,
-      book: async () => 'AWB1',
+      book: async () => `AWB${++booked}`,
+      reweigh: async () => {},
+      cancel: async () => {},
       pickup: async () => 'Pickup asked for tomorrow.',
       label: async () => 'https://labels.example.com/1.pdf',
       track: async () => [],
     },
   });
   const { id } = (await place()).body;
-  await decide(id, { received: true, utr: UTR });
-  const packed = await owner('PATCH', `/admin/orders/${id}`, { status: 'packed' });
-  assert.equal(packed.body.tracking.awb, 'AWB1');
+  const at = `/admin/orders/${id}`;
+  assert.ok((await owner('PATCH', at, { status: 'packed' })).body.fields.status);
+  assert.equal(booked, 0);
+  const paid = (await decide(id, { received: true, utr: UTR })).body;
+  assert.deepEqual([paid.status, paid.tracking.awb], ['new', 'AWB1']);
+  const packed = (await owner('PATCH', at, { status: 'packed' })).body;
+  assert.equal(packed.parcel.pickup, 'Pickup asked for tomorrow.');
+  assert.equal(booked, 1);
 });

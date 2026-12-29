@@ -7,8 +7,8 @@ import type { Order } from '@/lib/schemas';
 import { one, run } from '../src/db.ts';
 import { delhivery, nextPickup, type Courier } from '../src/delivery.ts';
 import { HttpError } from '../src/http.ts';
-import { checkParcels } from '../src/parcels.ts';
-import { checkout, giftCard, start } from './helpers.ts';
+import { bookPaid, checkParcels, tryAgain } from '../src/parcels.ts';
+import { checkout, giftCard, OXBLOOD, oxblood, pusher, start } from './helpers.ts';
 
 const order = {
   id: 'VRH-1001',
@@ -58,7 +58,7 @@ test('a PIN code is served when prepaid parcels go there today', async (t) => {
 test('booking sends the parcel, with any character in the address, and gives its number', async (t) => {
   const done = { success: true, packages: [{ status: 'Success', waybill: '84930110001' }] };
   const { client, asked } = answering(t, done);
-  assert.equal(await client.book(order, 180), '84930110001');
+  assert.equal(await client.book(order, 180, 'VRH-VO-AMS × 2'), '84930110001');
   assert.equal(asked[0]!.url, 'https://staging-express.delhivery.com/api/cmu/create.json');
   const sent = new URLSearchParams(String(asked[0]!.init.body));
   assert.equal(sent.get('format'), 'json');
@@ -69,6 +69,7 @@ test('booking sends the parcel, with any character in the address, and gives its
   assert.equal(shipments[0].payment_mode, 'Prepaid');
   assert.equal(shipments[0].weight, '180');
   assert.equal(shipments[0].quantity, '2');
+  assert.match(shipments[0].products_desc, /^Press-on nails.*: VRH-VO-AMS × 2$/);
   assert.equal('email' in shipments[0], false);
 });
 
@@ -78,7 +79,7 @@ test('a refusal with status 200 is not a booking, and an unclear answer says whe
     packages: [{ status: 'Fail', remarks }],
   });
   const book = (body: unknown, status?: number) =>
-    answering(t, body, status).client.book(order, 180);
+    answering(t, body, status).client.book(order, 180, 'VRH-VO-AMS × 2');
   await assert.rejects(book(refused(['Wallet is empty'])), /didn’t book it: Wallet is empty/);
   await assert.rejects(book(refused('Duplicate Order Id')), /already booked/);
   await assert.rejects(book({ success: false, rmk: 'No such warehouse', packages: [] }), /No such/);
@@ -92,6 +93,8 @@ const fake = (patch: Partial<Courier> = {}): Courier => ({
   test: true,
   serves: async () => true,
   book: async () => 'AWB1',
+  reweigh: async () => {},
+  cancel: async () => {},
   pickup: async () => 'Pickup asked for tomorrow.',
   label: async (awb) => `https://labels.example.com/${awb}.pdf`,
   track: async () => [],
@@ -144,7 +147,7 @@ test('an order that was booked before gets the parcel it has, never a second one
   for (const first of [unclear, twice]) {
     const book = (found: unknown) => {
       const { client, asked } = answering(t, first, 200, false, found);
-      return { answer: client.book(order, 300), asked };
+      return { answer: client.book(order, 300, ''), asked };
     };
     const { answer, asked } = book({ ShipmentData: [shipment('84930110001', 'Manifested')] });
     assert.equal(await answer, '84930110001');
@@ -222,6 +225,26 @@ test('a parcel has left only once Delhivery has fetched it', async (t) => {
   await assert.rejects(answering(t, unknown, 400).client.track(['1']));
 });
 
+test('a booked parcel can be weighed again and cancelled, also when an answer got lost', async (t) => {
+  const done = answering(t, { status: true, waybill: '8', remark: 'Shipment has been cancelled' });
+  await done.client.cancel('8');
+  await done.client.reweigh('8', 180);
+  assert.equal(done.asked[0]!.url, 'https://staging-express.delhivery.com/api/p/edit');
+  assert.deepEqual(
+    done.asked.map(({ init }) => JSON.parse(String(init.body))),
+    [
+      { waybill: '8', cancellation: 'true' },
+      { waybill: '8', gm: 180 },
+    ],
+  );
+  const refused = { status: false, error: 'Shipment is already dispatched' };
+  await assert.rejects(answering(t, refused).client.cancel('8'), /didn’t cancel it.*dispatched/);
+  await assert.rejects(answering(t, refused).client.reweigh('8', 180), /kept the old weight/);
+  await assert.rejects(answering(t, {}, 500).client.cancel('8'), /didn’t answer/);
+  const gone = { ShipmentData: [shipment('8', 'Manifested', 'UD', '', 'DTUP-210')] };
+  await answering(t, refused, 200, false, gone).client.cancel('8');
+});
+
 /** A shop with one paid order, and the admin's calls for it. */
 async function packing(t: TestContext, patch: Partial<Courier> = {}) {
   const courier = fake(patch);
@@ -236,111 +259,157 @@ async function packing(t: TestContext, patch: Partial<Courier> = {}) {
     pack: (body: object = {}, id = 'VRH-1001') =>
       owner('PATCH', at(id), { status: 'packed', ...body }),
     retry: (id = 'VRH-1001') => owner('POST', `${at(id)}/parcel`, {}),
+    end: (id = 'VRH-1001') => owner('PATCH', at(id), { status: 'refunded' }),
     read: async (id = 'VRH-1001') => (await owner('GET', at(id))).body,
   };
 }
 
-test('packing an order books its parcel and pickup, once', async (t) => {
-  const booked: number[] = [];
-  const { call, place, owner, pack, retry, read, db } = await packing(t, {
-    book: async (_, grams) => {
-      booked.push(grams);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      return `AWB${booked.length}`;
+test('a paid order books its own parcel once, and packing it asks for the pickup', async (t) => {
+  const booked: [string, number, string][] = [];
+  const pickups: number[] = [];
+  const weights: number[] = [];
+  const { call, place, owner, pack, retry, read, db, courier } = await packing(t, {
+    book: async ({ id }, grams, contents) => {
+      booked.push([id, grams, contents]);
+      return `AWB${id.slice(-1)}`;
     },
+    pickup: async (parcels) => `Pickup ${pickups.push(parcels)} asked for.`,
+    reweigh: async (_, grams) => void weights.push(grams),
   });
   assert.equal((await call('GET', '/settings')).body.booksParcels, true);
   assert.equal((await call('POST', '/admin/orders/VRH-1001/parcel', {})).status, 401);
-  assert.match((await retry()).body.error, /packed first/);
-  assert.ok((await pack({ grams: 0 })).body.fields.grams);
-  assert.equal((await read()).status, 'new', 'a wrong weight changes nothing');
-
-  await Promise.all([pack(), pack(), retry()]);
-  assert.deepEqual(booked, [300]);
-  const saved = await read();
-  assert.equal(saved.status, 'packed');
-  assert.deepEqual(saved.tracking, { courier: 'Delhivery', awb: 'AWB1' });
-  assert.deepEqual(saved.parcel, {
-    booked: true,
-    pickup: 'Pickup asked for tomorrow.',
-    problem: null,
-  });
-  assert.match((await retry()).body.error, /already has a tracking number/);
+  const paid = await read();
+  assert.equal(paid.status, 'new');
+  assert.deepEqual(paid.tracking, { courier: 'Delhivery', awb: 'AWB1' });
+  assert.deepEqual(paid.parcel, { booked: true, pickup: null, problem: null });
   assert.equal(
     (await owner('GET', '/admin/orders/VRH-1001/label')).body.url,
     'https://labels.example.com/AWB1.pdf',
   );
-  const follow = { orderId: 'VRH-1001', email: checkout().email };
-  assert.equal('parcel' in (await call('POST', '/orders/track', follow)).body, false);
+  const follow = { orderNumber: 'VRH-1001', email: checkout().email };
+  const seen = (await call('POST', '/orders/track', follow)).body;
+  assert.deepEqual([seen.status, seen.tracking], ['new', undefined], 'it hasn’t left yet');
+  assert.equal('parcel' in seen, false);
 
-  // Packed too, but not by booking a parcel.
+  assert.ok((await pack({ grams: 0 })).body.fields.grams);
+  assert.equal((await read()).status, 'new', 'a wrong weight changes nothing');
+  await Promise.all([pack({ grams: 180 }), pack({ grams: 180 }), retry()]);
+  assert.deepEqual([pickups, weights], [[1], [180]]);
+  assert.deepEqual((await read()).parcel, {
+    booked: true,
+    pickup: 'Pickup 1 asked for.',
+    problem: null,
+  });
+  assert.match((await retry()).body.error, /already has a tracking number/);
+
+  // The box of a bundle holds the SKUs of its parts, and gift cards go by email.
   await place({ items: [giftCard()] });
   assert.equal((await pack({}, 'VRH-1002')).body.status, 'packed');
   assert.match((await retry('VRH-1002')).body.error, /by email/);
-  await place();
-  const typed = await pack({ courier: 'BlueDart', awb: 'BD1' }, 'VRH-1003');
-  assert.deepEqual(typed.body.tracking, { courier: 'BlueDart', awb: 'BD1' });
-  assert.equal(typed.body.parcel.booked, false);
-  assert.equal((await owner('GET', '/admin/orders/VRH-1003/label')).status, 409);
-  assert.equal((await owner('POST', '/admin/orders/VRH-1003/pickup')).status, 409);
-  await place();
-  run(
-    db,
-    `UPDATE orders SET data = json_set(data, '$.paymentStatus', 'pending') WHERE number = 1004`,
-  );
-  assert.ok((await pack({}, 'VRH-1004')).body.fields.status);
-  assert.deepEqual(booked, [300]);
+  await place({ items: [oxblood({ qty: 2 }), pusher()] });
+  await bookPaid(db, courier);
+  const { sku } = one<{ sku: string }>(db, 'SELECT sku FROM variants WHERE id = ?', OXBLOOD)!;
+  assert.deepEqual(booked, [
+    ['VRH-1001', 300, sku],
+    ['VRH-1003', 300, booked[1]![2]],
+  ]);
+  assert.match(booked[1]![2], new RegExp(`^${sku} × 2, VRH-`));
 });
 
-test('a refused booking leaves the order packed, says why, and can be tried again', async (t) => {
+test('a refused booking says why and waits for the owner', async (t) => {
   let tries = 0;
-  const { pack, retry, read, owner } = await packing(t, {
+  const { pack, retry, read, db, courier } = await packing(t, {
     book: async () => {
-      if (++tries < 3) throw new HttpError(409, 'Delhivery didn’t book it: Wallet is empty');
-      return 'AWB3';
+      if (++tries < 4) throw new HttpError(409, 'Delhivery didn’t book it: Wallet is empty');
+      return 'AWB4';
     },
   });
-  const first = await pack();
-  assert.equal(first.status, 200);
-  assert.equal(first.body.status, 'packed');
-  assert.match((await read()).parcel.problem, /Wallet is empty/);
-  assert.equal((await read()).tracking, undefined);
+  assert.match((await read()).parcel.problem, /Wallet is empty$/);
+  await tryAgain(db, courier);
+  assert.equal(tries, 1, 'trying the same again would be refused again');
   assert.match((await retry()).body.parcel.problem, /Wallet is empty/);
+  const packed = (await pack()).body; // it books too, when there is no parcel yet
+  assert.deepEqual([packed.status, packed.tracking], ['packed', undefined]);
   const { tracking, parcel } = (await retry()).body;
-  assert.deepEqual([tracking.awb, parcel.problem], ['AWB3', null]);
-
-  await owner('PATCH', '/admin/orders/VRH-1001', { status: 'refunded' });
-  assert.match((await retry()).body.error, /already refunded/);
+  assert.deepEqual([tracking.awb, parcel.problem], ['AWB4', null]);
+  assert.equal(parcel.pickup, 'Pickup asked for tomorrow.');
 });
 
-test('a failed pickup keeps the booking, and is asked for again', async (t) => {
+test('what the courier didn’t answer is tried again by itself', async (t) => {
   let down = true;
-  const { pack, owner } = await packing(t, {
-    pickup: async () => {
-      if (down) throw new HttpError(502, 'Delhivery didn’t answer.');
-      return 'Pickup asked for tomorrow.';
-    },
+  const cancelled: string[] = [];
+  const answer = <T>(value: T) => {
+    if (down) throw new HttpError(502, 'Delhivery didn’t answer.');
+    return value;
+  };
+  const { place, pack, end, read, db, courier } = await packing(t, {
+    book: async ({ id }) => answer(`AWB${id.slice(-1)}`),
+    pickup: async () => answer('Pickup asked for tomorrow.'),
+    cancel: async (awb) => answer(void cancelled.push(awb)),
   });
+  assert.match((await read()).parcel.problem, /didn’t answer.*tries again by itself/);
+  down = false;
+  await tryAgain(db, courier);
+  await place();
+  down = true;
   const packed = (await pack()).body;
   assert.equal(packed.tracking.awb, 'AWB1');
-  assert.equal(packed.parcel.pickup, null);
   assert.match(packed.parcel.problem, /booked, but not the pickup/);
+  assert.match((await end('VRH-1002')).body.parcel.problem, /AWB2 isn’t cancelled/);
   down = false;
-  const { parcel } = (await owner('POST', '/admin/orders/VRH-1001/pickup')).body;
+  await tryAgain(db, courier);
+  const { parcel } = await read();
   assert.deepEqual(parcel, { booked: true, pickup: 'Pickup asked for tomorrow.', problem: null });
+  assert.equal((await read('VRH-1002')).parcel.problem, null);
+  assert.ok(cancelled.includes('AWB2'));
 });
 
-test('an order refunded while its parcel is being booked keeps the number, without a pickup', async (t) => {
+test('an order that ends has its parcel cancelled, unless it has left', async (t) => {
+  const cancelled: string[] = [];
+  const { place, owner, pack, end, read } = await packing(t, {
+    book: async ({ id }) => `AWB${id.slice(-1)}`,
+    cancel: async (awb) => void cancelled.push(awb),
+  });
+  for (let i = 0; i < 3; i += 1) await place();
+  const ended = (await end()).body;
+  assert.deepEqual(
+    [ended.status, ended.tracking, ended.parcel.booked],
+    ['refunded', undefined, false],
+  );
+  await pack({}, 'VRH-1002');
+  await end('VRH-1002');
+  assert.deepEqual(cancelled, ['AWB1', 'AWB2']);
+  await owner('PATCH', '/admin/orders/VRH-1003', { status: 'shipped' });
+  await end('VRH-1003');
+  assert.deepEqual(cancelled, ['AWB1', 'AWB2'], 'the courier has it');
+
+  // Sent another way after all.
+  const typed = { courier: 'BlueDart', awb: 'BD1' };
+  await owner('PATCH', '/admin/orders/VRH-1004', { status: 'packed', ...typed });
+  assert.deepEqual(cancelled, ['AWB1', 'AWB2', 'AWB4']);
+  const { tracking, parcel } = await read('VRH-1004');
+  assert.deepEqual([tracking, parcel.booked, parcel.pickup], [typed, false, null]);
+  assert.equal((await owner('GET', '/admin/orders/VRH-1004/label')).status, 409);
+  assert.equal((await owner('POST', '/admin/orders/VRH-1004/pickup')).status, 409);
+});
+
+test('an order that ends while its parcel is being booked has it cancelled too', async (t) => {
+  const cancelled: string[] = [];
+  let ending = async () => {};
   const shop = await packing(t, {
     book: async () => {
-      await shop.owner('PATCH', '/admin/orders/VRH-1001', { status: 'refunded' });
-      return 'AWB1';
+      await ending();
+      return 'AWB9';
     },
+    cancel: async (awb) => void cancelled.push(awb),
     pickup: async () => assert.fail('nothing to fetch'),
   });
-  const { status, tracking, parcel } = (await shop.pack()).body;
-  assert.deepEqual([status, tracking.awb], ['refunded', 'AWB1']);
-  assert.match(parcel.problem, /refunded while/);
+  ending = async () => void (await shop.end('VRH-1002'));
+  await shop.place();
+  await bookPaid(shop.db, shop.courier);
+  const { status, tracking, parcel } = await shop.read('VRH-1002');
+  assert.deepEqual([status, tracking, parcel.booked], ['refunded', undefined, false]);
+  assert.deepEqual(cancelled, ['AWB9']);
 });
 
 const inAnHour = () => new Date(Date.now() + 3_600_000);

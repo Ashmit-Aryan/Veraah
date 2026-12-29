@@ -106,7 +106,7 @@ import {
   saveCustomerNote,
   trackOrder,
 } from './orders.ts';
-import { askPickup, bookParcel, changeOrder, parcelLabel } from './parcels.ts';
+import { askPickup, bookPaid, bookParcel, changeOrder, parcelLabel } from './parcels.ts';
 import { demoPayments, giftCardsOpen, methodsOf, type Payments } from './payments.ts';
 import {
   deleteSignature,
@@ -159,6 +159,10 @@ export function routesFor({
   courier = config.delhivery && delhivery(config.delhivery),
   waiting,
 }: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier' | 'waiting'>): Routes {
+  /** The shopper doesn't wait for the courier. It is booked if the order is paid. */
+  const bookSoon = (id: string | undefined) => {
+    if (id) void bookPaid(db, courier, id).catch(console.error);
+  };
   const { upi } = config;
   const payments = given ?? (upi ? { upi } : config.payments === 'demo' ? demoPayments : null);
   const customerWaits = createWaiting(db, waiting);
@@ -218,12 +222,15 @@ export function routesFor({
     'POST /orders': {
       status: 201,
       limit: 30,
-      handle: ({ body, user, header }) =>
-        placeOrder(db, payments, body, {
+      handle: async ({ body, user, header }) => {
+        const order = await placeOrder(db, payments, body, {
           user,
           idempotencyKey: header('idempotency-key'),
           courier,
-        }),
+        });
+        bookSoon(order.id);
+        return order;
+      },
     },
     'POST /reviews': {
       status: 201,
@@ -261,7 +268,11 @@ export function routesFor({
     'POST /custom-orders/pay': {
       status: 201,
       limit: 30,
-      handle: ({ body, user }) => payCustomOrder(db, payments, body, { user, courier }),
+      handle: async ({ body, user }) => {
+        const page = await payCustomOrder(db, payments, body, { user, courier });
+        bookSoon(page.order?.id);
+        return page;
+      },
     },
     'POST /newsletter': { status: 201, limit: 10, handle: ({ body }) => subscribe(db, body) },
     'POST /newsletter/unsubscribe': { limit: 20, handle: ({ body }) => unsubscribe(db, body) },
@@ -412,7 +423,11 @@ export function routesFor({
       handle: ({ params, body }) => changeOrder(db, { payments, courier }, params.id!, body),
     },
     'POST /admin/orders/:id/payment': {
-      handle: ({ params, body }) => decidePayment(db, params.id!, body),
+      handle: async ({ params, body }) => {
+        const order = decidePayment(db, params.id!, body);
+        await bookPaid(db, courier, order.id);
+        return orderById(db, order.id);
+      },
     },
     'POST /admin/orders/:id/parcel': {
       handle: ({ params, body }) => bookParcel(db, courier, params.id!, body),
