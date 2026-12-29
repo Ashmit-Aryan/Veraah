@@ -10,7 +10,7 @@ import { checkout, jpgOf, start } from './helpers.ts';
 const REQUEST = {
   measurements: '14, 11, 12, 11, 8 mm',
   designNotes: 'Ivory with fine gold lines',
-  budget: '₹2,500–₹3,500',
+  budget: 2500,
   name: 'Ananya Mehta',
   email: 'ananya@example.com',
 };

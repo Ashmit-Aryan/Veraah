@@ -28,7 +28,7 @@ import {
   type Settings,
   type Variant,
 } from '@/lib/schemas';
-import { photoSchema, type CustomMessageInput } from './custom-orders';
+import { photoSchema, waitingSchema, type CustomMessageInput } from './custom-orders';
 import { ApiError, request, type RequestOptions } from './http';
 
 /** Told when the sign-in has ended, so the gate can ask for it again. */
@@ -266,7 +266,13 @@ export const deleteReview = (id: string) => remove(`reviews/${part(id)}`);
 
 const customRequestSchema = customOrderSchema.extend({ unread: z.boolean() });
 export type AdminCustomRequest = z.infer<typeof customRequestSchema>;
-const openRequestSchema = customRequestSchema.extend({ messages: z.array(customMessageSchema) });
+const openRequestSchema = customRequestSchema.extend({
+  messages: z.array(customMessageSchema),
+  /** Says which state of it this is, for asking what is newer. */
+  version: z.string().default(''),
+});
+export type AdminOpenRequest = z.infer<typeof openRequestSchema>;
+const requestListSchema = z.object({ requests: z.array(customRequestSchema), version: z.string() });
 
 export const getAdminCustomRequests = () => admin('custom-requests', z.array(customRequestSchema));
 /** With its messages. This marks them as read. */
@@ -277,8 +283,26 @@ export const decideCustomRequest = (
   id: string,
   body: z.infer<typeof quoteSchema> | { status: 'declined'; message: string },
 ) => admin(`custom-requests/${part(id)}`, saved, { method: 'PATCH', body });
+/** Gives the request back with its messages, the new one too. */
 export const writeToCustomer = (id: string, body: CustomMessageInput) =>
-  admin(`custom-requests/${part(id)}/messages`, saved, { method: 'POST', body });
+  admin(`custom-requests/${part(id)}/messages`, openRequestSchema, { method: 'POST', body });
+/** Answers once the list differs from the `version` that is shown. */
+export const waitForCustomRequests = (seen: string, signal: AbortSignal) =>
+  admin('custom-requests/wait', waitingSchema(requestListSchema), {
+    method: 'POST',
+    body: { seen },
+    signal,
+  });
+/** Answers once the request or its messages differ from the `version` that is shown. */
+export const waitForCustomRequest = (id: string, seen: string, signal: AbortSignal) =>
+  admin('custom-requests/wait', waitingSchema(openRequestSchema), {
+    method: 'POST',
+    body: { id, seen },
+    signal,
+  });
+/** The page shows the messages up to `last`, so the next one sends no email. */
+export const markCustomRequestRead = (id: string, last: number) =>
+  admin(`custom-requests/${part(id)}/read`, saved, { method: 'POST', body: { last } });
 export const getAdminCustomPhoto = (id: string, message: number) =>
   admin(`custom-requests/${part(id)}/photos/${message}`, photoSchema);
 

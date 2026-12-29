@@ -39,13 +39,15 @@ export interface RequestOptions {
   /** Sent as JSON. */
   body?: unknown;
   headers?: Record<string, string>;
+  /** Ends the call, e.g. when the page that waits for it is gone. */
+  signal?: AbortSignal;
 }
 
 /** `path` is what follows the backend's address, e.g. "products/velvet-oxblood". */
 export async function request<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, headers }: RequestOptions = {},
+  { method = 'GET', body, headers, signal }: RequestOptions = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -57,6 +59,7 @@ export async function request<T>(
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch (cause) {
     throw new ApiError('We couldn’t reach the shop. Please try again.', undefined, {}, { cause });

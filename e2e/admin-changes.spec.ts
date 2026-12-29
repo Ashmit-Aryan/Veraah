@@ -750,13 +750,18 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   await says(page, 'Accepted for ₹4,200');
   await expect(row).toContainText('Waiting for payment');
 
-  await visitor.reload();
+  // No reload on either side: the news and the messages come by themselves.
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We can make your set');
   await expect(visitor.getByRole('log')).toContainText('We can add the gold leaf by hand.');
   await expect(visitor.getByText('within 10 business days')).toBeVisible();
   await visitor.getByLabel('Write to Veraah').fill('Lovely, thank you!');
   await visitor.getByRole('button', { name: 'Send message' }).click();
   await expect(visitor.getByRole('log')).toContainText('Lovely, thank you!');
+  await expect(visitor.getByLabel('Write to Veraah')).toHaveValue('');
+  await expect(page.getByRole('log')).toContainText('Lovely, thank you!');
+  await page.getByLabel('Write to Zoya').fill('See you soon');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(visitor.getByRole('log')).toContainText('See you soon');
   await axe(visitor, 'the private page before paying');
 
   await visitor.getByRole('button', { name: 'Pay ₹4,200' }).click();
