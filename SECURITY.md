@@ -43,6 +43,9 @@ These need more building or a business decision and are **not** done:
   needed: a published privacy notice with a grievance contact, consent for marketing email,
   a way to see, correct and delete your data, a retention period, and breach reporting to the Data
   Protection Board. The privacy page copy is a draft awaiting legal review.
-- **Accounts.** Email addresses aren't confirmed yet, so an account shows only orders placed while
-  signed in to it.
+- **Accounts.** Email addresses aren't confirmed, by choice of the owner. An account shows every order
+  and custom request with its address, but of those not sent while signed in to it only what was
+  bought and how far it is: no name, address, phone, bill or private link (`withoutPerson` in
+  `backend/src/orders.ts`, `customOrdersOf` in `backend/src/custom.ts`). Someone who signs up with
+  another person's address can therefore see what they bought, and when.
 - **GST.** The order receipt is not a tax invoice until it carries the seller's GSTIN and address.

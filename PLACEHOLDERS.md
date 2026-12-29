@@ -325,7 +325,9 @@ They work. Tell me if you want one to be different.
 5. Customers tell you about a problem with a form that needs the right order number and email. It accepts a
    cancellation for 24 hours, and a damaged or wrong item until 48 hours after you mark the order delivered.
    You then decide, and send a replacement yourself.
-6. An account shows only orders placed while signed in. Others use "Track order".
+6. An account shows every order and custom request sent with its email address. For those sent without signing
+   in, it leaves out the name, address, phone and bill, because nobody confirmed the address: a stranger who
+   signs up with it still sees what was bought.
 7. A bundle leaves the shop by itself when its parts cost no more than the bundle, and comes back when you
    lower its price.
 8. "Low stock" means 5 or fewer.

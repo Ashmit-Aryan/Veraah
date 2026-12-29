@@ -166,7 +166,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       list: [
         'Your name, email address, phone number and delivery address.',
         'The items you order, with your nail sizes if you choose Custom, and the payment method you choose. We never keep full card numbers.',
-        'If you make an account: your name, email address and a scrambled form of your password that nobody can read back.',
+        'If you make an account: your name, email address and a scrambled form of your password that nobody can read back. The account shows every order and custom request sent with that email address. The name, address and phone only show for those you sent while signed in.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
         ...(settings.payments.byHand

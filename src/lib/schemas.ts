@@ -425,6 +425,18 @@ export const orderSchema = z.object({
 
 export type Order = z.infer<typeof orderSchema>;
 
+/**
+ * An order in the account of the email address that was typed in it. Nobody confirmed that address, so
+ * who it is for, where it goes and its private links only come with orders placed while signed in to
+ * this account.
+ */
+export const accountOrderSchema = orderSchema.partial({
+  customer: true,
+  shippingAddress: true,
+  billToken: true,
+});
+export type AccountOrder = z.infer<typeof accountOrderSchema>;
+
 /** The page where an order is paid by hand. */
 export const payPageSchema = orderSchema
   .pick({ id: true, status: true, paymentStatus: true, total: true, utr: true, billToken: true })
@@ -544,6 +556,15 @@ export const customOrderSchema = customOrderInputSchema.extend({
     .optional(),
 });
 export type CustomOrder = z.infer<typeof customOrderSchema>;
+
+/** A request in the account of its email address. `token` opens its page: only if it was sent signed in. */
+export const accountCustomOrderSchema = customOrderSchema
+  .pick({ id: true, createdAt: true, status: true })
+  .extend({
+    order: orderSchema.pick({ id: true, status: true, paymentStatus: true, utr: true }).optional(),
+    token: z.string().optional(),
+  });
+export type AccountCustomOrder = z.infer<typeof accountCustomOrderSchema>;
 
 export const customMessageSchema = z.object({
   id: z.number().int(),

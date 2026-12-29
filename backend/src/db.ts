@@ -316,6 +316,11 @@ const MIGRATIONS = [
   ALTER TABLE custom_messages ADD COLUMN client_id TEXT;
   CREATE UNIQUE INDEX custom_messages_client ON custom_messages (request_id, sender, client_id);
   `,
+  `
+  -- Who was signed in when it was sent: their account opens its private page.
+  ALTER TABLE custom_requests ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE SET NULL;
+  CREATE INDEX custom_requests_user ON custom_requests (user_id);
+  `,
 ];
 
 export function openDb(file: string): Db {

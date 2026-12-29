@@ -147,17 +147,18 @@ not one for each message.
 Signing in sets a cookie that scripts can't read. A shopper stays signed in for 30 days, an admin for 12
 hours. A user is `{ name, email, role }`; `role` is `shopper` or `admin`.
 
-| Address                      | Takes and gives                                                          |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| `POST /auth/sign-up`         | `{ name, email, password }` → 201, the user, signed in                   |
-| `POST /auth/sign-in`         | `{ email, password }` → the user. The admin signs in here too            |
-| `POST /auth/sign-out`        | `{ ok: true }`                                                           |
-| `GET /auth/me`               | `{ user }`, null when nobody is signed in                                |
-| `POST /auth/forgot-password` | `{ email }` → `{ message }`, the same whether or not there is an account |
-| `POST /auth/reset-password`  | `{ token, password }` → `{ message }`. Signs the account out everywhere  |
-| `GET /account/orders`        | Orders placed while signed in, newest first                              |
-| `GET /account/profile`       | Hand sizes and addresses (`savedProfileSchema`), or null                 |
-| `PUT /account/profile`       | The same                                                                 |
+| Address                      | Takes and gives                                                                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/sign-up`         | `{ name, email, password }` → 201, the user, signed in                                                                                                                                                                |
+| `POST /auth/sign-in`         | `{ email, password }` → the user. The admin signs in here too                                                                                                                                                         |
+| `POST /auth/sign-out`        | `{ ok: true }`                                                                                                                                                                                                        |
+| `GET /auth/me`               | `{ user }`, null when nobody is signed in                                                                                                                                                                             |
+| `POST /auth/forgot-password` | `{ email }` → `{ message }`, the same whether or not there is an account                                                                                                                                              |
+| `POST /auth/reset-password`  | `{ token, password }` → `{ message }`. Signs the account out everywhere                                                                                                                                               |
+| `GET /account/orders`        | Every order placed while signed in or with the account's email address, newest first (`accountOrderSchema`). The second kind has no `customer`, `shippingAddress`, `billToken` or `utr`: nobody confirmed the address |
+| `GET /account/custom-orders` | Custom order requests in the same way (`accountCustomOrderSchema`). `token`, which opens the private page, only with those sent signed in                                                                             |
+| `GET /account/profile`       | Hand sizes and addresses (`savedProfileSchema`), or null                                                                                                                                                              |
+| `PUT /account/profile`       | The same                                                                                                                                                                                                              |
 
 The reset email links to `/account/reset/#<token>` on the shop. That page takes the token from after the `#`,
 so it never reaches a server log, and sends it with the new password.

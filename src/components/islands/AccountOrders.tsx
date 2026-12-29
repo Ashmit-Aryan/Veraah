@@ -5,10 +5,11 @@
  */
 import { useMemo } from 'react';
 import { ORDER_STATUS_LABELS, paymentText } from '@/lib/account';
-import { getMyOrders, messageOf } from '@/lib/api';
+import { getMyCustomOrders, getMyOrders, messageOf } from '@/lib/api';
 import { whileBusy } from '@/lib/busy-button';
+import { customLabel } from '@/lib/custom-order';
 import { formatDate, formatINR } from '@/lib/format';
-import type { Order } from '@/lib/schemas';
+import type { AccountCustomOrder, AccountOrder } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
 import { setQuery, useUrlSearch } from './useUrlQuery';
@@ -17,7 +18,7 @@ import { LoadFailed, useLoad } from './useLoad';
 import { box, ItemShape, Line, Lines, Loading, Shape } from './Skeleton';
 import OrderTimeline from './OrderTimeline';
 
-async function reorder(order: Order) {
+async function reorder(order: AccountOrder) {
   try {
     const result = await reorderItems(order.items);
     if (result.added + result.inBag > 0) openCartDrawer();
@@ -33,7 +34,9 @@ const chip =
 
 export default function AccountOrders() {
   const me = useAccountUser();
-  const { data: orders, error, reload } = useLoad(me.data ? 'orders' : null, getMyOrders);
+  const { data, error, reload } = useLoad(me.data ? 'orders' : null, () =>
+    Promise.all([getMyOrders(), getMyCustomOrders()]),
+  );
   const search = useUrlSearch();
   const selectedId = useMemo(() => new URLSearchParams(search).get('order'), [search]);
 
@@ -43,7 +46,7 @@ export default function AccountOrders() {
   const heading = (
     <h1 className="font-display text-display-mobile text-burgundy sm:text-display">Your orders.</h1>
   );
-  if (!orders) {
+  if (!data) {
     return (
       <div>
         {heading}
@@ -52,6 +55,9 @@ export default function AccountOrders() {
     );
   }
 
+  const [orders, requests] = data;
+  const customSets = requests.length > 0 && <CustomSets requests={requests} />;
+
   if (orders.length === 0) {
     return (
       <div>
@@ -59,19 +65,21 @@ export default function AccountOrders() {
         <div className="mt-xl max-w-[32rem] rounded-md border border-blush-mauve bg-ivory p-lg">
           <h2 className="font-display text-h3-mobile text-burgundy sm:text-h3">No orders yet</h2>
           <p className="mt-sm font-body text-body text-charcoal-muted">
-            The orders you place while signed in are shown here. You can{' '}
+            Every order with the email address {me.data?.email} is shown here. If you ordered with
+            another one, you can{' '}
             <a
               href="/track-order/"
               className="underline decoration-champagne-gold underline-offset-4 hover:text-burgundy"
             >
-              track any other order
+              track that order
             </a>{' '}
-            with its number and your email.
+            with its number.
           </p>
           <a href="/shop/" className="btn btn-primary mt-lg">
             Shop all sets
           </a>
         </div>
+        {customSets}
       </div>
     );
   }
@@ -173,12 +181,18 @@ export default function AccountOrders() {
                 Delivery
               </h3>
               <p className="mt-xs font-body text-body text-charcoal-muted">
-                {order.shippingAddress.firstName} {order.shippingAddress.lastName}
-                <br />
-                {order.shippingAddress.street}
-                <br />
-                {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
-                {order.shippingAddress.pin}
+                {order.shippingAddress ? (
+                  <>
+                    {order.shippingAddress.firstName} {order.shippingAddress.lastName}
+                    <br />
+                    {order.shippingAddress.street}
+                    <br />
+                    {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
+                    {order.shippingAddress.pin}
+                  </>
+                ) : (
+                  'You weren’t signed in when you placed this order. To keep it private, the address and the bill are only in the emails about it.'
+                )}
               </p>
               <p className="mt-xs font-body text-small text-charcoal-muted">
                 Expected {order.etaLabel}
@@ -197,14 +211,16 @@ export default function AccountOrders() {
           <OrderTimeline steps={order.timeline} />
 
           <div className="mt-xl flex flex-col gap-sm sm:flex-row">
-            {order.paymentStatus === 'pending' && order.status === 'new' && (
+            {order.billToken && order.paymentStatus === 'pending' && order.status === 'new' && (
               <a href={`/pay/#${order.billToken}`} className="btn btn-primary min-h-[48px]">
                 {order.utr ? 'See your payment' : `Pay ${formatINR(order.total)}`}
               </a>
             )}
-            <a href={`/bill/#${order.billToken}`} className="btn btn-secondary min-h-[48px]">
-              Download bill
-            </a>
+            {order.billToken && (
+              <a href={`/bill/#${order.billToken}`} className="btn btn-secondary min-h-[48px]">
+                Download bill
+              </a>
+            )}
             {order.items.some((item) => item.kind !== 'custom') && (
               <button
                 type="button"
@@ -222,7 +238,41 @@ export default function AccountOrders() {
           </div>
         </article>
       </div>
+      {customSets}
     </div>
+  );
+}
+
+function CustomSets({ requests }: { requests: AccountCustomOrder[] }) {
+  return (
+    <section aria-labelledby="custom-title" className="mt-2xl">
+      <h2 id="custom-title" className="font-display text-h2-mobile text-burgundy sm:text-h2">
+        Your custom sets
+      </h2>
+      <ul className="mt-lg flex max-w-[44rem] flex-col gap-sm">
+        {requests.map((request) => (
+          <li
+            key={request.id}
+            className="flex flex-wrap items-center justify-between gap-sm rounded-md border border-blush-mauve bg-ivory p-md font-body text-small"
+          >
+            <span>
+              <span className="font-medium text-charcoal">{request.id}</span>
+              <span className="block text-charcoal-muted">
+                {formatDate(request.createdAt)} · {customLabel(request)}
+                {request.order && ` · Order ${request.order.id}`}
+              </span>
+            </span>
+            {request.token ? (
+              <a href={`/my-custom-order/#${request.token}`} className="btn btn-secondary">
+                Open<span className="sr-only"> {request.id}</span>
+              </a>
+            ) : (
+              <span className="text-charcoal-muted">Open it with the link in our email.</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

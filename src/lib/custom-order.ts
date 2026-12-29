@@ -40,7 +40,10 @@ export const budgetLabel = (budget: CustomOrder['budget']): string =>
 /** How many photos can go along with a request. More can follow on its page. */
 export const MAX_REQUEST_PHOTOS = 5;
 
-type Progress = Pick<CustomOrder, 'status' | 'order'>;
+interface Progress {
+  status: CustomOrder['status'];
+  order?: Pick<NonNullable<CustomOrder['order']>, 'status' | 'paymentStatus' | 'utr'>;
+}
 
 /** How far it is, in a word or two, for the admin. */
 export function customLabel({ status, order }: Progress): string {

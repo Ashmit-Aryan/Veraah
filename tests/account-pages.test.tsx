@@ -89,7 +89,11 @@ describe('when the backend cannot be reached', () => {
     await act(async () => void render(<AccountOrders />));
     expect(screen.getByRole('alert').textContent).toContain('couldn’t reach the shop');
     const user = { name: 'Ananya Mehta', email: 'ananya@example.com', role: 'shopper' };
-    backend({ '/auth/me': { body: { user } }, '/account/orders': { body: [] } });
+    backend({
+      '/auth/me': { body: { user } },
+      '/account/orders': { body: [] },
+      '/account/custom-orders': { body: [] },
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
