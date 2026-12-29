@@ -100,7 +100,8 @@ export const isOpenPage = (href: string, { payments, has }: ShopSettings): boole
     (href === '/bestsellers/' && !has.bestsellers) ||
     (href === '/sale/' && !has.sale) ||
     (href === '/journal/' && !has.journal) ||
-    (href === '/lookbook/' && !has.lookbook)
+    (href === '/lookbook/' && !has.lookbook) ||
+    (href === '/sizing-guide/#sizing-kit' && !has.sizingKit)
   );
 
 export { isPrivatePath, PRIVATE_PATHS } from './private-paths.mjs';

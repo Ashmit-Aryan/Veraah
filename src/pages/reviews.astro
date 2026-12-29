@@ -9,6 +9,9 @@ import { getProducts, getReviews, summarizeReviews } from '@/lib/api';
 
 const [reviews, products] = await Promise.all([getReviews(), getProducts()]);
 const summary = summarizeReviews(reviews);
+const sets = products
+  .filter((product) => product.category === 'sets')
+  .map(({ slug, name }) => ({ slug, name }));
 const bySlug = new Map(products.map((product) => [product.slug, product]));
 ---
 
@@ -62,22 +65,21 @@ const bySlug = new Map(products.map((product) => [product.slug, product]));
       </>
     ) : (
       <p class="max-w-prose font-body text-body-lg text-charcoal-muted">
-        No reviews yet. If you have worn a Veraah set, tell us how it went.
+        {sets.length > 0
+          ? 'No reviews yet. If you have worn a Veraah set, tell us how it went.'
+          : 'No reviews yet. They will be here once the first sets have been worn.'}
       </p>
     )}
   </section>
 
-  <section id="write" class="section-y bg-parchment" aria-labelledby="write-title">
-    <div class="container-page max-w-[44rem]">
-      <SectionHeading id="write-title" eyebrow="Your turn" title="Write a review" />
-      <div class="mt-xl">
-        <ReviewForm
-          client:visible
-          products={products
-            .filter((product) => product.category === 'sets')
-            .map(({ slug, name }) => ({ slug, name }))}
-        />
+  {sets.length > 0 && (
+    <section id="write" class="section-y bg-parchment" aria-labelledby="write-title">
+      <div class="container-page max-w-[44rem]">
+        <SectionHeading id="write-title" eyebrow="Your turn" title="Write a review" />
+        <div class="mt-xl">
+          <ReviewForm client:visible products={sets} />
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  )}
 </StorefrontLayout>

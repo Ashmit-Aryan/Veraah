@@ -325,9 +325,9 @@ export default function AuthForms({ newPassword = false }: { newPassword?: boole
       )}
 
       <p className="mt-lg font-body text-small text-charcoal-muted">
-        Just browsing?{' '}
-        <a href="/checkout/" className={textLink}>
-          Continue as a guest
+        {redirect === '/checkout/' ? 'You can also buy without an account:' : 'Just browsing?'}{' '}
+        <a href={redirect === '/checkout/' ? redirect : '/shop/'} className={textLink}>
+          {redirect === '/checkout/' ? 'continue as a guest' : 'Go to the shop'}
         </a>
         .
       </p>

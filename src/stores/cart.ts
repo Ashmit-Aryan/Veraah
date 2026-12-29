@@ -27,9 +27,9 @@ const initialCart: CartState = {
 
 export const cartStore = persistedAtom<CartState>(STORAGE_KEYS.cart, cartStateSchema, initialCart);
 
-export const cartCount = computed(cartStore, (cart) =>
-  cart.items.reduce((total, item) => total + item.qty, 0),
-);
+export const countItems = ({ items }: CartState) =>
+  items.reduce((total, item) => total + item.qty, 0);
+export const cartCount = computed(cartStore, countItems);
 
 export const cartSubtotal = computed(cartStore, (cart) =>
   cart.items.reduce((total, item) => total + item.unitPrice * item.qty, 0),

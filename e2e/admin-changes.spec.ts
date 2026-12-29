@@ -996,10 +996,10 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
     .toEqual(['Jade for the rains.', 1499, 1799]);
 
   await open(visitor, '/products/monsoon-jade/');
-  await expect(visitor.getByText('₹1,499 each')).toBeVisible();
+  await expect(visitor.getByText('₹1,499', { exact: true }).first()).toBeVisible();
   await visitor.getByRole('button', { name: 'Coffin' }).click();
   await expect(visitor.getByText('so your choice is now Coffin · Long · Size M')).toBeVisible();
-  await expect(visitor.getByText('₹1,799 each')).toBeVisible();
+  await expect(visitor.getByText('₹1,799', { exact: true }).first()).toBeVisible();
   await visitor.getByRole('button', { name: 'Almond' }).click();
   await expect(visitor.getByText('so your choice is now Almond · Short · Size XS')).toBeVisible();
   await visitor.getByRole('button', { name: 'Medium' }).waitFor({ state: 'hidden' });
