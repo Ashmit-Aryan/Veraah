@@ -31,7 +31,7 @@ export const PageAddress = ({
   open?: boolean;
   stays?: boolean;
 }) => (
-  <p className="font-body text-small break-words text-charcoal-muted">
+  <p className="mt-xs font-body text-small break-words text-charcoal-muted">
     {path && (
       <>
         Page address:{' '}
@@ -47,8 +47,8 @@ export const PageAddress = ({
       </>
     )}
     {stays
-      ? 'It stays the same when you change the name, so links keep working.'
-      : 'The shop makes the address from the name. It stays once shoppers have seen the page.'}{' '}
+      ? 'It stays the same when you change this, so links keep working.'
+      : 'The page’s web address is made from this. It stays once shoppers have seen the page.'}{' '}
     The title and text for Google are written for you.
   </p>
 );

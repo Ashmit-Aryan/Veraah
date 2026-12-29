@@ -11,7 +11,7 @@ import {
   type Look,
   type Post,
 } from '@/lib/schemas';
-import { addressIn, allProducts, photoSchema, shopProducts } from './catalogue.ts';
+import { addressIn, allProducts, altOr, photoSchema, shopProducts } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
 import { fieldError, HttpError } from './http.ts';
 
@@ -68,16 +68,17 @@ export function createPost(db: Db, input: unknown, now = new Date()): AdminPost 
 
 /** Once published, its address and its first date stay, also under a new title: links point at it. */
 export const updatePost = (db: Db, slug: string, input: unknown, now = new Date()) =>
-  tx(db, () => writePost(db, slug, postBySlug(db, slug).publishedAt, input, now));
+  tx(db, () => writePost(db, slug, postBySlug(db, slug), input, now));
 
-function writePost(db: Db, before: string, date: string | null, input: unknown, now: Date) {
+function writePost(db: Db, address: string, before: AdminPost | null, input: unknown, now: Date) {
   const { cover, text, ...form } = postInputSchema.parse(input);
+  const date = before?.publishedAt;
   const publishedAt = date ?? (form.status === 'published' ? toIsoDate(now) : null);
   const post: AdminPost = {
     ...form,
     text: withPhotoAlts(text, form.title),
-    cover: cover && { ...cover, alt: cover.alt || form.title },
-    slug: date ? before : addressIn(db, 'posts', form.title, before),
+    cover: cover && { ...cover, alt: altOr(cover.alt, before?.title, form.title) },
+    slug: date ? address : addressIn(db, 'posts', form.title, address),
     publishedAt,
     updatedAt: now.toISOString(),
   };
@@ -87,7 +88,7 @@ function writePost(db: Db, before: string, date: string | null, input: unknown, 
     post.slug,
     publishedAt,
     JSON.stringify(post),
-    before,
+    address,
   );
   return post;
 }

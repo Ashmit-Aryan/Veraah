@@ -119,9 +119,9 @@ test('forms say what is wrong next to the field, before anything is saved', asyn
   await expect(page.locator('#product-shortDescription-error')).toHaveText('Write a short line');
   await line.fill(written);
   // This one only the backend knows, and it saves nothing.
-  await page.getByLabel('URL slug').fill('velvet-oxblood');
+  await page.getByLabel('Google Drive link').fill('https://cdn.example.com/a.jpg');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.locator('#product-slug-error')).toBeVisible();
+  await expect(page.locator('#product-photo-error')).toContainText('Upload a photo');
 
   await open(page, '/admin/discounts/');
   await page.getByLabel('Code', { exact: true }).fill('VERAAH10');

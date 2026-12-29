@@ -317,6 +317,11 @@ export const photoSchema = imageRefSchema.extend({
   alt: z.string().trim().default(''),
 });
 
+/** What a photo shows: the owner's own words, or else what the shop writes. `written` is what it wrote
+ * for the name before: that follows the new name. */
+export const altOr = (alt: string, written: string | undefined, now: string) =>
+  alt && alt !== written ? alt : now;
+
 /** The product editor's fields, plus the ones a new set needs before it can go on sale. */
 const productInputSchema = productFormSchema.extend({
   /** Prices of the variants that cost something other than `price`. Left out: they keep theirs. */
@@ -408,10 +413,9 @@ export function updateProduct(
         form.shortDescription ??
         (before.shortDescription || form.description.split(/(?<=[.!?])\s/)[0]!),
       collectionSlugs,
-      // What the shop wrote under a photo follows the name. The owner's own words stay.
       images: (form.images ?? before.images).map(({ src, alt }) => ({
         src,
-        alt: alt && alt !== photoAltFor(before) ? alt : photoAltFor({ ...before, ...form }),
+        alt: altOr(alt, photoAltFor(before), photoAltFor({ ...before, ...form })),
       })),
       compareAtPrice: wasFor(form.price),
       variants: before.variants.map((v) => {
@@ -716,14 +720,16 @@ const collectionBySlug = (db: Db, slug: string) => {
   return found;
 };
 
-type CollectionInput = z.infer<typeof collectionInputSchema>;
-const withAlt = ({ image, ...collection }: CollectionInput) => ({
-  ...collection,
-  image: { ...image, alt: image.alt || `${collection.title} press-on nails` },
-});
+const collectionAlt = (title: string) => `${title} press-on nails`;
+const readCollection = (input: unknown, before?: Collection) => {
+  const { image, ...collection } = collectionInputSchema.parse(input);
+  const written = before && collectionAlt(before.title);
+  const alt = altOr(image.alt, written, collectionAlt(collection.title));
+  return { ...collection, image: { ...image, alt } };
+};
 
 export function createCollection(db: Db, input: unknown, now = new Date()): Collection {
-  const collection = withAlt(collectionInputSchema.parse(input));
+  const collection = readCollection(input);
   return tx(db, () => {
     const slug = addressIn(db, 'collections', collection.title);
     run(
@@ -744,13 +750,9 @@ export function updateCollection(
   input: unknown,
   now = new Date(),
 ): Collection {
-  const collection = withAlt(collectionInputSchema.parse(input));
   return tx(db, () => {
-    const data = {
-      ...collectionBySlug(db, slug),
-      ...collection,
-      updatedAt: now.toISOString(),
-    };
+    const before = collectionBySlug(db, slug);
+    const data = { ...before, ...readCollection(input, before), updatedAt: now.toISOString() };
     run(db, 'UPDATE collections SET data = ? WHERE slug = ?', JSON.stringify(data), slug);
     return collectionBySlug(db, slug);
   });

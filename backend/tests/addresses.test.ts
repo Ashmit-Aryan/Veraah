@@ -188,6 +188,9 @@ test('a photo nobody described is described by the shop, and follows the name', 
   assert.equal(post.body.cover.alt, 'Before [you] start');
   assert.match(post.body.text, /^!\[Before you start\]\(\/images/);
 
+  const again = await save(`/admin/posts/${post.body.slug}`, { ...post.body, title: 'Prep' });
+  assert.equal(again.cover.alt, 'Prep');
+
   const tile = { photo: image.src, alt: '', url: 'https://www.instagram.com/p/abc/' };
   const [shown] = await save('/admin/instagram', [tile] as never);
   assert.equal(shown.alt, 'Veraah press-on nails on Instagram, photo 1');
