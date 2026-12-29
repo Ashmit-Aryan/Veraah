@@ -2,11 +2,12 @@
  * What it takes to pay: phone, address and payment method. For the checkout and for a custom order.
  * Card details live only in component state: they are never stored, and only the last four digits go out.
  */
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { checkDelivery } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { CircleAlert } from '@/lib/icons';
 import { INDIAN_STATES, toNationalMobile } from '@/lib/india';
-import { PAYMENT_OPTIONS } from '@/lib/pricing';
+import { PAYMENT_OPTIONS, type DeliveryEstimate, type Place } from '@/lib/pricing';
 import type { PaymentMethod, ShopSettings } from '@/lib/schemas';
 
 const WALLETS = ['Paytm', 'PhonePe', 'Amazon Pay'];
@@ -80,7 +81,40 @@ export function PhoneField({ values, errors, set }: Fields) {
   );
 }
 
-export function AddressFields({ values, errors, set }: Fields) {
+/**
+ * `ships`: false when everything goes by email. Typing the PIN code fills in the city and state, and
+ * says whether we deliver there. It never holds the order up: that is checked again when it is placed.
+ */
+export function AddressFields({ values, errors, set, ships = true }: Fields & { ships?: boolean }) {
+  const resultId = useId();
+  const cityField = useRef<HTMLInputElement>(null);
+  const stateField = useRef<HTMLSelectElement>(null);
+  const filled = useRef<Place>({ city: '', state: '' });
+  const asked = useRef('');
+  const [checking, setChecking] = useState(false);
+  const [answer, setAnswer] = useState<DeliveryEstimate | null>(null);
+
+  async function typePin(pin: string) {
+    if (pin === values.pin) return;
+    set('pin')(pin);
+    setAnswer(null);
+    asked.current = pin;
+    setChecking(pin.length === 6);
+    if (pin.length !== 6) return;
+    const found = await checkDelivery(pin).catch(() => null);
+    if (asked.current !== pin) return; // the PIN code has changed since
+    setChecking(false);
+    setAnswer(found);
+    if (!found?.ok || !found.place) return;
+    // What the shopper typed stays.
+    const { city, state } = found.place;
+    if (['', filled.current.city].includes(cityField.current!.value)) set('city')(city);
+    if (['', filled.current.state].includes(stateField.current!.value)) set('state')(state);
+    filled.current = found.place;
+  }
+
+  const place = answer?.ok && answer.place && `${answer.place.city}, ${answer.place.state}`;
+  const refused = ships && answer?.ok && !answer.serviceable;
   return (
     <fieldset className="space-y-md">
       <legend className="font-display text-h3-mobile text-burgundy sm:text-h3">
@@ -108,6 +142,35 @@ export function AddressFields({ values, errors, set }: Fields) {
           )}
         </Field>
       </div>
+      <div>
+        <Field label="PIN code" name="pin" error={errors.pin} hint={resultId}>
+          {(p) => (
+            <input
+              {...p}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              value={values.pin}
+              onChange={(e) => void typePin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+          )}
+        </Field>
+        <p
+          id={resultId}
+          aria-live="polite"
+          className={`mt-xs min-h-6 font-body text-small ${refused ? 'text-error' : 'text-charcoal-muted'}`}
+        >
+          {checking
+            ? 'Looking up your PIN code…'
+            : answer?.ok
+              ? [
+                  place && `${place}.`,
+                  ships && (answer.serviceable ? 'We deliver here.' : answer.etaLabel),
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : 'It fills in your city and state.'}
+        </p>
+      </div>
       <Field label="Street address & apartment" name="street" error={errors.street}>
         {(p) => (
           <input
@@ -118,11 +181,12 @@ export function AddressFields({ values, errors, set }: Fields) {
           />
         )}
       </Field>
-      <div className="grid gap-md sm:grid-cols-3">
+      <div className="grid gap-md sm:grid-cols-2">
         <Field label="City" name="city" error={errors.city}>
           {(p) => (
             <input
               {...p}
+              ref={cityField}
               autoComplete="address-level2"
               value={values.city}
               onChange={(e) => set('city')(e.target.value)}
@@ -133,6 +197,7 @@ export function AddressFields({ values, errors, set }: Fields) {
           {(p) => (
             <select
               {...p}
+              ref={stateField}
               autoComplete="address-level1"
               value={values.state}
               onChange={(e) => set('state')(e.target.value)}
@@ -142,17 +207,6 @@ export function AddressFields({ values, errors, set }: Fields) {
                 <option key={s}>{s}</option>
               ))}
             </select>
-          )}
-        </Field>
-        <Field label="PIN code" name="pin" error={errors.pin}>
-          {(p) => (
-            <input
-              {...p}
-              inputMode="numeric"
-              autoComplete="postal-code"
-              value={values.pin}
-              onChange={(e) => set('pin')(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            />
           )}
         </Field>
       </div>
@@ -322,11 +376,14 @@ export function Field({
   label,
   name,
   error,
+  hint,
   children,
 }: {
   label: string;
   name: string;
   error?: string;
+  /** The id of a text that belongs to the field. */
+  hint?: string;
   children: (props: ControlProps) => ReactNode;
 }) {
   const id = `${useId()}-${name}`;
@@ -340,7 +397,7 @@ export function Field({
         name,
         className: 'field-input',
         'aria-invalid': error ? 'true' : undefined,
-        'aria-describedby': error ? `${id}-error` : undefined,
+        'aria-describedby': [error && `${id}-error`, hint].filter(Boolean).join(' ') || undefined,
       })}
       {error && (
         <p id={`${id}-error`} role="alert" className="field-error flex items-start gap-xs">

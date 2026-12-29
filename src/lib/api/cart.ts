@@ -39,7 +39,12 @@ export const getQuote = (input: QuoteInput) =>
   request('quote', quoteSchema, { method: 'POST', body: input });
 
 const deliverySchema: z.ZodType<DeliveryEstimate> = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), serviceable: z.boolean(), etaLabel: z.string() }),
+  z.object({
+    ok: z.literal(true),
+    serviceable: z.boolean(),
+    etaLabel: z.string(),
+    place: z.object({ city: z.string(), state: z.string() }).optional(),
+  }),
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
 /** Whether we deliver to a PIN code, and how long it takes. The backend asks the courier. */

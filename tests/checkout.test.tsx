@@ -224,9 +224,8 @@ describe('placing an order', () => {
     await placeOrder();
     const pin = screen.getByLabelText('PIN code');
     expect(pin.getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(pin.getAttribute('aria-describedby')!)?.textContent).toContain(
-      'don’t deliver',
-    );
+    const [error] = pin.getAttribute('aria-describedby')!.split(' '); // before the field's hint
+    expect(document.getElementById(error!)?.textContent).toContain('don’t deliver');
   });
 });
 

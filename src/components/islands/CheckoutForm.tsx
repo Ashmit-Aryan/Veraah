@@ -297,7 +297,7 @@ export default function CheckoutForm({
           <PhoneField {...fields} />
         </fieldset>
 
-        <AddressFields {...fields} />
+        <AddressFields {...fields} ships={ships} />
 
         {/* Gift cards are emailed: a bag of only gift cards has nothing to ship. */}
         {ships && (
