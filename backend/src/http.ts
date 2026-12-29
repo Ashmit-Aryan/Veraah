@@ -34,6 +34,10 @@ export interface Context {
   /** The raw Cookie header. */
   cookie: string;
   user: User | null;
+  /** Who limits count (`visitorOf`). */
+  visitor: string;
+  /** Aborted when the caller is gone or the server stops: an answer that waits must end then. */
+  signal: AbortSignal;
   header(name: string): string | undefined;
   setCookie(value: string): void;
 }
@@ -143,13 +147,26 @@ interface ServerOptions {
   /** Called after a write has worked, to send any email it queued. */
   onWrite?(): void;
   log?(line: string): void;
+  /** Aborted when the server stops. */
+  stopping?: AbortSignal;
 }
 
-export function createHttpServer({ config, routes, userFor, onWrite, log }: ServerOptions): Server {
+export function createHttpServer({
+  config,
+  routes,
+  userFor,
+  onWrite,
+  log,
+  stopping,
+}: ServerOptions): Server {
   const table = compile(routes);
   const allow = createLimiter();
 
-  async function respond(req: IncomingMessage, setCookie: (value: string) => void) {
+  async function respond(
+    req: IncomingMessage,
+    signal: AbortSignal,
+    setCookie: (value: string) => void,
+  ) {
     const reading = req.method === 'GET' || req.method === 'HEAD';
     // Browsers name the page's site on every write. Sign-in cookies must not work from other sites.
     const { origin } = req.headers;
@@ -195,17 +212,15 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
     }
 
     const { key, route, params } = found;
-    if (route.limit !== undefined) {
-      const forwarded = config.trustProxy
-        ? String(req.headers['x-forwarded-for'] ?? '')
-            .split(',')
-            .at(-1)
-            ?.trim()
-        : undefined;
-      const address = forwarded || req.socket.remoteAddress || '';
-      if (!allow(`${key} ${visitorOf(address)}`, route.limit)) {
-        throw new HttpError(429, 'Too many tries. Please wait a few minutes.');
-      }
+    const forwarded = config.trustProxy
+      ? String(req.headers['x-forwarded-for'] ?? '')
+          .split(',')
+          .at(-1)
+          ?.trim()
+      : undefined;
+    const visitor = visitorOf(forwarded || req.socket.remoteAddress || '');
+    if (route.limit !== undefined && !allow(`${key} ${visitor}`, route.limit)) {
+      throw new HttpError(429, 'Too many tries. Please wait a few minutes.');
     }
 
     const body = reading ? undefined : await readBody(req, route.bodyLimit);
@@ -215,6 +230,8 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
       body,
       cookie,
       user,
+      visitor,
+      signal,
       header: (name) => {
         const value = req.headers[name];
         return Array.isArray(value) ? value[0] : value;
@@ -242,12 +259,16 @@ export function createHttpServer({ config, routes, userFor, onWrite, log }: Serv
       res.setHeader('Access-Control-Max-Age', '600');
       answer = { status: 204 };
     } else {
-      answer = await respond(req, (value) => res.appendHeader('Set-Cookie', value)).catch(
+      const gone = new AbortController();
+      res.on('close', () => gone.abort());
+      const signal = stopping ? AbortSignal.any([gone.signal, stopping]) : gone.signal;
+      answer = await respond(req, signal, (value) => res.appendHeader('Set-Cookie', value)).catch(
         answerFor,
       );
     }
 
-    if (!req.complete) res.setHeader('Connection', 'close'); // refused before all of it arrived
+    // Refused before all of it arrived, or the last answer: a kept connection would hold up the stop.
+    if (!req.complete || stopping?.aborted) res.setHeader('Connection', 'close');
     if (answer.body === undefined) {
       res.writeHead(answer.status).end();
     } else if (answer.body instanceof Uint8Array) {

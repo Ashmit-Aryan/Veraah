@@ -7,9 +7,11 @@ import {
   ApiError,
   getCustomOrder,
   getCustomPhoto,
+  markCustomOrderRead,
   messageOf,
   payCustomOrder,
   sendCustomMessage,
+  waitForCustomOrder,
 } from '@/lib/api';
 import { validateCard } from '@/lib/card';
 import { budgetLabel, customSteps } from '@/lib/custom-order';
@@ -32,6 +34,8 @@ import {
 import { Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
 import { useHydrated } from './useHydrated';
+import { useLive } from './useLive';
+import { useMarkRead } from './useMarkRead';
 
 interface Props {
   payments: ShopSettings['payments'];
@@ -82,7 +86,14 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
   const hydrated = useHydrated();
   // After "#", so it never reaches a server's log.
   const token = hydrated ? window.location.hash.slice(1) : null;
-  const { data, error, reload } = useLoad(token || null, () => getCustomOrder(token!));
+  const loaded = useLoad(token || null, () => getCustomOrder(token!));
+  const { error, reload } = loaded;
+  // New messages and news arrive by themselves while the page is open.
+  const [data, show] = useLive(
+    loaded.data,
+    token ? (seen, signal) => waitForCustomOrder(token, seen, signal) : null,
+  );
+  useMarkRead(data?.messages, 'customer', (last) => markCustomOrderRead(token!, last));
 
   if (!data || !token) {
     return (
@@ -202,10 +213,7 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
           me="customer"
           other="Veraah"
           loadPhoto={(id) => getCustomPhoto(token, id)}
-          onSend={async (message) => {
-            await sendCustomMessage(token, message);
-            reload();
-          }}
+          onSend={async (message) => show(await sendCustomMessage(token, message))}
         />
       </section>
 

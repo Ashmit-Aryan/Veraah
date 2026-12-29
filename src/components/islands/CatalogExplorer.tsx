@@ -17,11 +17,12 @@ import {
   filtersFromParams,
   filtersToParams,
   type CatalogFilters,
+  shapesOf,
   type SortKey,
 } from '@/lib/catalog-filter';
 import { pluralize } from '@/lib/format';
 import type { PriceRange } from '@/lib/price-scale';
-import { LENGTHS, SHAPES, type Product } from '@/lib/schemas';
+import { LENGTHS, type Product } from '@/lib/schemas';
 import CatalogFilterPanel, { type FilterOptions } from './CatalogFilterPanel';
 import ProductCard from './ProductCard';
 import { useDialog } from './useDialog';
@@ -74,7 +75,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
   );
   const options: FilterOptions = useMemo(
     () => ({
-      shapes: SHAPES.filter((v) => inCategory.some((p) => p.shapes.includes(v))),
+      shapes: shapesOf(inCategory),
       lengths: LENGTHS.filter((v) => inCategory.some((p) => p.lengths.includes(v))),
       colours: [...new Set(inCategory.map((p) => p.colorFamily))],
       finishes: [...new Set(inCategory.map((p) => p.finish))],

@@ -8,7 +8,8 @@ z.config({ jitless: true });
    Shared option lists (single source of truth for selectors, filters & data)
    ========================================================================== */
 
-export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval'] as const;
+/** The shapes a new shop starts with, in this order. The admin adds and deletes shapes (Products). */
+export const SHAPES = ['almond', 'coffin', 'oval', 'square', 'squoval', 'stiletto'] as const;
 export const LENGTHS = ['short', 'medium', 'long'] as const;
 /** 'Custom': the shopper chooses a size for each finger. */
 export const SIZE_SETS = ['XS', 'S', 'M', 'L', 'Custom'] as const;
@@ -29,10 +30,16 @@ export const PAYMENT_METHODS = ['upi', 'card', 'wallet'] as const;
 export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
 /** The lowest budget for a custom set, in rupees. */
 export const CUSTOM_BUDGET_MIN = 500;
+/** How many announcements the bar can take turns with. */
+export const MAX_ANNOUNCEMENTS = 10;
 /** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
 export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
-export const shapeSchema = z.enum(SHAPES);
+/** Written the way web addresses are ("long-almond"), as the shop's filters use it. */
+export const shapeSchema = z
+  .string()
+  .max(30)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Choose a shape');
 export const lengthSchema = z.enum(LENGTHS);
 /** The full set is no longer made; sets and orders from before may still have it. */
 export const sizeSetSchema = z.enum([...SIZE_SETS, '24-Nail Full Set']);
@@ -545,6 +552,8 @@ export const customMessageSchema = z.object({
   text: z.string(),
   /** The picture itself is asked for on its own. */
   hasPhoto: z.boolean(),
+  /** The name its page gave it, see `customMessageInputSchema`. */
+  clientId: z.string().optional(),
 });
 export type CustomMessage = z.infer<typeof customMessageSchema>;
 
@@ -553,6 +562,8 @@ export const customOrderPageSchema = customOrderSchema.extend({
   shipping: money.optional(),
   total: money.optional(),
   messages: z.array(customMessageSchema),
+  /** Says which state of the page this is, for asking what is newer. */
+  version: z.string().default(''),
 });
 export type CustomOrderPage = z.infer<typeof customOrderPageSchema>;
 
@@ -560,6 +571,11 @@ export const customMessageInputSchema = z
   .object({
     text: z.string().trim().max(1200, 'Keep it to 1,200 characters').default(''),
     jpeg: z.string().optional(),
+    /** Made up by the page. A second message with the same one is the first, tried again. */
+    clientId: z
+      .string()
+      .regex(/^[\w-]{8,64}$/)
+      .optional(),
   })
   .refine(({ text, jpeg }) => text || jpeg, { path: ['text'], message: 'Write a message' });
 
@@ -680,15 +696,40 @@ export const settingsSchema = z.object({
         .regex(/^(\+?\d[\d -]{8,16}\d)?$/, 'Enter a phone number, such as +91 98765 43210'),
     })
     .default({ name: '', address: '', phone: '' }), // settings saved before this existed
-  /** The strip above every shop page. Without a text it tells from what amount shipping is free. */
+  /**
+   * The strip above every shop page. It shows the announcements that aren't hidden one after another;
+   * without any it tells from what amount shipping is free.
+   */
   announcement: z
-    .object({
-      show: z.boolean(),
-      text: z.string().trim().max(120, 'Keep it to 120 characters'),
-    })
-    .default({ show: true, text: '' }), // settings saved before this existed
+    .preprocess(
+      // Settings saved when the bar had one text.
+      (saved) =>
+        saved && typeof saved === 'object' && 'text' in saved && !('messages' in saved)
+          ? {
+              show: (saved as { show?: unknown }).show,
+              messages: saved.text ? [{ text: saved.text, hidden: false }] : [],
+            }
+          : saved,
+      z.object({
+        show: z.boolean(),
+        messages: z
+          .array(
+            z.object({
+              text: z
+                .string()
+                .trim()
+                .min(1, 'Write the announcement, or delete it')
+                .max(120, 'Keep it to 120 characters'),
+              hidden: z.boolean().default(false),
+            }),
+          )
+          .max(MAX_ANNOUNCEMENTS, `Keep it to ${MAX_ANNOUNCEMENTS} announcements`),
+      }),
+    )
+    .default({ show: true, messages: [] }), // settings saved before this existed
 });
 export type Settings = z.infer<typeof settingsSchema>;
+export type Announcement = Settings['announcement']['messages'][number];
 
 /** The settings plus what the backend works out itself: how to pay, and which pages have content. */
 export const shopSettingsSchema = settingsSchema.extend({

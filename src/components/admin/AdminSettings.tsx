@@ -7,6 +7,7 @@ import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import { AdminSkeleton } from './AdminSkeleton';
 import AdminSignature from './AdminSignature';
+import AnnouncementsEditor, { rowsOf } from './AnnouncementsEditor';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
@@ -73,18 +74,19 @@ const GROUPS: { title: string; fields: [name: string, label: string][] }[] = [
     title: 'Announcement bar',
     fields: [
       ['announcement.show', 'Show the bar at the top of every shop page'],
-      ['announcement.text', 'Text (empty: the free shipping message)'],
+      // The announcements themselves: AnnouncementsEditor.
     ],
   },
 ];
 
-type Tree = { [key: string]: Tree | string | number | boolean | undefined };
+type Tree = { [key: string]: Tree | string | number | boolean | unknown[] | undefined };
 const valueAt = (tree: Tree, name: string) =>
   name.split('.').reduce<Tree[string]>((at, key) => (at as Tree)[key], tree);
 
 function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopSettings }) {
   const { save: send, saving } = useSave();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [announcements, setAnnouncements] = useState(() => rowsOf(settings.announcement.messages));
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,6 +106,10 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
               : Number(typed)
             : typed;
     }
+    (next.announcement as Tree).messages = announcements.map(({ text, hidden }) => ({
+      text,
+      hidden,
+    }));
     const parsed = settingsSchema.safeParse(next);
     const problems = parsed.success
       ? await send(() => saveSettings(parsed.data), 'Settings saved')
@@ -163,6 +169,13 @@ function SettingsForm({ settings: { payments, ...settings } }: { settings: ShopS
                   </div>
                 );
               })}
+              {title === 'Announcement bar' && (
+                <AnnouncementsEditor
+                  rows={announcements}
+                  onChange={setAnnouncements}
+                  errors={errors}
+                />
+              )}
             </div>
           </fieldset>
         ))}

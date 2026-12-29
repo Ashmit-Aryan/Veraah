@@ -23,6 +23,7 @@ import { deliveryTo, type Courier } from './delivery.ts';
 import { queueEmail } from './email.ts';
 import { reference, tellTeam } from './forms.ts';
 import { HttpError, type User } from './http.ts';
+import { withVersion } from './live.ts';
 import {
   collectPayment,
   customPage,
@@ -42,6 +43,12 @@ export const CUSTOMER_PHOTO_LIMIT = 1_500_000;
 const MAX_PHOTOS = 10;
 const MAX_MESSAGES = 200;
 
+/** What a side has of the other one's messages, and so whether the next one sends an email. */
+const READ = 0;
+const UNREAD = 1;
+/** Seen as they came in, on a page that was open. The email for this turn was sent already. */
+const SEEN_LIVE = 2;
+
 interface CustomRow {
   id: string;
   token: string;
@@ -49,6 +56,7 @@ interface CustomRow {
   status: CustomOrder['status'];
   quote: number | null;
   making_days: number | null;
+  /** See `write`. */
   unread_team: number;
   unread_customer: number;
   data: string;
@@ -119,15 +127,17 @@ const messagesOf = (db: Db, id: string): CustomMessage[] =>
     created_at: string;
     text: string;
     photo: number;
+    client_id: string | null;
   }>(
     db,
-    `SELECT id, sender, created_at, text, jpeg IS NOT NULL AS photo
+    `SELECT id, sender, created_at, text, jpeg IS NOT NULL AS photo, client_id
      FROM custom_messages WHERE request_id = ? ORDER BY id`,
     id,
-  ).map(({ created_at, photo, ...message }) => ({
+  ).map(({ created_at, photo, client_id, ...message }) => ({
     ...message,
     createdAt: created_at,
     hasPhoto: photo === 1,
+    clientId: client_id ?? undefined,
   }));
 
 /** The set as a line of an order, and what it costs with delivery. */
@@ -149,12 +159,12 @@ function priced(row: CustomRow, shipping: ShippingSettings) {
 
 function pageOf(db: Db, row: CustomRow): CustomOrderPage {
   const totals = row.status === 'quoted' ? priced(row, getSettings(db).shipping).totals : undefined;
-  return {
+  return withVersion({
     ...viewOf(db, row),
     shipping: totals?.shipping,
     total: totals?.total,
     messages: messagesOf(db, row.id),
-  };
+  });
 }
 
 const emailCustomer = (db: Db, row: CustomRow, subject: string, line: string) =>
@@ -165,31 +175,46 @@ const emailTeam = (db: Db, id: string, line: string) =>
 
 /* The conversation --------------------------------------------------------------------------- */
 
+interface NewMessage {
+  text: string;
+  jpeg?: Uint8Array;
+  clientId?: string;
+}
+
 /**
- * Saves a message. The other side gets an email only when it had nothing unread yet: one per turn,
- * so a stranger can't use up the emails that orders need.
+ * Saves a message. The other side gets an email only when it had opened the page or answered since the
+ * last one: one per turn, so a stranger can't use up the emails that orders need.
  */
 function write(
   db: Db,
   row: CustomRow,
   sender: CustomMessage['sender'],
-  { text, jpeg }: { text: string; jpeg?: Uint8Array },
+  { text, jpeg, clientId }: NewMessage,
 ): void {
   run(
     db,
-    'INSERT INTO custom_messages (request_id, sender, created_at, text, jpeg) VALUES (?, ?, ?, ?, ?)',
+    `INSERT INTO custom_messages (request_id, sender, created_at, text, jpeg, client_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     row.id,
     sender,
     new Date().toISOString(),
     text,
     jpeg ?? null,
+    clientId ?? null,
   );
   if (sender === 'customer') {
-    if (!row.unread_team)
+    if (row.unread_team === READ)
       emailTeam(db, row.id, 'The customer wrote to you. Read it and answer here:');
-    run(db, 'UPDATE custom_requests SET unread_team = 1 WHERE id = ?', row.id);
+    // Who answers has read the page.
+    run(
+      db,
+      'UPDATE custom_requests SET unread_team = ?, unread_customer = ? WHERE id = ?',
+      UNREAD,
+      READ,
+      row.id,
+    );
   } else {
-    if (!row.unread_customer) {
+    if (row.unread_customer === READ) {
       emailCustomer(
         db,
         row,
@@ -197,13 +222,49 @@ function write(
         'We wrote to you about your custom set. Read it and answer on your private page:',
       );
     }
-    run(db, 'UPDATE custom_requests SET unread_customer = 1 WHERE id = ?', row.id);
+    run(db, 'UPDATE custom_requests SET unread_customer = ? WHERE id = ?', UNREAD, row.id);
   }
 }
 
-async function messageIn(input: unknown) {
-  const { text, jpeg } = customMessageInputSchema.parse(input);
-  return { text, jpeg: jpeg === undefined ? undefined : await webpIn({ jpeg }) };
+async function messageIn(input: unknown): Promise<NewMessage> {
+  const { jpeg, ...message } = customMessageInputSchema.parse(input);
+  return { ...message, jpeg: jpeg === undefined ? undefined : await webpIn({ jpeg }) };
+}
+
+/** The page sent it again because it never heard that the first try had arrived. */
+const isRepeated = (
+  db: Db,
+  id: string,
+  sender: CustomMessage['sender'],
+  { clientId }: NewMessage,
+) =>
+  clientId !== undefined &&
+  one(
+    db,
+    'SELECT 1 FROM custom_messages WHERE request_id = ? AND sender = ? AND client_id = ?',
+    id,
+    sender,
+    clientId,
+  ) !== undefined;
+
+const readSchema = z.object({ last: z.number().int().nonnegative() });
+
+/** The page is open and shows the messages up to `last`. One that came after it stays unread. */
+function markRead(db: Db, id: string, reader: CustomMessage['sender'], input: unknown) {
+  const { last } = readSchema.parse(input);
+  const column = reader === 'team' ? 'unread_team' : 'unread_customer';
+  run(
+    db,
+    `UPDATE custom_requests SET ${column} = ? WHERE id = ? AND ${column} = ? AND NOT EXISTS
+       (SELECT 1 FROM custom_messages WHERE request_id = ? AND sender != ? AND id > ?)`,
+    SEEN_LIVE,
+    id,
+    UNREAD,
+    id,
+    reader,
+    last,
+  );
+  return { ok: true };
 }
 
 /** One photo of the conversation. The request is asked for too, so an id alone opens nothing. */
@@ -251,9 +312,18 @@ export function submitCustomOrder(db: Db, input: unknown) {
 
 export function openCustomOrder(db: Db, input: unknown): CustomOrderPage {
   const row = rowByToken(db, input);
-  run(db, 'UPDATE custom_requests SET unread_customer = 0 WHERE id = ?', row.id);
+  run(db, 'UPDATE custom_requests SET unread_customer = ? WHERE id = ?', READ, row.id);
   return pageOf(db, row);
 }
+
+/** For a page that waits. Reading it this way doesn't mark anything as read. */
+export function newsForCustomer(db: Db, input: unknown) {
+  const { id } = rowByToken(db, input);
+  return { id, read: () => pageOf(db, rowById(db, id)) };
+}
+
+export const markReadByCustomer = (db: Db, input: unknown) =>
+  markRead(db, rowByToken(db, input).id, 'customer', input);
 
 export function customPhoto(db: Db, input: unknown) {
   const { id } = z.object({ id: z.number().int() }).parse(input);
@@ -265,6 +335,7 @@ export async function writeAsCustomer(db: Db, input: unknown): Promise<CustomOrd
   const message = await messageIn(input);
   return tx(db, () => {
     const row = rowByToken(db, input);
+    if (isRepeated(db, row.id, 'customer', message)) return pageOf(db, row);
     const sent = one<{ messages: number; photos: number }>(
       db,
       `SELECT count(*) AS messages, count(jpeg) AS photos
@@ -362,23 +433,43 @@ export async function payCustomOrder(
 /** Without the token: only the customer's own emails hold the link. */
 const teamView = (db: Db, row: CustomRow) => ({
   ...viewOf(db, row),
-  unread: row.unread_team === 1,
+  unread: row.unread_team === UNREAD,
 });
 
+/** The one with the newest message first. */
 export const allCustomRequests = (db: Db) =>
-  all<CustomRow>(db, 'SELECT * FROM custom_requests ORDER BY created_at DESC, rowid DESC').map(
-    (row) => teamView(db, row),
-  );
+  all<CustomRow>(
+    db,
+    `SELECT * FROM custom_requests AS r ORDER BY coalesce(
+       (SELECT max(created_at) FROM custom_messages WHERE request_id = r.id), created_at) DESC, rowid DESC`,
+  ).map((row) => teamView(db, row));
+
+export const customRequestList = (db: Db) => withVersion({ requests: allCustomRequests(db) });
+
+/** For a page that waits. Reading it this way doesn't mark anything as read. */
+export function newsForTeam(db: Db, id: string) {
+  const { unread, ...request } = teamView(db, rowById(db, id));
+  // Not part of the version: the page that marks it as read has nothing new to show for it.
+  return { ...withVersion({ ...request, messages: messagesOf(db, id) }), unread };
+}
 
 /** Opening it marks it as read. */
 export function readCustomRequest(db: Db, id: string) {
-  run(db, 'UPDATE custom_requests SET unread_team = 0 WHERE id = ?', id);
-  return { ...teamView(db, rowById(db, id)), messages: messagesOf(db, id) };
+  run(db, 'UPDATE custom_requests SET unread_team = ? WHERE id = ?', READ, id);
+  return newsForTeam(db, id);
+}
+
+export function markReadByTeam(db: Db, id: string, input: unknown) {
+  rowById(db, id);
+  return markRead(db, id, 'team', input);
 }
 
 export async function writeAsTeam(db: Db, id: string, input: unknown) {
   const message = await messageIn(input);
-  tx(db, () => write(db, rowById(db, id), 'team', message));
+  tx(db, () => {
+    const row = rowById(db, id);
+    if (!isRepeated(db, id, 'team', message)) write(db, row, 'team', message);
+  });
   return readCustomRequest(db, id);
 }
 
@@ -416,7 +507,7 @@ export function decideCustomRequest(db: Db, id: string, input: unknown) {
       );
     }
     // The email above already tells the customer, so the note doesn't send another.
-    write(db, { ...row, unread_customer: 1 }, 'team', { text: patch.message });
+    write(db, { ...row, unread_customer: UNREAD }, 'team', { text: patch.message });
   });
   return readCustomRequest(db, id);
 }

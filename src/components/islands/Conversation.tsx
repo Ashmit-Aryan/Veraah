@@ -14,34 +14,63 @@ interface Props {
   /** What the other side is called. */
   other: string;
   loadPhoto: (id: number) => Promise<{ photo: string }>;
-  /** Sends it and shows the conversation again. */
+  /** Sends it and shows the conversation with it. */
   onSend: (message: CustomMessageInput) => Promise<unknown>;
 }
+
+/** A message of mine that is on its way, or that didn't arrive. */
+interface Outgoing {
+  clientId: string;
+  text: string;
+  jpeg?: string;
+  failed: string;
+}
+
+const newClientId = () =>
+  typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 export default function Conversation({ messages, me, other, loadPhoto, onSend }: Props) {
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
 
-  async function send(event: SyntheticEvent<HTMLFormElement>) {
+  // Once a message is in the conversation, it is no longer on its way.
+  const arrived = new Set(messages.map((message) => message.clientId).filter(Boolean));
+  const waiting = outgoing.filter((message) => !arrived.has(message.clientId));
+
+  async function deliver(message: Outgoing) {
+    const { clientId, text, jpeg } = message;
+    try {
+      await onSend({ text, jpeg, clientId });
+      setOutgoing((all) => all.filter((m) => m.clientId !== clientId));
+    } catch (failure) {
+      setOutgoing((all) =>
+        all.map((m) => (m.clientId === clientId ? { ...m, failed: messageOf(failure) } : m)),
+      );
+    }
+  }
+
+  function send(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
     if (!text.trim() && photos.length === 0) {
       setError('Write a message or add a photo');
       return;
     }
-    setSending(true);
+    const message: Outgoing = { clientId: newClientId(), text, jpeg: photos[0], failed: '' };
+    setOutgoing((all) => [...all, message]);
+    setText('');
+    setPhotos([]);
     setError('');
-    try {
-      await onSend({ text, jpeg: photos[0] });
-      setText('');
-      setPhotos([]);
-    } catch (failure) {
-      setError(messageOf(failure));
-    } finally {
-      setSending(false);
-    }
+    void deliver(message);
+  }
+
+  function retry(message: Outgoing) {
+    const again = { ...message, failed: '' };
+    setOutgoing((all) => all.map((m) => (m.clientId === message.clientId ? again : m)));
+    void deliver(again);
   }
 
   return (
@@ -65,15 +94,41 @@ export default function Conversation({ messages, me, other, loadPhoto, onSend }:
               {message.hasPhoto && <Photo id={message.id} load={loadPhoto} />}
             </li>
           ))}
+          {waiting.map((message) => (
+            <li
+              key={message.clientId}
+              className="max-w-[90%] self-end rounded-md border border-blush-mauve bg-parchment p-md"
+            >
+              <p className="text-small text-charcoal-muted">
+                You · {message.failed ? 'not sent' : 'sending…'}
+              </p>
+              {message.text.trim() && (
+                <p className="mt-xs break-words whitespace-pre-line">{message.text}</p>
+              )}
+              {message.jpeg && (
+                <img
+                  src={`data:image/jpeg;base64,${message.jpeg}`}
+                  alt="Sent with this message"
+                  className="mt-sm max-h-80 max-w-full rounded-xs"
+                />
+              )}
+              {message.failed && (
+                <div className="mt-sm flex flex-wrap items-center gap-sm">
+                  <p className="text-small text-error">{message.failed}</p>
+                  <button type="button" className="btn btn-text" onClick={() => retry(message)}>
+                    Try again
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
         </ol>
       </div>
-      {messages.length === 0 && <p className="text-charcoal-muted">No messages yet.</p>}
+      {messages.length === 0 && waiting.length === 0 && (
+        <p className="text-charcoal-muted">No messages yet.</p>
+      )}
 
-      <form
-        noValidate
-        onSubmit={(event) => void send(event)}
-        className="mt-lg flex flex-col gap-md"
-      >
+      <form noValidate onSubmit={send} className="mt-lg flex flex-col gap-md">
         <div>
           <label htmlFor="message-text" className="field-label">
             Write to {other}
@@ -84,7 +139,6 @@ export default function Conversation({ messages, me, other, loadPhoto, onSend }:
             maxLength={1200}
             className="field-input"
             value={text}
-            disabled={sending}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'message-error' : undefined}
             onChange={(event) => setText(event.target.value)}
@@ -96,11 +150,11 @@ export default function Conversation({ messages, me, other, loadPhoto, onSend }:
           max={1}
           photos={photos}
           onChange={setPhotos}
-          disabled={sending}
+          disabled={false}
         />
         <ErrorText id="message-error" alert message={error} />
-        <button type="submit" className="btn btn-secondary self-start" disabled={sending}>
-          {sending ? 'Sending…' : 'Send message'}
+        <button type="submit" className="btn btn-secondary self-start">
+          Send message
         </button>
       </form>
     </div>

@@ -8,6 +8,9 @@ import {
   getAdminCustomPhoto,
   getAdminCustomRequest,
   getAdminCustomRequests,
+  markCustomRequestRead,
+  waitForCustomRequest,
+  waitForCustomRequests,
   writeToCustomer,
 } from '@/lib/api';
 import { declineSchema, quoteSchema } from '@/lib/admin';
@@ -17,7 +20,9 @@ import type { CustomOrder } from '@/lib/schemas';
 import Conversation from '../islands/Conversation';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
 import { Lines, Loading } from '../islands/Skeleton';
+import { useLive } from '../islands/useLive';
 import { useLoad } from '../islands/useLoad';
+import { useMarkRead } from '../islands/useMarkRead';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
 import { AdminSkeleton } from './AdminSkeleton';
@@ -40,7 +45,12 @@ export default function AdminCustomOrders() {
 }
 
 function Requests() {
-  const loaded = useLoad('custom-requests', getAdminCustomRequests);
+  const loaded = useLoad('custom-requests', async () => ({
+    requests: await getAdminCustomRequests(),
+    version: '', // the first wait answers at once with the version
+  }));
+  // New requests and messages show up by themselves.
+  const [list] = useLive(loaded.data, waitForCustomRequests);
   const selected = new URLSearchParams(useUrlSearch()).get('request');
   const select = (id: string | null) => {
     setQuery(new URLSearchParams(id ? { request: id } : {}));
@@ -48,7 +58,7 @@ function Requests() {
   };
 
   return (
-    <Loaded from={loaded} shapes={<AdminSkeleton kind="split" />}>
+    <Loaded from={{ ...loaded, data: list?.requests }} shapes={<AdminSkeleton kind="split" />}>
       {(requests) => {
         if (requests.length === 0) {
           return <p className="font-body text-body text-charcoal-muted">No requests yet.</p>;
@@ -113,6 +123,11 @@ function Detail({
     onChanged(); // it is read now
     return request;
   });
+  // The customer's messages arrive by themselves while it is open.
+  const [request, show] = useLive(loaded.data, (seen, signal) =>
+    waitForCustomRequest(id, seen, signal),
+  );
+  useMarkRead(request?.messages, 'team', (last) => markCustomRequestRead(id, last));
   return (
     <section
       id="request-detail"
@@ -121,7 +136,7 @@ function Detail({
       className={`${card} flex h-fit flex-col gap-md focus:outline-none`}
     >
       <Loaded
-        from={loaded}
+        from={{ ...loaded, data: request }}
         shapes={
           <Loading>
             <Lines widths={['w-1/2', 'w-1/3', 'w-full', 'w-full', 'w-2/3', 'w-full', 'w-1/2']} />
@@ -175,10 +190,7 @@ function Detail({
               me="team"
               other={r.name.split(' ')[0]!}
               loadPhoto={(message) => getAdminCustomPhoto(id, message)}
-              onSend={async (message) => {
-                await writeToCustomer(id, message);
-                loaded.reload();
-              }}
+              onSend={async (message) => show(await writeToCustomer(id, message))}
             />
           </>
         )}

@@ -2,21 +2,23 @@
 /**
  * Announcement bar — Deep Oxblood strip at the very top of every storefront
  * page. Jost 12px uppercase, 0.15em tracking, Parchment text.
- * The admin writes its text or hides it (Settings); without a text it follows
- * the free-shipping setting.
+ * The admin writes the announcements, hides some or the whole bar (Settings); with several the bar
+ * shows them one after another. Without any it follows the free-shipping setting.
  */
+import Announcements from '@/components/islands/Announcements';
 import { formatINR } from '@/lib/format';
 
 const { announcement, shipping } = Astro.locals.settings;
-const copy =
-  announcement.text ||
-  `Complimentary shipping across India above ${formatINR(shipping.freeShippingThreshold)}`;
+const shown = announcement.messages.filter((message) => !message.hidden).map(({ text }) => text);
+const texts = shown.length
+  ? shown
+  : [`Complimentary shipping across India above ${formatINR(shipping.freeShippingThreshold)}`];
 ---
 
 {announcement.show && (
   <aside aria-label="Announcement" class="bg-deep-oxblood text-parchment" data-surface="dark">
-    <p class="container-page flex min-h-9 items-center justify-center py-xs text-center font-body text-announce uppercase tracking-announce">
-      {copy}
-    </p>
+    <div class="container-page flex min-h-9 items-center justify-center gap-xs py-xs text-center font-body text-announce uppercase tracking-announce">
+      {texts.length === 1 ? <p>{texts[0]}</p> : <Announcements client:idle texts={texts} />}
+    </div>
   </aside>
 )}
