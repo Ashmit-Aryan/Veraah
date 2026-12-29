@@ -314,8 +314,9 @@ A lawyer should read this part. These are questions, not legal advice.
 
 They work. Tell me if you want one to be different.
 
-1. "First order" looks at the email and the phone number. Someone with a new email **and** a new number can use
-   `VERAAH10` again. An order you cancelled or refunded doesn't count.
+1. Every promo code works once per customer. The shop knows a customer by their account, email, phone or address:
+   one match is enough, also for "first order". Someone with a new email, a new number **and** another address
+   can use a code again. An order you cancelled or refunded doesn't count, an unpaid one does.
 2. One order holds up to 10 items.
 3. A tool from a cancelled order goes back into stock if it hasn't left. After it is marked shipped, you count
    it in yourself.

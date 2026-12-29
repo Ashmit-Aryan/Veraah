@@ -162,6 +162,60 @@ describe('placing an order', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('a code used before: says so with the total without it, and goes on without the code', async () => {
+    cartStore.set({ ...cartStore.get(), promoCode: 'VELVET250', discountLabel: '₹250 off' });
+    const items = [{ ...set, qty: 2 }];
+    show(items);
+    fillAddress();
+    await waitFor(() => expect(screen.getAllByText('₹2,348').length).toBeGreaterThan(0));
+    const error = 'You have already used VELVET250. Each code works once per customer.';
+    const { totals } = quoteFor({ items, promoCode: 'VELVET250', usedCodes: ['VELVET250'] });
+    expect(totals.promoError).toBe(error);
+    answers = [
+      Response.json({ error, code: 'promo', totals }, { status: 409 }),
+      new Error('offline'),
+    ];
+    await placeOrder();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(error);
+    expect(alert.textContent).toContain('Without the code, your total is ₹2,598.');
+    // The button they pressed is far below the message, on a phone out of sight of it.
+    expect(document.activeElement).toBe(alert);
+    expect(document.body.textContent).not.toContain('₹250 off');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the code' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement?.textContent).toBe('Place order — ₹2,598');
+    await placeOrder();
+    expect(orders[1]!.body).toMatchObject({ expectedTotal: 2598 });
+    expect(orders[1]!.body.promoCode).toBeUndefined();
+  });
+
+  it('a code that doesn’t count is said before they order, and removing it in the summary is enough', async () => {
+    cartStore.set({ ...cartStore.get(), promoCode: 'VELVET250', discountLabel: '₹250 off' });
+    show([set]); // below the code's minimum
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('Add ₹700 more to use VELVET250'),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('removing the code never hides a warning about a payment', async () => {
+    cartStore.set({ ...cartStore.get(), promoCode: 'VELVET250', discountLabel: '₹250 off' });
+    show([{ ...set, qty: 2 }]);
+    fillAddress();
+    answers = [
+      Response.json(
+        { error: 'Please don’t pay again.', code: 'payment-unconfirmed' },
+        { status: 502 },
+      ),
+    ];
+    await placeOrder();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
+    expect(screen.getByRole('alert').textContent).toContain('don’t pay again');
+  });
+
   it('shows what the backend says about a field next to that field', async () => {
     show([set]);
     fillAddress();

@@ -18,6 +18,7 @@ import {
 } from '@/lib/pricing';
 import { getVariantAddData } from '@/lib/product-card';
 import { needsNailSizes } from '@/lib/product-options';
+import { samePerson, type Person } from '@/lib/same-person';
 import {
   cartItemSchema,
   checkoutInputSchema,
@@ -124,7 +125,7 @@ const quoteInputSchema = z.object({
 });
 type QuoteInput = z.infer<typeof quoteInputSchema>;
 
-function price(db: Db, input: QuoteInput, now: Date, orderedBefore = false) {
+function price(db: Db, input: QuoteInput, now: Date, who: Person) {
   const items = priceItems(db, input.items, now);
   const changes = items.flatMap((item, i) => {
     const from = input.items[i]!.unitPrice;
@@ -132,29 +133,67 @@ function price(db: Db, input: QuoteInput, now: Date, orderedBefore = false) {
   });
   const totals = calculateTotals({
     promoCode: input.promoCode,
-    orderedBefore,
+    ...(input.promoCode ? historyOf(db, who) : {}),
     items,
     rules: { discounts: allDiscounts(db), shipping: getSettings(db).shipping },
   });
   return { items, changes, totals };
 }
 
-/**
- * Cancelled and refunded orders don't count.
- * shortcut: someone with another email address and another phone gets the first-order price again.
- */
-const hasOrdered = (db: Db, email: string, phone: string) =>
-  one(
-    db,
-    `SELECT 1 FROM orders WHERE (email = ? OR json_extract(data, '$.customer.phone') = ?)
-       AND json_extract(data, '$.status') NOT IN ('cancelled', 'refunded')`,
-    email.toLowerCase(),
-    phone,
-  ) !== undefined;
+/** Cancelled and refunded orders give a code back. Unpaid ones hold it, so two tabs can't both use it. */
+const COUNTS = "json_extract(data, '$.status') NOT IN ('cancelled', 'refunded')";
 
-/** What a bag costs right now. `changes` lists items whose price differs from the one sent. */
-export const quote = (db: Db, input: unknown, now = new Date()) =>
-  price(db, quoteInputSchema.parse(input), now);
+/**
+ * What this person ordered before, as far as codes ask.
+ * shortcut: it reads every order, which is quick for the thousands a small shop has.
+ */
+function historyOf(db: Db, who: Person): { orderedBefore: boolean; usedCodes: string[] } {
+  const theirs = all<{
+    userId: number | null;
+    email: string;
+    phone: string;
+    street: string;
+    pin: string;
+    code: string | null;
+  }>(
+    db,
+    `SELECT user_id AS userId, email, json_extract(data, '$.customer.phone') AS phone,
+       json_extract(data, '$.shippingAddress.street') AS street,
+       json_extract(data, '$.shippingAddress.pin') AS pin,
+       json_extract(data, '$.promoCode') AS code
+     FROM orders WHERE ${COUNTS}`,
+  ).filter(({ userId, email, phone, street, pin }) =>
+    samePerson(who, { userId, emails: [email], phone, address: { street, pin } }),
+  );
+  return {
+    orderedBefore: theirs.length > 0,
+    usedCodes: theirs.flatMap(({ code }) => code ?? []),
+  };
+}
+
+/** Every code, with how many orders used it. */
+export function discountsWithUses(db: Db) {
+  const counts = all<{ code: string; uses: number }>(
+    db,
+    `SELECT json_extract(data, '$.promoCode') AS code, count(*) AS uses FROM orders
+     WHERE ${COUNTS} GROUP BY code`,
+  );
+  return allDiscounts(db).map((discount) => ({
+    ...discount,
+    uses: counts.find(({ code }) => code === discount.code)?.uses ?? 0,
+  }));
+}
+
+/**
+ * What a bag costs right now. `changes` lists items whose price differs from the one sent. Whether a
+ * code was used before is only said to someone signed in, about themselves: anyone could send another
+ * person's email address or phone here.
+ */
+export const quote = (db: Db, input: unknown, now = new Date(), user: User | null = null) =>
+  price(db, quoteInputSchema.parse(input), now, {
+    userId: user?.id,
+    emails: user ? [user.email] : [],
+  });
 
 /* Placing an order --------------------------------------------------------------------------- */
 
@@ -544,12 +583,12 @@ export async function placeOrder(
     const earlier = earlierOrder(db, key, input);
     if (earlier) return { order: earlier, repeated: true };
 
-    const { items, changes, totals } = price(
-      db,
-      input,
-      now,
-      hasOrdered(db, input.email, input.phone),
-    );
+    const { items, changes, totals } = price(db, input, now, {
+      userId: user?.id,
+      emails: user ? [input.email, user.email] : [input.email],
+      phone: input.phone,
+      address: input.shippingAddress,
+    });
     if (changes.length > 0) {
       throw new HttpError(
         409,
