@@ -68,8 +68,9 @@ test('custom order: errors on an empty form, then a reference', async ({ page })
     'Our custom sets start at ₹500. Please choose a higher budget',
   );
   await expect(budget).toBeFocused();
-  const box = (await budget.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // a tap on the line
+  // A tap on the middle of the line. Playwright waits until the page has stopped scrolling to the
+  // field (smooth scrolling); a click at a place measured before could land on something else.
+  await budget.click();
   await expect(page.locator('#custom-budget-error')).toBeHidden();
   await expect(budget).toHaveAttribute('aria-valuetext', 'Up to ₹3,800');
   await page.keyboard.press('ArrowRight');
