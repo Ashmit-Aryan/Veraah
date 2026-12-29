@@ -7,7 +7,8 @@ function faults() {
   const shown = (el: Element) => el.getClientRects().length > 0;
   const { scrollWidth } = document.documentElement;
   if (scrollWidth > innerWidth + 1) found.push(`scrolls sideways: ${scrollWidth} px`);
-  for (const field of document.querySelectorAll('input, select, textarea')) {
+  const fields = 'input:not([type=checkbox], [type=radio], [type=range]), select, textarea';
+  for (const field of document.querySelectorAll(fields)) {
     // An iPhone zooms in on a smaller field, and stays zoomed in.
     if (shown(field) && parseFloat(getComputedStyle(field).fontSize) < 16)
       found.push(`text under 16 px in the field ${field.id}`);
