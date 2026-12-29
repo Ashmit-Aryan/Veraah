@@ -5,6 +5,7 @@ import {
   instagramTileSchema,
   lookSchema,
   postSchema,
+  sizeChartSchema,
   type Look,
   type Product,
 } from '@/lib/schemas';
@@ -15,6 +16,8 @@ import { request } from './http';
 export const getPosts = () => request('posts', z.array(postSchema));
 
 export const getInstagramTiles = () => request('instagram', z.array(instagramTileSchema));
+
+export const getSizeCharts = () => request('size-charts', z.array(sizeChartSchema));
 
 /** Each look with the set it wears. A look whose set is not on sale is left out. */
 export async function getLooks(): Promise<{ look: Look; product: Product }[]> {

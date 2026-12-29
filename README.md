@@ -95,7 +95,7 @@ Milestone (g) part 1 adds search-engine data and security hardening (details in 
 
 Milestone (f) part 1 replaces five stubs with real content pages (no forms yet; contact, FAQ and the account pages are parts 2 and 3):
 
-- **`/sizing-guide/`**: three illustrated measuring steps, the 0 to 9 size chart, a between-sizes tip and an "Add sizing kit" button that opens the bag. Data: `src/lib/sizing.ts`.
+- **`/sizing-guide/`**: three illustrated measuring steps, the sizes 0 to 9 and sets XS to L for the chosen tip shape and length (`SizeCharts.tsx`; a product's Size guide link opens at its own), a between-sizes tip and an "Add sizing kit" button that opens the bag. The numbers are edited in Admin → Size guide; `src/lib/sizing.ts` holds the ones a new shop starts with.
 - **`/guide/apply-and-remove/`**: six apply and six remove steps, each with its own picture cut out of the instruction card, the whole card to save, and links to care and the shop. Data: `src/lib/guide.ts`.
 - **`/about/`**: swan header, pull quotes, three values, a note from the atelier and a closing wax-seal band.
 - **`/policies/`** and **`/policies/[slug]/`**: four policies with a contents list that jumps to each section. They are written in `src/lib/policies.ts` from the settings, so fees, windows and delivery times always match checkout; a test checks this. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift. Moving to Markdown later is straightforward.)
@@ -140,6 +140,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Inventory:** the count of every tool, a low-stock filter and a change log. Change any number of counts, then save them with one button. A count that a sale changed in between is refused, and the new count shown.
 - **Collections:** add, edit and delete them. The products of a deleted one stay on sale.
 - **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
+- **Size guide:** the width of sizes 0 to 9 and the sizes in XS to L, for each shape and length of tip. Copy one chart to every length of its shape, or add and remove charts.
 - **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, and the announcement bar, which takes turns with as many as ten announcements and has a pause button).

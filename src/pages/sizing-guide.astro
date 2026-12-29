@@ -1,5 +1,6 @@
 ---
 import AddToBagButton from '@/components/islands/AddToBagButton';
+import SizeCharts from '@/components/islands/SizeCharts';
 import StepCard from '@/components/sections/StepCard.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
@@ -7,18 +8,19 @@ import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Hairline from '@/components/ui/Hairline.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
-import { getProduct } from '@/lib/api';
+import { getProduct, getSizeCharts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getAddToBagData } from '@/lib/product-card';
-import { BETWEEN_SIZES_TIP, FINGERS, MEASURE_STEPS, SET_FITS, SIZE_CHART } from '@/lib/sizing';
+import { BETWEEN_SIZES_TIP, MEASURE_STEPS } from '@/lib/sizing';
 
-const kit = await getProduct('sizing-kit');
+const [kit, charts] = await Promise.all([getProduct('sizing-kit'), getSizeCharts()]);
+const asked = Astro.url.searchParams; // a product's "Size guide" link names its shape and length
 const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the callout is left out
 ---
 
 <StorefrontLayout
   title="Press-on nail sizing guide"
-  description="Find your Veraah press-on size in three steps. Measure your nails, compare with the 0 to 9 size chart, or order the sizing kit."
+  description="Find your Veraah press-on size in three steps. Measure your nails, compare with the 0 to 9 size chart for your nail shape, or order the sizing kit."
 >
   <div class="container-page pt-lg">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Sizing guide' }]} />
@@ -49,76 +51,13 @@ const kitAdd = kit ? getAddToBagData(kit) : null; // no kit in the catalog: the 
   <Hairline class="container-page" />
 
   <section class="container-page py-xl lg:py-2xl" aria-labelledby="chart-title">
-    <SectionHeading id="chart-title" eyebrow="Size chart" title="Sizes 0 to 9" />
-    <div class="mt-lg overflow-x-auto rounded-md border border-blush-mauve">
-      <table class="w-full min-w-[22rem] border-collapse text-left font-body text-body">
-        <caption class="sr-only">
-          Nail width in millimetres and the fingers each size usually fits
-        </caption>
-        <thead class="bg-ivory text-small tracking-button text-charcoal-muted uppercase">
-          <tr>
-            <th scope="col" class="px-md py-sm font-medium">
-              Size
-            </th>
-            <th scope="col" class="px-md py-sm font-medium">
-              Nail width
-            </th>
-            <th scope="col" class="px-md py-sm font-medium">
-              Usually fits
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {SIZE_CHART.map((row) => (
-            <tr class="border-t border-blush-mauve">
-              <th scope="row" class="px-md py-sm font-medium text-burgundy tabular-nums">
-                {row.size}
-              </th>
-              <td class="px-md py-sm tabular-nums">{row.widthMm} mm</td>
-              <td class="px-md py-sm text-charcoal-muted">{row.finger}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-
-    <h2 class="mt-xl font-display text-h2-mobile text-burgundy sm:text-h2">
-      What XS, S, M and L fit
-    </h2>
-    <p class="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-      Choose the row that is closest to your own nails. Each box shows the size, then its width.
-    </p>
-    <div class="mt-lg overflow-x-auto rounded-md border border-blush-mauve">
-      <table class="w-full border-collapse text-left font-body text-body">
-        <caption class="sr-only">Size and nail width on each finger for sets XS to L</caption>
-        <thead class="bg-ivory text-small text-charcoal-muted">
-          <tr>
-            {['Set', ...FINGERS].map((heading) => (
-              <th scope="col" class="px-xs py-sm font-medium sm:px-md">
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(SET_FITS).map(([set, fit]) => (
-            <tr class="border-t border-blush-mauve">
-              <th scope="row" class="px-xs py-sm font-medium text-burgundy sm:px-md">
-                {set}
-              </th>
-              {fit.map((size) => (
-                <td class="px-xs py-sm tabular-nums sm:px-md">
-                  {size}{' '}
-                  <span class="block text-small whitespace-nowrap text-charcoal-muted">
-                    {SIZE_CHART[size]!.widthMm} mm
-                  </span>
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <SectionHeading id="chart-title" eyebrow="Size chart" title="Choose your shape and length" />
+    <SizeCharts
+      client:load
+      charts={charts}
+      shape={asked.get('shape')}
+      length={asked.get('length')}
+    />
 
     <aside class="mt-lg max-w-prose rounded-md border border-champagne-gold/60 bg-ivory p-lg">
       <h2 class="font-display text-h3-mobile text-burgundy sm:text-h3">Between sizes?</h2>

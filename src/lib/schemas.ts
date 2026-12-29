@@ -84,6 +84,37 @@ export const nailSizesSchema = z.object({ left: handSizesSchema, right: handSize
 export type HandSizes = z.infer<typeof handSizesSchema>;
 export type NailSizes = z.infer<typeof nailSizesSchema>;
 
+/** The sets with fixed sizes, small to large. */
+export const CHART_SETS = ['XS', 'S', 'M', 'L'] as const;
+const fingerSizes = z.array(nailSize).length(5);
+
+/** The size guide for one tip shape and length. */
+export const sizeChartSchema = z
+  .object({
+    shape: shapeSchema,
+    length: lengthSchema,
+    /** Millimetres, for sizes 0 to 9. */
+    widths: z
+      .array(
+        z.number({ error: 'Enter a width in mm' }).min(3, 'At least 3 mm').max(30, 'At most 30 mm'),
+      )
+      .length(10),
+    /** The size on each finger, thumb to pinky. */
+    sets: z.object({ XS: fingerSizes, S: fingerSizes, M: fingerSizes, L: fingerSizes }),
+  })
+  .superRefine(({ widths }, ctx) => {
+    widths.forEach((width, size) => {
+      if (size > 0 && width >= widths[size - 1]!) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['widths', size],
+          message: `Must be narrower than size ${size - 1}`,
+        });
+      }
+    });
+  });
+export type SizeChart = z.infer<typeof sizeChartSchema>;
+
 export const imageRefSchema = z.object({
   src: z.string().min(1),
   alt: z.string().min(1),

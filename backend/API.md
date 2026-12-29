@@ -32,6 +32,7 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 | `GET /products/:slug`    | One of them, also at an address it had before: compare its `slug` and send the visitor on                      |
 | `GET /posts`             | The published Journal posts, newest first (`postSchema`). How `text` is written: `src/lib/post-text.ts`        |
 | `GET /lookbook`          | `[{ photo, title, productSlug }]`, only sets on sale                                                           |
+| `GET /size-charts`       | The size guide: a chart for each tip shape and length (`sizeChartSchema`)                                      |
 | `GET /instagram`         | `[{ photo, alt, url }]`, the tiles on Home                                                                     |
 | `GET /photos/:id`        | An uploaded photo, as a WebP. The shop shows it at `/photos/:id.webp`                                          |
 | `GET /collections`       | Collections (`collectionSchema`)                                                                               |
@@ -176,6 +177,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `DELETE /admin/posts/:slug`                      | `{ ok: true }`                                                                                                                            |
 | `GET /admin/lookbook`                            | Every look, also those whose set isn't on sale                                                                                            |
 | `PUT /admin/lookbook`                            | The whole list, in order, up to 60                                                                                                        |
+| `PUT /admin/size-charts`                         | The whole list, 1 to 60, each shape and length once                                                                                       |
 | `PUT /admin/instagram`                           | The whole list, in order, up to 6                                                                                                         |
 | `POST /admin/photos`                             | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                                                |
 | `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`                                                                                  |

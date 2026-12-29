@@ -122,8 +122,8 @@ It is empty and waits for you. An update never changes what is already saved, so
 - [ ] **Check the size guide against your real nails.** It now follows the photo you gave me, which is
       another brand's chart. The tips you buy can be different, and your design had other numbers: 1 mm less
       for sizes 1 to 9, and 2, 5, 4, 5, 8 for a "Standard M" hand.
-  - **Fix:** Measure your tips 0 to 9, and check which five are in your XS, S, M and L. If something is
-    different, send me the numbers. I change `src/lib/sizing.ts`
+  - **Fix:** Measure your tips 0 to 9, and check which five are in your XS, S, M and L. Type what you find in
+    Admin → Size guide. Each shape and length has its own chart; all 8 start with the numbers below
 
   | Set | Thumb     | Index     | Middle    | Ring      | Little finger |
   | --- | --------- | --------- | --------- | --------- | ------------- |

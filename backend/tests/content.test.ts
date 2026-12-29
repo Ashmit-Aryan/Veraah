@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { FIRST_SIZE_CHARTS } from '@/lib/sizing';
 import { createPost, updatePost } from '../src/content.ts';
 import { openDb } from '../src/db.ts';
 import { start } from './helpers.ts';
@@ -91,4 +92,30 @@ test('the lookbook shows sets on sale, and Home up to six Instagram posts', asyn
     assert.ok((await as('PUT', '/admin/instagram', [{ ...tile, url }])).body.fields['0.url'], url);
   }
   assert.equal((await as('PUT', '/admin/instagram', Array(7).fill(tile))).status, 400);
+});
+
+test('the size guide starts with the first charts, and the owner changes them', async (t) => {
+  const { admin, call } = await start(t);
+  const first = (await call('GET', '/size-charts')).body;
+  assert.deepEqual(first, FIRST_SIZE_CHARTS);
+  assert.equal((await call('PUT', '/admin/size-charts', first)).status, 401);
+
+  const as = await admin();
+  const [almond, ...others] = first;
+  const measured = { ...almond, widths: almond.widths.with(0, 18.5) };
+  const oval = { ...almond, shape: 'oval', length: 'short' };
+  assert.equal((await as('PUT', '/admin/size-charts', [measured, oval])).status, 200);
+  assert.deepEqual((await call('GET', '/size-charts')).body, [measured, oval]);
+
+  const noWidth = { ...almond, widths: [18, 17, null, 15, 14, 13, 12, 11, 10, 9] };
+  const refused = async (charts: unknown) =>
+    (await as('PUT', '/admin/size-charts', charts)).body.fields;
+  assert.deepEqual(await refused([almond, noWidth]), {
+    '1.widths.2': 'Enter a width in mm',
+  });
+  assert.deepEqual(await refused([...others, others[0]]), {
+    [`${others.length}.shape`]: 'There is already a chart for this shape and length',
+  });
+  assert.equal((await as('PUT', '/admin/size-charts', [])).status, 400);
+  assert.deepEqual((await call('GET', '/size-charts')).body, [measured, oval]);
 });

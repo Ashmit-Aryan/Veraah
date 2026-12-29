@@ -321,6 +321,32 @@ test('journal: write a post with the buttons and a photo, publish it, then hide 
   expect((await visitor.reload())!.status()).toBe(404);
 });
 
+test('size guide: the numbers of one kind of tip reach the shop', async ({ page, visitor }) => {
+  const before = await (await page.request.get(`${BACKEND}/size-charts`)).json();
+  await open(page, '/admin/sizes/');
+  await page.getByRole('button', { name: 'Coffin, medium' }).click();
+  const width = page.getByLabel('Size 3', { exact: true });
+  await width.fill('16'); // as wide as size 2
+  await page.getByRole('button', { name: 'Almond, long' }).click();
+  await page.getByRole('button', { name: 'Save size guide' }).click();
+  // Its chart opens, though another one was being looked at.
+  await expect(page.locator('#width-3-error')).toHaveText('Must be narrower than size 2');
+  await expect(width).toBeFocused();
+  await width.fill('15.4');
+  await page.getByLabel('Pinky, set M').selectOption('9');
+  const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole('button', { name: 'Save size guide' }).click();
+  await says(page, 'Saved the size guide');
+
+  await open(visitor, '/sizing-guide/?shape=coffin&length=medium');
+  await expect(visitor.getByRole('row', { name: /^3 / })).toContainText('15.4 mm');
+  await expect(visitor.getByRole('row', { name: /^M / })).toHaveText(/9 mm\s*$/);
+  await visitor.getByRole('button', { name: 'Long', exact: true }).click();
+  await expect(visitor.getByRole('row', { name: /^3 / })).toContainText('15 mm');
+  await page.request.put(`${BACKEND}/admin/size-charts`, { data: before });
+});
+
 test('lookbook and Instagram: add, move and remove photos', async ({ page, visitor }) => {
   await open(page, '/admin/lookbook/');
   const looks = page.getByRole('form', { name: 'Lookbook' });

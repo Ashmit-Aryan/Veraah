@@ -1,4 +1,4 @@
-/** What the owner writes and shows: Journal posts, the lookbook and the Instagram tiles on Home. */
+/** What the owner writes and shows: Journal posts, the lookbook, the Instagram tiles on Home and the size guide. */
 import { z } from 'zod';
 import { toIsoDate } from '@/lib/format';
 import { postTextProblem, withPhotoAlts } from '@/lib/post-text';
@@ -6,11 +6,14 @@ import { findProduct } from '@/lib/product-options';
 import {
   instagramTileSchema,
   lookSchema,
+  sizeChartSchema,
   type AdminPost,
   type InstagramTile,
   type Look,
   type Post,
+  type SizeChart,
 } from '@/lib/schemas';
+import { findChart, FIRST_SIZE_CHARTS } from '@/lib/sizing';
 import { addressIn, allProducts, altOr, photoSchema, shopProducts } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
 import { fieldError, HttpError } from './http.ts';
@@ -101,12 +104,13 @@ export function deletePost(db: Db, slug: string) {
 /* Lookbook and Instagram --------------------------------------------------------------------- */
 
 /** Each list is saved whole, in the order the owner gave it. */
-type ListName = 'lookbook' | 'instagram';
+type ListName = 'lookbook' | 'instagram' | 'size-charts';
 
-const readList = <T>(db: Db, name: ListName) =>
-  JSON.parse(
-    one<{ data: string }>(db, 'SELECT data FROM lists WHERE name = ?', name)?.data ?? '[]',
-  ) as T[];
+/** `first` is what a list holds until it is saved for the first time. */
+function readList<T>(db: Db, name: ListName, first: T[] = []): T[] {
+  const saved = one<{ data: string }>(db, 'SELECT data FROM lists WHERE name = ?', name);
+  return saved ? (JSON.parse(saved.data) as T[]) : first;
+}
 
 function saveList<T>(db: Db, name: ListName, list: T[]): T[] {
   run(
@@ -156,3 +160,21 @@ export const saveInstagramTiles = (db: Db, input: unknown) =>
       alt: tile.alt.length > 1 ? tile.alt : `Veraah press-on nails on Instagram, photo ${i + 1}`,
     })),
   );
+
+/* Size guide --------------------------------------------------------------------------------- */
+
+export const allSizeCharts = (db: Db) => readList<SizeChart>(db, 'size-charts', FIRST_SIZE_CHARTS);
+
+export function saveSizeCharts(db: Db, input: unknown): SizeChart[] {
+  const charts = z
+    .array(sizeChartSchema)
+    .min(1, 'Keep at least one chart')
+    .max(60, 'Keep it to 60 charts')
+    .parse(input);
+  charts.forEach((chart, i) => {
+    if (findChart(charts, chart.shape, chart.length) !== chart) {
+      throw fieldError(`${i}.shape`, 'There is already a chart for this shape and length');
+    }
+  });
+  return saveList(db, 'size-charts', charts);
+}

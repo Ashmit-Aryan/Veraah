@@ -26,6 +26,7 @@ import {
   type Look,
   type Product,
   type Settings,
+  type SizeChart,
   type Variant,
 } from '@/lib/schemas';
 import { photoSchema, waitingSchema, type CustomMessageInput } from './custom-orders';
@@ -89,6 +90,9 @@ export const getAdminLooks = () => admin('lookbook', z.array(lookSchema));
 export const saveLooks = (body: Look[]) => admin('lookbook', saved, { method: 'PUT', body });
 export const saveInstagramTiles = (body: InstagramTile[]) =>
   admin('instagram', saved, { method: 'PUT', body });
+
+export const saveSizeCharts = (body: SizeChart[]) =>
+  admin('size-charts', saved, { method: 'PUT', body });
 
 /* Products and stock ------------------------------------------------------------------------- */
 
