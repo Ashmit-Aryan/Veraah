@@ -44,15 +44,14 @@ describe('size charts', () => {
 
   it('shows the chart the link asks for, or says there is none', () => {
     const shown = (shape: string | null, length: string | null) =>
-      renderToStaticMarkup(
-        createElement(SizeCharts, { charts: FIRST_SIZE_CHARTS, shape, length }),
-      ).replace(/<[^>]+>/g, '');
-    expect(shown(null, null)).toContain('Showing sizes for Almond, long.');
-    expect(shown('stiletto', 'medium')).toContain('Showing sizes for Stiletto, medium.');
-    expect(shown('stiletto', 'short')).toContain(
-      'We have no chart for stiletto, short yet. Showing sizes for Stiletto, long.',
-    );
-    expect(shown('oval', 'short')).toContain('Showing sizes for Almond, long.');
+      renderToStaticMarkup(createElement(SizeCharts, { charts: FIRST_SIZE_CHARTS, shape, length }));
+    expect(shown(null, null)).toContain('>Almond, long</strong>');
+    expect(shown(null, null)).not.toContain('We have no chart');
+    expect(shown('stiletto', 'medium')).toContain('>Stiletto, medium</strong>');
+    const missing = shown('stiletto', 'short');
+    expect(missing).toContain('We have no chart for stiletto, short yet.');
+    expect(missing).toContain('>Stiletto, long</strong>');
+    expect(shown('oval', 'short')).toContain('>Almond, long</strong>');
   });
 });
 
