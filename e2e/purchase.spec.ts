@@ -421,7 +421,33 @@ test.describe('content pages', () => {
     await expect(
       page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3 }) }),
     ).toHaveCount(2);
-    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+      'Buff',
+      'Push back cuticles',
+      'Wipe',
+      'Add tabs or glue',
+      'Place at 45°',
+      'Press and hold',
+      'Soak',
+      'Lift',
+      'Wipe your nails',
+      'File the back',
+      'Wipe the back',
+      'Store',
+    ]);
+    // Every step has its own picture, and each one loads.
+    const pictures = page.locator('main ol.grid > li img');
+    await expect(pictures).toHaveCount(12);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect(picture).toHaveJSProperty('naturalWidth', 800);
+    }
+    // Trying the size first isn't on the card, so it is a note above step 1.
+    await expect(page.getByText('Dry-fit every press-on')).toContainText('Before you start:');
+    await expect(page.getByRole('link', { name: 'how to find your size' })).toHaveAttribute(
+      'href',
+      '/sizing-guide/',
+    );
     // The link in the opening sentence is separated from the words before it.
     await expect(page.getByText('Not sure of your size yet?')).toContainText(
       'Start with the sizing guide.',

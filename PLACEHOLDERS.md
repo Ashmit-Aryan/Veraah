@@ -185,8 +185,8 @@ Best: JPG or WebP, 1200 px or more, 4:5 for products.
   - **Fix:** Admin → Lookbook, "Add a photo" for each photo of a set being worn. Ask the person in it first
 - [ ] Home shows no Instagram photos yet.
   - **Fix:** Admin → Lookbook, "Instagram on Home": add up to 6 photos with the link of each post
-- [ ] **[Claude]** The drawn steps for sizing, applying, removing and care.
-  - **Fix:** Look at them on the sizing, guide and care pages. If they are fine, just tick this. If not, send
+- [ ] **[Claude]** The drawn steps for sizing and care.
+  - **Fix:** Look at them on the sizing and care pages. If they are fine, just tick this. If not, send
     me your own for `public/illustrations/`
 - [ ] **[Design] May you use the brand pictures?** The swan painting came from an AI tool (Gemini), and the
       terms page says all pictures belong to Veraah.

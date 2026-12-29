@@ -93,7 +93,7 @@ Milestone (g) part 1 adds search-engine data and security hardening (details in 
 Milestone (f) part 1 replaces five stubs with real content pages (no forms yet; contact, FAQ and the account pages are parts 2 and 3):
 
 - **`/sizing-guide/`**: three illustrated measuring steps, the 0 to 9 size chart, a between-sizes tip and an "Add sizing kit" button that opens the bag. Data: `src/lib/sizing.ts`.
-- **`/guide/apply-and-remove/`**: six apply and six remove steps, a video placeholder, the instruction card and links to care and tools. Data: `src/lib/guide.ts`.
+- **`/guide/apply-and-remove/`**: six apply and six remove steps, each with its own picture cut out of the instruction card, the whole card to save, and links to care and the shop. Data: `src/lib/guide.ts`.
 - **`/about/`**: swan header, pull quotes, three values, a note from the atelier and a closing wax-seal band.
 - **`/policies/`** and **`/policies/[slug]/`**: four policies with a contents list that jumps to each section. They are written in `src/lib/policies.ts` from the settings, so fees, windows and delivery times always match checkout; a test checks this. (`PLAN.md` suggested Markdown files; code was chosen so numbers cannot drift. Moving to Markdown later is straightforward.)
 - `/404` and `/maintenance/` were already styled and are unchanged.
@@ -261,7 +261,8 @@ Derived/generated assets (all local, no remote Stitch image URLs):
 
 - `public/favicon.svg`, `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` — VE monogram app icon based on the export monogram.
 - `public/og-default.jpg` — 1200×630 crop of the editorial wax-seal photo.
-- `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `apply/step-01…06`, `remove/step-01…06`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.
+- `public/illustrations/wax-seal-rose.svg`, `floral-flourish.svg`, `sizing/step-01…03`, `care/*`, `empty/*` — original line-illustration placeholders in the brand palette.
+- `public/illustrations/apply/step-1…6` and `remove/step-1…6` (WebP, 800×640) — the 12 pictures of `instruction-card.png`, cut out, enlarged and with see-through paper, so the step card’s own colour shows behind them.
 
 The checklist for replacing them is in [`PLACEHOLDERS.md`](./PLACEHOLDERS.md).
 
