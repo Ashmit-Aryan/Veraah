@@ -36,13 +36,16 @@ test('a bar shows the moment a link is tapped, and not for a place on the same p
   await page.evaluate(() => (location.hash = 'main'));
   await expect(bar).toBeHidden();
 
-  // After "open": hovering a link fetches its page early, so nothing else may ask for it before.
-  const go = await hold(page, '**/about/');
-  await page.locator('footer a[href="/about/"]').first().click({ noWaitAfter: true });
-  await expect(bar).toBeVisible();
-  go();
+  // Playwright can't look at a page that is being left, so the page itself notes what it showed.
+  await bar.evaluate((element) => {
+    new MutationObserver(() => {
+      if (element.checkVisibility()) sessionStorage.setItem('bar', location.pathname);
+    }).observe(element, { attributes: true });
+  });
+  await page.locator('footer a[href="/about/"]').first().click();
   await expect(page).toHaveURL(/\/about\/$/);
   await expect(bar).toBeHidden();
+  expect(await page.evaluate(() => sessionStorage.getItem('bar'))).toBe('/faq/');
 });
 
 test('the account shows the shapes of the orders until they arrive', async ({ page }) => {
