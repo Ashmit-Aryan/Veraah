@@ -1,7 +1,7 @@
 ---
-import { Image } from 'astro:assets';
 import instructionCard from '@/assets/brand/instruction-card.png';
 import StepCard from '@/components/sections/StepCard.astro';
+import Artwork from '@/components/ui/Artwork.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
@@ -75,11 +75,10 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
 
   <section class="container-page pb-2xl" aria-label="The card in your box">
     <div class="flex flex-col items-start gap-md">
-      <Image
-        src={instructionCard}
+      <Artwork
+        name="instruction-card"
         alt="The Veraah instruction card, with six steps to apply and six to remove"
-        widths={[320, 640]}
-        sizes="(min-width: 64rem) 30vw, 80vw"
+        sizes="20rem"
         class="h-auto w-full max-w-[20rem] rounded-xs border border-blush-mauve"
       />
       <p class="font-body text-body text-charcoal-muted">

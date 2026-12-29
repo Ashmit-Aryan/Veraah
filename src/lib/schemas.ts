@@ -30,6 +30,8 @@ export const PAYMENT_METHODS = ['upi', 'card', 'wallet'] as const;
 export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
 /** The lowest budget for a custom set, in rupees. */
 export const CUSTOM_BUDGET_MIN = 500;
+/** How many announcements the bar can take turns with. */
+export const MAX_ANNOUNCEMENTS = 10;
 /** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
 export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
@@ -685,15 +687,40 @@ export const settingsSchema = z.object({
         .regex(/^(\+?\d[\d -]{8,16}\d)?$/, 'Enter a phone number, such as +91 98765 43210'),
     })
     .default({ name: '', address: '', phone: '' }), // settings saved before this existed
-  /** The strip above every shop page. Without a text it tells from what amount shipping is free. */
+  /**
+   * The strip above every shop page. It shows the announcements that aren't hidden one after another;
+   * without any it tells from what amount shipping is free.
+   */
   announcement: z
-    .object({
-      show: z.boolean(),
-      text: z.string().trim().max(120, 'Keep it to 120 characters'),
-    })
-    .default({ show: true, text: '' }), // settings saved before this existed
+    .preprocess(
+      // Settings saved when the bar had one text.
+      (saved) =>
+        saved && typeof saved === 'object' && 'text' in saved && !('messages' in saved)
+          ? {
+              show: (saved as { show?: unknown }).show,
+              messages: saved.text ? [{ text: saved.text, hidden: false }] : [],
+            }
+          : saved,
+      z.object({
+        show: z.boolean(),
+        messages: z
+          .array(
+            z.object({
+              text: z
+                .string()
+                .trim()
+                .min(1, 'Write the announcement, or delete it')
+                .max(120, 'Keep it to 120 characters'),
+              hidden: z.boolean().default(false),
+            }),
+          )
+          .max(MAX_ANNOUNCEMENTS, `Keep it to ${MAX_ANNOUNCEMENTS} announcements`),
+      }),
+    )
+    .default({ show: true, messages: [] }), // settings saved before this existed
 });
 export type Settings = z.infer<typeof settingsSchema>;
+export type Announcement = Settings['announcement']['messages'][number];
 
 /** The settings plus what the backend works out itself: how to pay, and which pages have content. */
 export const shopSettingsSchema = settingsSchema.extend({

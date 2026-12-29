@@ -30,7 +30,7 @@ export default function CartPage({
   const { freeShippingThreshold } = shipping;
   const hydrated = useHydrated();
   const cart = useStore(cartStore);
-  const { totals, changes, error } = useQuote(shipping);
+  const { totals, waiting, changes, error } = useQuote(shipping);
   const promoId = useId();
   const pinId = useId();
   const [code, setCode] = useState('');
@@ -41,7 +41,7 @@ export default function CartPage({
   const [checkingPin, setCheckingPin] = useState(false);
   const typedPin = useRef('');
 
-  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (!hydrated) return <div className="min-h-dvh" aria-busy="true" />;
 
   if (cart.items.length === 0) {
     return (
@@ -139,7 +139,7 @@ export default function CartPage({
               className="mt-sm h-1 w-full overflow-hidden rounded-full bg-blush-mauve"
             >
               <div
-                className="h-full rounded-full bg-burgundy transition-[width] duration-300 ease-brand"
+                className="h-full rounded-full bg-burgundy transition-[width] duration-200 ease-brand"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -340,10 +340,10 @@ export default function CartPage({
 
           <dl className="mt-md space-y-sm border-t border-blush-mauve pt-md font-body text-body text-charcoal">
             <Row label="Subtotal" value={formatINR(totals.subtotal)} />
-            {totals.discount > 0 && (
+            {(totals.discount > 0 || (waiting && cart.promoCode)) && (
               <Row
-                label={`Discount (${totals.discountCode})`}
-                value={`−${formatINR(totals.discount)}`}
+                label={`Discount (${totals.discountCode ?? cart.promoCode})`}
+                value={waiting ? '…' : `−${formatINR(totals.discount)}`}
               />
             )}
             <Row

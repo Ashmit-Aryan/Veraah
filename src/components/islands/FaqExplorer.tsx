@@ -137,7 +137,7 @@ export default function FaqExplorer({ entries }: { entries: FaqEntry[] }) {
                   strokeWidth={1.5}
                   aria-hidden="true"
                   focusable="false"
-                  className="shrink-0 text-burgundy transition-transform duration-300 ease-brand group-open:rotate-180"
+                  className="shrink-0 text-burgundy transition-transform duration-200 ease-brand group-open:rotate-180"
                 />
               </summary>
               <p className="pr-lg pb-lg font-body text-body text-charcoal-muted">{entry.answer}</p>
