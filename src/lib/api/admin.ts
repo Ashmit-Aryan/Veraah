@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { DiscountForm, ProductForm, quoteSchema } from '@/lib/admin';
 import {
+  adminDiscountSchema,
   adminLetterSchema,
   adminPostSchema,
   bundleSchema,
@@ -9,7 +10,6 @@ import {
   contactInputSchema,
   customMessageSchema,
   customOrderSchema,
-  discountSchema,
   imageRefSchema,
   lookSchema,
   ORDER_STATUSES,
@@ -188,7 +188,7 @@ export const patchBundle = (slug: string, body: Partial<Pick<AdminBundle, 'price
 
 export const deleteBundle = (slug: string) => remove(`bundles/${part(slug)}`);
 
-export const getAdminDiscounts = () => admin('discounts', z.array(discountSchema));
+export const getAdminDiscounts = () => admin('discounts', z.array(adminDiscountSchema));
 export const createDiscount = (body: DiscountForm) =>
   admin('discounts', saved, { method: 'POST', body });
 export const patchDiscount = (code: string, next: 'active' | 'paused') =>
