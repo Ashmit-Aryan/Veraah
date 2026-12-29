@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addVelvetOxblood, open } from './helpers';
+import { addVelvetOxblood, open, ready } from './helpers';
 
 // Pages with the most text above the fold, where a font swap would move things.
 const PAGES = ['/', '/shop/', '/products/velvet-oxblood/', '/faq/', '/sizing-guide/', '/checkout/'];
@@ -13,6 +13,8 @@ test('nothing on the first screen moves when the web fonts arrive', async ({ bro
     const page = await context.newPage();
     if (!fonts) await page.route(/\.woff2?$/, (route) => route.abort()); // .woff too: old CSS falls back to it
     await page.goto(url, { waitUntil: 'load' });
+    await ready(page);
+    await expect(page.locator('main .skeleton')).toHaveCount(0); // the page itself, both times
     await page.evaluate(() => document.fonts.ready);
     const tops = await page.evaluate(() =>
       [...document.querySelectorAll('main > *, main section > *, main h1, main nav')]
