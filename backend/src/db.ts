@@ -325,6 +325,16 @@ const MIGRATIONS = [
   -- 1 while the courier still has to be told that a booked parcel isn't sent after all.
   ALTER TABLE orders ADD COLUMN parcel_cancel INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- The number to send it to by WhatsApp. Without one it goes to the recipient by email.
+  ALTER TABLE outbox ADD COLUMN whatsapp TEXT;
+  -- The number the shop sends from, while one is linked: one row or none.
+  CREATE TABLE whatsapp (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    number TEXT NOT NULL,
+    linked_at TEXT NOT NULL
+  ) STRICT;
+  `,
 ];
 
 export function openDb(file: string): Db {

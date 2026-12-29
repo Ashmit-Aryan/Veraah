@@ -177,7 +177,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         ...(settings.payments.giftCards
           ? ['A gift card recipient’s name and email, used only to send them the card.']
           : []),
-        'For a custom order: your name, email, WhatsApp number if you give it, nail sizes, design ideas and event date, and the photos and messages we send each other. Everyone who has the link to your private page can see them.',
+        'For a custom order: your name, email, WhatsApp number, nail sizes, design ideas and event date, and the photos and messages we send each other. Everyone who has the link to your private page can see them.',
         'For a review: your name, city, rating and words. Your name and city are published with the review.',
         'For a problem with an order: your order number, email, the item, what happened, and the video and photos you email us.',
       ],
@@ -208,6 +208,11 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
           ? 'Your UPI app and our bank handle your payment. Our bank shows us your name, your UPI ID and the amount.'
           : 'Payment providers handle your payment.',
         'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
+        ...(settings.whatsapp
+          ? [
+              'WhatsApp, a service of Meta, brings you the news about a custom order. It handles your WhatsApp number and what the message says.',
+            ]
+          : []),
         'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',
       ],
     },

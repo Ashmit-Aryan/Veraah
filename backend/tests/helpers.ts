@@ -17,6 +17,7 @@ const TAKE_BACK = [
   'DROP INDEX custom_messages_client; ALTER TABLE custom_messages DROP COLUMN client_id',
   'DROP INDEX custom_requests_user; ALTER TABLE custom_requests DROP COLUMN user_id',
   'ALTER TABLE orders DROP COLUMN parcel_cancel',
+  'DROP TABLE whatsapp; ALTER TABLE outbox DROP COLUMN whatsapp',
 ];
 
 /** Leaves the database as an older version did, for tests of what the newer ones do with it. */

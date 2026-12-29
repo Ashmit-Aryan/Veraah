@@ -57,6 +57,7 @@ test('custom order: errors on an empty form, then a reference', async ({ page })
   await page.getByLabel('The set you have in mind').fill('Oxblood with gold leaf for my sangeet');
   await page.getByLabel('Name').fill('Ana Rao');
   await page.getByLabel('Email').fill('ana@example.com');
+  await page.getByLabel('WhatsApp number').fill('98765 43210');
 
   const budget = page.getByRole('slider', { name: 'Your budget' });
   await expect(page.getByText('Your budget: up to ₹2,500')).toBeVisible();

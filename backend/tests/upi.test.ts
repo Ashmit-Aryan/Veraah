@@ -202,6 +202,7 @@ test('a custom set is only made once the owner has seen the money', async (t) =>
       budget: 3500,
       name: 'Ananya Mehta',
       email: checkout().email,
+      whatsapp: '9876543210',
     })
   ).body;
   const path = `/admin/custom-requests/${reference}`;
@@ -219,7 +220,10 @@ test('a custom set is only made once the owner has seen the money', async (t) =>
 
   // Not paid in time: the same page takes it again, as a new order.
   await cancelUnpaid(db, later(25));
-  assert.match(mails(db, checkout().email).at(-1)!.body, /If you did pay, reply/);
+  assert.match(
+    mails(db, checkout().email).at(-1)!.body,
+    /If you did pay, write to us on your private page/,
+  );
   const again = (await pay()).body.order;
   assert.notEqual(again.id, order.id);
   assert.equal(again.paymentStatus, 'pending');

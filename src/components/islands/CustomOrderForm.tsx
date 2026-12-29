@@ -27,7 +27,8 @@ const empty: Values = {
   whatsapp: '',
 };
 
-export default function CustomOrderForm() {
+/** `whatsapp`: news about it goes by WhatsApp, not by email. */
+export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
   const today = useHydrated() ? toIsoDate() : '';
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState<CustomOrderErrors>({});
@@ -95,6 +96,12 @@ export default function CustomOrderForm() {
     );
   }
 
+  const hints: Partial<Record<CustomOrderField, string>> = {
+    ...HINTS,
+    whatsapp: whatsapp
+      ? 'We send news about your set here.'
+      : 'So we can reach you about your set. The news comes by email.',
+  };
   const field = (name: CustomOrderField) => ({
     id: `custom-${name}`,
     name,
@@ -196,7 +203,7 @@ export default function CustomOrderForm() {
         </div>
         <div>
           <label htmlFor="custom-whatsapp" className="field-label">
-            WhatsApp number {optional}
+            WhatsApp number
           </label>
           <input
             {...field('whatsapp')}
@@ -222,7 +229,7 @@ export default function CustomOrderForm() {
   );
 }
 
-const hints: Partial<Record<CustomOrderField, string>> = {
+const HINTS: Partial<Record<CustomOrderField, string>> = {
   measurements:
     'Nail widths in millimetres, thumb to little finger, or the size you usually wear (XS to L). Not sure? Start with our sizing kit.',
   designNotes: 'Colours, shape, length, finish and the occasion.',

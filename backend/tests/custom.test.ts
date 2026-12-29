@@ -14,6 +14,7 @@ const REQUEST = {
   budget: 3500,
   name: 'Ananya Mehta',
   email: EMAIL,
+  whatsapp: '9876543210',
 };
 const ANSWER = { quote: 2800, makingDays: 7, message: 'We can paint this for you.' };
 const JPEG = await jpgOf();

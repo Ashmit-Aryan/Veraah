@@ -158,6 +158,7 @@ test.describe('account', () => {
         budget: 3500,
         name: 'Ananya Mehta',
         email,
+        whatsapp: '9876543210',
       },
     });
     const { reference } = (await custom.json()) as { reference: string };

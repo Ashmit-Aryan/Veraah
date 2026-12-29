@@ -31,6 +31,10 @@ made by UPI straight to the owner, or pretend: no card number is ever taken. The
 - **Payments by hand prove nothing by themselves.** A UTR is only a number the shopper typed. The order is paid
   once the owner has found the money in the bank. A UTR works for one order only, and the UPI ID is in
   `backend/.env`, not in the admin, so a stolen admin password can't send payments to someone else.
+- **WhatsApp:** the bridge is unofficial code by others, so it runs in a process of its own and gets none of the
+  shop's passwords or keys. The keys of the linked number are in `whatsapp/` next to the database: who has them can
+  write as that number. They aren't in the backups, and disconnecting deletes them. Messages say only that there is
+  news, with a link to the private page.
 
 ## Before a real launch
 

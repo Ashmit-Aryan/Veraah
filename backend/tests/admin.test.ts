@@ -595,6 +595,7 @@ test('messages, returns, custom orders and the newsletter reach the team', async
     budget: 3500,
     name: 'Ananya Mehta',
     email,
+    whatsapp: '9876543210',
   };
   const { body: asked } = await call('POST', '/custom-orders', custom);
   const path = `/admin/custom-requests/${asked.reference}`;

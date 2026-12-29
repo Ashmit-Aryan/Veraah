@@ -20,7 +20,7 @@ export function parseCustomOrder(
     budget: Number(form.budget),
     // Empty optional fields arrive as '' from the inputs.
     eventDate: form.eventDate || undefined,
-    whatsapp: form.whatsapp.trim() ? toNationalMobile(form.whatsapp) : undefined,
+    whatsapp: toNationalMobile(form.whatsapp),
   });
   if (!parsed.success) {
     for (const issue of parsed.error.issues)

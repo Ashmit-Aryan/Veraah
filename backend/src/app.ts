@@ -79,6 +79,7 @@ import {
   writeAsTeam,
 } from './custom.ts';
 import { delhivery, deliveryTo, type Courier } from './delivery.ts';
+import { isLinked } from './email.ts';
 import { allMessages, notifyMe, patchMessage, submitContact, submitReturn } from './forms.ts';
 import { ANY, createWaiting, type WaitingLimits } from './live.ts';
 import { createHttpServer, HttpError, type Context, type Routes, type User } from './http.ts';
@@ -121,6 +122,7 @@ import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from
 import { forgetCustomer } from './retention.ts';
 import { getSettings, saveSettings } from './settings.ts';
 import { decidePayment, openPayment, submitUtr } from './upi.ts';
+import type { WhatsApp } from './whatsapp.ts';
 
 export interface AppOptions {
   db: Db;
@@ -133,6 +135,7 @@ export interface AppOptions {
   /** For tests. */
   payments?: Payments;
   courier?: Courier;
+  whatsapp?: WhatsApp;
   waiting?: Partial<WaitingLimits>;
 }
 
@@ -157,8 +160,13 @@ export function routesFor({
   config,
   payments: given,
   courier = config.delhivery && delhivery(config.delhivery),
+  whatsapp,
   waiting,
-}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier' | 'waiting'>): Routes {
+}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier' | 'whatsapp' | 'waiting'>): Routes {
+  const bridged = () => {
+    if (!whatsapp) throw new HttpError(503, 'WhatsApp can’t be used on this server.');
+    return whatsapp;
+  };
   /** The shopper doesn't wait for the courier. It is booked if the order is paid. */
   const bookSoon = (id: string | undefined) => {
     if (id) void bookPaid(db, courier, id).catch(console.error);
@@ -195,6 +203,7 @@ export function routesFor({
             giftCards: giftCardsOpen(payments),
           },
           booksParcels: courier !== undefined,
+          whatsapp: isLinked(db),
           has: {
             collections: allCollections(db).length > 0,
             bundles: shopBundles(db).length > 0,
@@ -405,6 +414,9 @@ export function routesFor({
     'DELETE /admin/discounts/:code': { handle: ({ params }) => deleteDiscount(db, params.code!) },
 
     'PUT /admin/settings': { handle: ({ body }) => saveSettings(db, body) },
+    'GET /admin/whatsapp': { handle: () => bridged().status() },
+    'POST /admin/whatsapp': { handle: () => bridged().connect() },
+    'DELETE /admin/whatsapp': { handle: () => bridged().disconnect() },
     'GET /admin/signature': { handle: () => getSignature(db) },
     'PUT /admin/signature': {
       bodyLimit: PHOTO_BODY_LIMIT,

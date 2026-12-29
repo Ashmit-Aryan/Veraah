@@ -8,7 +8,6 @@ import { formatINR } from '@/lib/format';
 import { deliveryWindowLabel } from '@/lib/pricing';
 import { utrSchema, type Order, type PayPage } from '@/lib/schemas';
 import { one, run, tx, type Db } from './db.ts';
-import { queueEmail } from './email.ts';
 import { tellTeam } from './forms.ts';
 import { fieldError, HttpError } from './http.ts';
 import {
@@ -21,6 +20,7 @@ import {
   rowById,
   rowByToken,
   saveOrder,
+  tellCustomer,
   type AdminOrder,
   type OrderRow,
 } from './orders.ts';
@@ -113,11 +113,13 @@ export function decidePayment(db: Db, id: string, input: unknown, now = new Date
       payDeadline(now),
       row.number,
     );
-    queueEmail(db, order.customer.email, `We couldn’t find your payment for order ${id}`, [
+    tellCustomer(db, order, `We couldn’t find your payment for order ${id}`, [
       `We looked for ${formatINR(order.total)} with the UTR ${utr}, and it hasn’t reached us.`,
       'If the money left your account, please don’t pay again. Check the UTR, the 12-digit number of the payment in your UPI app, and send it to us once more here:',
       { link: payPage(order) },
-      'Or reply to this email, and we look for it together.',
+      row.custom_request
+        ? 'Or write to us on your private page, and we look for it together.'
+        : 'Or reply to this email, and we look for it together.',
     ]);
   });
   return orderById(db, id);

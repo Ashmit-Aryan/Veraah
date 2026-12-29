@@ -158,7 +158,12 @@ export const demoOrderSeeds: DemoOrderSeed[] = [
 ];
 
 /** Demo custom order requests. The shop's form stores nothing, so the admin shows these. */
-export interface DemoCustomRequest extends Omit<CustomOrderInput, 'budget' | 'eventDate'> {
+export interface DemoCustomRequest extends Omit<
+  CustomOrderInput,
+  'budget' | 'eventDate' | 'whatsapp'
+> {
+  /** Missing in one from when it was optional. */
+  whatsapp?: string;
   budget: CustomOrder['budget'];
   id: string;
   daysAgo: number;

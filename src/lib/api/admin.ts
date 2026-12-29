@@ -18,6 +18,7 @@ import {
   returnRequestInputSchema,
   reviewSchema,
   settingsSchema,
+  whatsAppStatusSchema,
   type BundleItem,
   type AdminPost,
   type Collection,
@@ -361,3 +362,10 @@ export const getSignature = () => admin('signature', signatureSchema);
 export const saveSignature = (jpeg: string) =>
   admin('signature', saved, { method: 'PUT', body: { jpeg } });
 export const deleteSignature = () => remove('signature');
+
+/* WhatsApp for custom orders ----------------------------------------------------------------- */
+
+export const getWhatsApp = () => admin('whatsapp', whatsAppStatusSchema);
+export const connectWhatsApp = () => admin('whatsapp', whatsAppStatusSchema, { method: 'POST' });
+export const disconnectWhatsApp = () =>
+  admin('whatsapp', whatsAppStatusSchema, { method: 'DELETE' });

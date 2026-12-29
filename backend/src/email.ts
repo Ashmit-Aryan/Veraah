@@ -12,17 +12,35 @@ export type Line = string | { link: string };
 /** Turned into the shop's full address when the email is sent. */
 const SHOP = '{shop}';
 
-export function queueEmail(db: Db, to: string, subject: string, lines: Line[]): void {
+/** The shop has a WhatsApp number to send from (whatsapp.ts). */
+export const isLinked = (db: Db) => one(db, 'SELECT 1 FROM whatsapp') !== undefined;
+
+/** Everything that would go by WhatsApp goes by email from now on. */
+export function unlinkWhatsApp(db: Db): void {
+  run(db, 'DELETE FROM whatsapp');
+  run(db, 'UPDATE outbox SET whatsapp = NULL WHERE sent_at IS NULL');
+}
+
+/** `whatsapp`: the number it goes to instead of the email address, while the shop has WhatsApp. */
+export function queueEmail(
+  db: Db,
+  to: string,
+  subject: string,
+  lines: Line[],
+  whatsapp?: string,
+): void {
   const body = lines.map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`));
   // Those too old to send may hold a reset link or an address, so their text isn't kept either.
   run(db, "UPDATE outbox SET body = '' WHERE created_at <= ? AND body != ''", oldest(new Date()));
   run(
     db,
-    'INSERT INTO outbox (created_at, recipient, subject, body) VALUES (?, ?, ?, ?)',
+    `INSERT INTO outbox (created_at, recipient, subject, body, whatsapp)
+     VALUES (?, ?, ?, ?, iif(EXISTS (SELECT 1 FROM whatsapp), ?, NULL))`,
     new Date().toISOString(),
     to,
     subject,
     [...body, 'Veraah'].join('\n\n'),
+    whatsapp ?? null,
   );
 }
 
@@ -37,13 +55,13 @@ interface Waiting {
 export const MAX_ATTEMPTS = 8; // refusals for good; one that is told "later" is tried until it is too old
 /** Older than this is out of date: without it, setting up email later would send months of post. */
 const TOO_OLD_MS = 24 * 3_600_000;
-const oldest = (now: Date) => new Date(now.getTime() - TOO_OLD_MS).toISOString();
+export const oldest = (now: Date) => new Date(now.getTime() - TOO_OLD_MS).toISOString();
 
 export const waitingEmails = (db: Db, now = new Date()) =>
   all<Waiting>(
     db,
     `SELECT id, recipient, subject, body, attempts FROM outbox
-     WHERE sent_at IS NULL AND attempts < ? AND created_at > ? ORDER BY id`,
+     WHERE sent_at IS NULL AND whatsapp IS NULL AND attempts < ? AND created_at > ? ORDER BY id`,
     MAX_ATTEMPTS,
     oldest(now),
   );
@@ -57,7 +75,7 @@ export const NEWSLETTER_DAY_LIMIT = 70;
 const sentToday = (db: Db) =>
   one<{ n: number }>(
     db,
-    `SELECT (SELECT count(*) FROM outbox WHERE sent_at >= ?1)
+    `SELECT (SELECT count(*) FROM outbox WHERE sent_at >= ?1 AND whatsapp IS NULL)
           + (SELECT count(*) FROM letter_sends WHERE sent_at >= ?1) AS n`,
     new Date().toISOString().slice(0, 10),
   )!.n;
