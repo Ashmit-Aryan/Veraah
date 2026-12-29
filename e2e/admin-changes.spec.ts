@@ -329,7 +329,8 @@ test('size guide: the numbers of one kind of tip reach the shop', async ({ page,
   await width.fill('16'); // as wide as size 2
   await page.getByRole('button', { name: 'Almond, long' }).click();
   await page.getByRole('button', { name: 'Save size guide' }).click();
-  await expect(page.getByText('Must be narrower than size 2')).toBeVisible(); // its chart opens
+  // Its chart opens, though another one was being looked at.
+  await expect(page.locator('#width-3-error')).toHaveText('Must be narrower than size 2');
   await expect(width).toBeFocused();
   await width.fill('15.4');
   await page.getByLabel('Pinky, set M').selectOption('9');
