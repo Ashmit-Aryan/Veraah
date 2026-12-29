@@ -93,8 +93,8 @@ is right.
 - [x] Instagram on Home: up to 6 posts that you choose. Hidden until there is one
 - [x] Custom orders, all on the website. The customer sends an idea with photos and gets a private page. You write
       to each other there, and you accept with a price or decline, in Admin → Custom orders. They pay on that page
-      and get a normal order with a bill. Start making it when it says "Paid". You send the parcel yourself: type
-      its tracking number in Admin → Orders, and the customer sees it and gets it by email
+      and get a normal order with a bill. Start making it when it says "Paid". The parcel goes
+      like any other, and the customer gets the tracking number once it has left
 - [x] Newsletter: write one and send it to everyone who signed up, with a link to stop getting them
 
 **Still needed from you before opening:** the business name and address to show, and a phone number.
@@ -312,6 +312,14 @@ A lawyer should read this part. These are questions, not legal advice.
 - [ ] **Invented people.** `npm run task demo` adds made-up customers, orders and reviews, for trying things.
   - **Fix:** Never run that command on the live server. Start the live shop with a **new database**, not with
     a copy of the one on your computer
+- [ ] **WhatsApp for custom orders has no number yet.** Until you connect one, the news about custom orders goes by
+      email, as before. The WhatsApp number on the custom order form is required now.
+  - **Fix:** Take a spare number, put WhatsApp on its phone, and scan the code in Admin → Settings → "WhatsApp for
+    custom orders". It isn't an official way into WhatsApp, so WhatsApp can block that number at any time, with
+    its chats. Never use the number you or your customers depend on
+  - Keep that phone on, and open WhatsApp on it at least once every two weeks, or WhatsApp ends the link. You then
+    get an email, and your customers get emails again
+  - Customers may still answer on WhatsApp. The shop doesn't read that: look at the phone now and then
 
 ## 9. Rules I chose for you
 

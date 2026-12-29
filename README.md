@@ -41,7 +41,7 @@ Milestone (h) part 3 adds reviews and custom orders:
 - **Ratings come only from review records.** The invented `rating` and `reviewCount` fields are gone from the products. Stars on product pages, the `/reviews/` summary, Home's "Worn & loved" quotes and the product's search-engine rating (`aggregateRating`) are all computed from `getReviews()` in `src/lib/api/reviews.ts`. A product or page with no reviews claims no rating.
 - **Seeded reviews are demo content.** The six reviews in `src/data/reviews.ts` only reach the shop when you run `npm run task demo` in `backend/`. Never do that on the live shop.
 - `/reviews/`: rating summary and distribution, every review, and a "Write a review" form. A sent review waits in the admin until it is published.
-- `/custom-order/`: a one-page request form covering sizes, design, budget (a slider, from ₹500 to ₹50,000), an optional event date (today or later, in India's time zone), name, email and an optional WhatsApp number. It confirms with a `#CUS-…` reference. Photos can go along. The confirmation links to the request's private page, `/my-custom-order/#<token>`: the conversation, the price, paying and the progress. See "Custom orders" in `backend/API.md`.
+- `/custom-order/`: a one-page request form covering sizes, design, budget (a slider, from ₹500 to ₹50,000), an optional event date (today or later, in India's time zone), name, email and WhatsApp number. It confirms with a `#CUS-…` reference. Photos can go along. The confirmation links to the request's private page, `/my-custom-order/#<token>`: the conversation, the price, paying and the progress. See "Custom orders" in `backend/API.md`.
 - Footer links to both pages. The privacy policy lists what the two forms collect.
 - Trimmed from the plan, on purpose: review filters (by rating, photos or product) and photo uploads with a review, and the four-step custom-order wizard.
 - Tests: `tests/reviews.test.ts` (the launch gate, the empty summary, `aggregateRating`, the custom-order parser) and `e2e/reviews-custom-order.spec.ts`.
@@ -145,6 +145,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, and the announcement bar, which takes turns with as many as ten announcements and has a pause button).
 - **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
+- **Settings → WhatsApp for custom orders:** connect a spare number by scanning a code, and customers get the news about their custom set there instead of by email. It isn't an official way in, so WhatsApp can block the number. Until one is connected, and whenever a message can't go out, the news goes by email.
 - **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
 - **Content** is read-only: the FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.

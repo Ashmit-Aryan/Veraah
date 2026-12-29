@@ -41,7 +41,7 @@ import {
 } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
 import { deliveryTo, type Courier } from './delivery.ts';
-import { queueEmail } from './email.ts';
+import { queueEmail, type Line } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
 import { giftCardsOpen, isRefundedByHand, methodsOf, type Payments } from './payments.ts';
 import { getSignature } from './photos.ts';
@@ -322,20 +322,27 @@ export const sentWith = ({ status, tracking }: Order) =>
 export const customPage = (token: string) => `/my-custom-order/#${token}`;
 
 /** Where the customer sees how far it is. A custom order has a private page of its own. */
-function followPage(db: Db, { id }: Order): { link: string; custom: boolean } {
-  const request = one<{ token: string }>(
+function followPage(db: Db, { id }: Order): { link: string; custom: boolean; whatsapp?: string } {
+  const request = one<{ token: string; whatsapp: string | null }>(
     db,
-    'SELECT token FROM custom_requests WHERE id = (SELECT custom_request FROM orders WHERE number = ?)',
+    `SELECT token, data ->> 'whatsapp' AS whatsapp FROM custom_requests
+     WHERE id = (SELECT custom_request FROM orders WHERE number = ?)`,
     numberOf(id),
   );
-  return { link: request ? customPage(request.token) : '/track-order/', custom: Boolean(request) };
+  return request
+    ? { link: customPage(request.token), custom: true, whatsapp: request.whatsapp ?? undefined }
+    : { link: '/track-order/', custom: false };
 }
+
+/** By email, or by WhatsApp for a custom order while the shop has it (whatsapp.ts). */
+export const tellCustomer = (db: Db, order: Order, subject: string, lines: Line[]) =>
+  queueEmail(db, order.customer.email, subject, lines, followPage(db, order).whatsapp);
 
 /** Nothing the shopper typed: anyone can place an order with someone else's email address. */
 function emailConfirmation(db: Db, order: Order): void {
   const nameOf = (item: CartItem) => (item.kind === 'gift-card' ? item.name : labelOf(item));
   const { link, custom } = followPage(db, order);
-  queueEmail(db, order.customer.email, `Your Veraah order ${order.id}`, [
+  tellCustomer(db, order, `Your Veraah order ${order.id}`, [
     `Thank you. We have your order ${order.id}.`,
     order.items
       .map((item) => `${item.qty} × ${nameOf(item)}: ${formatINR(item.unitPrice * item.qty)}`)
@@ -478,11 +485,11 @@ function askToPay(db: Db, order: Order): Order {
     const until = payDeadline(new Date(order.createdAt));
     saveOrder(db, next);
     run(db, 'UPDATE orders SET pay_by = ? WHERE number = ?', until, numberOf(order.id));
-    queueEmail(db, order.customer.email, `Pay for your Veraah order ${order.id}`, [
+    tellCustomer(db, order, `Pay for your Veraah order ${order.id}`, [
       `Thank you. We keep order ${order.id} for you until ${formatDate(until)}, ${formatTime(until)}.`,
       `Pay ${formatINR(order.total)} by UPI, and then type in the UTR, the 12-digit number of your payment. Both are on this page:`,
       { link: payPage(order) },
-      'If you have already done this, you don’t need to do anything. We check your payment and email you.',
+      'If you have already done this, you don’t need to do anything. We check your payment and tell you.',
     ]);
     return next;
   });
@@ -826,20 +833,20 @@ function changed(row: OrderRow, patch: Patch, now: Date): Order {
 }
 
 function emailStatus(db: Db, order: Order): void {
-  const { id, status, tracking, customer } = order;
+  const { id, status, tracking } = order;
   const { link, custom } = followPage(db, order);
   if (status === 'shipped' && tracking) {
-    queueEmail(db, customer.email, `Your Veraah order ${id} is on its way`, [
+    tellCustomer(db, order, `Your Veraah order ${id} is on its way`, [
       `Order ${id} left our atelier with ${tracking.courier}. Tracking number: ${tracking.awb}.`,
       { link },
     ]);
   } else if (status === 'cancelled') {
     const unpaid = order.paymentStatus === 'pending';
-    queueEmail(db, customer.email, `Your Veraah order ${id} was cancelled`, [
+    tellCustomer(db, order, `Your Veraah order ${id} was cancelled`, [
       `Order ${id} has been cancelled.`,
       ...(unpaid
         ? [
-            'Your payment didn’t reach us. If you did pay, reply to this email with the UTR, the 12-digit number of the payment in your UPI app.',
+            `Your payment didn’t reach us. If you did pay, ${custom ? 'write to us on your private page' : 'reply to this email'} with the UTR, the 12-digit number of the payment in your UPI app.`,
           ]
         : []),
       ...(custom
@@ -854,7 +861,7 @@ function emailStatus(db: Db, order: Order): void {
           : ['If you didn’t expect this, reply to this email.']),
     ]);
   } else if (status === 'refunded') {
-    queueEmail(db, customer.email, `Your refund for Veraah order ${id}`, [
+    tellCustomer(db, order, `Your refund for Veraah order ${id}`, [
       `We have refunded ${formatINR(order.total)} for order ${id}, to the source account, the one you paid from. It arrives in ${getSettings(db).returns.refundTimeline}.`,
     ]);
   }

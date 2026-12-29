@@ -89,15 +89,15 @@ describe('custom order form', () => {
     eventDate: '',
     name: 'Ana Rao',
     email: 'ana@example.com',
-    whatsapp: '',
+    whatsapp: '+91 98765 43210',
   };
   const now = new Date('2026-12-24T20:00:00Z'); // already 25 December in India
 
-  it('accepts empty optional fields and tidies a WhatsApp number', () => {
-    const empty = parseCustomOrder(form, now);
-    expect(empty.ok && empty.data).toMatchObject({ eventDate: undefined, whatsapp: undefined });
-    const withPhone = parseCustomOrder({ ...form, whatsapp: '+91 98765 43210' }, now);
-    expect(withPhone.ok && withPhone.data.whatsapp).toBe('9876543210');
+  it('accepts no event date, tidies the WhatsApp number and asks for one', () => {
+    const plain = parseCustomOrder(form, now);
+    expect(plain.ok && plain.data).toMatchObject({ eventDate: undefined, whatsapp: '9876543210' });
+    const without = parseCustomOrder({ ...form, whatsapp: '' }, now);
+    expect(!without.ok && Object.keys(without.errors)).toEqual(['whatsapp']);
   });
 
   it('rejects a past event date (in India), a bad number and a budget that is too low', () => {

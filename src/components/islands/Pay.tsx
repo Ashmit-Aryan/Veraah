@@ -3,7 +3,6 @@
  * checks it in the bank, so this page never says "paid" by itself. Whoever has its link sees it.
  */
 import { useState, type SyntheticEvent } from 'react';
-import { encode } from 'uqr';
 import { ApiError, getPayPage, messageOf, sendUtr } from '@/lib/api';
 import { storeConfig } from '@/lib/config';
 import { formatDate, formatINR, formatTime } from '@/lib/format';
@@ -13,6 +12,7 @@ import { ErrorText, focusFirstInvalid } from './formKit';
 import { WhyByHand } from './payForm';
 import { FieldShape, Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
+import QrCode from './QrCode';
 import { useHydrated } from './useHydrated';
 
 const box = 'rounded-md border border-blush-mauve bg-ivory p-md sm:p-lg';
@@ -177,7 +177,7 @@ function HowToPay({ page, upi }: { page: PayPage; upi: NonNullable<PayPage['upi'
         1. Pay with any UPI app
       </h2>
       <div className="mt-md grid gap-lg sm:grid-cols-[auto_1fr] sm:items-center">
-        <QrCode text={link} />
+        <QrCode text={link} label="QR code to pay with a UPI app" />
         <div className="flex flex-col gap-md font-body text-body text-charcoal">
           <p>
             Use GPay, PhonePe, Paytm or another UPI app. Scan the code
@@ -210,26 +210,6 @@ function HowToPay({ page, upi }: { page: PayPage; upi: NonNullable<PayPage['upi'
         Type your UPI PIN only in your own UPI app. We never ask for it.
       </p>
     </section>
-  );
-}
-
-/** Drawn here, so no other service learns about the payment. White around it, or scanners miss it. */
-function QrCode({ text }: { text: string }) {
-  const { data, size } = encode(text, { ecc: 'M', border: 4 });
-  const dots = data.flatMap((row, y) =>
-    row.flatMap((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : [])),
-  );
-  return (
-    <svg
-      role="img"
-      aria-label="QR code to pay with a UPI app"
-      viewBox={`0 0 ${size} ${size}`}
-      shapeRendering="crispEdges"
-      className="mx-auto w-full max-w-[15rem] rounded-xs max-sm:order-last sm:w-[15rem]"
-    >
-      <rect width={size} height={size} className="fill-ivory" />
-      <path d={dots.join('')} className="fill-charcoal" />
-    </svg>
   );
 }
 

@@ -16,6 +16,7 @@
     "verify": "npm run check && npm run test"
   },
   "dependencies": {
+    "baileys": "7.2.4",
     "nodemailer": "10.6.7"
   },
   "devDependencies": {

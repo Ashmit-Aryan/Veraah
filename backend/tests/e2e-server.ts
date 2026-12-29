@@ -10,6 +10,7 @@ import { openDb, run } from '../src/db.ts';
 import { letterEmail, waitingEmails, waitingLetters } from '../src/email.ts';
 import { createHttpServer, HttpError } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
+import { createWhatsApp } from '../src/whatsapp.ts';
 import { sampleLooks, samplePosts, sampleTiles } from './sample-content.ts';
 
 const { PORT, SHOP_ORIGIN, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
@@ -27,9 +28,29 @@ saveLooks(db, sampleLooks);
 saveInstagramTiles(db, sampleTiles);
 await setAdmin(db, ADMIN_EMAIL!, ADMIN_PASSWORD!);
 
+/** Stands in for WhatsApp: the code is scanned by itself after a moment. */
+const sentByWhatsApp: { number: string; text: string }[] = [];
+const whatsapp = createWhatsApp(db, {
+  shop: SHOP_ORIGIN!,
+  pause: () => 0,
+  start: (tell) => {
+    setTimeout(() => tell({ state: 'scan', qr: 'a pretend code' }), 100);
+    const scanned = setTimeout(() => tell({ state: 'open', number: '9000000001' }), 4000);
+    return {
+      send: async (number, text) => {
+        sentByWhatsApp.push({ number, text });
+        return 'sent';
+      },
+      unlink: async () => {},
+      stop: () => clearTimeout(scanned),
+    };
+  },
+});
+
 const routes = routesFor({
   db,
   config: { payments: 'demo', smtpUrl: 'smtp://not-used' } as never,
+  whatsapp,
   courier: {
     name: 'Delhivery',
     test: true,
@@ -48,6 +69,7 @@ const routes = routesFor({
   },
 });
 for (const route of Object.values(routes)) delete route.limit;
+routes['GET /test/whatsapp'] = { handle: () => sentByWhatsApp };
 // Stands in for a mailbox, e.g. to follow the link in a password email.
 routes['GET /test/emails'] = {
   handle: () => [
@@ -61,6 +83,8 @@ routes['GET /test/emails'] = {
 };
 
 createHttpServer({
+  // As in the real one: whatever was saved may have something to send.
+  onWrite: () => void whatsapp.flush(),
   config: { shopOrigins: [SHOP_ORIGIN!], trustProxy: false },
   routes,
   userFor: (cookie) => userFor(db, cookie, false),

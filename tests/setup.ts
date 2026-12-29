@@ -18,6 +18,7 @@ export const settings: ShopSettings = {
   announcement: { show: true, messages: [] },
   payments: { methods: [...PAYMENT_METHODS], demo: true, byHand: false, giftCards: true },
   booksParcels: true,
+  whatsapp: false,
   has: {
     collections: true,
     bundles: true,

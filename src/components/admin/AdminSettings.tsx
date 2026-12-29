@@ -7,6 +7,7 @@ import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import { AdminSkeleton } from './AdminSkeleton';
 import AdminSignature from './AdminSignature';
+import AdminWhatsApp from './AdminWhatsApp';
 import AnnouncementsEditor, { rowsOf } from './AnnouncementsEditor';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
@@ -16,6 +17,7 @@ export default function AdminSettings() {
     <AdminGate loading="form">
       <div className="flex flex-col gap-lg">
         <SettingsLoader />
+        <AdminWhatsApp />
         <AdminSignature />
       </div>
     </AdminGate>

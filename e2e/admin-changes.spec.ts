@@ -761,6 +761,7 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   await visitor.keyboard.press('ArrowRight');
   await visitor.getByLabel('Name').fill('Zoya Khan');
   await visitor.getByLabel('Email').fill(email);
+  await visitor.getByLabel('WhatsApp number').fill('+91 98765 43210');
   await visitor.getByRole('button', { name: 'Send request' }).click();
   await visitor.getByRole('link', { name: 'Open your private page' }).click();
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('We have your request');
@@ -835,6 +836,55 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   expect(sent.at(-1)!.body).toContain('EM123456789IN');
 });
 
+test('WhatsApp: a scanned number sends the news about custom orders, until it is disconnected', async ({
+  page,
+  visitor,
+}) => {
+  const email = newEmail();
+  const ask = async () => {
+    const { ok } = await visitor.request
+      .post(`${BACKEND}/custom-orders`, {
+        data: {
+          measurements: 'Size M',
+          designNotes: 'Pearl chrome with a thin gold line',
+          budget: 2500,
+          name: 'Tara Nair',
+          email,
+          whatsapp: '9811122233',
+        },
+      })
+      .then((answer) => ({ ok: answer.ok() }));
+    expect(ok).toBe(true);
+  };
+  await open(page, '/admin/settings/');
+  const part = page.getByRole('region', { name: 'WhatsApp for custom orders' });
+  await expect(part).toContainText('Use a spare number.');
+  await part.getByRole('button', { name: 'Connect a number' }).click();
+  await expect(part.getByRole('img', { name: 'QR code to connect WhatsApp' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('#whatsapp').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await expect(part).toContainText('Connected: 9000000001'); // scanned
+
+  await open(visitor, '/custom-order/');
+  await expect(visitor.getByText('We send news about your set here.')).toBeVisible();
+  await ask();
+  await expect
+    .poll(async () => (await visitor.request.get(`${BACKEND}/test/whatsapp`)).json())
+    .toEqual([
+      expect.objectContaining({
+        number: '9811122233',
+        text: expect.stringMatching(/We have your custom order request.*\/my-custom-order\/#/s),
+      }),
+    ]);
+  expect(await emailsTo(visitor.request, email)).toHaveLength(0);
+
+  await part.getByRole('button', { name: 'Disconnect' }).click();
+  await says(page, 'Disconnected. Customers get emails again');
+  await expect(part).toContainText('No number is connected.');
+  await ask();
+  expect(await emailsTo(visitor.request, email)).toHaveLength(1);
+});
+
 test('custom orders: declining says why on the private page', async ({ page, visitor }) => {
   const sent = await visitor.request.post(`${BACKEND}/custom-orders`, {
     data: {
@@ -843,6 +893,7 @@ test('custom orders: declining says why on the private page', async ({ page, vis
       budget: 2500,
       name: 'Tara Nair',
       email: newEmail(),
+      whatsapp: '9876543210',
     },
   });
   const { reference, token } = (await sent.json()) as { reference: string; token: string };

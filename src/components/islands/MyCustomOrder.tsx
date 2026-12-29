@@ -52,7 +52,7 @@ function newsOf({ status, order }: CustomOrderPage, toPay: boolean): [title: str
       case 'new':
         return [
           'We have your request',
-          `We answer here ${storeConfig.brand.replyTime}, and email you when there is news.`,
+          `We answer here ${storeConfig.brand.replyTime}, and tell you when there is news.`,
         ];
       case 'quoted':
         return ['We can make your set', 'We start making it once you have paid.'];
@@ -64,7 +64,7 @@ function newsOf({ status, order }: CustomOrderPage, toPay: boolean): [title: str
   }
   if (toPay) return ['Your set waits for your payment', 'We start making it once we have it.'];
   if (order.paymentStatus === 'pending') {
-    return ['We are checking your payment', 'Please don’t pay again. We check it and email you.'];
+    return ['We are checking your payment', 'Please don’t pay again. We check it and tell you.'];
   }
   switch (order.status) {
     case 'new':

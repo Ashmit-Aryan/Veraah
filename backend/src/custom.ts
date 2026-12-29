@@ -21,7 +21,7 @@ import {
 } from '@/lib/schemas';
 import { all, one, run, tx, type Db } from './db.ts';
 import { deliveryTo, type Courier } from './delivery.ts';
-import { queueEmail } from './email.ts';
+import { isLinked, queueEmail } from './email.ts';
 import { reference, tellTeam } from './forms.ts';
 import { HttpError, type User } from './http.ts';
 import { withVersion } from './live.ts';
@@ -171,8 +171,11 @@ function pageOf(db: Db, row: CustomRow): CustomOrderPage {
   });
 }
 
-const emailCustomer = (db: Db, row: CustomRow, subject: string, line: string) =>
-  queueEmail(db, inputOf(row).email, subject, [line, { link: customPage(row.token) }]);
+/** By email, or by WhatsApp while the shop has it. A request from before may have no number. */
+const tellCustomer = (db: Db, row: CustomRow, subject: string, line: string) => {
+  const { email, whatsapp } = inputOf(row);
+  queueEmail(db, email, subject, [line, { link: customPage(row.token) }], whatsapp);
+};
 
 const emailTeam = (db: Db, id: string, line: string) =>
   tellTeam(db, `Custom order ${id}`, [line, { link: `/admin/custom-orders/?request=${id}` }]);
@@ -186,7 +189,7 @@ interface NewMessage {
 }
 
 /**
- * Saves a message. The other side gets an email only when it had opened the page or answered since the
+ * Saves a message. The other side is told only when it had opened the page or answered since the
  * last one: one per turn, so a stranger can't use up the emails that orders need.
  */
 function write(
@@ -219,7 +222,7 @@ function write(
     );
   } else {
     if (row.unread_customer === READ) {
-      emailCustomer(
+      tellCustomer(
         db,
         row,
         `A message about your custom order ${row.id}`,
@@ -301,17 +304,17 @@ export function submitCustomOrder(db: Db, input: unknown, user: User | null = nu
       JSON.stringify(request),
     );
     emailTeam(db, id, 'Someone asks for a custom set. Read it and answer here:');
-    emailCustomer(
+    tellCustomer(
       db,
       rowById(db, id),
       `We have your custom order request ${id}`,
-      `Thank you. We answer on your private page ${storeConfig.brand.replyTime}, and email you when there is news. You can write to us and add photos there. The link is private, so don’t share it:`,
+      `Thank you. We answer on your private page ${storeConfig.brand.replyTime}, and tell you when there is news. You can write to us and add photos there. The link is private, so don’t share it:`,
     );
   });
   return {
     reference: id,
     token,
-    message: `We answer on your private page ${storeConfig.brand.replyTime}. When there is news, we send an email to ${request.email}.`,
+    message: `We answer on your private page ${storeConfig.brand.replyTime}. When there is news, we send ${isLinked(db) ? `a WhatsApp message to ${request.whatsapp}` : `an email to ${request.email}`}.`,
   };
 }
 
@@ -524,7 +527,7 @@ export function decideCustomRequest(db: Db, id: string, input: unknown) {
         patch.makingDays,
         id,
       );
-      emailCustomer(
+      tellCustomer(
         db,
         row,
         `Your custom order ${id} is accepted`,
@@ -532,7 +535,7 @@ export function decideCustomRequest(db: Db, id: string, input: unknown) {
       );
     } else {
       run(db, "UPDATE custom_requests SET status = 'declined' WHERE id = ?", id);
-      emailCustomer(
+      tellCustomer(
         db,
         row,
         `News about your custom order ${id}`,

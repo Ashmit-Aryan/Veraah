@@ -557,7 +557,8 @@ export const customOrderInputSchema = z.object({
   eventDate: isoDate.optional(),
   name: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
   email: emailAddress(),
-  whatsapp: indianMobile.optional(),
+  /** News about it goes here, while the shop has WhatsApp. */
+  whatsapp: indianMobile,
 });
 
 export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
@@ -566,6 +567,8 @@ export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
 export const customOrderSchema = customOrderInputSchema.extend({
   /** Words like "₹1,800–₹2,500" in a request from before the price slider. */
   budget: z.union([z.number(), z.string()]),
+  /** Missing in a request from when it was optional. */
+  whatsapp: indianMobile.optional(),
   id: z.string(),
   createdAt: isoDateTime,
   /** "quoted" waits for the payment; paying makes it "accepted". */
@@ -699,6 +702,14 @@ export const savedProfileSchema = z.object({
 
 export type SavedProfile = z.infer<typeof savedProfileSchema>;
 
+/** Whether the shop has a WhatsApp number to send from. `qr` is the code that links one. */
+export const whatsAppStatusSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.enum(['off', 'starting']) }),
+  z.object({ state: z.literal('scan'), qr: z.string() }),
+  z.object({ state: z.enum(['linked', 'reconnecting']), number: z.string() }),
+]);
+export type WhatsAppStatus = z.infer<typeof whatsAppStatusSchema>;
+
 /* Settings ------------------------------------------------------------- */
 
 const rupees = z
@@ -796,6 +807,8 @@ export const shopSettingsSchema = settingsSchema.extend({
   }),
   /** A courier is connected, so the admin can book parcels. */
   booksParcels: z.boolean(),
+  /** News about custom orders goes by WhatsApp. */
+  whatsapp: z.boolean(),
   /** Which kinds of pages have something to show. */
   has: z.object({
     collections: z.boolean(),
