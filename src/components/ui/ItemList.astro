@@ -1,0 +1,18 @@
+---
+/** Tells search engines which records a page lists, and in which order. Goes in the page's head. */
+import { storeConfig } from '@/lib/config';
+import { itemListJsonLd, jsonLdHtml } from '@/lib/seo';
+
+interface Props {
+  folder: 'products' | 'collections' | 'bundles' | 'journal';
+  records: { slug: string }[];
+}
+
+const { folder, records } = Astro.props;
+const site = Astro.site ?? new URL(storeConfig.site.url);
+const paths = records.map(({ slug }) => `/${folder}/${slug}/`);
+---
+
+{paths.length > 0 && (
+  <script type="application/ld+json" set:html={jsonLdHtml(itemListJsonLd(paths, site))} />
+)}

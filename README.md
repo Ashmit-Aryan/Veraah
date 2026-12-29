@@ -86,7 +86,8 @@ Milestone (g) part 2 is an accessibility and motion pass, checked by browser tes
 
 Milestone (g) part 1 adds search-engine data and security hardening (details in [SECURITY.md](SECURITY.md)):
 
-- **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. Product pages get a fuller search snippet built from their own facts. `e2e/seo.spec.ts` checks every built page for a unique title, a description, a canonical link, a share image and JSON-LD that parses.
+- **Structured data** from `src/lib/seo.ts`: Organization and WebSite (with search box) on the home page, Product on product pages, BreadcrumbList wherever breadcrumbs show, FAQPage on `/faq/`. ItemList on the pages that list products, collections, bundles or posts, and Article on posts. The same file writes the title (at most 60 characters) and description (70 to 155) of products, bundles, collections and posts from what the owner typed, and describes photos nobody described: the admin has no SEO fields. `e2e/seo.spec.ts` checks every page for these, a canonical link, one main heading, a share image and valid JSON-LD.
+- **Addresses** (`addressFor` in `backend/src/catalogue.ts`): made from the name, never one that is or was another record's. An address follows the name until the page is first public (`published_at`), then it stays.
 - **Content Security Policy** on every page: scripts and styles only from this site or by exact hash, no `eval`, no plugins. The inline layout scripts live in `src/lib/inline-scripts.mjs` so their hashes are computed, not copied. `e2e/security.spec.ts` opens every built page and fails on any blocked script. `src/middleware.ts` adds HSTS, `frame-ancestors 'none'` and the other headers.
 - **Scanning:** CodeQL on every pull request, `npm audit` (high and critical) in CI, Dependabot for npm and Actions with a 7-day cooldown, and `/.well-known/security.txt` for reporting problems.
 - **Privacy:** signing out now leaves nothing about the shopper in the browser.
@@ -198,8 +199,8 @@ npm start            # serve the production build (HOST and PORT set the address
 ### Indexing flag (`PUBLIC_ALLOW_INDEXING`)
 
 - **Default (`false` or unset):** every page (including Home, Shop, About) emits `<meta name="robots" content="noindex, nofollow">`, the generated `/robots.txt` is exactly `User-agent: *` + `Disallow: /`, and there is no sitemap.
-- **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap, and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
-- **Where it applies:** `src/pages/sitemap-index.xml.ts`, `src/lib/config.ts` (`allowIndexing`), `src/layouts/BaseLayout.astro` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
+- **`true`:** public pages omit the robots meta and are indexable; private/transactional paths listed in `PRIVATE_PATHS` (`src/lib/private-paths.mjs`) stay `noindex`, are excluded from the sitemap (as are pages with nothing to show yet; those and filtered views, like `/shop/?shape=almond`, are `noindex` too), and `/robots.txt` allows `/`, disallows those paths and advertises `/sitemap-index.xml`.
+- **Where it applies:** `src/pages/sitemap-index.xml.ts`, `src/lib/config.ts` (`allowIndexing`), `src/lib/robots.ts` (robots meta) and `src/pages/robots.txt.ts` (endpoint). Rebuild after changing the flag — it is read at build time.
 
 ## Tech notes and pinning decisions
 

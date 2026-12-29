@@ -69,7 +69,7 @@ function Lists() {
               onSave={saveInstagramTiles}
               fields={[
                 { name: 'url', label: 'Link of the Instagram post' },
-                { name: 'alt', label: 'What the photo shows' },
+                { name: 'alt', label: 'What the photo shows (left empty, the shop writes it)' },
               ]}
             >
               Up to 6 photos. Home shows this part once there is one.

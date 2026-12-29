@@ -23,7 +23,8 @@ export const slugOf = (name: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-/** The fields the product editor saves (also the rules its form checks). */
+/** The fields the product editor saves (also the rules its form checks). The shop makes the address and
+ * the texts for search engines itself, so a form from before that still works: they are ignored. */
 export const productFormSchema = z.object({
   name: z.string().trim().min(2, 'Enter a name'),
   description: z.string().trim().min(10, 'Write at least a sentence'),
@@ -33,9 +34,6 @@ export const productFormSchema = z.object({
     .positive('Enter a price above ₹0'),
   collection: slug.or(z.literal('')),
   status: z.enum(['active', 'draft']),
-  slug,
-  metaTitle: z.string().trim().max(60, 'Keep it to 60 characters'),
-  metaDescription: z.string().trim().max(160, 'Keep it to 160 characters'),
 });
 export type ProductForm = z.infer<typeof productFormSchema>;
 
