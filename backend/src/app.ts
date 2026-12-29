@@ -60,6 +60,7 @@ import type { Db } from './db.ts';
 import {
   allCustomRequests,
   CUSTOMER_PHOTO_LIMIT,
+  customOrdersOf,
   customPhoto,
   customRequestList,
   decideCustomRequest,
@@ -230,7 +231,7 @@ export function routesFor({
     'POST /custom-orders': {
       status: 201,
       limit: 10,
-      handle: ({ body }) => submitCustomOrder(db, body),
+      handle: ({ body, user }) => submitCustomOrder(db, body, user),
     },
     // The token is in the body here too.
     'POST /custom-orders/open': { limit: 200, handle: ({ body }) => openCustomOrder(db, body) },
@@ -295,6 +296,7 @@ export function routesFor({
 
     // Only reached signed in: http.ts checks every address under /account.
     'GET /account/orders': { handle: ({ user }) => ordersOf(db, user!) },
+    'GET /account/custom-orders': { handle: ({ user }) => customOrdersOf(db, user!) },
     'GET /account/profile': { handle: ({ user }) => getProfile(db, user!) },
     'PUT /account/profile': { handle: ({ user, body }) => saveProfile(db, user!, body) },
   };

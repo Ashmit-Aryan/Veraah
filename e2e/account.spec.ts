@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BACKEND } from '../playwright.config';
 import {
   buyOneSet,
   emailsTo,
@@ -145,13 +146,33 @@ test.describe('account', () => {
     await expect(page.getByText(new RegExp(`1 order\\. Latest: ${number}`))).toBeVisible();
   });
 
-  test('signing up with someone’s email does not show their earlier orders', async ({ page }) => {
+  test('orders and custom sets from before the account are there, without the address', async ({
+    page,
+  }) => {
     const email = newEmail();
     const number = await buyOneSet(page, email); // as a guest
+    const custom = await page.request.post(`${BACKEND}/custom-orders`, {
+      data: {
+        measurements: '14, 11, 12, 11, 8 mm',
+        designNotes: 'Ivory with fine gold lines',
+        budget: 3500,
+        name: 'Ananya Mehta',
+        email,
+      },
+    });
+    const { reference } = (await custom.json()) as { reference: string };
     await signUp(page.request, email);
     await open(page, '/account/orders/');
-    await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
-    await expect(page.getByText(number)).toHaveCount(0);
+    const detail = page.getByRole('article');
+    await expect(detail.getByRole('heading', { name: `Order ${number}` })).toBeVisible();
+    await expect(detail).toContainText('Velvet Oxblood');
+    await expect(detail).toContainText('You weren’t signed in');
+    await expect(detail).not.toContainText('Pali Hill');
+    await expect(detail.getByRole('link', { name: 'Download bill' })).toHaveCount(0);
+    const sets = page.getByRole('region', { name: 'Your custom sets' });
+    await expect(sets).toContainText(reference);
+    await expect(sets).toContainText('Open it with the link in our email.');
+    expect(await noSidewaysScroll(page)).toBe(true);
   });
 
   test('every internal link on the account pages resolves', async ({ page }) => {

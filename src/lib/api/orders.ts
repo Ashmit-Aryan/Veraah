@@ -1,9 +1,13 @@
 /** Placing and finding orders. The backend decides every amount and keeps the stock. */
 import { z } from 'zod';
 import {
+  accountCustomOrderSchema,
+  accountOrderSchema,
   orderSchema,
   payPageSchema,
   trackedOrderSchema,
+  type AccountCustomOrder,
+  type AccountOrder,
   type CheckoutInput,
   type Order,
   type TrackedOrder,
@@ -29,8 +33,12 @@ export const createOrder = (
     headers: { 'Idempotency-Key': key },
   });
 
-/** The signed-in shopper's orders, newest first. */
-export const getMyOrders = (): Promise<Order[]> => request('account/orders', z.array(orderSchema));
+/** The orders of the signed-in shopper and of their email address, newest first. */
+export const getMyOrders = (): Promise<AccountOrder[]> =>
+  request('account/orders', z.array(accountOrderSchema));
+/** Their custom order requests, newest first. */
+export const getMyCustomOrders = (): Promise<AccountCustomOrder[]> =>
+  request('account/custom-orders', z.array(accountCustomOrderSchema));
 
 /** How far an order is; null when no order has that number and email. */
 export const trackOrder = (input: TrackOrderInput): Promise<TrackedOrder | null> =>

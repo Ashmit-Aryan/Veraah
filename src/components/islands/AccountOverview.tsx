@@ -67,7 +67,7 @@ export default function AccountOverview() {
             </p>
           ) : (
             <p className="mt-sm font-body text-body text-charcoal-muted">
-              No orders yet. The ones you place while signed in are shown here.
+              No orders with this email address yet.
             </p>
           )}
           <a href="/account/orders/" className={`${link} mt-sm`}>

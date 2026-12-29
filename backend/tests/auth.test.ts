@@ -1,10 +1,11 @@
 /** Accounts: who gets in, who stays in, and what each may see. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { accountOrderSchema } from '@/lib/schemas';
 import { setAdmin, signIn, userFor } from '../src/auth.ts';
 import { run, type Db } from '../src/db.ts';
 import { visitorOf } from '../src/http.ts';
-import { cookieOf, SHOP, start } from './helpers.ts';
+import { cookieOf, giftCard, oxblood, SHOP, start } from './helpers.ts';
 
 const PASSWORD = 'correct horse';
 const signInAs = (email: string, password = PASSWORD) => ({ email, password });
@@ -135,15 +136,65 @@ test('signing up with the admin’s email first does not make anyone an admin', 
   assert.equal((await call('GET', '/admin/x', undefined, cookieOf(owner))).status, 404);
 });
 
-test('an account shows the orders placed while signed in, not everything with its email', async (t) => {
+test('an account shows every order with its email, and whose it is only when placed signed in', async (t) => {
   const { call, place, shopper } = await start(t);
-  await place(); // as a guest, with the same email
+  const ordersIn = async (cookie: Record<string, string>) =>
+    (await call('GET', '/account/orders', undefined, cookie)).body;
+  const guest = {
+    email: 'Ananya@Example.com',
+    items: [oxblood(), giftCard({ note: 'Love, Asha' })],
+  };
+  const { body: earlier } = await place(guest); // before there was an account
+
   const cookie = await shopper();
-  assert.deepEqual((await call('GET', '/account/orders', undefined, cookie)).body, []);
-  const { body: order } = await place({ email: 'other@example.com' }, cookie);
-  assert.deepEqual((await call('GET', '/account/orders', undefined, cookie)).body, [order]);
+  const [linked, ...none] = await ordersIn(cookie);
+  assert.equal(none.length, 0);
+  assert.equal(accountOrderSchema.safeParse(linked).error, undefined);
+  assert.equal(linked.id, earlier.id);
+  assert.equal(linked.total, earlier.total);
+  assert.equal(linked.items[0].name, 'Velvet Oxblood');
+  // A stranger may have signed up with this address.
+  const shown = JSON.stringify(linked);
+  const { shippingAddress: a, billToken } = earlier;
+  for (const secret of [a.lastName, a.street, a.city, a.pin, a.phone, billToken, 'GPay']) {
+    assert.ok(!shown.includes(secret), `it shows ${secret}`);
+  }
+  assert.doesNotMatch(shown, /ananya|rhea|asha/i);
+
+  // Placed while signed in: everything, whichever address was typed in it.
+  const { body: own } = await place({ email: 'other@example.com' }, cookie);
+  assert.deepEqual((await ordersIn(cookie))[0], own);
+  // The typed address has it too, without whose it is.
+  const [theirs] = await ordersIn(await shopper('other@example.com'));
+  assert.equal(theirs.id, own.id);
+  assert.equal(theirs.shippingAddress, undefined);
+  assert.deepEqual(await ordersIn(await shopper('stranger@example.com')), []);
+});
+
+test('an account shows its custom sets, and opens those sent while signed in', async (t) => {
+  const { call, shopper } = await start(t);
+  const request = {
+    measurements: '14, 11, 12, 11, 8 mm',
+    designNotes: 'Ivory with fine gold lines',
+    budget: 3500,
+    name: 'Ananya Mehta',
+    email: 'Ananya@example.com',
+    whatsapp: '9876543210',
+  };
+  const { body: before } = await call('POST', '/custom-orders', request);
+  const cookie = await shopper();
+  const { body: after } = await call('POST', '/custom-orders', request, cookie);
+  const { body: list } = await call('GET', '/account/custom-orders', undefined, cookie);
+  assert.deepEqual(
+    list.map(({ createdAt, ...rest }: { createdAt: string }) => (assert.ok(createdAt), rest)),
+    [
+      { id: after.reference, status: 'new', token: after.token },
+      { id: before.reference, status: 'new' },
+    ],
+  );
   const stranger = await shopper('stranger@example.com');
-  assert.deepEqual((await call('GET', '/account/orders', undefined, stranger)).body, []);
+  assert.deepEqual((await call('GET', '/account/custom-orders', undefined, stranger)).body, []);
+  assert.equal((await call('GET', '/account/custom-orders')).status, 401);
 });
 
 test('the saved profile belongs to its account', async (t) => {

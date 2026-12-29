@@ -26,6 +26,7 @@ import {
   orderStatusSchema,
   payingInputSchema,
   trackOrderInputSchema,
+  type AccountOrder,
   type CartItem,
   type CheckoutInput,
   type Order,
@@ -693,13 +694,48 @@ export function rowByToken(db: Db, input: unknown): OrderRow {
 }
 
 /**
- * The orders placed while signed in. Not "every order with this email": addresses aren't confirmed
- * yet, so that would show a stranger's orders to anyone who signs up with their email.
+ * The orders placed while signed in, and those with this account's email address. Addresses aren't
+ * confirmed, so anyone could sign up with someone else's: the second kind leaves out everything about
+ * the person, and the links that would show it.
  */
-export const ordersOf = (db: Db, user: User): Order[] =>
-  all<OrderRow>(db, 'SELECT * FROM orders WHERE user_id = ? ORDER BY number DESC', user.id).map(
-    orderIn,
-  );
+export const ordersOf = (db: Db, user: User): AccountOrder[] =>
+  all<OrderRow & { user_id: number | null }>(
+    db,
+    'SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY number DESC',
+    user.id,
+    user.email,
+  ).map((row) => (row.user_id === user.id ? orderIn(row) : withoutPerson(orderIn(row))));
+
+/** Listed one by one, so that something new in an order stays out until someone adds it here. */
+const withoutPerson = (order: Order): AccountOrder => ({
+  id: order.id,
+  createdAt: order.createdAt,
+  status: order.status,
+  paymentStatus: order.paymentStatus,
+  paymentLabel: order.paymentLabel.split(/ \(| ending/)[0]!, // no UPI name or card digits
+  items: order.items.map((item) =>
+    item.giftCard
+      ? {
+          ...item,
+          optionsLabel: undefined,
+          giftCard: {
+            amount: item.giftCard.amount,
+            deliveryDate: item.giftCard.deliveryDate,
+            recipientName: 'Not shown',
+            recipientEmail: 'not-shown@example.com',
+          },
+        }
+      : item,
+  ),
+  subtotal: order.subtotal,
+  discount: order.discount,
+  shipping: order.shipping,
+  total: order.total,
+  promoCode: order.promoCode,
+  etaLabel: order.etaLabel,
+  tracking: order.tracking,
+  timeline: order.timeline,
+});
 
 export interface AdminOrder extends Order {
   notes: string;

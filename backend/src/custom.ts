@@ -11,6 +11,7 @@ import { calculateTotals, deliveryWindowLabel, type ShippingSettings } from '@/l
 import {
   customMessageInputSchema,
   customOrderInputSchema,
+  type AccountCustomOrder,
   type CartItem,
   type CustomMessage,
   type CustomOrder,
@@ -59,6 +60,8 @@ interface CustomRow {
   /** See `write`. */
   unread_team: number;
   unread_customer: number;
+  /** Who was signed in when it was sent. */
+  user_id: number | null;
   data: string;
 }
 
@@ -281,18 +284,19 @@ export function photoOf(db: Db, requestId: string, messageId: number) {
 
 /* The customer's side ------------------------------------------------------------------------ */
 
-export function submitCustomOrder(db: Db, input: unknown) {
+export function submitCustomOrder(db: Db, input: unknown, user: User | null = null) {
   const request = customOrderInputSchema.parse(input);
   const id = reference('CUS');
   const token = newToken();
   tx(db, () => {
     run(
       db,
-      `INSERT INTO custom_requests (id, token, created_at, status, unread_team, data)
-       VALUES (?, ?, ?, 'new', 1, ?)`,
+      `INSERT INTO custom_requests (id, token, created_at, status, unread_team, user_id, data)
+       VALUES (?, ?, ?, 'new', 1, ?, ?)`,
       id,
       token,
       new Date().toISOString(),
+      user?.id ?? null,
       JSON.stringify(request),
     );
     emailTeam(db, id, 'Someone asks for a custom set. Read it and answer here:');
@@ -309,6 +313,34 @@ export function submitCustomOrder(db: Db, input: unknown) {
     message: `We answer on your private page ${storeConfig.brand.replyTime}. When there is news, we send an email to ${request.email}.`,
   };
 }
+
+/**
+ * The requests in an account: those sent while signed in, with the token that opens their page, and
+ * those with its email address. Nobody confirmed that address, so of these it only says how far they are.
+ */
+export const customOrdersOf = (db: Db, user: User): AccountCustomOrder[] =>
+  all<CustomRow>(
+    db,
+    `SELECT * FROM custom_requests WHERE user_id = ? OR lower(json_extract(data, '$.email')) = ?
+     ORDER BY created_at DESC, rowid DESC`,
+    user.id,
+    user.email,
+  ).map((row) => {
+    const order = orderOf(db, row.id);
+    const mine = row.user_id === user.id;
+    return {
+      id: row.id,
+      createdAt: row.created_at,
+      status: row.status,
+      order: order && {
+        id: order.id,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        utr: mine ? order.utr : undefined,
+      },
+      token: mine ? row.token : undefined,
+    };
+  });
 
 export function openCustomOrder(db: Db, input: unknown): CustomOrderPage {
   const row = rowByToken(db, input);
