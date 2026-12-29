@@ -2,6 +2,7 @@
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import JournalCard from '@/components/sections/JournalCard.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
+import ItemList from '@/components/ui/ItemList.astro';
 import SectionHeading from '@/components/ui/SectionHeading.astro';
 import { getPosts } from '@/lib/api';
 
@@ -10,9 +11,10 @@ if (!featured) return new Response(null, { status: 404 }); // no post yet: shows
 ---
 
 <StorefrontLayout
-  title="Journal"
+  title="Press-on nail journal"
   description="Letters from the Veraah atelier: how to wear and care for press-on nails, choosing a shape, and the stories behind each set."
 >
+  <ItemList slot="head" folder="journal" records={[featured, ...rest]} />
   <section class="container-page pt-lg pb-2xl lg:pb-3xl">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Journal' }]} />
     <SectionHeading

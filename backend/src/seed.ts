@@ -50,8 +50,6 @@ interface Catalogue {
 const asAdmin = (product: Product, status: Status): AdminProduct => ({
   ...product,
   status,
-  metaTitle: '',
-  metaDescription: '',
 });
 
 /** The real shop: the owner adds the rest, and shows the sizing kit once its price and stock are right. */
@@ -81,13 +79,14 @@ export const seedCatalogue = (db: Db) =>
 function fill(db: Db, { products, collections, bundles, discounts }: Catalogue): boolean {
   return tx(db, () => {
     if (one(db, 'SELECT 1 FROM settings')) return false;
+    const now = new Date();
     const { brand, policies } = storeConfig;
     saveSettings(db, {
       shipping: policies.shipping,
       returns: policies.returns,
       contact: brand,
     });
-    products.forEach((product, i) => insertProduct(db, product, i));
+    products.forEach((product, i) => insertProduct(db, product, i, now));
     collections.forEach((collection, i) =>
       run(
         db,
@@ -103,6 +102,7 @@ function fill(db: Db, { products, collections, bundles, discounts }: Catalogue):
         { slug, price, status: 'active', data: { name, description, image } },
         items,
         i,
+        now,
       ),
     );
     // Listed newest first, so the last one in is the first one shown.

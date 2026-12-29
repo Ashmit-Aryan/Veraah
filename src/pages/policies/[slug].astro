@@ -6,12 +6,13 @@ import Prose from '@/components/ui/Prose.astro';
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import { formatDate } from '@/lib/format';
 import { LAST_UPDATED, policyPages } from '@/lib/policies';
+import { policyMetaDescription } from '@/lib/seo';
 
 const policy = policyPages(Astro.locals.settings).find(({ slug }) => slug === Astro.params.slug);
 if (!policy) return new Response(null, { status: 404 }); // shows the 404 page
 ---
 
-<StorefrontLayout title={policy.title} description={policy.lead}>
+<StorefrontLayout title={policy.title} description={policyMetaDescription(policy)}>
   <div class="container-page pt-lg">
     <Breadcrumbs
       items={[

@@ -1,8 +1,7 @@
 /** What the owner writes and shows: Journal posts, the lookbook and the Instagram tiles on Home. */
 import { z } from 'zod';
-import { slugOf } from '@/lib/admin';
 import { toIsoDate } from '@/lib/format';
-import { postTextProblem } from '@/lib/post-text';
+import { postTextProblem, withPhotoAlts } from '@/lib/post-text';
 import { findProduct } from '@/lib/product-options';
 import {
   instagramTileSchema,
@@ -12,7 +11,7 @@ import {
   type Look,
   type Post,
 } from '@/lib/schemas';
-import { allProducts, photoSchema, shopProducts } from './catalogue.ts';
+import { addressIn, allProducts, altOr, photoSchema, shopProducts } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
 import { fieldError, HttpError } from './http.ts';
 
@@ -22,9 +21,7 @@ const postInputSchema = z
   .object({
     title: z.string().trim().min(2, 'Enter a title').max(100, 'Keep it to 100 characters'),
     text: z.string().trim().max(30_000, 'This is too long for one post'),
-    cover: photoSchema
-      .extend({ alt: z.string().trim().min(1, 'Say what the photo shows') })
-      .nullable(),
+    cover: photoSchema.nullable(),
     products: z.array(z.string()).max(8, 'Choose up to 8 products'),
     status: z.enum(['draft', 'published']),
   })
@@ -61,31 +58,37 @@ const postBySlug = (db: Db, slug: string) => {
 };
 
 export function createPost(db: Db, input: unknown, now = new Date()): AdminPost {
-  const slug = slugOf(postInputSchema.parse(input).title);
-  if (!slug) throw fieldError('title', 'Use some English letters: they make its web address');
+  const { title } = postInputSchema.parse(input);
   return tx(db, () => {
-    if (one(db, 'SELECT 1 FROM posts WHERE slug = ?', slug)) {
-      throw fieldError('title', 'Another post has this title', 409);
-    }
+    const slug = addressIn(db, 'posts', title);
     run(db, "INSERT INTO posts (slug, data) VALUES (?, '{}')", slug);
     return writePost(db, slug, null, input, now);
   });
 }
 
-/** Its address and its first date stay, also under a new title: links already point at it. */
+/** Once published, its address and its first date stay, also under a new title: links point at it. */
 export const updatePost = (db: Db, slug: string, input: unknown, now = new Date()) =>
-  tx(db, () => writePost(db, slug, postBySlug(db, slug).publishedAt, input, now));
+  tx(db, () => writePost(db, slug, postBySlug(db, slug), input, now));
 
-function writePost(db: Db, slug: string, date: string | null, input: unknown, now: Date) {
-  const form = postInputSchema.parse(input);
+function writePost(db: Db, address: string, before: AdminPost | null, input: unknown, now: Date) {
+  const { cover, text, ...form } = postInputSchema.parse(input);
+  const date = before?.publishedAt;
   const publishedAt = date ?? (form.status === 'published' ? toIsoDate(now) : null);
-  const post: AdminPost = { ...form, slug, publishedAt };
+  const post: AdminPost = {
+    ...form,
+    text: withPhotoAlts(text, form.title),
+    cover: cover && { ...cover, alt: altOr(cover.alt, before?.title, form.title) },
+    slug: date ? address : addressIn(db, 'posts', form.title, address),
+    publishedAt,
+    updatedAt: now.toISOString(),
+  };
   run(
     db,
-    'UPDATE posts SET published_at = ?, data = ? WHERE slug = ?',
+    'UPDATE posts SET slug = ?, published_at = ?, data = ? WHERE slug = ?',
+    post.slug,
     publishedAt,
     JSON.stringify(post),
-    slug,
+    address,
   );
   return post;
 }
@@ -135,9 +138,21 @@ export function saveLooks(db: Db, input: unknown): Look[] {
 }
 
 export const instagramTiles = (db: Db) => readList<InstagramTile>(db, 'instagram');
+const tilesInputSchema = z
+  .array(
+    instagramTileSchema.extend({
+      photo,
+      alt: z.string().trim().max(200, 'Keep it to 200 characters'),
+    }),
+  )
+  .max(6, 'Home has room for 6');
 export const saveInstagramTiles = (db: Db, input: unknown) =>
   saveList(
     db,
     'instagram',
-    z.array(instagramTileSchema.extend({ photo })).max(6, 'Home has room for 6').parse(input),
+    tilesInputSchema.parse(input).map((tile, i) => ({
+      ...tile,
+      // One letter says nothing, and the shop refuses it.
+      alt: tile.alt.length > 1 ? tile.alt : `Veraah press-on nails on Instagram, photo ${i + 1}`,
+    })),
   );

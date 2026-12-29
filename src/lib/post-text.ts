@@ -70,18 +70,26 @@ export function postTextProblem(text: string): string | null {
       continue;
     }
     if (!isPhotoAddress(block.src)) return 'A photo in the text has a wrong address. Add it again';
-    if (!block.alt.trim()) return 'Say what each photo in the text shows';
   }
   return null;
 }
 
+/** Photos in the text that nobody described are described by the post's title. */
+export const withPhotoAlts = (text: string, title: string) => {
+  const alt = title.replace(/[[\]]/g, ''); // these would end it early
+  return text.replace(/^(\s*!\[)\s*(?=\]\()/gm, (_, start: string) => start + alt);
+};
+
 const plain = (parts: Inline[]) => parts.map((part) => part.text).join('');
 
-/** The start of the text without its headings, for the Journal page and search results. */
-export function postSummary(text: string): string {
-  const words = parsePost(text)
+/** The post in plain words, one line for each line of text. Headings and photos are left out. */
+export const postLines = (text: string): string[] =>
+  parsePost(text)
     .flatMap((block) => (block.kind === 'heading' || block.kind === 'photo' ? [] : block.lines))
-    .map(plain)
-    .join(' ');
+    .map(plain);
+
+/** The start of the text without its headings, for the Journal page. */
+export function postSummary(text: string): string {
+  const words = postLines(text).join(' ');
   return words.length <= 160 ? words : `${words.slice(0, 159).replace(/\s+\S*$/, '')}…`;
 }
