@@ -1,6 +1,7 @@
 /** Custom orders: the private page, the conversation, and paying once and the right amount. */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { customOrderPageSchema, customOrderSchema } from '@/lib/schemas';
 import { all, one, type Db } from '../src/db.ts';
 import type { AppOptions } from '../src/app.ts';
 import { demoPayments, type Payments } from '../src/payments.ts';
@@ -10,7 +11,7 @@ const EMAIL = 'ananya@example.com';
 const REQUEST = {
   measurements: '14, 11, 12, 11, 8 mm',
   designNotes: 'Ivory with fine gold lines',
-  budget: '₹2,500–₹3,500',
+  budget: 3500,
   name: 'Ananya Mehta',
   email: EMAIL,
 };
@@ -104,6 +105,32 @@ test('from the idea to the parcel, all on one private page', async (t) => {
   // Only the shop's own words are emailed, and the team's emails don't hold the customer's link.
   assert.doesNotMatch(JSON.stringify(mails(db)), /Mehta|Ivory|Like this|paint this/);
   assert.ok(!JSON.stringify(team).includes(token));
+});
+
+test('the budget is whole rupees from ₹500 to ₹50,000', async (t) => {
+  const { as, call, path, open } = await asked(t);
+  assert.equal((await open()).budget, 3500);
+  assert.equal((await as('GET', path)).body.budget, 3500);
+  const send = (budget: unknown) => call('POST', '/custom-orders', { ...REQUEST, budget });
+  for (const budget of [500, 50_000]) assert.equal((await send(budget)).status, 201);
+  for (const budget of [499, 50_001, 2500.5, '2500', '₹2,500–₹3,500', undefined]) {
+    const { status, body } = await send(budget);
+    assert.equal(status, 400, String(budget));
+    assert.ok(body.fields.budget, String(budget));
+  }
+});
+
+test('a request from before the price slider keeps its budget in words', async (t) => {
+  const { db, as, path, open, accept, pay } = await asked(t);
+  const words = '₹1,800–₹2,500';
+  db.prepare("UPDATE custom_requests SET data = json_set(data, '$.budget', ?)").run(words);
+  const page = customOrderPageSchema.parse(await open());
+  assert.equal(page.budget, words);
+  assert.equal(customOrderSchema.parse((await as('GET', path)).body).budget, words);
+  const list = (await as('GET', '/admin/custom-requests')).body;
+  assert.equal(list[0].budget, words);
+  assert.equal((await accept()).status, 200);
+  assert.equal((await pay()).status, 201);
 });
 
 test('nothing opens without the whole link', async (t) => {

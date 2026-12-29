@@ -3,6 +3,7 @@
  * CatalogExplorer island and tests. Within one filter group the match is "any
  * of", across groups it is "all of".
  */
+import { inPriceRange, parsePriceRange, type PriceRange } from '@/lib/price-scale';
 import { LENGTHS, SHAPES, type Length, type Product, type Shape } from '@/lib/schemas';
 
 export const PAGE_SIZE = 6;
@@ -17,14 +18,6 @@ export const SORT_LABELS: Record<SortKey, string> = {
   'price-desc': 'Price: High to Low',
 };
 
-/** Prices are whole rupees; `max` is exclusive. */
-export const PRICE_BUCKETS = [
-  { id: 'under-1200', label: 'Under ₹1,200', min: 0, max: 1200 },
-  { id: '1200-1399', label: '₹1,200 – ₹1,399', min: 1200, max: 1400 },
-  { id: '1400-up', label: '₹1,400 & above', min: 1400, max: Infinity },
-] as const;
-export type PriceBucketId = (typeof PRICE_BUCKETS)[number]['id'];
-
 export type Category = Product['category'];
 
 export interface CatalogFilters {
@@ -33,7 +26,8 @@ export interface CatalogFilters {
   lengths: Length[];
   colours: string[];
   finishes: string[];
-  price: PriceBucketId | null;
+  /** null: any price. */
+  price: PriceRange | null;
   sort: SortKey;
 }
 
@@ -55,7 +49,6 @@ export function activeFilterCount(f: CatalogFilters): number {
 }
 
 export function filterProducts(products: Product[], f: CatalogFilters): Product[] {
-  const bucket = PRICE_BUCKETS.find((b) => b.id === f.price);
   const hasAny = <T>(selected: T[], values: T[]) =>
     selected.length === 0 || selected.some((s) => values.includes(s));
 
@@ -66,7 +59,7 @@ export function filterProducts(products: Product[], f: CatalogFilters): Product[
       hasAny(f.lengths, p.lengths) &&
       hasAny(f.colours, [p.colorFamily]) &&
       hasAny(f.finishes, [p.finish]) &&
-      (!bucket || (p.price >= bucket.min && p.price < bucket.max)),
+      (!f.price || inPriceRange(p.price, f.price)),
   );
 
   // Array.prototype.sort is stable, so equal keys keep catalogue order.
@@ -79,14 +72,13 @@ export function filterProducts(products: Product[], f: CatalogFilters): Product[
   return sorted;
 }
 
-/* URL sync: ?category=tools&shape=almond,coffin&length=short&colour=rose&finish=glossy&price=under-1200&sort=price-asc */
+/* URL sync: ?category=tools&shape=almond,coffin&length=short&colour=rose&finish=glossy&price=800-2500&sort=price-asc */
 
 const csv = <T extends string>(raw: string | null, allowed: readonly T[]): T[] =>
   (raw?.split(',') ?? []).filter((v): v is T => (allowed as readonly string[]).includes(v));
 
 /** `products` say which colours and finishes there are; an old link may name one that is gone. */
 export function filtersFromParams(params: URLSearchParams, products: Product[]): CatalogFilters {
-  const price = params.get('price');
   const sort = params.get('sort');
   return {
     category: params.get('category') === 'tools' ? 'tools' : 'sets',
@@ -100,7 +92,7 @@ export function filtersFromParams(params: URLSearchParams, products: Product[]):
       params.get('finish'),
       products.map((p) => p.finish),
     ),
-    price: PRICE_BUCKETS.find((b) => b.id === price)?.id ?? null,
+    price: parsePriceRange(params.get('price')),
     sort: SORTS.find((s) => s === sort) ?? 'featured',
   };
 }
@@ -112,7 +104,7 @@ export function filtersToParams(f: CatalogFilters): URLSearchParams {
   if (f.lengths.length) params.set('length', f.lengths.join(','));
   if (f.colours.length) params.set('colour', f.colours.join(','));
   if (f.finishes.length) params.set('finish', f.finishes.join(','));
-  if (f.price) params.set('price', f.price);
+  if (f.price) params.set('price', `${f.price.min}-${f.price.max}`);
   if (f.sort !== 'featured') params.set('sort', f.sort);
   return params;
 }

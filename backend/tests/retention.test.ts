@@ -122,7 +122,7 @@ test('a customer who asks is gone from every table but the sales records', async
       await call('POST', '/custom-orders', {
         measurements: '15, 11, 12, 11, 9 mm',
         designNotes: `Gold leaf for ${name}`,
-        budget: '₹1,800–₹2,500',
+        budget: 2500,
         name,
         email,
         whatsapp: email === HER ? '9876543210' : other.phone,
