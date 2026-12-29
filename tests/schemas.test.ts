@@ -80,7 +80,9 @@ describe('catalogue schemas', () => {
   });
 
   it('rejects unknown shape, currency and slug formats', () => {
-    expect(productSchema.safeParse({ ...validProduct, shapes: ['stiletto'] }).success).toBe(false);
+    expect(productSchema.safeParse({ ...validProduct, shapes: ['Long Stiletto'] }).success).toBe(
+      false,
+    );
     expect(productSchema.safeParse({ ...validProduct, currency: 'USD' }).success).toBe(false);
     expect(productSchema.safeParse({ ...validProduct, slug: 'Champagne Silk' }).success).toBe(
       false,

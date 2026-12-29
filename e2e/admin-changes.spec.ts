@@ -875,7 +875,7 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await expect(page.getByRole('region', { name: 'Monsoon Days' })).toContainText('0 products');
 
   await open(page, '/admin/products/');
-  await page.getByRole('button', { name: 'Colours and finishes' }).click();
+  await page.getByRole('button', { name: 'Colours, finishes and shapes' }).click();
   await page.getByLabel('New colour').fill('Mint Green');
   await page.getByRole('button', { name: 'Add colour' }).click();
   await expect(page.getByRole('button', { name: 'Delete Mint Green' })).toBeVisible();
@@ -888,6 +888,11 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await page.getByLabel('New finish').fill('Matte');
   await page.getByRole('button', { name: 'Add finish' }).click();
   await expect(page.getByRole('button', { name: 'Delete Matte' })).toBeVisible();
+  await page.getByLabel('New shape').fill('Ballerina');
+  await page.getByRole('button', { name: 'Add shape' }).click();
+  await page.getByRole('button', { name: 'Delete Ballerina' }).click();
+  await says(page, 'Ballerina deleted');
+  await expect(page.getByRole('button', { name: 'Delete Stiletto' })).toBeVisible();
 
   await page.getByRole('button', { name: 'New set' }).click();
   await page.getByRole('button', { name: 'Coffin' }).click(); // almond only
@@ -977,7 +982,7 @@ test('a set in a new colour, finish and collection: made, sold in odd variants, 
   await says(page, 'Monsoon Jade deleted');
   await expect(page.getByRole('button', { name: /Monsoon Jade/ })).toHaveCount(0);
   expect((await visitor.goto('/products/monsoon-jade/'))!.status()).toBe(404);
-  await page.getByRole('button', { name: 'Colours and finishes' }).click();
+  await page.getByRole('button', { name: 'Colours, finishes and shapes' }).click();
   for (const name of ['Mint Green', 'Matte']) {
     await page.getByRole('button', { name: `Delete ${name}` }).click();
     await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0);

@@ -1,4 +1,4 @@
-/** The colours and finishes products can have: add one, or delete one that no product uses. */
+/** The colours, finishes and shapes products can have: add one, or delete one that no product uses. */
 import { useState, type SyntheticEvent } from 'react';
 import {
   addProductOption,
@@ -27,7 +27,7 @@ export default function ProductOptionLists({ options, products, onSaved }: Props
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        Colours and finishes
+        Colours, finishes and shapes
       </button>
       {open && (
         <div className={`${card} flex flex-col gap-lg`}>
@@ -43,6 +43,17 @@ export default function ProductOptionLists({ options, products, onSaved }: Props
             title="Finishes"
             names={options.finish}
             usedBy={(finish) => products.filter((p) => p.finish === finish)}
+            onSaved={onSaved}
+          />
+          <OptionList
+            kind="shape"
+            title="Shapes"
+            names={options.shape}
+            usedBy={(shape) =>
+              products.filter(
+                (p) => p.shapes.includes(shape) || p.variants.some((v) => v.shape === shape),
+              )
+            }
             onSaved={onSaved}
           />
         </div>

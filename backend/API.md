@@ -181,9 +181,9 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `DELETE /admin/products/:slug`                   | Its variants and reviews go too. 409 while a bundle holds it                                                                          |
 | `POST /admin/products/:slug/variants`            | `{ shape, length, sizeSet, price }` → 201, the variant. Nail sets only                                                                |
 | `DELETE /admin/variants/:variantId`              | 409 for a product's last one, or while a bundle holds it                                                                              |
-| `GET /admin/options`                             | `{ colour, finish }`: the names a product can have                                                                                    |
-| `POST /admin/options/:kind`                      | `{ name }` → 201, both lists. `:kind` is `colour` or `finish`; "Mint Green" → `mint-green`                                            |
-| `DELETE /admin/options/:kind/:name`              | Both lists. 409 while a product has it                                                                                                |
+| `GET /admin/options`                             | `{ colour, finish, shape }`: the names a product can have                                                                             |
+| `POST /admin/options/:kind`                      | `{ name }` → 201, all lists. `:kind` is `colour`, `finish` or `shape`; "Mint Green" → `mint-green`                                    |
+| `DELETE /admin/options/:kind/:name`              | All lists. 409 while a product or variant has it                                                                                      |
 | `POST /admin/collections`                        | `{ title, mood, description, story, image }` → 201. The title makes its address                                                       |
 | `PUT /admin/collections/:slug`                   | The same. Its address stays                                                                                                           |
 | `DELETE /admin/collections/:slug`                | Its products stay, without it                                                                                                         |

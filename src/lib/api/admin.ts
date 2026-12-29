@@ -126,7 +126,11 @@ export const addVariant = (
 export const deleteVariant = (id: string) => remove(`variants/${part(id)}`);
 
 /** The colours and finishes to choose from. */
-const optionsSchema = z.object({ colour: z.array(z.string()), finish: z.array(z.string()) });
+const optionsSchema = z.object({
+  colour: z.array(z.string()),
+  finish: z.array(z.string()),
+  shape: z.array(z.string()),
+});
 export type ProductOptions = z.infer<typeof optionsSchema>;
 
 export const getProductOptions = () => admin('options', optionsSchema);
