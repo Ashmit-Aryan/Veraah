@@ -304,7 +304,33 @@ test('settings change what the shop says and charges, and nonsense is refused', 
   await refused({ shipping: { ...shipping, standardEtaDays } }, 'shipping.standardEtaDays.max');
   const instagramUrl = 'javascript:alert(1)';
   await refused({ contact: { ...settings.contact, instagramUrl } }, 'contact.instagramUrl');
-  await refused({ announcement: { show: true, text: 'x'.repeat(121) } }, 'announcement.text');
+  const announcement = (...texts: string[]) => ({
+    show: true,
+    messages: texts.map((text) => ({ text, hidden: false })),
+  });
+  await refused({ announcement: announcement('x'.repeat(121)) }, 'announcement.messages.0.text');
+  await refused({ announcement: announcement('Sale', ' ') }, 'announcement.messages.1.text');
+  const eleven = announcement(...Array.from({ length: 11 }, (_, i) => `News ${i}`));
+  await refused({ announcement: eleven }, 'announcement.messages');
+  // The bar of a shop from before it took several: its one text is the first.
+  const old = {
+    ...settings,
+    shipping,
+    announcement: { show: false, text: 'Diwali orders close soon' },
+  };
+  assert.deepEqual((await as('PUT', '/admin/settings', old)).body.announcement, {
+    show: false,
+    messages: [{ text: 'Diwali orders close soon', hidden: false }],
+  });
+  run(
+    db,
+    `UPDATE settings SET data = json_set(data, '$.announcement', json('{"show":true,"text":""}'))`,
+  );
+  assert.deepEqual((await call('GET', '/settings')).body.announcement, {
+    show: true,
+    messages: [],
+  });
+  await as('PUT', '/admin/settings', { ...settings, shipping });
   assert.deepEqual(settings.seller, { name: '', address: '', phone: '' }, 'nothing made up');
   await refused({ seller: { ...settings.seller, phone: 'call me' } }, 'seller.phone');
   // Settings saved before the seller's details existed still open.

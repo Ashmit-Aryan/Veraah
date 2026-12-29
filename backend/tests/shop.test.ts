@@ -244,7 +244,10 @@ test('a database from before the admin’s own colours and announcement still wo
   assert.ok(
     allProducts(db).every((p) => colour.includes(p.colorFamily) && finish.includes(p.finish)),
   );
-  assert.deepEqual(settingsSchema.parse(getSettings(db)).announcement, { show: true, text: '' });
+  assert.deepEqual(settingsSchema.parse(getSettings(db)).announcement, {
+    show: true,
+    messages: [],
+  });
   const tokens = db
     .prepare('SELECT DISTINCT token FROM newsletter')
     .all()
