@@ -1,8 +1,9 @@
 ---
 /**
- * Reassurance line, with the numbers from the settings.
+ * What a shopper wants to know before the bag: what delivery costs, when it arrives, and what happens if
+ * something is wrong. The numbers come from the settings.
  */
-import { RotateCcw, Sparkles, Truck } from '@/lib/icons';
+import { Calendar, RotateCcw, Truck } from '@/lib/icons';
 import { formatINR } from '@/lib/format';
 import { cn } from '@/lib/format';
 
@@ -13,10 +14,13 @@ interface Props {
 
 const { tone = 'light', class: className } = Astro.props;
 const { shipping } = Astro.locals.settings;
+const { standardFee, freeShippingThreshold, dispatchDays, standardEtaDays } = shipping;
 const items = [
-  `Complimentary shipping above ${formatINR(shipping.freeShippingThreshold)}`,
+  standardFee > 0 && freeShippingThreshold > 0
+    ? `Delivery ${formatINR(standardFee)}, free from ${formatINR(freeShippingThreshold)}`
+    : 'Free delivery',
+  `With you in ${dispatchDays.min + standardEtaDays.min} to ${dispatchDays.max + standardEtaDays.max} business days`,
   'Replaced if it arrives damaged',
-  'Reusable, hand-finished sets',
 ];
 const iconClass = tone === 'dark' ? 'text-champagne-gold' : 'text-burgundy';
 const textClass = tone === 'dark' ? 'text-blush-mauve' : 'text-charcoal-muted';
@@ -34,7 +38,7 @@ const textClass = tone === 'dark' ? 'text-blush-mauve' : 'text-charcoal-muted';
     {items[0]}
   </li>
   <li class="inline-flex items-center gap-xs">
-    <RotateCcw
+    <Calendar
       size={16}
       strokeWidth={1.5}
       aria-hidden="true"
@@ -44,7 +48,7 @@ const textClass = tone === 'dark' ? 'text-blush-mauve' : 'text-charcoal-muted';
     {items[1]}
   </li>
   <li class="inline-flex items-center gap-xs">
-    <Sparkles
+    <RotateCcw
       size={16}
       strokeWidth={1.5}
       aria-hidden="true"
