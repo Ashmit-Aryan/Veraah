@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PRICE_MAX } from '@/lib/price-scale';
 
 // Zod would try `new Function` to speed up validation; the Content Security Policy forbids it.
 z.config({ jitless: true });
@@ -26,7 +27,8 @@ export const ORDER_STATUSES = [
 export const PAYMENT_METHODS = ['upi', 'card', 'wallet'] as const;
 
 export const FAQ_CATEGORIES = ['sizing', 'application', 'shipping', 'returns', 'care'] as const;
-export const CUSTOM_ORDER_BUDGETS = ['₹1,800–₹2,500', '₹2,500–₹3,500', '₹3,500+ (Bridal)'] as const;
+/** The lowest budget for a custom set, in rupees. */
+export const CUSTOM_BUDGET_MIN = 500;
 /** What can be wrong with an order. Sets that fit badly or were a mistake are not taken back. */
 export const RETURN_REASONS = ['cancel', 'damaged', 'wrong-item', 'not-arrived'] as const;
 
@@ -493,7 +495,15 @@ export const customOrderInputSchema = z.object({
     .min(5, 'Add your nail widths in millimetres, or the sizes you usually wear')
     .max(400),
   designNotes: z.string().trim().min(10, 'Describe the set you have in mind').max(1200),
-  budget: z.enum(CUSTOM_ORDER_BUDGETS, { error: 'Choose a budget' }),
+  /** At most this much, in whole rupees. */
+  budget: z
+    .number({ error: 'Choose a budget' })
+    .int('Choose a budget in whole rupees')
+    .min(
+      CUSTOM_BUDGET_MIN,
+      `Our custom sets start at ₹${CUSTOM_BUDGET_MIN}. Please choose a higher budget`,
+    )
+    .max(PRICE_MAX, 'Choose a budget up to ₹50,000'),
   eventDate: isoDate.optional(),
   name: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
   email: emailAddress(),
@@ -504,6 +514,8 @@ export type CustomOrderInput = z.infer<typeof customOrderInputSchema>;
 
 /** A request for a custom set, how far it is, and the order it became. */
 export const customOrderSchema = customOrderInputSchema.extend({
+  /** Words like "₹1,800–₹2,500" in a request from before the price slider. */
+  budget: z.union([z.number(), z.string()]),
   id: z.string(),
   createdAt: isoDateTime,
   /** "quoted" waits for the payment; paying makes it "accepted". */

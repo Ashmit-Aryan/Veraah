@@ -564,7 +564,7 @@ test('messages, returns, custom orders and the newsletter reach the team', async
   const custom = {
     measurements: '14, 11, 12, 11, 8 mm',
     designNotes: 'Ivory with fine gold lines',
-    budget: '₹2,500–₹3,500',
+    budget: 3500,
     name: 'Ananya Mehta',
     email,
   };

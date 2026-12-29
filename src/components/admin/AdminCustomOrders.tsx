@@ -11,7 +11,7 @@ import {
   writeToCustomer,
 } from '@/lib/api';
 import { declineSchema, quoteSchema } from '@/lib/admin';
-import { customLabel } from '@/lib/custom-order';
+import { budgetLabel, customLabel } from '@/lib/custom-order';
 import { formatDate, formatINR } from '@/lib/format';
 import type { CustomOrder } from '@/lib/schemas';
 import Conversation from '../islands/Conversation';
@@ -64,7 +64,8 @@ function Requests() {
                     className="flex w-full flex-wrap items-center justify-between gap-sm rounded-md border border-blush-mauve bg-ivory p-base text-left hover:border-burgundy aria-[current=true]:border-burgundy"
                   >
                     <span className="font-body text-small">
-                      <span className="font-medium text-burgundy">{r.name}</span> · {r.budget}
+                      <span className="font-medium text-burgundy">{r.name}</span> ·{' '}
+                      {budgetLabel(r.budget)}
                       <span className="block text-charcoal-muted">
                         {r.id} · received {formatDate(r.createdAt)}
                       </span>
@@ -134,7 +135,7 @@ function Detail({
             </div>
             <dl className="grid gap-sm font-body text-small sm:grid-cols-[auto_1fr]">
               <dt className="font-medium text-burgundy">Budget</dt>
-              <dd>{r.budget}</dd>
+              <dd>{budgetLabel(r.budget)}</dd>
               <dt className="font-medium text-burgundy">Needed by</dt>
               <dd>{r.eventDate ? formatDate(r.eventDate) : 'No date given'}</dd>
               <dt className="font-medium text-burgundy">Measurements</dt>

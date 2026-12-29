@@ -132,6 +132,9 @@ goes in the body, never in an address or a log. All of these take `{ token, … 
 | `POST /custom-orders/photo`    | `{ id }` of a message → `{ photo }`, a `data:` picture                                                                        |
 | `POST /custom-orders/pay`      | `payingInputSchema` and `expectedTotal` → 201, the page. Only while its status is `quoted`                                    |
 
+The `budget` is the most the customer wants to pay, in whole rupees from 500 to 50,000. Requests sent before the shop
+had a slider for it keep their words, such as `"₹1,800–₹2,500"`: they come back as they were sent.
+
 Paying makes a normal order, with a bill. The codes are those of `POST /orders`: `total-changed`,
 `payment-failed`, `payment-unconfirmed`, and `in-progress` while an earlier payment is not settled. A second try
 after it was paid charges nothing and gives the page. A side gets one email when it has news it hasn't opened,

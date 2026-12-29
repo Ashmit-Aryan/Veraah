@@ -722,7 +722,8 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   await visitor.getByLabel('The set you have in mind').fill('Oxblood with gold leaf');
   await visitor.getByLabel(/^Photos of your nails/).setInputFiles('public/icon-512.png');
   await expect(visitor.getByRole('button', { name: 'Remove photo 1' })).toBeVisible();
-  await visitor.getByLabel('Budget').selectOption('₹3,500+ (Bridal)');
+  await visitor.getByLabel('Your budget').focus();
+  await visitor.keyboard.press('ArrowRight');
   await visitor.getByLabel('Name').fill('Zoya Khan');
   await visitor.getByLabel('Email').fill(email);
   await visitor.getByRole('button', { name: 'Send request' }).click();
@@ -733,6 +734,9 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   await open(page, '/admin/custom-orders/');
   const row = page.getByRole('button', { name: /Zoya Khan/ });
   await expect(row).toContainText('New message');
+  await expect(row).toContainText('Up to ₹2,600');
+  // One from before the budget was a slider.
+  await expect(page.getByRole('button', { name: /Divya Menon/ })).toContainText('₹1,800–₹2,500');
   await row.click();
   await expect(page.getByRole('log').getByRole('img')).toHaveJSProperty('naturalWidth', 512);
   await expect(row).not.toContainText('New message'); // it is read now
@@ -796,7 +800,7 @@ test('custom orders: declining says why on the private page', async ({ page, vis
     data: {
       measurements: 'Size M',
       designNotes: 'A portrait of my cat',
-      budget: '₹1,800–₹2,500',
+      budget: 2500,
       name: 'Tara Nair',
       email: newEmail(),
     },
