@@ -17,6 +17,7 @@ import type { Product } from '@/lib/schemas';
 import { cartStore, lineHref, removeItem, removePromo, setPromo } from '@/stores/cart';
 import ProductCard from './ProductCard';
 import QuantityStepper from './QuantityStepper';
+import { box, FieldShape, ItemShape, Lines, Loading, Shape } from './Skeleton';
 import { useHydrated } from './useHydrated';
 import { PriceChanges, useQuote } from './useQuote';
 
@@ -41,7 +42,29 @@ export default function CartPage({
   const [checkingPin, setCheckingPin] = useState(false);
   const typedPin = useRef('');
 
-  if (!hydrated) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!hydrated) {
+    return (
+      <Loading className="grid min-h-dvh content-start gap-xl lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        <div>
+          <Shape className="h-16 w-full" />
+          <div className="mt-md divide-y divide-blush-mauve">
+            {[1, 2].map((i) => (
+              <div key={i} className="py-lg">
+                <ItemShape picture="h-30 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={`${box} flex flex-col gap-md`}>
+          <Shape className="h-6 w-40" />
+          <FieldShape />
+          <FieldShape />
+          <Lines widths={['w-full', 'w-full', 'w-full']} />
+          <Shape className="h-12 w-full lg:h-13" />
+        </div>
+      </Loading>
+    );
+  }
 
   if (cart.items.length === 0) {
     return (
@@ -319,7 +342,11 @@ export default function CartPage({
                   if (digits !== pin) setEstimate(null);
                 }}
               />
-              <button type="submit" className="btn btn-secondary shrink-0">
+              <button
+                type="submit"
+                className="btn btn-secondary shrink-0"
+                aria-busy={checkingPin || undefined}
+              >
                 Check
               </button>
             </div>

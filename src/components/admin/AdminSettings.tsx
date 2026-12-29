@@ -5,13 +5,14 @@ import { settingsSchema, type ShopSettings } from '@/lib/schemas';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import AdminSignature from './AdminSignature';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminSettings() {
   return (
-    <AdminGate>
+    <AdminGate loading="form">
       <div className="flex flex-col gap-lg">
         <SettingsLoader />
         <AdminSignature />
@@ -22,7 +23,11 @@ export default function AdminSettings() {
 
 function SettingsLoader() {
   const loaded = useLoad('settings', getSettings);
-  return <Loaded from={loaded}>{(settings) => <SettingsForm settings={settings} />}</Loaded>;
+  return (
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="form" />}>
+      {(settings) => <SettingsForm settings={settings} />}
+    </Loaded>
+  );
 }
 
 /** Each field's name is its place in the settings. */

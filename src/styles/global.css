@@ -437,6 +437,76 @@
     color: var(--color-charcoal-muted);
   }
 
+  /* Working on it: a ring in place of the label, so the button keeps its size. */
+  .btn[aria-busy='true'] {
+    position: relative;
+    color: transparent;
+  }
+
+  .btn[aria-busy='true'] > * {
+    visibility: hidden;
+  }
+
+  .btn[aria-busy='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: auto;
+    border: 2px solid var(--color-burgundy);
+    border-right-color: transparent;
+    border-radius: var(--radius-full);
+    animation: turn 0.8s linear infinite;
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  /* ---------- Loading: the bar at the top (PROGRESS_SCRIPT) and grey shapes (Skeleton.tsx) ---------- */
+  .page-progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 70;
+    height: 4px;
+    background-color: var(--color-ivory);
+    pointer-events: none;
+  }
+
+  /* Quick at first and then ever slower: nobody knows how long the next page takes. */
+  .page-progress::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background-color: var(--color-rose-wax);
+    transform-origin: left;
+    animation: page-progress 10s cubic-bezier(0, 0.8, 0.1, 1) both;
+  }
+
+  @keyframes page-progress {
+    from {
+      transform: scaleX(0.1);
+    }
+    to {
+      transform: scaleX(0.95);
+    }
+  }
+
+  .skeleton {
+    border-radius: var(--radius-xs);
+    background-color: color-mix(in srgb, var(--color-blush-mauve) 55%, var(--color-ivory));
+    animation: skeleton 1s ease-in-out infinite alternate;
+  }
+
+  @keyframes skeleton {
+    to {
+      opacity: 0.5;
+    }
+  }
+
   /* ---------- Icon button: 44px minimum target ---------- */
   .btn-icon {
     display: inline-flex;

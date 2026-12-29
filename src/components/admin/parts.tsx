@@ -82,24 +82,21 @@ export const Metric = ({
   </div>
 );
 
-/** What was loaded, or a loading line, or why it failed with a "Try again" button. */
+/** What was loaded, or its shapes meanwhile, or why it failed with a "Try again" button. */
 export function Loaded<T>({
   from: { data, error, reload },
+  shapes,
   children,
 }: {
   from: ReturnType<typeof useLoad<T>>;
+  /** What shows until it is there. */
+  shapes: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   return (
     <>
       {error && <LoadFailed error={error} onRetry={reload} />}
-      {data !== undefined
-        ? children(data)
-        : !error && (
-            <p role="status" className="font-body text-body">
-              Loading…
-            </p>
-          )}
+      {data !== undefined ? children(data) : !error && shapes}
     </>
   );
 }

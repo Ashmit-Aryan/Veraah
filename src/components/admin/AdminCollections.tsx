@@ -14,6 +14,7 @@ import type { Collection } from '@/lib/schemas';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { ALT_HINT, card, cardTitle, Loaded, PageAddress } from './parts';
 import PhotoField from './PhotoField';
@@ -21,7 +22,7 @@ import { useSave } from './useSave';
 
 export default function AdminCollections() {
   return (
-    <AdminGate>
+    <AdminGate loading="grid">
       <Collections />
     </AdminGate>
   );
@@ -44,7 +45,7 @@ function Collections() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="grid" />}>
       {([collections, products]) => {
         const selected = collections.find((c) => c.slug === editing);
         return (

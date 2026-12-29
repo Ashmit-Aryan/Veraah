@@ -15,13 +15,14 @@ import type { AdminLetter } from '@/lib/schemas';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave, useWarnBeforeLeaving } from './useSave';
 
 export default function AdminNewsletter() {
   return (
-    <AdminGate>
+    <AdminGate loading="list">
       <Newsletter />
     </AdminGate>
   );
@@ -39,7 +40,7 @@ function Newsletter() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="list" />}>
       {([letters, subscribers]) =>
         editing ? (
           <LetterEditor

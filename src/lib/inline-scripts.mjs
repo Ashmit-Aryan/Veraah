@@ -29,6 +29,49 @@ export const EARLY_TAP_SCRIPT = `(() => {
 })();`;
 
 /**
+ * The bar at the top of the page (`#page-progress`): it shows the moment a link is tapped, until the
+ * next page is there. Browsers with the Navigation API tell of every way to leave the page; for the
+ * others this looks at the links.
+ */
+export const PROGRESS_SCRIPT = `(() => {
+  const bar = document.getElementById('page-progress');
+  let timer;
+  const hide = () => {
+    clearTimeout(timer);
+    bar.hidden = true;
+  };
+  const show = () => {
+    clearTimeout(timer);
+    timer = setTimeout(hide, 20000); // the visitor stopped it, or no answer came
+    bar.hidden = false;
+    // Asked whether to leave without saving, and stayed.
+    addEventListener(
+      'beforeunload',
+      (event) => setTimeout(() => event.defaultPrevented && hide()),
+      { once: true },
+    );
+  };
+  if ('navigation' in window) {
+    navigation.addEventListener('navigate', ({ destination, downloadRequest }) => {
+      const here = destination.url.startsWith(location.origin + '/');
+      if (here && !destination.sameDocument && downloadRequest === null) show();
+    });
+  } else {
+    addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || event.defaultPrevented || event.button) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+      const samePage = link.pathname + link.search === location.pathname + location.search;
+      if (!samePage || !link.hash) show();
+    });
+  }
+  addEventListener('keydown', (event) => event.key === 'Escape' && hide());
+  // Back can bring this page back as it was left.
+  addEventListener('pageshow', (event) => event.persisted && hide());
+})();`;
+
+/**
  * Fades `.reveal` sections in as they scroll up. What is on the first screen is never hidden, and a
  * section starts a third of a screen early, so its text is there when the shopper is.
  */

@@ -11,6 +11,7 @@ import { utrSchema, type PayPage } from '@/lib/schemas';
 import { upiLink } from '@/lib/upi';
 import { ErrorText, focusFirstInvalid } from './formKit';
 import { WhyByHand } from './payForm';
+import { FieldShape, Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
 import { useHydrated } from './useHydrated';
 
@@ -65,7 +66,16 @@ export default function Pay() {
             .
           </p>
         ) : (
-          <p role="status">Loading…</p>
+          <Loading>
+            <Lines widths={['w-full', 'w-2/3']} />
+            <div className={`${box} mt-lg grid gap-lg sm:grid-cols-[auto_1fr] sm:items-center`}>
+              <Shape className="mx-auto size-[15rem]" />
+              <Lines widths={['w-full', 'w-full', 'w-3/4', 'w-1/2', 'w-2/3']} />
+            </div>
+            <div className={`${box} mt-lg`}>
+              <FieldShape />
+            </div>
+          </Loading>
         )}
       </div>
     );

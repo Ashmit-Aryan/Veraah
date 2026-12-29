@@ -29,6 +29,7 @@ import {
   Row,
   type PayerErrors,
 } from './payForm';
+import { Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
 import { useHydrated } from './useHydrated';
 
@@ -98,7 +99,15 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
             .
           </p>
         ) : (
-          <p role="status">Loading…</p>
+          <Loading>
+            <Lines widths={['w-full', 'w-2/3']} />
+            {[1, 2, 3].map((i) => (
+              <div key={i} className={`${box} mt-lg`}>
+                <Shape className="mb-md h-6 w-36" />
+                <Lines widths={['w-full', 'w-3/4', 'w-1/2', 'w-2/3']} />
+              </div>
+            ))}
+          </Loading>
         )}
       </div>
     );

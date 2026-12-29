@@ -20,13 +20,14 @@ import { formatVariantOptions } from '@/lib/product-card';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded, PageAddress } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminBundles() {
   return (
-    <AdminGate>
+    <AdminGate loading="grid">
       <Bundles />
     </AdminGate>
   );
@@ -43,7 +44,7 @@ function Bundles() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="grid" />}>
       {([bundles, products]) => {
         const selected = bundles.find((b) => b.slug === editing);
         return (

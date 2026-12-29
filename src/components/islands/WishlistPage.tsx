@@ -9,6 +9,7 @@ import { findProduct } from '@/lib/product-options';
 import type { Product } from '@/lib/schemas';
 import { wishlistStore } from '@/stores/wishlist';
 import ProductCard from './ProductCard';
+import { Lines, Loading, ProductCardShape } from './Skeleton';
 import { useHydrated } from './useHydrated';
 
 export default function WishlistPage({ products }: { products: Product[] }) {
@@ -34,7 +35,18 @@ export default function WishlistPage({ products }: { products: Product[] }) {
     }
   }, [saved.length]);
 
-  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (!hydrated) {
+    return (
+      <Loading>
+        <Lines widths={['w-28']} />
+        <div className="mt-lg grid grid-cols-2 gap-x-base gap-y-xl lg:grid-cols-4 lg:gap-lg">
+          {[1, 2, 3, 4].map((i) => (
+            <ProductCardShape key={i} />
+          ))}
+        </div>
+      </Loading>
+    );
+  }
 
   if (saved.length === 0) {
     return (

@@ -12,6 +12,7 @@ import { ErrorText } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import { useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, Loaded, td, th } from './parts';
 import { useSave, useWarnBeforeLeaving } from './useSave';
 
@@ -20,7 +21,7 @@ const threshold = storeConfig.admin.lowStockThreshold;
 
 export default function AdminInventory() {
   return (
-    <AdminGate>
+    <AdminGate loading="table">
       <Inventory />
     </AdminGate>
   );
@@ -84,7 +85,7 @@ function Inventory() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="table" />}>
       {([products, stockLog]) => {
         const all = products.flatMap((product) =>
           product.variants.map((variant) => ({ product, variant })),

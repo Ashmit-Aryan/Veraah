@@ -11,6 +11,7 @@ import type { AdminDiscount, Discount } from '@/lib/schemas';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
 import { card, cardTitle, Loaded, td, th } from './parts';
 import { useSave } from './useSave';
@@ -34,7 +35,7 @@ const usesLabel = ({ uses }: AdminDiscount) =>
 
 export default function AdminDiscounts() {
   return (
-    <AdminGate>
+    <AdminGate loading="table">
       <Discounts />
     </AdminGate>
   );
@@ -90,7 +91,7 @@ function Discounts() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="table" />}>
       {(list) => {
         return (
           <div className="grid gap-lg xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">

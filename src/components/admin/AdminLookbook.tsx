@@ -13,13 +13,14 @@ import { findProduct } from '@/lib/product-options';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, Loaded } from './parts';
 import PhotoField from './PhotoField';
 import { useSave } from './useSave';
 
 export default function AdminLookbook() {
   return (
-    <AdminGate>
+    <AdminGate loading="form">
       <Lists />
     </AdminGate>
   );
@@ -30,7 +31,7 @@ function Lists() {
     Promise.all([getAdminLooks(), getInstagramTiles(), getAdminProducts()]),
   );
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="form" />}>
       {([looks, tiles, products]) => {
         const sets = products.filter((product) => product.category === 'sets');
         return (

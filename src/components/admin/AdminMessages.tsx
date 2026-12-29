@@ -5,12 +5,13 @@ import { formatDate } from '@/lib/format';
 import { RETURN_REASON_LABELS } from '@/lib/account';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, link, Loaded } from './parts';
 import { useSave } from './useSave';
 
 export default function AdminMessages() {
   return (
-    <AdminGate>
+    <AdminGate loading="list">
       <Messages />
     </AdminGate>
   );
@@ -22,7 +23,7 @@ function Messages() {
   const loaded = useLoad('messages', getAdminMessages);
   const [status, setStatus] = useState<AdminMessage['status']>('open');
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="list" />}>
       {(messages) => {
         const shown = messages.filter((m) => m.status === status);
         return (

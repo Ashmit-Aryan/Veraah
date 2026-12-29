@@ -5,6 +5,7 @@ import { formatDate, formatINR } from '@/lib/format';
 import type { Product, ShopSettings } from '@/lib/schemas';
 import { isRecentOrder, lastOrderStore, msUntilOrderExpires } from '@/stores/orders';
 import ProductCard from './ProductCard';
+import { box, Lines, Loading, Shape } from './Skeleton';
 import { useHydrated } from './useHydrated';
 
 interface Props extends Pick<ShopSettings, 'shipping' | 'returns'> {
@@ -49,7 +50,26 @@ export default function OrderConfirmation({
     return () => clearTimeout(timer);
   }, [hydrated, stored, order]);
 
-  if (!hydrated) return <div className="min-h-[24rem]" aria-busy="true" />;
+  if (!hydrated) {
+    return (
+      <Loading className="mx-auto block max-w-[44rem]">
+        <Shape className="mx-auto h-24 w-24 rounded-full" />
+        <Shape className="mx-auto mt-lg h-3 w-32" />
+        <Shape className="mx-auto mt-md h-10 w-3/4 max-w-[24rem] sm:h-14" />
+        <Shape className="mx-auto mt-md h-4 w-full max-w-[30rem]" />
+        <div className="mt-xl grid gap-lg sm:grid-cols-2">
+          {[1, 2].map((i) => (
+            <div key={i} className={box}>
+              <Shape className="h-5 w-36" />
+              <div className="mt-sm">
+                <Lines widths={['w-2/3', 'w-full', 'w-1/2', 'w-3/4']} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Loading>
+    );
+  }
 
   if (!order) {
     return (

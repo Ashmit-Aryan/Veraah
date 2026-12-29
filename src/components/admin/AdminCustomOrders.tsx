@@ -16,9 +16,11 @@ import { formatDate, formatINR } from '@/lib/format';
 import type { CustomOrder } from '@/lib/schemas';
 import Conversation from '../islands/Conversation';
 import { ErrorText, firstIssues, focusFirstInvalid } from '../islands/formKit';
+import { Lines, Loading } from '../islands/Skeleton';
 import { useLoad } from '../islands/useLoad';
 import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AdminGate from './AdminGate';
+import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, Loaded } from './parts';
 import { useSave } from './useSave';
 
@@ -31,7 +33,7 @@ const STATUS_TONE: Record<CustomOrder['status'], string> = {
 
 export default function AdminCustomOrders() {
   return (
-    <AdminGate>
+    <AdminGate loading="split">
       <Requests />
     </AdminGate>
   );
@@ -46,7 +48,7 @@ function Requests() {
   };
 
   return (
-    <Loaded from={loaded}>
+    <Loaded from={loaded} shapes={<AdminSkeleton kind="split" />}>
       {(requests) => {
         if (requests.length === 0) {
           return <p className="font-body text-body text-charcoal-muted">No requests yet.</p>;
@@ -118,7 +120,14 @@ function Detail({
       aria-label={`Request ${id}`}
       className={`${card} flex h-fit flex-col gap-md focus:outline-none`}
     >
-      <Loaded from={loaded}>
+      <Loaded
+        from={loaded}
+        shapes={
+          <Loading>
+            <Lines widths={['w-1/2', 'w-1/3', 'w-full', 'w-full', 'w-2/3', 'w-full', 'w-1/2']} />
+          </Loading>
+        }
+      >
         {(r) => (
           <>
             <div className="flex items-start justify-between gap-sm">
