@@ -298,6 +298,7 @@ test('a real shop opens without the made-up catalogue', async (t) => {
     sale: false,
     journal: false,
     lookbook: false,
+    sizingKit: false,
   };
   assert.deepEqual((await call('GET', '/settings')).body.has, none, 'no links to empty pages');
 

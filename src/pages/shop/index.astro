@@ -24,7 +24,7 @@ const products = await getProducts();
       title="All press-on sets"
       headingLevel="h1"
     />
-    <CatalogTabs />
+    {products.length > 0 && <CatalogTabs />}
     <CatalogExplorer client:load products={products} allowTools />
   </section>
 </StorefrontLayout>

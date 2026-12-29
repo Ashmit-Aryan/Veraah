@@ -193,7 +193,8 @@ export function routesFor({
     },
     'GET /settings': {
       handle: () => {
-        const sets = shopProducts(db).filter((p) => p.category === 'sets');
+        const products = shopProducts(db);
+        const sets = products.filter((p) => p.category === 'sets');
         return {
           ...getSettings(db),
           payments: {
@@ -211,6 +212,7 @@ export function routesFor({
             sale: sets.some((p) => p.tags.includes('sale')),
             journal: hasPosts(db),
             lookbook: shopLooks(db).length > 0,
+            sizingKit: products.some((p) => p.slug === 'sizing-kit'),
           },
         };
       },

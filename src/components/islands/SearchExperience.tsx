@@ -56,6 +56,11 @@ export default function SearchExperience({ products, collections, bundles }: Pro
     return () => clearTimeout(timer);
   }, [draft, urlQuery]);
 
+  // Only words that find something in the shop as it is today.
+  const popular = useMemo(
+    () => POPULAR_SEARCHES.filter((q) => searchProducts(products, collections, q).length > 0),
+    [products, collections],
+  );
   const term = urlQuery.trim();
   const results = useMemo(
     () => searchProducts(products, collections, term, sort),
@@ -149,20 +154,22 @@ export default function SearchExperience({ products, collections, bundles }: Pro
               </ul>
             </section>
           )}
-          <section aria-labelledby="popular-heading">
-            <h2 id="popular-heading" className="font-body text-small font-medium text-charcoal">
-              Popular
-            </h2>
-            <ul className="mt-xs flex flex-wrap gap-sm">
-              {POPULAR_SEARCHES.map((q) => (
-                <li key={q}>
-                  <button type="button" className={chip} onClick={() => run(q)}>
-                    {q}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {popular.length > 0 && (
+            <section aria-labelledby="popular-heading">
+              <h2 id="popular-heading" className="font-body text-small font-medium text-charcoal">
+                Popular
+              </h2>
+              <ul className="mt-xs flex flex-wrap gap-sm">
+                {popular.map((q) => (
+                  <li key={q}>
+                    <button type="button" className={chip} onClick={() => run(q)}>
+                      {q}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       ) : (
         <div className="mt-lg">
@@ -203,7 +210,9 @@ export default function SearchExperience({ products, collections, bundles }: Pro
                 No sets found
               </h2>
               <p className="mx-auto mt-sm max-w-prose font-body text-body text-charcoal-muted">
-                Try a finish like &ldquo;pearl&rdquo; or &ldquo;velvet&rdquo;, or browse all sets.
+                {products.length > 0
+                  ? 'Try a colour, a finish or a shape, or look at all sets.'
+                  : 'New sets are on their way. Until then, we can make one only for you.'}
               </p>
               <ul className="mt-md flex flex-wrap justify-center gap-sm">
                 {suggestCollections(collections, term).map((c) => (
@@ -222,9 +231,15 @@ export default function SearchExperience({ products, collections, bundles }: Pro
                   </li>
                 )}
               </ul>
-              <a href="/shop/" className="btn btn-primary mt-lg">
-                Show all sets
-              </a>
+              {products.length > 0 ? (
+                <a href="/shop/" className="btn btn-primary mt-lg">
+                  Show all sets
+                </a>
+              ) : (
+                <a href="/custom-order/" className="btn btn-primary mt-lg">
+                  Ask for a custom set
+                </a>
+              )}
             </div>
           )}
         </div>

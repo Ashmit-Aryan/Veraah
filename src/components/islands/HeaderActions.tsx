@@ -5,11 +5,13 @@
 import { useStore } from '@nanostores/react';
 import { Heart, Search, ShoppingBag, UserRound } from '@/lib/icons';
 import { iconDefaults } from '@/lib/icons';
-import { cartCount } from '@/stores/cart';
+import { cartStore, countItems } from '@/stores/cart';
 import { openCartDrawer } from '@/stores/ui';
 
 export default function HeaderActions() {
-  const count = useStore(cartCount);
+  // Empty first, like the server's page: another island may have loaded the saved bag already, and
+  // React would throw the header away and draw it again.
+  const count = countItems(useStore(cartStore, { ssr: 'initial' }));
   const itemLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
   const bagLabel = count > 0 ? `Open shopping bag, ${itemLabel}` : 'Open shopping bag, empty';
 

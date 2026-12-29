@@ -5,7 +5,7 @@
  * then the query is applied on the client. All products arrive as props (the
  * catalogue is small and static), so filtering is instant and client-side.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Filter, X } from '@/lib/icons';
 import {
   PAGE_SIZE,
@@ -32,6 +32,23 @@ interface Props {
   products: Product[];
   /** Show the Sets / Tools switch (the Shop page); collection pages are sets only. */
   allowTools?: boolean;
+}
+
+function EmptyCatalogue({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-lg py-2xl text-center">
+      <img
+        src="/illustrations/empty/empty-search.svg"
+        alt=""
+        width="200"
+        height="160"
+        aria-hidden="true"
+        className="h-32 w-auto"
+      />
+      <h2 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">{title}</h2>
+      {children}
+    </div>
+  );
 }
 
 export default function CatalogExplorer({ products, allowTools = false }: Props) {
@@ -91,6 +108,49 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
   const showAttributes = filters.category === 'sets';
   const nothingYet = inCategory.length === 0; // no filter to blame
 
+  const switcher = allowTools && products.length > 0 && (
+    <div className="mb-md flex gap-sm" role="group" aria-label="Product type">
+      {(['sets', 'tools'] as const).map((category) => (
+        <button
+          key={category}
+          type="button"
+          className="chip"
+          aria-pressed={filters.category === category}
+          onClick={() => update(emptyFilters(category))}
+        >
+          {category === 'sets' ? 'Nail sets' : 'Tools'}
+        </button>
+      ))}
+    </div>
+  );
+  // Nothing to filter or sort: only what the shopper can do instead.
+  if (nothingYet) {
+    return (
+      <div>
+        {switcher}
+        <EmptyCatalogue title="New ones are on their way">
+          <p className="mt-sm max-w-prose font-body text-body text-charcoal-muted">
+            There are no {noun}s here yet.
+            {noun === 'set' && ' Until then, we can paint one only for you.'}
+          </p>
+          {noun === 'set' ? (
+            <a href="/custom-order/" className="btn btn-primary mt-lg">
+              Ask for a custom set
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary mt-lg"
+              onClick={() => update(emptyFilters('sets'))}
+            >
+              See the nail sets
+            </button>
+          )}
+        </EmptyCatalogue>
+      </div>
+    );
+  }
+
   const panel = (
     <CatalogFilterPanel
       filters={filters}
@@ -119,21 +179,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
       </aside>
 
       <div>
-        {allowTools && (
-          <div className="mb-md flex gap-sm" role="group" aria-label="Product type">
-            {(['sets', 'tools'] as const).map((category) => (
-              <button
-                key={category}
-                type="button"
-                className="chip"
-                aria-pressed={filters.category === category}
-                onClick={() => update(emptyFilters(category))}
-              >
-                {category === 'sets' ? 'Nail sets' : 'Tools'}
-              </button>
-            ))}
-          </div>
-        )}
+        {switcher}
 
         <div className="flex flex-wrap items-center justify-between gap-md border-b border-blush-mauve pb-md">
           <p aria-live="polite" className="font-body text-small text-charcoal-muted">
@@ -168,29 +214,14 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
         </div>
 
         {matches.length === 0 ? (
-          <div className="flex flex-col items-center px-lg py-2xl text-center">
-            <img
-              src="/illustrations/empty/empty-search.svg"
-              alt=""
-              width="200"
-              height="160"
-              aria-hidden="true"
-              className="h-32 w-auto"
-            />
-            <h2 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-              {nothingYet ? 'New ones are on their way' : `No ${noun}s match those filters`}
-            </h2>
+          <EmptyCatalogue title={`No ${noun}s match those filters`}>
             <p className="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-              {nothingYet
-                ? `There are no ${noun}s here yet. Please come back soon.`
-                : 'Try clearing a filter to explore the full hand-painted range.'}
+              Try clearing a filter to explore the full hand-painted range.
             </p>
-            {!nothingYet && (
-              <button type="button" className="btn btn-primary mt-lg" onClick={clearFilters}>
-                Clear filters
-              </button>
-            )}
-          </div>
+            <button type="button" className="btn btn-primary mt-lg" onClick={clearFilters}>
+              Clear filters
+            </button>
+          </EmptyCatalogue>
         ) : (
           <>
             <h2 className="sr-only">Products</h2>

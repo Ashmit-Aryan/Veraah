@@ -332,7 +332,7 @@ export default function CartPage({
                 className="field-input min-w-0"
                 inputMode="numeric"
                 autoComplete="postal-code"
-                placeholder="400050"
+                placeholder="Like 400050"
                 value={pin}
                 aria-describedby={`${pinId}-result`}
                 onChange={(event) => {

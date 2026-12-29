@@ -231,6 +231,6 @@ export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
 
 const HINTS: Partial<Record<CustomOrderField, string>> = {
   measurements:
-    'Nail widths in millimetres, thumb to little finger, or the size you usually wear (XS to L). Not sure? Start with our sizing kit.',
+    'Nail widths in millimetres, thumb to little finger, or the size you usually wear (XS to L). Our sizing guide shows how to measure.',
   designNotes: 'Colours, shape, length, finish and the occasion.',
 };
