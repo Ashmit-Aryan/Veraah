@@ -18,10 +18,6 @@ test('a post is a draft first, then in the shop, and can be hidden and deleted',
   assert.deepEqual([made.body.slug, made.body.publishedAt], ['my-first-post', null]);
   assert.deepEqual((await call('GET', '/posts')).body, []);
   assert.equal((await call('GET', '/settings')).body.has.journal, false);
-  assert.equal(
-    (await as('POST', '/admin/posts', draft)).body.fields.title,
-    'Another post has this title',
-  );
 
   const save = (patch: object) => as('PUT', '/admin/posts/my-first-post', { ...post, ...patch });
   const bare = await save({ text: '', cover: null });
@@ -32,8 +28,9 @@ test('a post is a draft first, then in the shop, and can be hidden and deleted',
       'cover.src'
     ],
   );
-  assert.ok((await save({ cover: { src: '/a.jpg', alt: ' ' } })).body.fields['cover.alt']);
 
+  // The first time it is published, its title makes its address. After that it stays.
+  assert.equal((await save({ title: 'My first post!' })).status, 200);
   assert.equal((await save({ title: 'A new title' })).status, 200);
   const [shown] = (await call('GET', '/posts')).body;
   assert.deepEqual(

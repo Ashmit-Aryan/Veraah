@@ -10,23 +10,24 @@ import AnnouncementBar from '@/components/shell/AnnouncementBar.astro';
 import Navbar from '@/components/shell/Navbar.astro';
 import Footer from '@/components/shell/Footer.astro';
 import CartDrawer from '@/components/islands/CartDrawer';
+import type { ImageRef } from '@/lib/schemas';
 
 interface Props {
   title: string;
   description?: string;
-  ogImage?: string;
+  photo?: ImageRef;
   ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
   nofollow?: boolean;
 }
 
-const { title, description, ogImage, ogType, noindex, nofollow } = Astro.props;
+const { title, description, photo, ogType, noindex, nofollow } = Astro.props;
 ---
 
 <BaseLayout
   title={title}
   description={description}
-  ogImage={ogImage}
+  photo={photo}
   ogType={ogType}
   noindex={noindex}
   nofollow={nofollow}

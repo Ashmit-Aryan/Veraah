@@ -1,6 +1,6 @@
 /**
  * Admin products (PLAN C-43): searchable list, "New set" drafts, the colours and finishes, and an
- * editor for the details, collection, publishing, SEO, photo (a Google Drive link) and variants.
+ * editor for the details, collection, publishing, photo (a Google Drive link) and variants.
  */
 import { useState, type SyntheticEvent } from 'react';
 import {
@@ -26,7 +26,7 @@ import { setQuery, useUrlSearch } from '../islands/useUrlQuery';
 import AddVariant from './AddVariant';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
-import { card, cardTitle, Loaded, td, th } from './parts';
+import { ALT_HINT, card, cardTitle, Loaded, PageAddress, td, th } from './parts';
 import PhotoField from './PhotoField';
 import ProductOptionLists from './ProductOptionLists';
 import { useSave } from './useSave';
@@ -288,9 +288,6 @@ function ProductEditor({
     price: String(product.price),
     collection: product.collectionSlugs[0] ?? '',
     status: inShop(product),
-    slug: product.slug,
-    metaTitle: product.metaTitle,
-    metaDescription: product.metaDescription,
     colorFamily: product.colorFamily,
     finish: product.finish,
     shortDescription: product.shortDescription,
@@ -347,7 +344,7 @@ function ProductEditor({
     if (badPrice) return;
     const newPhoto = { src: photoAddress(form.photo), alt: form.photoAlt.trim() };
     const photoChanged = newPhoto.src !== (photo?.src ?? '') || newPhoto.alt !== (photo?.alt ?? '');
-    let written = '';
+    let written = { shortDescription: '', photoAlt: '' };
     const problems = await send(async () => {
       const saved = await saveAdminProduct(product.slug, {
         ...parsed.data,
@@ -365,7 +362,10 @@ function ProductEditor({
           images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
         }),
       });
-      written = saved.shortDescription;
+      written = {
+        shortDescription: saved.shortDescription,
+        photoAlt: saved.images[0]?.alt ?? '',
+      };
     }, `Saved ${parsed.data.name}`);
     if (problems) {
       const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
@@ -376,7 +376,12 @@ function ProductEditor({
       return;
     }
     setPrices({});
-    setForm((f) => (f.shortDescription.trim() ? f : { ...f, shortDescription: written }));
+    // What the backend wrote itself. Not over something typed while it was saving.
+    setForm((f) => ({
+      ...f,
+      shortDescription: f.shortDescription.trim() ? f.shortDescription : written.shortDescription,
+      photoAlt: f.photoAlt === form.photoAlt ? written.photoAlt : f.photoAlt,
+    }));
     onSaved();
   };
 
@@ -398,6 +403,11 @@ function ProductEditor({
         </label>
         <input {...field('name')} className="field-input" />
         {error('name')}
+        <PageAddress
+          path={`/products/${product.slug}/`}
+          open={product.status === 'active'}
+          stays={Boolean(product.publishedAt) || product.slug === 'sizing-kit'}
+        />
       </div>
       <div>
         <label htmlFor="product-shortDescription" className="field-label">
@@ -485,6 +495,7 @@ function ProductEditor({
             What the photo shows
           </label>
           <input {...field('photoAlt')} className="field-input" />
+          <p className="field-hint">{ALT_HINT}</p>
           {error('photoAlt')}
         </div>
       </div>
@@ -506,33 +517,6 @@ function ProductEditor({
             ))}
         </div>
         {!photo && <p className="field-hint">Add a photo before you put this in the shop.</p>}
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-md">
-        <legend className="mb-xs font-body text-small font-medium text-burgundy">
-          Search engines
-        </legend>
-        <div>
-          <label htmlFor="product-slug" className="field-label">
-            URL slug
-          </label>
-          <input {...field('slug')} className="field-input" />
-          {error('slug')}
-        </div>
-        <div>
-          <label htmlFor="product-metaTitle" className="field-label">
-            Page title
-          </label>
-          <input {...field('metaTitle')} className="field-input" placeholder={product.name} />
-          {error('metaTitle')}
-        </div>
-        <div>
-          <label htmlFor="product-metaDescription" className="field-label">
-            Meta description
-          </label>
-          <textarea {...field('metaDescription')} rows={2} className="field-input" />
-          {error('metaDescription')}
-        </div>
       </fieldset>
 
       <div>

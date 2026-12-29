@@ -288,6 +288,14 @@ const MIGRATIONS = [
   CREATE UNIQUE INDEX orders_utr ON orders (json_extract(data, '$.utr'));
   `,
   `
+  -- When a product or bundle was first on sale. Until then its address follows its name.
+  ALTER TABLE products ADD COLUMN published_at TEXT;
+  UPDATE products SET published_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE status = 'active';
+  -- Drafts too: one may have been on sale before, and nothing leads on from a bundle's old address.
+  ALTER TABLE bundles ADD COLUMN published_at TEXT;
+  UPDATE bundles SET published_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+  `,
+  `
   -- Named by the page that sends the message, so that trying again never sends it twice.
   ALTER TABLE custom_messages ADD COLUMN client_id TEXT;
   CREATE UNIQUE INDEX custom_messages_client ON custom_messages (request_id, sender, client_id);

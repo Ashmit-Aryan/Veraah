@@ -84,6 +84,9 @@ export const imageRefSchema = z.object({
 
 export type ImageRef = z.infer<typeof imageRefSchema>;
 
+/** When the admin last changed the record, for search engines. Older records don't know. */
+const updatedAt = z.string().optional();
+
 /* Journal, lookbook and Instagram -------------------------------------------------------------- */
 
 /** A Journal post in the shop. How `text` is written: src/lib/post-text.ts. */
@@ -96,6 +99,7 @@ export const postSchema = z.object({
   products: z.array(z.string()),
   /** The day it was first published, YYYY-MM-DD. */
   publishedAt: z.string(),
+  updatedAt,
 });
 export type Post = z.infer<typeof postSchema>;
 
@@ -180,9 +184,9 @@ export const productSchema = z.object({
   variants: z.array(variantSchema).min(1),
   /** Only for nail sets. They are made after the order, so they have no count to run out. */
   soldOut: z.boolean().optional(),
-  /** The admin's own title and text for search results; empty or absent: the shop writes them. */
-  metaTitle: z.string().optional(),
-  metaDescription: z.string().optional(),
+  /** When it was first on sale. From then on its address stays, whatever its name becomes. */
+  publishedAt: z.string().optional(),
+  updatedAt,
 });
 
 export type Product = z.infer<typeof productSchema>;
@@ -197,6 +201,7 @@ export const collectionSchema = z.object({
   mood: z.string().min(1),
   image: imageRefSchema,
   accent: z.string().optional(),
+  updatedAt,
 });
 
 export type Collection = z.infer<typeof collectionSchema>;
@@ -219,6 +224,7 @@ export const bundleSchema = z.object({
   description: z.string().min(1),
   image: imageRefSchema,
   items: z.array(bundleItemSchema).min(1),
+  updatedAt,
 });
 
 export type Bundle = z.infer<typeof bundleSchema>;

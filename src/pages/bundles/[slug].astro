@@ -5,15 +5,16 @@ import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
 import Price from '@/components/ui/Price.astro';
 import TrustLine from '@/components/ui/TrustLine.astro';
-import { bundleLine, bundleVariants, getBundle, getProducts } from '@/lib/api';
+import { bundleLine, bundleVariants, getBundle, getBundles, getProducts } from '@/lib/api';
 import { formatINR } from '@/lib/format';
 import { getVariantAddData } from '@/lib/product-card';
 import { storeConfig } from '@/lib/config';
-import { bundleJsonLd, jsonLdHtml } from '@/lib/seo';
+import { bundleJsonLd, bundleMetaDescription, bundleTitle, jsonLdHtml, nameAmong } from '@/lib/seo';
 
 const bundle = await getBundle(Astro.params.slug!);
 if (!bundle) return new Response(null, { status: 404 }); // shows the 404 page
-const catalogue = await getProducts();
+const [catalogue, all] = await Promise.all([getProducts(), getBundles()]);
+const named = { ...bundle, name: nameAmong(all, bundle, ({ name }) => name) };
 const line = bundleLine(bundle, catalogue);
 const parts = bundleVariants(bundle, catalogue).map(({ product, variant }) => ({
   product,
@@ -23,8 +24,9 @@ const site = Astro.site ?? new URL(storeConfig.site.url);
 ---
 
 <StorefrontLayout
-  title={`${bundle.name} bundle`}
-  description={`${bundle.description} ${formatINR(bundle.price)}, ${formatINR(bundle.savings)} less than buying each alone.`}
+  title={bundleTitle(named)}
+  description={bundleMetaDescription(named)}
+  photo={bundle.image}
   ogType="product"
 >
   <script

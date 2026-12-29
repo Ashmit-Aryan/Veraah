@@ -15,7 +15,7 @@ import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
 import DeleteButton from './DeleteButton';
-import { card, cardTitle, Loaded } from './parts';
+import { ALT_HINT, card, cardTitle, Loaded, PageAddress } from './parts';
 import PhotoField from './PhotoField';
 import { useSave } from './useSave';
 
@@ -170,7 +170,7 @@ function CollectionEditor({
       setErrors({
         ...others,
         ...(src && { photo: src }),
-        ...(alt && { photoAlt: 'Say what the photo shows' }),
+        ...(alt && { photoAlt: alt }),
       }),
     );
   };
@@ -192,6 +192,10 @@ function CollectionEditor({
           {label('title', 'Name')}
           <input {...field('title')} />
           {error('title')}
+          <PageAddress
+            path={collection && `/collections/${collection.slug}/`}
+            open={collection !== undefined}
+          />
         </div>
         <div>
           {label('mood', 'A few words for its tile, like “Rich & glossy”')}
@@ -222,6 +226,7 @@ function CollectionEditor({
           {label('photoAlt', 'What the photo shows')}
           <input {...field('photoAlt')} />
           {error('photoAlt')}
+          <p className="field-hint">{ALT_HINT}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-sm">

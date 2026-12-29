@@ -16,13 +16,10 @@ const config: Config = { ...loadConfig({}), payments: 'off' };
 /** The product editor's fields for a product, as the admin's form sends them. */
 const form = (p: Product & { status?: string }, patch: object = {}) => ({
   name: p.name,
-  slug: p.slug,
   description: p.description,
   price: p.price,
   status: p.status,
   collection: p.collectionSlugs[0] ?? '',
-  metaTitle: '',
-  metaDescription: '',
   ...patch,
 });
 
@@ -129,27 +126,28 @@ test('variant prices and the crossed-out price', async (t) => {
   assert.equal((await call('GET', '/products/velvet-oxblood')).body.compareAtPrice, undefined);
   assert.equal((await save({ variantPrices: { nope: 5 } })).status, 400);
   assert.ok((await save({ price: 0 })).body.fields.price);
-  assert.ok((await save({ slug: 'swan-lake-pearl' })).body.fields.slug);
   assert.equal((await as('PUT', '/admin/products/nope', form(product))).status, 404);
 });
 
-test('a changed address: the old one still finds the product, and nobody else can take it', async (t) => {
-  const { call, admin } = await start(t);
+test('an address from before still finds the product, and a save keeps it', async (t) => {
+  const { call, admin, db } = await start(t);
   const as = await admin();
-  const find = async (slug: string) =>
-    (await as('GET', '/admin/products')).body.find((p: Product) => p.slug === slug);
-  const move = async (from: string, to: string) =>
-    as('PUT', `/admin/products/${from}`, form(await find(from), { slug: to }));
-
-  assert.equal((await move('velvet-oxblood', 'velvet-red')).status, 200);
-  assert.equal((await move('velvet-red', 'velvet-wine')).status, 200);
+  // Changed by hand, when the admin still could.
+  run(
+    db,
+    `UPDATE products SET slug = 'velvet-wine',
+       data = json_set(data, '$.formerSlugs', json('["velvet-oxblood", "velvet-red"]'))
+     WHERE slug = 'velvet-oxblood'`,
+  );
+  const product = (await call('GET', '/products/velvet-wine')).body;
+  const edit = form(product, { price: 1500, status: 'active' });
+  // An admin page that was open all this time still has the old address.
+  assert.equal((await as('PUT', '/admin/products/velvet-red', edit)).status, 200);
   for (const slug of ['velvet-oxblood', 'velvet-red', 'velvet-wine']) {
-    assert.equal((await call('GET', `/products/${slug}`)).body.slug, 'velvet-wine');
+    const { body } = await call('GET', `/products/${slug}`);
+    assert.deepEqual([body.slug, body.price], ['velvet-wine', 1500]);
   }
-  assert.ok((await move('swan-lake-pearl', 'velvet-red')).body.fields.slug);
-
-  const { body: back } = await move('velvet-wine', 'velvet-oxblood');
-  assert.deepEqual(back.formerSlugs, ['velvet-red', 'velvet-wine']);
+  assert.deepEqual(product.formerSlugs, ['velvet-oxblood', 'velvet-red']);
 });
 
 test('a new product stays out of the shop until it is complete, then sells', async (t) => {
@@ -167,7 +165,6 @@ test('a new product stays out of the shop until it is complete, then sells', asy
 
   const text = {
     name: 'Monsoon Jade',
-    slug: 'monsoon-jade',
     description: 'A deep green set with a glassy finish. Made in small batches.',
     status: 'active',
   };
@@ -326,7 +323,6 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
   const [pearl, silk] = [await pick('swan-lake-pearl', 2), await pick('champagne-silk', 1)];
   const worth = pearl.price * 2 + silk.price;
   const bundle = {
-    slug: 'wedding-guest',
     name: 'Wedding Guest',
     description: 'Two pearls and a silk, for a long weekend of events.',
     price: worth - 500,
@@ -358,12 +354,11 @@ test('bundles are built, edited, priced and taken off sale by the admin', async 
   assert.equal((await call('GET', '/bundles/wedding-guest')).status, 404);
   assert.equal((await place({ items: [{ ...line, unitPrice: 1999 }] })).body.code, 'unavailable');
 
-  const refused = async (patch: object, field: string, status = 400) => {
-    const answer = await as('POST', '/admin/bundles', { ...bundle, slug: 'other', ...patch });
-    assert.equal(answer.status, status, JSON.stringify(answer.body));
+  const refused = async (patch: object, field: string) => {
+    const answer = await as('POST', '/admin/bundles', { ...bundle, ...patch });
+    assert.equal(answer.status, 400, JSON.stringify(answer.body));
     assert.ok(field in answer.body.fields, JSON.stringify(answer.body));
   };
-  await refused({ slug: 'wedding-guest' }, 'slug', 409);
   await refused({ price: worth }, 'price');
   await refused({ image: { src: 'https://cdn.example.com/a.jpg', alt: 'x' } }, 'image.src');
   await refused({ items: [pearl.item] }, 'items');
@@ -700,7 +695,6 @@ test('a new tool is counted, has one version, and can be put on sale and bought'
 
   const patch = {
     name: 'Nail File',
-    slug: 'nail-file',
     description: 'A fine file for the edges.',
     images: [{ src: '/images/products/cuticle-pusher.svg', alt: 'x' }],
     details: { ...draft.details, inTheBox: 'Two nail files.' },
@@ -802,7 +796,6 @@ test('collections are made, changed and deleted; their products stay', async (t)
   const made = await as('POST', '/admin/collections', collection);
   assert.equal(made.status, 201, JSON.stringify(made.body));
   assert.deepEqual([made.body.slug, made.body.index], ['monsoon-rose', 4]);
-  assert.ok((await as('POST', '/admin/collections', collection)).body.fields.title);
   const outside = { src: 'https://cdn.example.com/a.jpg', alt: 'x' };
   const bad = await as('POST', '/admin/collections', { ...collection, image: outside });
   assert.ok(bad.body.fields['image.src']);

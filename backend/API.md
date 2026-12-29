@@ -171,13 +171,13 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `GET /admin/summary?days=`                       | Takings per day, best sellers, order counts, low stock, what is waiting. 30 days if left out                                              |
 | `GET /admin/posts`                               | All posts, with `status`; the drafts first                                                                                                |
 | `POST /admin/posts`                              | `{ title, text, cover, products, status }` → 201. `status` is `draft` or `published`; the title makes its address                         |
-| `PUT /admin/posts/:slug`                         | The same. Its address and its first date stay                                                                                             |
+| `PUT /admin/posts/:slug`                         | The same. Once published, its address and its first date stay                                                                             |
 | `DELETE /admin/posts/:slug`                      | `{ ok: true }`                                                                                                                            |
 | `GET /admin/lookbook`                            | Every look, also those whose set isn't on sale                                                                                            |
 | `PUT /admin/lookbook`                            | The whole list, in order, up to 60                                                                                                        |
 | `PUT /admin/instagram`                           | The whole list, in order, up to 6                                                                                                         |
 | `POST /admin/photos`                             | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                                                |
-| `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`, `metaTitle`, `metaDescription`                                                  |
+| `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`                                                                                  |
 | `POST /admin/products`                           | `{ shapes?, lengths? }` for a set or `{ category: 'tools' }` → 201, an empty draft with its variants                                      |
 | `PUT /admin/products/:slug`                      | The editor's form (`productFormSchema`), see below                                                                                        |
 | `DELETE /admin/products/:slug`                   | Its variants and reviews go too. 409 while a bundle holds it                                                                              |
@@ -192,8 +192,8 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `POST /admin/stock/:variantId`                   | `{ stock, from? }`. With `from`, the count you saw, a sale made meanwhile answers 409. Tools only                                         |
 | `GET /admin/stock-log`                           | The last 100 changes: `{ at, variantId, label, from, to }`                                                                                |
 | `GET /admin/bundles`                             | All bundles, with `status`                                                                                                                |
-| `POST /admin/bundles`                            | `{ slug, name, description, price, items, status?, image?, contents? }` → 201                                                             |
-| `PUT /admin/bundles/:slug`                       | The same without `slug`: a bundle's address can't change                                                                                  |
+| `POST /admin/bundles`                            | `{ name, description, price, items, status?, image?, contents? }` → 201. The name makes its address                                       |
+| `PUT /admin/bundles/:slug`                       | The same. Once it was on sale, its address stays                                                                                          |
 | `PATCH /admin/bundles/:slug`                     | `{ price?, status? }`                                                                                                                     |
 | `DELETE /admin/bundles/:slug`                    | The products in it stay                                                                                                                   |
 | `GET /admin/discounts`                           | All promo codes, newest first, with `uses`: how many orders used each                                                                     |
@@ -241,7 +241,10 @@ removes it), `images`, `shortDescription`, `eyebrow`, `colorFamily`, `finish`, `
 go on sale once it is complete and has a photo. A photo's `src` starts with `/` (an uploaded one with `/photos/`), or is a Google Drive share
 link, which is saved as the picture's own address: the pages show no other pictures.
 
-A changed `slug` keeps working: `formerSlugs` remembers the old ones, and no other product can take them.
+Nobody sends an address or texts for search engines: the shop makes them, and ignores `slug`, `metaTitle` and
+`metaDescription`. A product's `slug` follows its name until it is first on sale (`publishedAt`), then it stays.
+`formerSlugs` remembers the old ones, and no other product can take them. A photo's `alt` may be left empty: the
+shop writes it. `updatedAt`, on products, collections, bundles and posts, is when the admin last changed one.
 
 **A bundle.** `items` are `{ productSlug, shape, length, sizeSet, qty }`, 2 to 12 of them. The price must
 be below what the parts cost together. That sum and the saving are worked out from today's prices, and a
