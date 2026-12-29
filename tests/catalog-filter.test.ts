@@ -31,14 +31,22 @@ describe('filterProducts', () => {
     expect(run({ shapes: ['square'], colours: ['lavender'] })).toEqual([]);
   });
 
-  it('applies price buckets with an exclusive upper bound', () => {
-    expect(run({ price: 'under-1200' })).toEqual(['swan-lake-pearl', 'rose-wax-french']); // 1199, 1099
-    expect(run({ price: '1200-1399' })).toEqual([
+  it('keeps prices from the lowest to the highest, both included', () => {
+    expect(run({ price: { min: 0, max: 1199 } })).toEqual(['swan-lake-pearl', 'rose-wax-french']); // 1199, 1099
+    expect(run({ price: { min: 1199, max: 1299 } })).toEqual([
       'velvet-oxblood',
-      'champagne-silk',
+      'swan-lake-pearl',
       'lavender-mist',
     ]);
-    expect(run({ price: '1400-up' })).toEqual(['atelier-keepsake']);
+    expect(run({ category: 'tools', price: { min: 0, max: 100 } })).toHaveLength(1); // 99
+  });
+
+  it('leaves out nothing at the top end, also not what is dearer than ₹50,000', () => {
+    const crown = { ...products[0]!, slug: 'crown', price: 75_000 };
+    const upTo = (max: number) =>
+      filterProducts([crown], { ...emptyFilters(), price: { min: 1400, max } });
+    expect(upTo(50_000)).toEqual([crown]);
+    expect(upTo(47_500)).toEqual([]);
   });
 
   it('sorts by price, puts new sets first, and keeps catalogue order for ties', () => {
@@ -67,9 +75,10 @@ describe('URL sync', () => {
       lengths: ['short'],
       colours: ['rose'],
       finishes: ['glossy'],
-      price: 'under-1200',
+      price: { min: 800, max: 2500 },
       sort: 'price-asc',
     };
+    expect(filtersToParams(filters).get('price')).toBe('800-2500');
     expect(filtersFromParams(filtersToParams(filters), products)).toEqual(filters);
 
     const messy = filtersFromParams(
@@ -82,10 +91,24 @@ describe('URL sync', () => {
     expect(filtersToParams(emptyFilters()).toString()).toBe('');
   });
 
+  it('still opens links with the old price choices', () => {
+    const slugs = (price: string) => {
+      const filters = filtersFromParams(new URLSearchParams({ price }), products);
+      return filterProducts(products, filters).map((p) => p.slug);
+    };
+    expect(slugs('under-1200')).toEqual(['swan-lake-pearl', 'rose-wax-french']);
+    expect(slugs('1200-1399')).toEqual(['velvet-oxblood', 'champagne-silk', 'lavender-mist']);
+    expect(slugs('1400-up')).toEqual(['atelier-keepsake']);
+  });
+
   it('counts active filters without sort or category', () => {
     expect(activeFilterCount({ ...emptyFilters('tools'), sort: 'price-asc' })).toBe(0);
     expect(
-      activeFilterCount({ ...emptyFilters(), shapes: ['almond', 'oval'], price: '1400-up' }),
+      activeFilterCount({
+        ...emptyFilters(),
+        shapes: ['almond', 'oval'],
+        price: { min: 1400, max: 50_000 },
+      }),
     ).toBe(3);
   });
 });

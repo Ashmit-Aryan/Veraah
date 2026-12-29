@@ -5,7 +5,7 @@
  * then the query is applied on the client. All products arrive as props (the
  * catalogue is small and static), so filtering is instant and client-side.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, X } from '@/lib/icons';
 import {
   PAGE_SIZE,
@@ -20,6 +20,7 @@ import {
   type SortKey,
 } from '@/lib/catalog-filter';
 import { pluralize } from '@/lib/format';
+import type { PriceRange } from '@/lib/price-scale';
 import { LENGTHS, SHAPES, type Product } from '@/lib/schemas';
 import CatalogFilterPanel, { type FilterOptions } from './CatalogFilterPanel';
 import ProductCard from './ProductCard';
@@ -41,15 +42,31 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
   useDialog(sheetOpen, closeSheet, sheetRef, closeSheetRef);
 
   const search = useUrlSearch();
-  const filters = useMemo(() => {
+  // The price being dragged. The list follows it at once, the URL a moment after the last move:
+  // Safari allows only so many URL changes.
+  const [dragged, setDragged] = useState<{ price: PriceRange | null } | null>(null);
+  const filters: CatalogFilters = useMemo(() => {
     const fromUrl = filtersFromParams(new URLSearchParams(search), products);
-    return allowTools ? fromUrl : { ...fromUrl, category: 'sets' as const };
-  }, [search, allowTools, products]);
+    return { ...fromUrl, ...(!allowTools && { category: 'sets' }), ...dragged };
+  }, [search, allowTools, products, dragged]);
 
   const update = (next: CatalogFilters) => {
+    setDragged(null);
     setQuery(filtersToParams(next));
     setVisible(PAGE_SIZE);
   };
+  const dragPrice = (price: PriceRange | null) => {
+    setDragged({ price });
+    setVisible(PAGE_SIZE);
+  };
+  useEffect(() => {
+    if (!dragged) return;
+    const timer = setTimeout(() => {
+      setQuery(filtersToParams(filters));
+      setDragged(null);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [dragged, filters]);
 
   const inCategory = useMemo(
     () => products.filter((product) => product.category === filters.category),
@@ -78,6 +95,7 @@ export default function CatalogExplorer({ products, allowTools = false }: Props)
       options={options}
       showAttributes={showAttributes}
       onChange={update}
+      onPrice={dragPrice}
     />
   );
   const clearFilters = () => update({ ...emptyFilters(filters.category), sort: filters.sort });
