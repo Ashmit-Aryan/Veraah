@@ -552,6 +552,8 @@ export const customMessageSchema = z.object({
   text: z.string(),
   /** The picture itself is asked for on its own. */
   hasPhoto: z.boolean(),
+  /** The name its page gave it, see `customMessageInputSchema`. */
+  clientId: z.string().optional(),
 });
 export type CustomMessage = z.infer<typeof customMessageSchema>;
 
@@ -560,6 +562,8 @@ export const customOrderPageSchema = customOrderSchema.extend({
   shipping: money.optional(),
   total: money.optional(),
   messages: z.array(customMessageSchema),
+  /** Says which state of the page this is, for asking what is newer. */
+  version: z.string().default(''),
 });
 export type CustomOrderPage = z.infer<typeof customOrderPageSchema>;
 
@@ -567,6 +571,11 @@ export const customMessageInputSchema = z
   .object({
     text: z.string().trim().max(1200, 'Keep it to 1,200 characters').default(''),
     jpeg: z.string().optional(),
+    /** Made up by the page. A second message with the same one is the first, tried again. */
+    clientId: z
+      .string()
+      .regex(/^[\w-]{8,64}$/)
+      .optional(),
   })
   .refine(({ text, jpeg }) => text || jpeg, { path: ['text'], message: 'Write a message' });
 

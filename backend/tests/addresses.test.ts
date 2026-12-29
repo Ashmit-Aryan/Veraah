@@ -8,7 +8,7 @@ import type { Product } from '@/lib/schemas';
 import { allBundles, allProducts, shopProducts } from '../src/catalogue.ts';
 import { openDb, run } from '../src/db.ts';
 import { seedCatalogue, seedShop } from '../src/seed.ts';
-import { start } from './helpers.ts';
+import { backTo, start } from './helpers.ts';
 
 const image = { src: '/images/products/velvet-oxblood.svg', alt: 'Nails' };
 const text = {
@@ -209,10 +209,7 @@ test('an older database: what is on sale counts as published now, and every addr
     [...allProducts(from), ...allBundles(from)].map((record) => record.slug);
   const before = addresses(db);
   // Back to how the version before left it.
-  db.exec('ALTER TABLE products DROP COLUMN published_at');
-  db.exec('ALTER TABLE bundles DROP COLUMN published_at');
-  db.exec("DELETE FROM options WHERE kind = 'shape'"); // the next version's
-  db.exec('PRAGMA user_version = 9');
+  backTo(db, 9);
   db.close();
 
   const started = new Date().toISOString();

@@ -40,6 +40,7 @@ if (config.payments === 'demo')
   console.warn('PAYMENTS=demo: orders are marked paid, but no money moves.');
 
 const courier = config.delhivery && delhivery(config.delhivery);
+const stopping = new AbortController();
 let stopDeletingOld = () => {};
 let stopCheckingParcels = () => {};
 let stopCancellingUnpaid = () => {};
@@ -49,6 +50,7 @@ const server = createApp({
   courier,
   onWrite: () => void post.flush({ onlyNew: true }),
   log: (line) => console.log(line),
+  stopping: stopping.signal,
 });
 server.on('error', (error: NodeJS.ErrnoException) => {
   const taken = error.code === 'EADDRINUSE';
@@ -76,6 +78,7 @@ function stop() {
   stopDeletingOld();
   stopCheckingParcels();
   stopCancellingUnpaid();
+  stopping.abort(); // pages that wait for news get their answer now, and ask the next version
   server.close(() => {
     db.close();
     process.exit(0);

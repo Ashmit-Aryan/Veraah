@@ -311,6 +311,11 @@ const MIGRATIONS = [
     ('shape', 'almond'), ('shape', 'coffin'), ('shape', 'oval'), ('shape', 'square'),
     ('shape', 'squoval'), ('shape', 'stiletto');
   `,
+  `
+  -- Named by the page that sends the message, so that trying again never sends it twice.
+  ALTER TABLE custom_messages ADD COLUMN client_id TEXT;
+  CREATE UNIQUE INDEX custom_messages_client ON custom_messages (request_id, sender, client_id);
+  `,
 ];
 
 export function openDb(file: string): Db {

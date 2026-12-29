@@ -23,7 +23,7 @@ import { allCustomRequests, readCustomRequest } from '../src/custom.ts';
 import { openDb, run, tx } from '../src/db.ts';
 import { seedCatalogue, seedDemo, seedShop } from '../src/seed.ts';
 import { getSettings } from '../src/settings.ts';
-import { SHOP, start } from './helpers.ts';
+import { backTo, SHOP, start } from './helpers.ts';
 
 test('the catalogue arrives exactly as the shop knows it', async (t) => {
   const { call } = await start(t);
@@ -198,6 +198,7 @@ test('a database from before the admin’s own colours and announcement still wo
   seedCatalogue(db);
   run(db, "UPDATE products SET price = 1777 WHERE slug = 'velvet-oxblood'");
   // Back to how the first version left it.
+  backTo(db, 9);
   run(db, "UPDATE settings SET data = json_remove(data, '$.announcement')");
   db.exec('DROP TABLE options; DROP TABLE photos; DROP TABLE posts; DROP TABLE lists');
   db.exec('DROP TABLE letter_sends; DROP TABLE letters; DROP INDEX newsletter_token');
@@ -236,8 +237,6 @@ test('a database from before the admin’s own colours and announcement still wo
   for (const column of ['booked_awb', 'pickup', 'parcel_problem', 'pay_by', 'refused_utr']) {
     db.exec(`ALTER TABLE orders DROP COLUMN ${column}`);
   }
-  db.exec('ALTER TABLE products DROP COLUMN published_at');
-  db.exec('ALTER TABLE bundles DROP COLUMN published_at');
   db.exec('PRAGMA user_version = 1');
   db.close();
 

@@ -61,9 +61,14 @@ import {
   allCustomRequests,
   CUSTOMER_PHOTO_LIMIT,
   customPhoto,
+  customRequestList,
   decideCustomRequest,
   openCustomOrder,
   payCustomOrder,
+  markReadByCustomer,
+  markReadByTeam,
+  newsForCustomer,
+  newsForTeam,
   photoOf,
   readCustomRequest,
   submitCustomOrder,
@@ -72,6 +77,7 @@ import {
 } from './custom.ts';
 import { delhivery, deliveryTo, type Courier } from './delivery.ts';
 import { allMessages, notifyMe, patchMessage, submitContact, submitReturn } from './forms.ts';
+import { ANY, createWaiting, type WaitingLimits } from './live.ts';
 import { createHttpServer, HttpError, type Context, type Routes, type User } from './http.ts';
 import {
   allLetters,
@@ -118,9 +124,12 @@ export interface AppOptions {
     Partial<Pick<Config, 'smtpUrl' | 'delhivery' | 'upi'>>;
   onWrite?(): void;
   log?(line: string): void;
+  /** Aborted when the server stops. */
+  stopping?: AbortSignal;
   /** For tests. */
   payments?: Payments;
   courier?: Courier;
+  waiting?: Partial<WaitingLimits>;
 }
 
 function found<T>(record: T | undefined): T {
@@ -136,6 +145,7 @@ const orderFilterSchema = z.object({
   q: z.string().max(100).default(''),
   from: z.iso.date().optional(),
 });
+const waitingForSchema = z.object({ id: z.string().optional() });
 const summarySchema = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
 
 export function routesFor({
@@ -143,9 +153,12 @@ export function routesFor({
   config,
   payments: given,
   courier = config.delhivery && delhivery(config.delhivery),
-}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier'>): Routes {
+  waiting,
+}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier' | 'waiting'>): Routes {
   const { upi } = config;
   const payments = given ?? (upi ? { upi } : config.payments === 'demo' ? demoPayments : null);
+  const customerWaits = createWaiting(db, waiting);
+  const teamWaits = createWaiting(db, waiting);
 
   const shop: Routes = {
     'GET /health': { handle: () => ({ ok: getSettings(db) !== undefined }) },
@@ -222,9 +235,18 @@ export function routesFor({
     // The token is in the body here too.
     'POST /custom-orders/open': { limit: 200, handle: ({ body }) => openCustomOrder(db, body) },
     'POST /custom-orders/photo': { limit: 600, handle: ({ body }) => customPhoto(db, body) },
+    // An open page asks about 40 times in 15 minutes, and once more for each change.
+    'POST /custom-orders/wait': {
+      limit: 1000,
+      handle: (context) => {
+        const { id, read } = newsForCustomer(db, context.body);
+        return customerWaits(context, id, read);
+      },
+    },
+    'POST /custom-orders/read': { limit: 400, handle: ({ body }) => markReadByCustomer(db, body) },
     'POST /custom-orders/messages': {
       status: 201,
-      limit: 40,
+      limit: 100, // people send many short messages in a chat
       bodyLimit: CUSTOMER_PHOTO_LIMIT,
       handle: ({ body }) => writeAsCustomer(db, body),
     },
@@ -411,6 +433,18 @@ export function routesFor({
       bodyLimit: PHOTO_BODY_LIMIT,
       handle: ({ params, body }) => writeAsTeam(db, params.id!, body),
     },
+    'POST /admin/custom-requests/:id/read': {
+      handle: ({ params, body }) => markReadByTeam(db, params.id!, body),
+    },
+    // The list, or with an `id` that request.
+    'POST /admin/custom-requests/wait': {
+      handle: (context) => {
+        const id = waitingForSchema.parse(context.body).id;
+        return id === undefined
+          ? teamWaits(context, ANY, () => customRequestList(db))
+          : teamWaits(context, id, () => newsForTeam(db, id));
+      },
+    },
     'GET /admin/custom-requests/:id/photos/:message': {
       handle: ({ params }) => photoOf(db, params.id!, Number(params.message)),
     },
@@ -437,12 +471,13 @@ export function routesFor({
 }
 
 export function createApp(options: AppOptions) {
-  const { db, config, onWrite, log } = options;
+  const { db, config, onWrite, log, stopping } = options;
   return createHttpServer({
     config,
     routes: routesFor(options),
     userFor: (cookie) => userFor(db, cookie, config.secureCookies),
     onWrite,
     log,
+    stopping,
   });
 }
