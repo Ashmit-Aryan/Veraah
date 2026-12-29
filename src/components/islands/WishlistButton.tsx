@@ -15,7 +15,8 @@ export interface WishlistButtonProps {
 }
 
 export default function WishlistButton({ slug, name, className = '' }: WishlistButtonProps) {
-  const saved = useStore(wishlistStore).includes(slug);
+  // Not saved first, like the server's page: React doesn't correct attributes that differ from it.
+  const saved = useStore(wishlistStore, { ssr: 'initial' }).includes(slug);
 
   function handleToggle() {
     const added = toggleWishlist(slug);

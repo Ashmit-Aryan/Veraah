@@ -82,6 +82,16 @@ export default function ProductPurchasePanel({ product }: Props) {
 
   return (
     <div>
+      {/* First: on a phone everything below the options is off the screen. */}
+      <p className="mb-lg font-body text-h3-mobile text-burgundy tabular-nums sm:text-h3">
+        {formatINR(price)}
+        {compareAt && compareAt > price && (
+          <span className="ml-sm text-body text-charcoal-muted">
+            <span className="sr-only">Original price </span>
+            <span className="line-through">{formatINR(compareAt)}</span>
+          </span>
+        )}
+      </p>
       <div className="flex flex-col gap-lg">
         {groups
           .filter((group) => group.values.length > 1)
@@ -181,11 +191,6 @@ export default function ProductPurchasePanel({ product }: Props) {
           </div>
         )}
       </div>
-
-      <p className="mt-md font-body text-small text-charcoal-muted tabular-nums">
-        {formatINR(price)}
-        {compareAt ? ` (was ${formatINR(compareAt)})` : ''} each
-      </p>
 
       {!soldOut && (
         <StickyAddToBag hidden={ctaVisible} name={product.name} price={price * quantity}>
