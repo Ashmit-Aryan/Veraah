@@ -199,7 +199,7 @@ test('a custom set is only made once the owner has seen the money', async (t) =>
     await call('POST', '/custom-orders', {
       measurements: '14, 11, 12, 11, 8 mm',
       designNotes: 'Ivory with fine gold lines',
-      budget: '₹2,500–₹3,500',
+      budget: 3500,
       name: 'Ananya Mehta',
       email: checkout().email,
     })

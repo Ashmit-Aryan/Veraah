@@ -54,7 +54,9 @@ interface CustomRow {
   data: string;
 }
 
-const inputOf = (row: CustomRow) => JSON.parse(row.data) as CustomOrderInput;
+/** What the customer sent. The budget of an old request is in words. */
+const inputOf = (row: CustomRow) =>
+  JSON.parse(row.data) as Omit<CustomOrderInput, 'budget'> & Pick<CustomOrder, 'budget'>;
 
 function rowById(db: Db, id: string): CustomRow {
   const row = one<CustomRow>(db, 'SELECT * FROM custom_requests WHERE id = ?', id);

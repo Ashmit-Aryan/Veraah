@@ -12,7 +12,7 @@ import {
   sendCustomMessage,
 } from '@/lib/api';
 import { validateCard } from '@/lib/card';
-import { customSteps } from '@/lib/custom-order';
+import { budgetLabel, customSteps } from '@/lib/custom-order';
 import { storeConfig } from '@/lib/config';
 import { formatDate, formatINR } from '@/lib/format';
 import { payingInputSchema, type CustomOrderPage, type ShopSettings } from '@/lib/schemas';
@@ -210,7 +210,7 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
           <dt className="font-medium text-burgundy">Sizes</dt>
           <dd className="break-words whitespace-pre-line">{data.measurements}</dd>
           <dt className="font-medium text-burgundy">Budget</dt>
-          <dd>{data.budget}</dd>
+          <dd>{budgetLabel(data.budget)}</dd>
           {data.eventDate && (
             <>
               <dt className="font-medium text-burgundy">Event date</dt>
