@@ -20,6 +20,7 @@ interface Thumb {
   onPrice: (price: number) => void;
 }
 
+/** How far the middle of a thumb is from the start of the slider, or for `LAST - stop` from its end. */
 const middleOf = (stop: number) => `calc(${HALF}px + (100% - ${2 * HALF}px) * ${stop / LAST})`;
 
 /** Thumbs from low to high. They can meet, but not cross. */
@@ -59,8 +60,8 @@ export default function PriceSlider({ thumbs }: { thumbs: [Thumb] | [Thumb, Thum
       <span
         className="price-slider-line price-slider-chosen"
         style={{
-          left: pair ? middleOf(stops[0]!) : `${HALF}px`,
-          width: `calc((100% - ${2 * HALF}px) * ${(stops.at(-1)! - (pair ? stops[0]! : 0)) / LAST})`,
+          left: pair ? middleOf(stops[0]!) : undefined, // one thumb: from the start of the line
+          right: middleOf(LAST - stops.at(-1)!),
         }}
       />
       {thumbs.map(({ input, text }, index) => (

@@ -548,8 +548,8 @@
   .price-slider-line {
     position: absolute;
     top: calc(50% - 2px);
-    left: 22px;
-    width: calc(100% - 44px);
+    right: 8px; /* where the drawn thumb ends, at both ends */
+    left: 8px;
     height: 4px;
     border-radius: var(--radius-full);
     background-color: var(--slider-line);
@@ -577,6 +577,10 @@
     border-radius: var(--radius-xs);
     cursor: pointer;
     touch-action: pan-y;
+  }
+
+  .price-slider input:focus-visible {
+    outline-offset: -2px; /* the filters scroll, which would cut off a ring outside */
   }
 
   .price-slider input:is(:focus-visible, :active) {
