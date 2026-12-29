@@ -141,7 +141,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Collections:** add, edit and delete them. The products of a deleted one stay on sale.
 - **Bundles:** build one from at least two products, kept under the price of its parts, as a draft or on sale. A product or variant in a bundle can't be deleted before the bundle is changed.
 - **Size guide:** the width of sizes 0 to 9 and the sizes in XS to L, for each shape and length of tip. Copy one chart to every length of its shape, or add and remove charts.
-- **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed.
+- **Orders:** status, tracking, refunds after a confirmation, and private notes. Customers are emailed. With Delhivery connected, a paid order books its own parcel, and "Packed" asks for the pickup. `backend/tests/delivery-journey.test.ts` follows orders from the shopper to "shipped" on every change, against a pretend Delhivery.
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, and the announcement bar, which takes turns with as many as ten announcements and has a pause button).
 - **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
