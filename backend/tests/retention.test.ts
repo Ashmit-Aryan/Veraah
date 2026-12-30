@@ -112,7 +112,7 @@ test('a customer who asks is gone from every table but the sales records', async
   const other = { email: 'other@example.com', phone: '9123456780' };
   const send = async (email: string, name: string) => {
     await call('POST', '/newsletter', { email });
-    db.prepare('INSERT INTO stock_alerts VALUES (?, ?, ?)').run(
+    db.prepare('INSERT INTO stock_alerts (variant_id, email, created_at) VALUES (?, ?, ?)').run(
       PUSHER,
       email.toLowerCase(),
       LONG_AGO,

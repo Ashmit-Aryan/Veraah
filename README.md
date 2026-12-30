@@ -145,7 +145,7 @@ The **admin** at `/admin/` reads and saves through the backend. Sign in with the
 - **Reviews:** a review a shopper sends waits here. It shows in the shop once you publish it, with your reply under it.
 - **Discounts, Custom orders, Customers, Messages** (contact form, reported problems), **Newsletter** (write one, send it to everyone who signed up) and **Settings** (fees, delivery times, returns, contact, and the announcement bar, which takes turns with as many as ten announcements and has a pause button).
 - **Journal:** write, preview, publish, hide and delete posts, with photos in the text and products under it.
-- **Settings → WhatsApp for custom orders:** connect a spare number by scanning a code, and customers get the news about their custom set there instead of by email. It isn't an official way in, so WhatsApp can block the number. Until one is connected, and whenever a message can't go out, the news goes by email.
+- **Settings → News by WhatsApp:** connect a spare number by scanning a code, and customers get the news about their orders there as well as by email. Type your own number once to get the shop's news to you there too. It isn't an official way in, so WhatsApp can block the number. The email always goes, so nobody misses anything when a message can't.
 - **Lookbook:** the photos of the lookbook, and up to 6 Instagram posts for Home.
 - **Content** is read-only: the FAQ answers live in the code.
 - Nothing private is in the pages themselves: every screen asks the backend from the browser, and the backend checks the sign-in each time.

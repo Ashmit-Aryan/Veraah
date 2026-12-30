@@ -1,7 +1,7 @@
 /**
- * News about custom orders by WhatsApp, from the owner's own number: a bridge on this server is linked to
+ * News by WhatsApp as well as by email, from a number of the owner's: a bridge on this server is linked to
  * it the way WhatsApp Web is. That isn't an official way in, so WhatsApp can block the number at any time.
- * Nobody is left without news then: what can't go out this way goes by email.
+ * Nobody is left without news then: every message is also an email of its own.
  *
  * The messages wait in the outbox like every email (email.ts), with the number in `whatsapp`.
  */
@@ -41,9 +41,9 @@ export interface WhatsApp {
   stop(): void;
 }
 
-/** More on one day looks like spam to WhatsApp. The rest goes by email. */
+/** More on one day looks like spam to WhatsApp. The rest goes by email only. */
 const DAY_LIMIT = 60;
-/** How long a message waits for a lost connection before it goes by email. */
+/** How long a message waits for a lost connection. */
 const PATIENCE_MS = 10 * 60_000;
 
 const linkedNumber = (db: Db) => one<{ number: string }>(db, 'SELECT number FROM whatsapp')?.number;
@@ -62,10 +62,8 @@ const waitingMessages = (db: Db, now = new Date()) =>
      WHERE whatsapp IS NOT NULL AND sent_at IS NULL AND created_at > ? ORDER BY id`,
     oldest(now),
   );
-const byEmail = (db: Db, id: number) =>
-  run(db, 'UPDATE outbox SET whatsapp = NULL WHERE id = ?', id);
-
-const NO_REPLIES = 'Please don’t answer here. Write to us on your private page.';
+/** Their email tells the same. */
+const giveUp = (db: Db, id: number) => run(db, 'DELETE FROM outbox WHERE id = ?', id);
 
 export function createWhatsApp(
   db: Db,
@@ -127,8 +125,8 @@ export function createWhatsApp(
       unlinkWhatsApp(db);
       if (why) {
         tellTeam(db, 'WhatsApp is no longer connected to your shop', [
-          `Your shop sent news about custom orders from ${number}. ${why}`,
-          'Your customers get this news by email again. To connect a number again, open Settings:',
+          `Your shop sent its news from ${number}. ${why}`,
+          'Your customers and you still get all of it by email. To connect a number again, open Settings:',
           { link: '/admin/settings/#whatsapp' },
         ]);
       }
@@ -147,7 +145,6 @@ export function createWhatsApp(
   async function flush() {
     if (sending) return;
     sending = true;
-    let emails = false;
     try {
       for (;;) {
         const [next] = waitingMessages(db);
@@ -160,12 +157,12 @@ export function createWhatsApp(
         )!;
         const waited = Date.now() - Date.parse(next.created_at);
         if (state !== 'open' && linkedNumber(db) !== undefined && waited < PATIENCE_MS) break;
-        const text = [next.subject, withShopLinks(next.body, shop), NO_REPLIES].join('\n\n');
+        const text = `${next.subject}\n\n${withShopLinks(next.body, shop)}`;
         const result =
           state === 'open' && bridge && n < DAY_LIMIT
             ? await bridge.send(next.whatsapp, text).catch((error: unknown) => {
                 console.error(
-                  `WhatsApp message ${next.id} wasn’t sent, so it goes by email.`,
+                  `WhatsApp message ${next.id} wasn’t sent. Its email tells the same.`,
                   error,
                 );
                 return 'failed' as const;
@@ -180,8 +177,7 @@ export function createWhatsApp(
           );
           await new Promise((resolve) => setTimeout(resolve, pause()));
         } else {
-          byEmail(db, next.id);
-          emails = true;
+          giveUp(db, next.id);
         }
       }
     } catch (error) {
@@ -189,7 +185,6 @@ export function createWhatsApp(
     } finally {
       sending = false;
     }
-    if (emails) onEmail();
   }
 
   if (linkedNumber(db) !== undefined) {

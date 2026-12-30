@@ -28,7 +28,7 @@ const empty: Values = {
   whatsapp: '',
 };
 
-/** `whatsapp`: news about it goes by WhatsApp, not by email. */
+/** `whatsapp`: news about it goes by WhatsApp too. */
 export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
   const today = useHydrated() ? toIsoDate() : '';
   const [values, setValues] = useState(empty);
@@ -103,7 +103,7 @@ export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
   const hints: Partial<Record<CustomOrderField, string>> = {
     ...HINTS,
     whatsapp: whatsapp
-      ? 'We send news about your set here.'
+      ? 'We send news about your set here, and by email.'
       : 'So we can reach you about your set. The news comes by email.',
   };
   const field = (name: CustomOrderField) => ({

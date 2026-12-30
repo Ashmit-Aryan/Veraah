@@ -41,7 +41,7 @@ import {
 } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
 import { deliveryTo, type Courier } from './delivery.ts';
-import { queueEmail, type Line } from './email.ts';
+import { ANSWER_BY_EMAIL, ANSWER_ON_PAGE, queueEmail, type Line } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
 import { giftCardsOpen, isRefundedByHand, methodsOf, type Payments } from './payments.ts';
 import { getSignature } from './photos.ts';
@@ -334,9 +334,17 @@ function followPage(db: Db, { id }: Order): { link: string; custom: boolean; wha
     : { link: '/track-order/', custom: false };
 }
 
-/** By email, or by WhatsApp for a custom order while the shop has it (whatsapp.ts). */
-export const tellCustomer = (db: Db, order: Order, subject: string, lines: Line[]) =>
-  queueEmail(db, order.customer.email, subject, lines, followPage(db, order).whatsapp);
+/** By email, and by WhatsApp while the shop has it: to the number of the custom order, or of the checkout. */
+export function tellCustomer(db: Db, order: Order, subject: string, lines: Line[]): void {
+  const { custom, whatsapp } = followPage(db, order);
+  queueEmail(
+    db,
+    order.customer.email,
+    subject,
+    [...lines, custom ? ANSWER_ON_PAGE : ANSWER_BY_EMAIL],
+    whatsapp ?? order.customer.phone,
+  );
+}
 
 /** Nothing the shopper typed: anyone can place an order with someone else's email address. */
 function emailConfirmation(db: Db, order: Order): void {
@@ -351,10 +359,11 @@ function emailConfirmation(db: Db, order: Order): void {
     `Arrives ${order.etaLabel}.`,
     custom
       ? 'Follow it on your private page:'
-      : 'Follow it here, with your order number and this email address:',
+      : 'Follow it here, with your order number and the email address you ordered with:',
     { link },
-    'Your bill, to print or save. This link is private, so don’t share it:',
-    { link: `/bill/#${order.billToken}` },
+    { email: 'Your bill, to print or save. This link is private, so don’t share it:' },
+    { email: { link: `/bill/#${order.billToken}` } },
+    { whatsapp: 'Your bill is in the email we sent you.' },
   ]);
 }
 
@@ -471,7 +480,11 @@ export function saveNewOrder(
 
 /** How long an unpaid order is kept, from now. */
 export const payDeadline = (now: Date) => new Date(now.getTime() + 24 * 3_600_000).toISOString();
-export const payPage = ({ billToken }: Order) => `/pay/#${billToken}`;
+const payPage = ({ billToken }: Order) => `/pay/#${billToken}`;
+/** The page to pay on opens the bill too, so a mistyped phone number doesn't get its link. */
+export const payLink = (order: Order): Line[] => [
+  { email: { link: payPage(order) }, whatsapp: 'Open the link in the email we just sent you.' },
+];
 
 /**
  * By hand, the order waits: upi.ts takes it from here. The email is the way back to its page.
@@ -488,7 +501,7 @@ function askToPay(db: Db, order: Order): Order {
     tellCustomer(db, order, `Pay for your Veraah order ${order.id}`, [
       `Thank you. We keep order ${order.id} for you until ${formatDate(until)}, ${formatTime(until)}.`,
       `Pay ${formatINR(order.total)} by UPI, and then type in the UTR, the 12-digit number of your payment. Both are on this page:`,
-      { link: payPage(order) },
+      ...payLink(order),
       'If you have already done this, you don’t need to do anything. We check your payment and tell you.',
     ]);
     return next;
@@ -853,7 +866,7 @@ function emailStatus(db: Db, order: Order): void {
       `Order ${id} has been cancelled.`,
       ...(unpaid
         ? [
-            `Your payment didn’t reach us. If you did pay, ${custom ? 'write to us on your private page' : 'reply to this email'} with the UTR, the 12-digit number of the payment in your UPI app.`,
+            `Your payment didn’t reach us. If you did pay, ${custom ? 'write to us on your private page' : 'reply to our email'} with the UTR, the 12-digit number of the payment in your UPI app.`,
           ]
         : []),
       ...(custom
@@ -865,7 +878,7 @@ function emailStatus(db: Db, order: Order): void {
           ]
         : unpaid
           ? []
-          : ['If you didn’t expect this, reply to this email.']),
+          : [{ email: 'If you didn’t expect this, reply to this email.' }]),
     ]);
   } else if (status === 'refunded') {
     tellCustomer(db, order, `Your refund for Veraah order ${id}`, [

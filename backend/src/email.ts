@@ -6,8 +6,20 @@
 import { createTransport, type SendMailOptions } from 'nodemailer';
 import { all, one, run, type Db } from './db.ts';
 
-/** A paragraph, or a link to a page of the shop. */
-export type Line = string | { link: string };
+/**
+ * A paragraph, or a link to a page of the shop. `email` and `whatsapp` are for one of the two only, such
+ * as a link that opens the bill: that goes by email alone.
+ */
+export type Line = Paragraph | { email?: Paragraph; whatsapp?: Paragraph };
+type Paragraph = string | { link: string };
+
+/** Nobody reads what is written to the shop's WhatsApp number. */
+export const ANSWER_BY_EMAIL: Line = {
+  whatsapp: 'Please don’t answer here. We sent you the same by email, and you can reply to that.',
+};
+export const ANSWER_ON_PAGE: Line = {
+  whatsapp: 'Please don’t answer here. Write to us on your private page.',
+};
 
 /** Turned into the shop's full address when the email is sent. */
 const SHOP = '{shop}';
@@ -15,13 +27,22 @@ const SHOP = '{shop}';
 /** The shop has a WhatsApp number to send from (whatsapp.ts). */
 export const isLinked = (db: Db) => one(db, 'SELECT 1 FROM whatsapp') !== undefined;
 
-/** Everything that would go by WhatsApp goes by email from now on. */
+/** Nothing goes by WhatsApp from now on. The same news went by email already. */
 export function unlinkWhatsApp(db: Db): void {
   run(db, 'DELETE FROM whatsapp');
-  run(db, 'UPDATE outbox SET whatsapp = NULL WHERE sent_at IS NULL');
+  run(db, 'DELETE FROM outbox WHERE whatsapp IS NOT NULL AND sent_at IS NULL');
 }
 
-/** `whatsapp`: the number it goes to instead of the email address, while the shop has WhatsApp. */
+const isParagraph = (line: Line): line is Paragraph => typeof line === 'string' || 'link' in line;
+
+const textFor = (way: 'email' | 'whatsapp', lines: Line[]) =>
+  lines
+    .flatMap((line) => (isParagraph(line) ? line : (line[way] ?? [])))
+    .map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`))
+    .concat('Veraah')
+    .join('\n\n');
+
+/** `whatsapp`: the number that gets it as well, while the shop has WhatsApp (whatsapp.ts). */
 export function queueEmail(
   db: Db,
   to: string,
@@ -29,19 +50,21 @@ export function queueEmail(
   lines: Line[],
   whatsapp?: string,
 ): void {
-  const body = lines.map((line) => (typeof line === 'string' ? line : `${SHOP}${line.link}`));
+  const now = new Date();
   // Those too old to send may hold a reset link or an address, so their text isn't kept either.
-  run(db, "UPDATE outbox SET body = '' WHERE created_at <= ? AND body != ''", oldest(new Date()));
-  run(
-    db,
-    `INSERT INTO outbox (created_at, recipient, subject, body, whatsapp)
-     VALUES (?, ?, ?, ?, iif(EXISTS (SELECT 1 FROM whatsapp), ?, NULL))`,
-    new Date().toISOString(),
-    to,
-    subject,
-    [...body, 'Veraah'].join('\n\n'),
-    whatsapp ?? null,
-  );
+  run(db, "UPDATE outbox SET body = '' WHERE created_at <= ? AND body != ''", oldest(now));
+  // Two rows: each is sent, or fails, without the other.
+  for (const number of whatsapp && isLinked(db) ? [null, whatsapp] : [null]) {
+    run(
+      db,
+      'INSERT INTO outbox (created_at, recipient, subject, body, whatsapp) VALUES (?, ?, ?, ?, ?)',
+      now.toISOString(),
+      to,
+      subject,
+      textFor(number === null ? 'email' : 'whatsapp', lines),
+      number,
+    );
+  }
 }
 
 interface Waiting {

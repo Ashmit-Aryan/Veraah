@@ -48,8 +48,8 @@ What the shop and the admin can ask the backend. A test keeps this list the same
 pretend, whether shoppers pay the owner's UPI ID (below), and whether gift cards are on sale (only while
 payment is pretend, until their codes are built). It follows `PAYMENTS` in `backend/.env`, so `PUT /admin/settings` ignores it.
 `seller` is `{ name, address, phone }`, who runs the shop: empty until the admin types it, and public then.
-`booksParcels` is true when Delhivery is connected (`DELHIVERY_TOKEN` in `backend/.env`), and `whatsapp` while news about
-custom orders goes by WhatsApp.
+`booksParcels` is true when Delhivery is connected (`DELHIVERY_TOKEN` in `backend/.env`), and `whatsapp` while news goes
+by WhatsApp as well as by email.
 `has` is `{ collections, bundles, bestsellers, sale, journal, lookbook }`: false while there are none, so the shop hides their pages.
 
 Nail sets are made to order. Their variants' `stock` is 1000, or 0 when the team marked the set as sold out
@@ -119,7 +119,7 @@ All answer 201 and `{ message }` to show.
 | `POST /custom-orders`          | `customOrderInputSchema`. Also gives `reference` and `token`, see below                                                  |
 | `POST /newsletter`             | `{ email }`                                                                                                              |
 | `POST /newsletter/unsubscribe` | `{ token }`, from the link at the end of a newsletter. 200, also when it was used before; 400 when the link is cut short |
-| `POST /notify-me`              | `notifyMeInputSchema`: one email when a sold-out variant is back                                                         |
+| `POST /notify-me`              | `notifyMeInputSchema`: one email when a sold-out variant is back, and a WhatsApp message with a `phone`                  |
 
 ### Custom orders
 
@@ -214,7 +214,9 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PUT /admin/settings`                            | The whole of `GET /settings`, changed                                                                                                     |
 | `GET /admin/whatsapp`                            | `whatsAppStatusSchema`: whether a WhatsApp number is linked, or the code to scan for it. See below                                        |
 | `POST /admin/whatsapp`                           | The same: starts linking a number                                                                                                         |
-| `DELETE /admin/whatsapp`                         | The same: ends the link. Waiting news goes by email                                                                                       |
+| `GET /admin/whatsapp/owner`                      | `{ phone }`: the owner's own number, which gets the shop's news to them. Never in the public settings                                     |
+| `PUT /admin/whatsapp/owner`                      | The same: saves it. Empty takes it away                                                                                                   |
+| `DELETE /admin/whatsapp`                         | The same: ends the link. Everything goes by email only                                                                                    |
 | `GET /admin/signature`                           | `{ signature }`: the owner's signature as a `data:` picture, or null                                                                      |
 | `PUT /admin/signature`                           | `{ jpeg }`, a JPG in base64, up to about 2 MB. It shows on every bill                                                                     |
 | `DELETE /admin/signature`                        | `{ ok: true }`                                                                                                                            |
@@ -270,11 +272,14 @@ its items back in stock; one that was ever marked shipped or delivered doesn't, 
 back. A delivered order can't be cancelled, only refunded, and so is one that is paid: cancelling alone
 would keep the money. Refunding sends the money back first and only then says so. The shopper is emailed when the order is shipped, cancelled or refunded.
 
-**WhatsApp.** While a number is linked, the news about custom orders goes to the customer's WhatsApp number instead
-of their email address. It waits in the same outbox, so an order is never saved without it. It goes by email after
-all when the number isn't on WhatsApp, sending fails, the connection stays away for 10 minutes, or 60 messages went
-out that day. The bridge (`src/whatsapp-bridge.ts`) runs in a process of its own and is unofficial: WhatsApp can end
-it at any time, and then the owner gets an email. The keys of the number are in `whatsapp/`, next to the database.
+**WhatsApp.** While a number is linked, news goes by WhatsApp as well as by email: about an order to the phone
+typed at checkout, about a custom order to the number on its form, back in stock to the `phone` of that form, and
+the shop's own news to the owner's number. A new password and the newsletter go by email only, and so do the links
+that open a bill or the page to pay on. The message is a row of its own in the outbox. It is given up when the
+number isn't on WhatsApp, sending fails, the connection stays away for 10 minutes, or 60 messages went out that
+day: its email tells the same. The bridge (`src/whatsapp-bridge.ts`) runs in a process of its own and is
+unofficial: WhatsApp can end it at any time, and then the owner gets an email. The keys of the number are in
+`whatsapp/`, next to the database.
 
 **A parcel.** With Delhivery connected, an order is booked as soon as it is paid, also one for a custom set:
 its tracking number is saved and its label can be printed. When it becomes `packed`, the pickup is asked for:

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toNationalMobile } from '@/lib/india';
 import { PRICE_MAX } from '@/lib/price-scale';
 
 // Zod would try `new Function` to speed up validation; the Content Security Policy forbids it.
@@ -61,6 +62,11 @@ const isoDateTime = z.string().min(1);
 const indianMobile = z
   .string()
   .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number');
+/** A mobile number that may be left empty: then it isn't there. */
+export const optionalMobile = z
+  .string()
+  .transform((typed) => (typed.trim() === '' ? undefined : toNationalMobile(typed)))
+  .pipe(indianMobile.optional());
 const pincode = z.string().regex(/^\d{6}$/, 'Enter a valid 6-digit PIN code');
 const orderNumber = z
   .string()
@@ -538,6 +544,8 @@ export const notifyMeInputSchema = z.object({
   productSlug: z.string().min(1),
   variantId: z.string().min(1),
   email: emailAddress(),
+  /** Also by WhatsApp, while the shop has it. */
+  phone: optionalMobile.optional(),
 });
 
 export type NotifyMeInput = z.infer<typeof notifyMeInputSchema>;
@@ -562,7 +570,7 @@ export const customOrderInputSchema = z.object({
   eventDate: isoDate.optional(),
   name: z.string().trim().min(2, 'Enter your name').max(80, 'Keep it to 80 characters'),
   email: emailAddress(),
-  /** News about it goes here, while the shop has WhatsApp. */
+  /** News about it goes here too, while the shop has WhatsApp. */
   whatsapp: indianMobile,
 });
 
@@ -822,7 +830,7 @@ export const shopSettingsSchema = settingsSchema.extend({
   }),
   /** A courier is connected, so the admin can book parcels. */
   booksParcels: z.boolean(),
-  /** News about custom orders goes by WhatsApp. */
+  /** News goes by WhatsApp as well as by email. */
   whatsapp: z.boolean(),
   /** Which kinds of pages have something to show. */
   has: z.object({
