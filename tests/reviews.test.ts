@@ -100,6 +100,10 @@ describe('custom order form', () => {
     expect(!without.ok && Object.keys(without.errors)).toEqual(['whatsapp']);
   });
 
+  it('lets the box for anything else stay empty', () => {
+    expect(parseCustomOrder({ ...form, designNotes: '' }, now).ok).toBe(true);
+  });
+
   it('rejects a past event date (in India), a bad number and a budget that is too low', () => {
     const result = parseCustomOrder(
       { ...form, eventDate: '2026-12-24', whatsapp: '12345', budget: '400' },

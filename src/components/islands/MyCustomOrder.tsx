@@ -222,8 +222,12 @@ export default function MyCustomOrder({ payments, etaDays }: Props) {
           What you asked for
         </h2>
         <dl className="mt-md grid gap-x-md gap-y-sm font-body text-body text-charcoal sm:grid-cols-[auto_1fr]">
-          <dt className="font-medium text-burgundy">Your idea</dt>
-          <dd className="break-words whitespace-pre-line">{data.designNotes}</dd>
+          {data.designNotes && (
+            <>
+              <dt className="font-medium text-burgundy">Your idea</dt>
+              <dd className="break-words whitespace-pre-line">{data.designNotes}</dd>
+            </>
+          )}
           <dt className="font-medium text-burgundy">Sizes</dt>
           <dd className="break-words whitespace-pre-line">{data.measurements}</dd>
           <dt className="font-medium text-burgundy">Budget</dt>
