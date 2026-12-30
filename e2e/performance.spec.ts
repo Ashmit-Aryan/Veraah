@@ -94,9 +94,10 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
     [hand.x + hand.width / 2, hand.y + hand.height / 3],
   );
   expect(front).toBe(true);
-  // "Veraah" is on the wrist, below the folded fingers.
-  expect(name.y).toBeGreaterThan(hand.y + hand.height * 0.55);
-  expect(name.y + name.height).toBeLessThan(hand.y + hand.height);
+  // "Veraah" is written large across the hand, above the wrist.
+  expect(name.width).toBeGreaterThan(hand.width * 0.7);
+  expect(name.y).toBeGreaterThan(hand.y);
+  expect(name.y + name.height).toBeLessThan(hand.y + hand.width * 0.6);
   // The wall has one colour, and it starts at the very top.
   const wall = hero.locator('.hero-wall');
   await expect(wall).toHaveCSS('background-color', 'rgb(94, 5, 16)');
