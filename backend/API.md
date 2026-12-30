@@ -100,7 +100,7 @@ A UTR proves nothing: the order is paid once the team has found the money (`POST
 After 24 hours without a UTR the order is cancelled; one sent later still reaches the team.
 
 `POST /orders/track` with `{ orderNumber, email }` gives `{ id, createdAt, status, etaLabel, tracking?,
-timeline, items }`, and of each item `key`, `name`, `image` and `qty`. Order numbers can be guessed, so there
+timeline, items }`, and of each item `key`, `name`, `optionsLabel?`, `image` and `qty`. Order numbers can be guessed, so there
 is nothing about the person in it. A wrong number and a wrong email get the same 404.
 
 `POST /bill` with `{ token }`, the order's `billToken`, gives `{ order, signature }`: what the bill shows.

@@ -489,6 +489,7 @@ export const trackedOrderSchema = orderSchema
       z.object({
         key: z.string(),
         name: z.string(),
+        optionsLabel: z.string().optional(),
         image: z.string(),
         qty: z.number().int().positive(),
       }),

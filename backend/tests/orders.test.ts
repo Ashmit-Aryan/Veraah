@@ -479,6 +479,7 @@ test('tracking shows progress, not who ordered or where they live', async (t) =>
   assert.deepEqual(body.items[0], {
     key: OXBLOOD,
     name: 'Velvet Oxblood',
+    optionsLabel: 'Almond · Medium · Size S',
     image: '/images/products/velvet-oxblood.svg',
     qty: 1,
   });
