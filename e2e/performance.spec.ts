@@ -95,6 +95,7 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   );
   expect(front).toBe(true);
   // "Veraah" is written large across the hand, above the wrist.
+  await expect(hero.locator('.hero-name')).toHaveCSS('fill', 'rgb(212, 198, 175)'); // #d4c6af
   expect(name.width).toBeGreaterThan(hand.width * 0.7);
   expect(name.y).toBeGreaterThan(hand.y);
   expect(name.y + name.height).toBeLessThan(hand.y + hand.width * 0.6);
