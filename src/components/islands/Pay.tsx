@@ -59,7 +59,7 @@ export default function Pay() {
           <LoadFailed error={loaded.error} onRetry={loaded.reload} />
         ) : token === '' ? (
           <p>
-            Open the link in our email about your order. Or{' '}
+            Open the link in our message about your order. Or{' '}
             <a className="text-burgundy underline" href="/contact/">
               write to us
             </a>
@@ -145,16 +145,21 @@ export default function Pay() {
       {toPay ? (
         <WhyByHand />
       ) : (
-        <div className="flex flex-wrap gap-sm">
-          <a href="/shop/" className="btn btn-primary">
-            Continue shopping
-          </a>
-          {page.paymentStatus === 'paid' && (
-            <a href={`/bill/#${page.billToken}`} className="btn btn-secondary">
-              Open your bill
-            </a>
+        <>
+          {page.paymentStatus === 'paid' && !page.billToken && (
+            <p className="font-body text-body">Your bill is in the email we sent you.</p>
           )}
-        </div>
+          <div className="flex flex-wrap gap-sm">
+            <a href="/shop/" className="btn btn-primary">
+              Continue shopping
+            </a>
+            {page.paymentStatus === 'paid' && page.billToken && (
+              <a href={`/bill/#${page.billToken}`} className="btn btn-secondary">
+                Open your bill
+              </a>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

@@ -479,8 +479,10 @@ export type AccountOrder = z.infer<typeof accountOrderSchema>;
 
 /** The page where an order is paid by hand. */
 export const payPageSchema = orderSchema
-  .pick({ id: true, status: true, paymentStatus: true, total: true, utr: true, billToken: true })
+  .pick({ id: true, status: true, paymentStatus: true, total: true, utr: true })
   .extend({
+    /** Null on the link that went by WhatsApp: it opens this page only. */
+    billToken: orderSchema.shape.billToken.nullable(),
     /** Where to pay. Null once the shop takes payments in another way. */
     upi: z.object({ id: z.string(), name: z.string() }).nullable(),
     /** Until when the order is kept. */

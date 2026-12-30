@@ -38,25 +38,58 @@ async function shopByHand(t: TestContext, options: Partial<AppOptions> = {}) {
   };
 }
 
-test('by WhatsApp, the news to pay leaves the private link to the email', async (t) => {
-  const { db, place, sendUtr, decide } = await shopByHand(t);
+test('by WhatsApp, the link opens the page to pay on, and never the bill', async (t) => {
+  const { db, call, place, openPay, sendUtr, decide } = await shopByHand(t);
   run(db, "INSERT INTO whatsapp (id, number, linked_at) VALUES (1, '9000000001', 'x')");
   const { body: order } = await place({ items: [pusher()] });
+  const { body: other } = await place({ items: [pusher()] });
   await sendUtr(order.billToken, UTR);
   await decide(order.id, { received: false, utr: UTR });
   const news = all<{ body: string; whatsapp: string | null }>(
     db,
-    'SELECT body, whatsapp FROM outbox WHERE recipient = ? ORDER BY id',
+    'SELECT body, whatsapp FROM outbox WHERE recipient = ? AND body LIKE ? ORDER BY id',
     checkout().email,
+    '%/pay/#%',
   );
   assert.deepEqual(
     news.map(({ whatsapp }) => whatsapp),
-    [null, checkout().phone, null, checkout().phone],
+    [null, checkout().phone, null, checkout().phone, null, checkout().phone],
   );
-  for (const { body, whatsapp } of news) {
-    assert.equal(body.includes(order.billToken), whatsapp === null);
-    assert.equal(/Open the link in the email/.test(body), whatsapp !== null);
+  const tokenIn = (body: string) => /\/pay\/#(\S+)/.exec(body)![1]!;
+  const texts = news.filter(({ whatsapp }) => whatsapp !== null).map(({ body }) => body);
+  for (const body of texts) {
+    assert.ok(!body.includes(order.billToken) && !body.includes(other.billToken));
   }
+  const [token, otherToken, again] = texts.map(tokenIn) as [string, string, string];
+  assert.equal(again, token, 'the same link both times');
+
+  const page = await openPay(token);
+  assert.equal(page.status, 200, JSON.stringify(page.body));
+  assert.equal(page.body.id, order.id);
+  assert.equal(page.body.total, 199);
+  assert.deepEqual(page.body.upi, UPI);
+  assert.equal(
+    page.body.billToken,
+    null,
+    'a stranger with a mistyped number gets no way to the bill',
+  );
+  assert.equal((await openPay(order.billToken)).body.billToken, order.billToken);
+  assert.equal((await call('POST', '/bill', { token })).status, 404);
+
+  const sent = await sendUtr(token, UTR);
+  assert.equal(sent.body.utr, UTR);
+  assert.equal(sent.body.billToken, null);
+
+  const secret = token.split('-')[1]!;
+  const wrong = [
+    otherToken.replace(/^\d+/, '1001'),
+    `1001-${'a'.repeat(32)}`,
+    `9999-${secret}`,
+    secret,
+    '1001-',
+    '1001',
+  ];
+  for (const guess of wrong) assert.equal((await openPay(guess)).status, 404, guess);
 });
 
 test('an order waits unpaid until the owner has seen the money', async (t) => {
