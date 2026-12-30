@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import CartDrawer from '../src/components/islands/CartDrawer';
 import type { CartItem } from '../src/lib/schemas';
@@ -59,5 +59,25 @@ describe('CartDrawer free-shipping message', () => {
   it('says shipping is unlocked once shippable items reach the threshold', () => {
     const { container } = renderDrawer([{ ...set, unitPrice: 1499 }]);
     expect(container.textContent).toContain('unlocked');
+  });
+});
+
+describe('Minus button in the bag', () => {
+  beforeEach(() => clearCart());
+  afterEach(() => {
+    cleanup();
+    cartDrawerOpen.set(false);
+  });
+
+  it('takes the item out of the bag when there is only one', () => {
+    renderDrawer([set]);
+    fireEvent.click(screen.getByRole('button', { name: /Decrease quantity for Velvet Oxblood/ }));
+    expect(cartStore.get().items).toEqual([]);
+  });
+
+  it('only lowers the number when there are more', () => {
+    renderDrawer([{ ...set, qty: 2 }]);
+    fireEvent.click(screen.getByRole('button', { name: /Decrease quantity for Velvet Oxblood/ }));
+    expect(cartStore.get().items.map((item) => item.qty)).toEqual([1]);
   });
 });
