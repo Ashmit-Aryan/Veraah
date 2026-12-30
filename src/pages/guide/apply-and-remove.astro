@@ -41,9 +41,13 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
     </div>
   </section>
 
+  {/* On a phone the card below stands in for the twelve steps. They stay for screen readers, which
+      can't read a picture. */}
   <section class="container-page pb-xl" aria-labelledby="apply-title">
-    <SectionHeading id="apply-title" eyebrow="Part one" title="Apply" />
-    <p class="mt-lg max-w-prose rounded-md border border-champagne-gold/60 bg-ivory p-lg font-body text-body text-charcoal-muted">
+    <div class="max-sm:sr-only">
+      <SectionHeading id="apply-title" eyebrow="Part one" title="Apply" />
+    </div>
+    <p class="max-w-prose rounded-md sm:mt-lg border border-champagne-gold/60 bg-ivory p-lg font-body text-body text-charcoal-muted">
       <strong class="font-medium text-burgundy">Before you start:</strong> Dry-fit every press-on
       before you stick anything. Match each one to a finger, and keep them in order. If one doesn’t
       fit, see{' '}
@@ -55,16 +59,16 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
       </a>
       .
     </p>
-    <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
+    <ol class="mt-lg grid gap-lg max-sm:sr-only sm:grid-cols-2 lg:grid-cols-3">
       {APPLY_STEPS.map((step, index) => (
         <StepCard number={index + 1} {...step} large />
       ))}
     </ol>
   </section>
 
-  <Hairline class="container-page" />
+  <Hairline class="container-page max-sm:hidden" />
 
-  <section class="container-page py-xl" aria-labelledby="remove-title">
+  <section class="container-page py-xl max-sm:sr-only" aria-labelledby="remove-title">
     <SectionHeading id="remove-title" eyebrow="Part two" title="Remove" />
     <ol class="mt-lg grid gap-lg sm:grid-cols-2 lg:grid-cols-3">
       {REMOVE_STEPS.map((step, index) => (
@@ -78,8 +82,8 @@ import { APPLY_STEPS, REMOVE_STEPS } from '@/lib/guide';
       <Artwork
         name="instruction-card"
         alt="The Veraah instruction card, with six steps to apply and six to remove"
-        sizes="20rem"
-        class="h-auto w-full max-w-[20rem] rounded-xs border border-blush-mauve"
+        sizes="(min-width: 40rem) 20rem, calc(100vw - 2rem)"
+        class="h-auto w-full sm:max-w-[20rem] rounded-xs border border-blush-mauve"
       />
       <p class="font-body text-body text-charcoal-muted">
         All twelve steps on one card, the same as in your box. Save it to your phone for next time.
