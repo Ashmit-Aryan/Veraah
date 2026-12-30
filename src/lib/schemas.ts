@@ -194,6 +194,9 @@ const productDetailsSchema = z.object({
   howToRemove: z.string().min(1),
 });
 
+/** How many photos a product can have. */
+export const MAX_PRODUCT_PHOTOS = 8;
+
 export const productSchema = z.object({
   id: z.string().min(1),
   slug,
