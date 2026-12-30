@@ -67,7 +67,7 @@ export const PASSWORD = 'longenough';
 
 /** Makes an account. With `page.request`, that page is then signed in to it. */
 export async function signUp(request: APIRequestContext, email = newEmail()) {
-  const data = { name: 'Ananya Mehta', email, password: PASSWORD };
+  const data = { name: 'Ananya Mehta', email, password: PASSWORD, phone: '9876543210' };
   const response = await request.post(`${BACKEND}/auth/sign-up`, { data });
   expect(response.status()).toBe(201);
   return email;

@@ -335,6 +335,18 @@ const MIGRATIONS = [
     linked_at TEXT NOT NULL
   ) STRICT;
   `,
+  `
+  -- The account's mobile number, and whether a WhatsApp code proved it (phone.ts).
+  ALTER TABLE users ADD COLUMN phone TEXT;
+  ALTER TABLE users ADD COLUMN phone_checked INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE phone_codes (
+    phone TEXT PRIMARY KEY,
+    code_hash TEXT,
+    sent_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  `,
 ];
 
 export function openDb(file: string): Db {

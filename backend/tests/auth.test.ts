@@ -17,10 +17,20 @@ const resetToken = (db: Db) =>
 
 test('a shopper signs up, stays signed in, and signs out', async (t) => {
   const { call, db } = await start(t);
-  const input = { name: ' Ananya Mehta ', email: 'Ananya@Example.com', password: PASSWORD };
+  const input = {
+    name: ' Ananya Mehta ',
+    email: 'Ananya@Example.com',
+    password: PASSWORD,
+    phone: '9876543210',
+  };
   const up = await call('POST', '/auth/sign-up', input);
   assert.equal(up.status, 201);
-  assert.deepEqual(up.body, { name: 'Ananya Mehta', email: 'ananya@example.com', role: 'shopper' });
+  assert.deepEqual(up.body, {
+    name: 'Ananya Mehta',
+    email: 'ananya@example.com',
+    role: 'shopper',
+    phone: '9876543210',
+  });
   const cookie = cookieOf(up);
   assert.deepEqual((await call('GET', '/auth/me', undefined, cookie)).body.user, up.body);
   assert.equal((await call('GET', '/auth/me')).body.user, null);
@@ -44,7 +54,11 @@ test('a shopper signs up, stays signed in, and signs out', async (t) => {
 
 test('the cookie can’t be read by scripts, sent by other sites or, live, sent without HTTPS', async (t) => {
   const { call, db } = await start(t);
-  const local = await call('POST', '/auth/sign-up', { name: 'Rhea', ...signInAs('r@example.com') });
+  const local = await call('POST', '/auth/sign-up', {
+    name: 'Rhea',
+    phone: '9876543210',
+    ...signInAs('r@example.com'),
+  });
   const cookie = local.headers.getSetCookie()[0]!;
   assert.match(cookie, /^veraah=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
   const live = await signIn(db, signInAs('r@example.com'), true);

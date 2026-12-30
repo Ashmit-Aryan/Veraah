@@ -147,16 +147,23 @@ not one for each message.
 ## Accounts
 
 Signing in sets a cookie that scripts can't read. A shopper stays signed in for 30 days, an admin for 12
-hours. A user is `{ name, email, role }`; `role` is `shopper` or `admin`.
+hours. A user is `{ name, email, role, phone? }`; `role` is `shopper` or `admin`. Older accounts have no
+`phone` until their next order while signed in.
+
+While the shop has WhatsApp, a new number is checked with a code sent there, which works for 5 minutes. Ask
+`POST /auth/phone-code` first: `sent: false` means no code is needed (no WhatsApp, the number isn't on it, or
+the day's codes are used up).
 
 | Address                      | Takes and gives                                                                                                                                                                                                       |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /auth/sign-up`         | `{ name, email, password }` → 201, the user, signed in                                                                                                                                                                |
+| `POST /auth/sign-up`         | `{ name, email, password, phone, code? }` → 201, the user, signed in                                                                                                                                                  |
+| `POST /auth/phone-code`      | `{ phone }` → `{ sent }`. A second ask within a minute sends nothing new                                                                                                                                              |
 | `POST /auth/sign-in`         | `{ email, password }` → the user. The admin signs in here too                                                                                                                                                         |
 | `POST /auth/sign-out`        | `{ ok: true }`                                                                                                                                                                                                        |
 | `GET /auth/me`               | `{ user }`, null when nobody is signed in                                                                                                                                                                             |
 | `POST /auth/forgot-password` | `{ email }` → `{ message }`, the same whether or not there is an account                                                                                                                                              |
 | `POST /auth/reset-password`  | `{ token, password }` → `{ message }`. Signs the account out everywhere                                                                                                                                               |
+| `POST /account/phone`        | `{ phone, code? }` → `{ phone }`                                                                                                                                                                                      |
 | `GET /account/orders`        | Every order placed while signed in or with the account's email address, newest first (`accountOrderSchema`). The second kind has no `customer`, `shippingAddress`, `billToken` or `utr`: nobody confirmed the address |
 | `GET /account/custom-orders` | Custom order requests in the same way (`accountCustomOrderSchema`). `token`, which opens the private page, only with those sent signed in                                                                             |
 | `GET /account/profile`       | Hand sizes and addresses (`savedProfileSchema`), or null                                                                                                                                                              |

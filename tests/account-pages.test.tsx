@@ -43,15 +43,48 @@ describe('sign-in', () => {
     window.history.replaceState(null, '', '/account/login/?mode=signup');
     const email = 'There is already an account with this email. Sign in instead';
     const body = { error: email, fields: { email } };
-    backend({ ...signedOut, '/auth/sign-up': { status: 409, body } });
+    backend({
+      ...signedOut,
+      '/auth/phone-code': { body: { sent: false } },
+      '/auth/sign-up': { status: 409, body },
+    });
     render(<AuthForms />);
     type('Full name', 'Ananya Mehta');
     type('Email', 'ananya@example.com');
+    type('Mobile number', '98765 43210');
     type('Password', 'longenough');
     type('Confirm password', 'longenough');
     await submit();
     expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
     expect(document.body.textContent).toContain('already an account');
+  });
+});
+
+describe('create account', () => {
+  it('asks for the code from WhatsApp before making the account', async () => {
+    window.history.replaceState(null, '', '/account/login/?mode=signup');
+    const sent = backend({
+      ...signedOut,
+      '/auth/phone-code': { body: { sent: true } },
+      '/auth/sign-up': { status: 400, body: { error: 'x', fields: { code: 'Wrong code' } } },
+    });
+    render(<AuthForms />);
+    type('Full name', 'Ananya Mehta');
+    type('Email', 'ananya@example.com');
+    type('Mobile number', '+91 98765 43210');
+    type('Password', 'longenough');
+    type('Confirm password', 'longenough');
+    await submit();
+    expect(sent.map(({ path }) => path)).not.toContain('/auth/sign-up');
+    // Under the reader's eyes, though the button they pressed is further down.
+    expect(document.activeElement).toBe(screen.getByLabelText('Code from WhatsApp'));
+    type('Code from WhatsApp', '123456');
+    await submit();
+    expect(sent.at(-1)).toMatchObject({
+      path: '/auth/sign-up',
+      body: { phone: '9876543210', code: '123456' },
+    });
+    expect(document.body.textContent).toContain('Wrong code');
   });
 });
 

@@ -166,7 +166,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       list: [
         'Your name, email address, phone number and delivery address.',
         'The items you order, with your nail sizes if you choose Custom, and the payment method you choose. We never keep full card numbers.',
-        'If you make an account: your name, email address and a scrambled form of your password that nobody can read back. The account shows every order and custom request sent with that email address. The name, address and phone only show for those you sent while signed in.',
+        'If you make an account: your name, email address, mobile number and a scrambled form of your password that nobody can read back. The account shows every order and custom request sent with that email address. The name, address and phone only show for those you sent while signed in.',
         'Messages you send us through the contact form.',
         'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
         ...(settings.payments.byHand
@@ -210,7 +210,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
         ...(settings.whatsapp
           ? [
-              'WhatsApp, a service of Meta, brings you the news about a custom order. It handles your WhatsApp number and what the message says.',
+              'WhatsApp, a service of Meta, brings you the news about a custom order, and the code that checks your mobile number. It handles your number and what the message says.',
             ]
           : []),
         'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',

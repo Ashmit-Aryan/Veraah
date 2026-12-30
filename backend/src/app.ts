@@ -4,7 +4,9 @@ import { filterOrders, salesSummary, statusCounts, topProducts } from '@/lib/adm
 import { findProduct } from '@/lib/product-options';
 import { ORDER_STATUSES } from '@/lib/schemas';
 import {
+  changePhone,
   getProfile,
+  keepPhone,
   requestPasswordReset,
   resetPassword,
   saveProfile,
@@ -14,6 +16,7 @@ import {
   userFor,
   type SignedIn,
 } from './auth.ts';
+import { sendCode } from './phone.ts';
 import {
   addOption,
   addVariant,
@@ -145,7 +148,12 @@ function found<T>(record: T | undefined): T {
 }
 
 /** What the browser may know about who is signed in. */
-const publicUser = ({ name, email, role }: User) => ({ name, email, role });
+const publicUser = ({ name, email, role, phone }: User) => ({
+  name,
+  email,
+  role,
+  ...(phone && { phone }),
+});
 
 const orderFilterSchema = z.object({
   status: z.enum(['all', ...ORDER_STATUSES]).default('all'),
@@ -239,6 +247,7 @@ export function routesFor({
           idempotencyKey: header('idempotency-key'),
           courier,
         });
+        if (user) keepPhone(db, user, order.customer.phone);
         bookSoon(order.id);
         return order;
       },
@@ -304,8 +313,9 @@ export function routesFor({
     'POST /auth/sign-up': {
       status: 201,
       limit: 10,
-      handle: async (context) => welcome(context, await signUp(db, context.body, secure)),
+      handle: async (context) => welcome(context, await signUp(db, context.body, secure, whatsapp)),
     },
+    'POST /auth/phone-code': { limit: 10, handle: ({ body }) => sendCode(db, whatsapp, body) },
     'POST /auth/sign-in': {
       limit: 20,
       handle: async (context) => welcome(context, await signIn(db, context.body, secure)),
@@ -326,6 +336,10 @@ export function routesFor({
     // Only reached signed in: http.ts checks every address under /account.
     'GET /account/orders': { handle: ({ user }) => ordersOf(db, user!) },
     'GET /account/custom-orders': { handle: ({ user }) => customOrdersOf(db, user!) },
+    'POST /account/phone': {
+      limit: 10,
+      handle: ({ user, body }) => changePhone(db, user!, body, whatsapp),
+    },
     'GET /account/profile': { handle: ({ user }) => getProfile(db, user!) },
     'PUT /account/profile': { handle: ({ user, body }) => saveProfile(db, user!, body) },
   };

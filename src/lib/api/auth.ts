@@ -15,6 +15,13 @@ export const signIn = (input: SignInInput) =>
 export const signUp = (input: SignUpInput) =>
   request('auth/sign-up', authUserSchema, { method: 'POST', body: input });
 
+/** `sent: false`: no code is needed. */
+export const requestPhoneCode = (phone: string) =>
+  request('auth/phone-code', z.object({ sent: z.boolean() }), { method: 'POST', body: { phone } });
+
+export const changePhone = (body: { phone: string; code?: string }) =>
+  request('account/phone', z.object({ phone: z.string() }), { method: 'POST', body });
+
 export const signOut = () =>
   request('auth/sign-out', z.object({ ok: z.boolean() }), { method: 'POST' });
 

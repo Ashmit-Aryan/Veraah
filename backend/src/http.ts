@@ -25,6 +25,7 @@ export interface User {
   email: string;
   name: string;
   role: 'shopper' | 'admin';
+  phone?: string;
 }
 
 export interface Context {

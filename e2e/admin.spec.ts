@@ -44,7 +44,7 @@ test('a shopper’s account can’t open the admin, and pages hold no private da
 }) => {
   const email = `shopper-${test.info().project.name}@example.com`;
   const signUp = await page.request.post(`${BACKEND}/auth/sign-up`, {
-    data: { name: 'Asha Rao', email, password: 'a long password' },
+    data: { name: 'Asha Rao', email, password: 'a long password', phone: '9876543210' },
   });
   expect(signUp.ok()).toBe(true);
   await open(page, '/admin/orders/');

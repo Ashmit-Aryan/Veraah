@@ -57,6 +57,7 @@ test.describe('account', () => {
     await signUpButton.first().click();
     await page.getByLabel('Full name').fill('Ananya Mehta');
     await page.getByLabel('Email').fill(await signUp(request));
+    await page.getByLabel('Mobile number').fill('98765 43210');
     await page.getByLabel('Password', { exact: true }).fill('longenough');
     await page.getByLabel('Confirm password').fill('different1');
     await signUpButton.last().click();
