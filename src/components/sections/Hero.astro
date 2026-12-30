@@ -220,8 +220,8 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
   }
 
   /*
-   * On a phone the hand is at the top, as large as the screen allows with the words and buttons still
-   * on it. The words lie on the arm, which fades into the wall behind them, so the two are one picture.
+   * On a phone the hand is at the top, in the middle, as large as the screen allows with the words and
+   * buttons still on it. The words lie on the arm, which fades into the wall, so the two are one picture.
    */
   .hero-hand {
     position: relative;
@@ -231,7 +231,9 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
 
     width: var(--hand-width);
     aspect-ratio: 714 / 952;
-    margin: auto 0 calc(var(--hand-width) * -0.38) auto;
+    margin: auto auto calc(var(--hand-width) * -0.38);
+    /* The drawing has a little more room left of the hand than right of it. */
+    left: calc(var(--hand-width) * -0.0105);
   }
 
   /* The letters start a little above the hand. */
@@ -277,6 +279,7 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
       position: absolute;
       right: 0;
       bottom: 0;
+      left: auto;
       width: min(53.125%, calc((100svh - 7rem) * 714 / 708), 69rem);
       aspect-ratio: 714 / 708;
       margin: 0;

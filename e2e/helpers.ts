@@ -152,8 +152,9 @@ export const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** Visible controls smaller than 44 × 44 px (WCAG 2.5.8), as `TAG "label"`. */
-export const smallTargets = (page: Page) =>
-  page.evaluate(() =>
+export async function smallTargets(page: Page) {
+  await settled(page); // halfway through a fade, a 44 px button can measure 43.9999
+  return page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
         'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])',
@@ -174,3 +175,4 @@ export const smallTargets = (page: Page) =>
         (el) => `${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim()}"`,
       ),
   );
+}
