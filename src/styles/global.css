@@ -56,7 +56,7 @@
   --color-hero-wall: #5e0510;
   --color-hero-light: #fff;
   --color-hero-shade: #000;
-  --color-hero-name: #d4c6af; /* "NAILS" around the hand */
+  --color-hero-name: var(--color-champagne-gold); /* "NAILS" around the hand */
 
   /* ---------- Font families (Cormorant Garamond + Jost; loaded by <Font> in BaseLayout) ---------- */
   --font-*: initial;

@@ -95,7 +95,7 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   );
   expect(front).toBe(true);
   // "NAILS" stands large around the hand: it starts above the fingers, clear of the menu, and ends on the arm.
-  await expect(hero.locator('.hero-name')).toHaveCSS('fill', 'rgb(212, 198, 175)'); // #d4c6af
+  await expect(hero.locator('.hero-name')).toHaveCSS('fill', 'rgb(196, 166, 114)'); // #c4a672
   const menu = (await page.locator('.site-header').boundingBox())!;
   expect(name.width).toBeGreaterThan(hand.width * 0.6);
   expect(name.height).toBeGreaterThan(hand.width * 0.85);
