@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 
 export const PRETEND_KEY = 'pretend-instagram-access-key-1234567890';
-export const PICTURES = 'https://scontent.cdninstagram.com';
+const PICTURES = 'https://scontent.cdninstagram.com';
 
 export interface Post {
   code: string;

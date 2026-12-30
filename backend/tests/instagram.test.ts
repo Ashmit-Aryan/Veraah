@@ -5,7 +5,7 @@ import { openDb } from '../src/db.ts';
 import { refreshInstagram } from '../src/instagram.ts';
 import { photoBytes } from '../src/photos.ts';
 import { start } from './helpers.ts';
-import { PICTURES, pretendInstagram, PRETEND_KEY } from './pretend-instagram.ts';
+import { pretendInstagram, PRETEND_KEY } from './pretend-instagram.ts';
 
 const tile = (code: string, photo = '') => ({
   photo,
@@ -104,12 +104,15 @@ test('a signed-out key says so', async (t) => {
 test('pictures only come from Instagram’s own servers', async (t) => {
   const { connect, save, instagram } = await shop(t);
   await connect();
-  instagram.posts = [
-    { code: 'BAD1', media_type: 'IMAGE', media_url: 'https://evil.example/x.jpg' },
-  ];
-  assert.ok((await save(tile('BAD1'))).body.fields['0.url']);
-  assert.ok(instagram.calls.every((url) => !url.includes('evil.example')));
-  assert.ok(PICTURES.endsWith('cdninstagram.com'));
+  for (const media_url of [
+    'https://evil.example/x.jpg',
+    'https://evilcdninstagram.com/ff0000.jpg', // only looks like one
+    'http://scontent.cdninstagram.com/ff0000.jpg',
+  ]) {
+    instagram.posts = [{ code: 'BAD1', media_type: 'IMAGE', media_url }];
+    assert.ok((await save(tile('BAD1'))).body.fields['0.url'], media_url);
+    assert.ok(!instagram.calls.includes(media_url), media_url);
+  }
 });
 
 test('the key is renewed weekly, before its 60 days end', async () => {
