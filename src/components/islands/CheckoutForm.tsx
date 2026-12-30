@@ -30,6 +30,7 @@ import {
 } from './payForm';
 import { box, FieldShape, ItemShape, Lines, Loading, Shape } from './Skeleton';
 import { useHydrated } from './useHydrated';
+import { filled, usePrefill } from './usePrefill';
 import { PriceChanges, useQuote } from './useQuote';
 
 const initial = { email: '', ...emptyPayer };
@@ -78,6 +79,9 @@ export default function CheckoutForm({
   const payment = chosenPayment ?? payments.methods[0];
   const quote = useQuote(shippingRules);
   const { totals, waiting } = quote;
+  usePrefill(({ email, phone, firstName, lastName }) =>
+    setValues((v) => filled(v, { email, phone, firstName, lastName })),
+  );
 
   if (!hydrated) {
     return (

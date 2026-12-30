@@ -31,6 +31,7 @@ import {
   Row,
   type PayerErrors,
 } from './payForm';
+import { filled, usePrefill } from './usePrefill';
 import { Lines, Loading, Shape } from './Skeleton';
 import { LoadFailed, useLoad } from './useLoad';
 import { useHydrated } from './useHydrated';
@@ -261,6 +262,9 @@ function PayForm({
   const [errors, setErrors] = useState<PayerErrors>({});
   const [failure, setFailure] = useState('');
   const [paying, setPaying] = useState(false);
+  usePrefill(({ phone, firstName, lastName }) =>
+    setValues((v) => filled(v, { phone, firstName, lastName })),
+  );
 
   const formField = (path: PropertyKey[]) => fieldOf(path, values);
   const set = (name: keyof typeof values) => (value: string) => {
