@@ -168,7 +168,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         'The items you order, with your nail sizes if you choose Custom, and the payment method you choose. We never keep full card numbers.',
         'If you make an account: your name, email address, mobile number and a scrambled form of your password that nobody can read back. The account shows every order and custom request sent with that email address. The name, address and phone only show for those you sent while signed in.',
         'Messages you send us through the contact form.',
-        'Your email address, if you join the newsletter or ask to be told when a set is back in stock.',
+        'Your email address, if you join the newsletter or ask to be told when a set is back in stock. For that you can add your phone number.',
         ...(settings.payments.byHand
           ? [
               'The UTR of your payment, the number we look for in our bank account. It stays with your order.',
@@ -210,7 +210,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
         'Resend sends our emails. It handles your email address and what the email says, such as your order number, items and total. Messages and requests you send us through this site also reach us through Resend.',
         ...(settings.whatsapp
           ? [
-              'WhatsApp, a service of Meta, brings you the news about a custom order, and the code that checks your mobile number. It handles your number and what the message says.',
+              'WhatsApp, a service of Meta, brings you the news about your orders and what is back in stock, as well as our emails, and the code that checks your mobile number. It handles your number and what the message says. Messages and requests you send us can reach us through WhatsApp too.',
             ]
           : []),
         'Google stores some of our product photos. When your browser loads one, Google can see your IP address and which browser you use.',
@@ -220,7 +220,7 @@ const privacyPolicy = (settings: ShopSettings): Policy => ({
       id: 'how-long',
       heading: 'How long we keep it',
       paragraphs: [
-        'Your account and your reviews stay until you ask us to delete them, and your newsletter address until you stop the newsletter. If you asked to be told when something is back in stock, we keep your address for that until we have told you.',
+        'Your account and your reviews stay until you ask us to delete them, and your newsletter address until you stop the newsletter. If you asked to be told when something is back in stock, we keep your address, and your number if you added it, for that until we have told you.',
         `Our shop deletes messages, reports of a problem and custom order requests that were never paid for, with their photos, by itself after ${years(KEEP.messageYears)}. We clear old messages from our mailbox and old backup copies by hand, so those can take a little longer.`,
         'Orders stay with your name, address, phone number and email address: they are our sales records, which we must keep. A custom order you paid for also stays with its messages and photos, which show what we agreed.',
       ],

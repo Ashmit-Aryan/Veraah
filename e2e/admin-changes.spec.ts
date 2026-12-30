@@ -884,7 +884,7 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   expect(sent.at(-1)!.body).toContain('EM123456789IN');
 });
 
-test('WhatsApp: a scanned number sends the news about custom orders, until it is disconnected', async ({
+test('WhatsApp: a scanned number sends the news as well as the emails, until it is disconnected', async ({
   page,
   visitor,
 }) => {
@@ -905,7 +905,7 @@ test('WhatsApp: a scanned number sends the news about custom orders, until it is
     expect(ok).toBe(true);
   };
   await open(page, '/admin/settings/');
-  const part = page.getByRole('region', { name: 'WhatsApp for custom orders' });
+  const part = page.getByRole('region', { name: 'News by WhatsApp' });
   await expect(part).toContainText('Use a spare number.');
   await part.getByRole('button', { name: 'Connect a number' }).click();
   await expect(part.getByRole('img', { name: 'QR code to connect WhatsApp' })).toBeVisible();
@@ -913,24 +913,32 @@ test('WhatsApp: a scanned number sends the news about custom orders, until it is
   expect(violations.map((v) => v.id)).toEqual([]);
   await expect(part).toContainText('Connected: 9000000001'); // scanned
 
+  await part.getByLabel('Your own WhatsApp number').fill('98200 11122');
+  await part.getByRole('button', { name: 'Save number' }).click();
+  await says(page, 'Number saved');
+
   await open(visitor, '/custom-order/');
-  await expect(visitor.getByText('We send news about your set here.')).toBeVisible();
+  await expect(visitor.getByText('We send news about your set here, and by email.')).toBeVisible();
   await ask();
   await expect
     .poll(async () => (await visitor.request.get(`${BACKEND}/test/whatsapp`)).json())
     .toEqual([
       expect.objectContaining({
+        number: '9820011122',
+        text: expect.stringMatching(/Someone asks for a custom set/),
+      }),
+      expect.objectContaining({
         number: '9811122233',
         text: expect.stringMatching(/We have your custom order request.*\/my-custom-order\/#/s),
       }),
     ]);
-  expect(await emailsTo(visitor.request, email)).toHaveLength(0);
+  expect(await emailsTo(visitor.request, email)).toHaveLength(1);
 
   await part.getByRole('button', { name: 'Disconnect' }).click();
-  await says(page, 'Disconnected. Customers get emails again');
+  await says(page, 'Disconnected. The news goes by email only');
   await expect(part).toContainText('No number is connected.');
   await ask();
-  expect(await emailsTo(visitor.request, email)).toHaveLength(1);
+  expect(await emailsTo(visitor.request, email)).toHaveLength(2);
 });
 
 test('custom orders: declining says why on the private page', async ({ page, visitor }) => {

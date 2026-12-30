@@ -28,11 +28,13 @@ import WishlistButton from './WishlistButton';
 
 interface Props {
   product: Product;
+  /** The shop has WhatsApp, for the news that something is back. */
+  whatsapp: boolean;
 }
 
 const LOW_STOCK = 5;
 
-export default function ProductPurchasePanel({ product }: Props) {
+export default function ProductPurchasePanel({ product, whatsapp }: Props) {
   const [variant, setVariant] = useState(() => getDefaultVariant(product));
   const [switched, setSwitched] = useState(false); // choosing one option changed another
   const [qty, setQty] = useState(1);
@@ -150,7 +152,7 @@ export default function ProductPurchasePanel({ product }: Props) {
 
       <div className="mt-lg">
         {soldOut ? (
-          <NotifyMeForm productSlug={product.slug} variantId={variant.id} />
+          <NotifyMeForm productSlug={product.slug} variantId={variant.id} whatsapp={whatsapp} />
         ) : (
           <div ref={ctaRef} className="grid grid-cols-[auto_1fr_auto] items-center gap-md">
             <div className="order-1 inline-flex items-center self-start rounded-xs border border-blush-mauve bg-parchment">

@@ -361,9 +361,15 @@ export const saveSignature = (jpeg: string) =>
   admin('signature', saved, { method: 'PUT', body: { jpeg } });
 export const deleteSignature = () => remove('signature');
 
-/* WhatsApp for custom orders ----------------------------------------------------------------- */
+/* News by WhatsApp --------------------------------------------------------------------------- */
 
 export const getWhatsApp = () => admin('whatsapp', whatsAppStatusSchema);
 export const connectWhatsApp = () => admin('whatsapp', whatsAppStatusSchema, { method: 'POST' });
 export const disconnectWhatsApp = () =>
   admin('whatsapp', whatsAppStatusSchema, { method: 'DELETE' });
+
+/** The owner's own number, for the shop's news to them. */
+const ownerPhoneSchema = z.object({ phone: z.string() });
+export const getOwnerPhone = () => admin('whatsapp/owner', ownerPhoneSchema);
+export const saveOwnerPhone = (phone: string) =>
+  admin('whatsapp/owner', ownerPhoneSchema, { method: 'PUT', body: { phone } });

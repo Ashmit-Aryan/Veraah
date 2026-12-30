@@ -117,7 +117,11 @@ const accordions = [
         )}
 
         <div class="mt-xl">
-          <ProductPurchasePanel client:load product={product} />
+          <ProductPurchasePanel
+            client:load
+            product={product}
+            whatsapp={Astro.locals.settings.whatsapp}
+          />
         </div>
 
         <TrustLine class="mt-xl" />

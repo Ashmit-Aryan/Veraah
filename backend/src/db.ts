@@ -347,6 +347,17 @@ const MIGRATIONS = [
     tries INTEGER NOT NULL DEFAULT 0
   ) STRICT;
   `,
+  // News goes by WhatsApp as well as by email. What waited for WhatsApp alone gets its email here.
+  `
+  ALTER TABLE stock_alerts ADD COLUMN phone TEXT;
+  CREATE TABLE owner_phone (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    phone TEXT NOT NULL
+  ) STRICT;
+  INSERT INTO outbox (created_at, recipient, subject, body)
+    SELECT created_at, recipient, subject, body FROM outbox
+    WHERE whatsapp IS NOT NULL AND sent_at IS NULL AND body != '';
+  `,
 ];
 
 export function openDb(file: string): Db {
