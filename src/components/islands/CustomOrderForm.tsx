@@ -13,6 +13,7 @@ import {
 } from '@/lib/custom-order';
 import { formatINR, toIsoDate } from '@/lib/format';
 import { useHydrated } from './useHydrated';
+import { filled, usePrefill } from './usePrefill';
 import { ErrorText, focusFirstInvalid, SentCard } from './formKit';
 import PickedPhotos from './PickedPhotos';
 import PriceSlider from './PriceSlider';
@@ -41,6 +42,9 @@ export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
     token: string;
     lost: number;
   } | null>(null);
+  usePrefill(({ name, email, phone }) =>
+    setValues((v) => filled(v, { name, email, whatsapp: phone })),
+  );
 
   function change(field: CustomOrderField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
