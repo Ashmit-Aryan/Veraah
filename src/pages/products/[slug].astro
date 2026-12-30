@@ -1,6 +1,7 @@
 ---
 import StorefrontLayout from '@/layouts/StorefrontLayout.astro';
 import ProductCard from '@/components/ProductCard.astro';
+import ProductGallery from '@/components/islands/ProductGallery';
 import ProductPurchasePanel from '@/components/islands/ProductPurchasePanel';
 import AccordionItem from '@/components/ui/AccordionItem.astro';
 import Breadcrumbs from '@/components/ui/Breadcrumbs.astro';
@@ -77,16 +78,22 @@ const accordions = [
   <section class="container-page pt-xl pb-2xl lg:pb-3xl">
     <Breadcrumbs items={crumbs} />
     <div class="mt-lg grid gap-xl lg:grid-cols-2 lg:gap-2xl">
-      <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve lg:sticky lg:top-[6rem] lg:self-start">
-        <img
-          src={image.src}
-          alt={image.alt}
-          width="800"
-          height="1000"
-          loading="eager"
-          fetchpriority="high"
-          class="aspect-[4/5] h-auto w-full object-cover"
-        />
+      <div class="min-w-0 lg:sticky lg:top-[6rem] lg:self-start">
+        {product.images.length > 1 ? (
+          <ProductGallery client:load images={product.images} />
+        ) : (
+          <div class="overflow-hidden rounded-xs border border-blush-mauve bg-blush-mauve">
+            <img
+              src={image.src}
+              alt={image.alt}
+              width="800"
+              height="1000"
+              loading="eager"
+              fetchpriority="high"
+              class="aspect-[4/5] h-auto w-full object-cover"
+            />
+          </div>
+        )}
       </div>
 
       <div>

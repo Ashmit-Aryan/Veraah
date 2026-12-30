@@ -179,6 +179,9 @@ test('a new product stays out of the shop until it is complete, then sells', asy
   // The shop's pages only show pictures from the shop itself and from Google Drive.
   const outside = [{ src: 'https://cdn.example.com/a.jpg', alt: 'x' }];
   assert.equal((await save({ images: outside })).status, 400);
+  const nine = await save({ images: Array(9).fill(images[0]) });
+  assert.match(nine.body.fields.images, /at most 8 photos/);
+  assert.equal((await save({ images: Array(8).fill(images[0]) })).body.images.length, 8);
   assert.equal((await save({ images })).status, 200);
   const id = '19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom';
   const link = `https://drive.google.com/file/d/${id}/view?usp=sharing`;
