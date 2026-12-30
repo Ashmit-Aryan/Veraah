@@ -1,0 +1,240 @@
+/**
+ * The shop's own Instagram account, so that a post's link is enough for Home: the shop finds the post
+ * there and keeps a copy of its first photo. It uses Instagram's API with Instagram Login, which only
+ * shows the connected account's own posts. The owner pastes an access key made in Meta's dashboard;
+ * it lasts 60 days, and the shop renews it every week (main.ts).
+ */
+import sharp from 'sharp';
+import { z } from 'zod';
+import type { InstagramAccount } from '@/lib/schemas';
+import { one, run, type Db } from './db.ts';
+import { fieldError } from './http.ts';
+import { keepPhoto } from './photos.ts';
+
+const API = 'https://graph.instagram.com';
+const VERSION = 'v26.0';
+/** Instagram's picture servers. The shop fetches nothing from anywhere else. */
+const PICTURE_HOSTS = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/;
+const DAY_MS = 24 * 3_600_000;
+/** How far back a link is looked for: 10 pages of 100 posts. */
+const MOST_PAGES = 10;
+
+type Fetch = typeof fetch;
+
+interface Linked {
+  token: string;
+  username: string;
+  refreshed_at: string;
+}
+const linked = (db: Db) =>
+  one<Linked>(db, 'SELECT token, username, refreshed_at FROM instagram WHERE id = 1');
+
+/** The key itself never leaves the server again. */
+export function instagramAccount(db: Db, now = new Date()): InstagramAccount {
+  const row = linked(db);
+  if (!row) return { connected: false };
+  const expired = now.getTime() - Date.parse(row.refreshed_at) > 60 * DAY_MS;
+  return { connected: true, username: row.username, expired };
+}
+
+/** Instagram said no: `signedOut` when the key itself is no longer good. */
+class Refused extends Error {
+  readonly signedOut: boolean;
+  constructor(signedOut: boolean) {
+    super('Instagram refused the request');
+    this.signedOut = signedOut;
+  }
+}
+
+async function ask<T>(get: Fetch, url: string | URL, shape: z.ZodType<T>): Promise<T> {
+  const response = await get(url, { signal: AbortSignal.timeout(10_000) });
+  const body: unknown = await response.json();
+  if (!response.ok) {
+    const code = z.object({ error: z.object({ code: z.number() }) }).safeParse(body);
+    throw new Refused(code.success && code.data.error.code === 190);
+  }
+  return shape.parse(body);
+}
+
+const address = (path: string, params: Record<string, string>) =>
+  `${API}${path}?${new URLSearchParams(params).toString()}`;
+
+const keySchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .regex(/^[\w-]{20,1000}$/, 'Paste the whole access key, with nothing around it'),
+});
+
+export async function connectInstagram(db: Db, input: unknown, get: Fetch = fetch) {
+  const { token } = keySchema.parse(input);
+  let username: string;
+  try {
+    const me = address(`/${VERSION}/me`, { fields: 'username', access_token: token });
+    ({ username } = await ask(get, me, z.object({ username: z.string() })));
+  } catch {
+    throw fieldError('token', 'Instagram didn’t accept this key. Make a new one and paste it here');
+  }
+  run(
+    db,
+    `INSERT OR REPLACE INTO instagram (id, token, username, refreshed_at) VALUES (1, ?, ?, ?)`,
+    token,
+    username,
+    new Date().toISOString(),
+  );
+  return instagramAccount(db);
+}
+
+export function disconnectInstagram(db: Db) {
+  run(db, 'DELETE FROM instagram');
+  return instagramAccount(db);
+}
+
+/** A key can be renewed once it is a day old. Weekly leaves many tries before the 60 days end. */
+export async function refreshInstagram(db: Db, get: Fetch = fetch, now = new Date()) {
+  const row = linked(db);
+  if (!row || now.getTime() - Date.parse(row.refreshed_at) < 7 * DAY_MS) return;
+  const renew = address('/refresh_access_token', {
+    grant_type: 'ig_refresh_token',
+    access_token: row.token,
+  });
+  const { access_token } = await ask(get, renew, z.object({ access_token: z.string() }));
+  // Only the key that was renewed: the owner may have connected another one meanwhile.
+  run(
+    db,
+    'UPDATE instagram SET token = ?, refreshed_at = ? WHERE token = ?',
+    access_token,
+    now.toISOString(),
+    row.token,
+  );
+}
+
+export function startRefreshingInstagram(db: Db): () => void {
+  const renew = () =>
+    void refreshInstagram(db).catch((error: unknown) =>
+      console.warn('The Instagram key was not renewed; trying again tomorrow.', String(error)),
+    );
+  renew();
+  const timer = setInterval(renew, DAY_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+const pictureSchema = z.object({
+  media_type: z.string(),
+  media_url: z.string().optional(),
+  thumbnail_url: z.string().optional(),
+});
+const postSchema = pictureSchema.extend({
+  permalink: z.string().optional(),
+  children: z.object({ data: z.array(pictureSchema) }).optional(),
+});
+type Post = z.infer<typeof postSchema>;
+const pageSchema = z.object({
+  data: z.array(postSchema),
+  paging: z.object({ next: z.string().optional() }).optional(),
+});
+
+/** The part of a post's link that names it. */
+const codeOf = (url: string) =>
+  /instagram\.com\/(?:[\w.]+\/)?(?:p|reel|tv)\/([\w-]+)/.exec(url)?.[1];
+
+/** The account's posts with these codes. */
+async function findPosts(get: Fetch, token: string, codes: Set<string>) {
+  const found = new Map<string, Post>();
+  let next: string | undefined = address(`/${VERSION}/me/media`, {
+    fields:
+      'permalink,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}',
+    limit: '100',
+    access_token: token,
+  });
+  for (let page = 0; next?.startsWith(`${API}/`) && page < MOST_PAGES; page += 1) {
+    const { data, paging }: z.infer<typeof pageSchema> = await ask(get, next, pageSchema);
+    for (const post of data) {
+      const code = codeOf(post.permalink ?? '');
+      if (code && codes.has(code)) found.set(code, post);
+    }
+    next = found.size < codes.size ? paging?.next : undefined;
+  }
+  return found;
+}
+
+/** A copy of the post's first photo (a video's cover), kept with the shop's other photos. */
+async function copyPicture(db: Db, get: Fetch, post: Post): Promise<string> {
+  const first = post.children?.data[0] ?? post;
+  const source = new URL((first.media_type === 'VIDEO' ? first.thumbnail_url : first.media_url)!);
+  if (source.protocol !== 'https:' || !PICTURE_HOSTS.test(source.hostname)) {
+    throw new Error('Not an Instagram picture');
+  }
+  const response = await get(source, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error('The picture did not come');
+  const webp = await sharp(Buffer.from(await response.arrayBuffer()), {
+    limitInputPixels: 40_000_000,
+  })
+    .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 80, smartSubsample: true })
+    .toBuffer();
+  return keepPhoto(db, webp);
+}
+
+const tileSchema = z.looseObject({ photo: z.string(), url: z.string() });
+type Tile = z.infer<typeof tileSchema>;
+
+/**
+ * The list the owner is saving, with the photos fetched: for a tile with a link and no photo, and for
+ * one whose link now names another post than its photo came from. Anything else comes back as it is,
+ * for saveInstagramTiles (content.ts) to check.
+ */
+export async function withInstagramPhotos(
+  db: Db,
+  input: unknown,
+  saved: Tile[],
+  get: Fetch = fetch,
+): Promise<unknown> {
+  const parsed = z.array(tileSchema).max(6).safeParse(input);
+  if (!parsed.success) return input;
+  const tiles = parsed.data;
+  const row = linked(db);
+  const wanted = tiles.flatMap((tile, i) => {
+    const code = codeOf(tile.url);
+    const before = saved.filter((old) => old.photo === tile.photo);
+    const moved = before.length > 0 && !before.some((old) => codeOf(old.url) === code);
+    return code && (!tile.photo || (row && moved)) ? [{ tile, i, code }] : [];
+  });
+  if (wanted.length === 0) return tiles;
+  if (!row) {
+    throw fieldError(
+      `${wanted[0]!.i}.photo`,
+      'Add a photo, or connect Instagram below and the link is enough',
+    );
+  }
+
+  let posts = new Map<string, Post>();
+  let failure = '';
+  try {
+    posts = await findPosts(get, row.token, new Set(wanted.map(({ code }) => code)));
+  } catch (error) {
+    failure =
+      error instanceof Refused && error.signedOut
+        ? 'Instagram has signed the shop out. Connect it again below, or upload the photo'
+        : 'Instagram didn’t answer. Try again, or upload the photo';
+  }
+  for (const { tile, i, code } of wanted) {
+    const post = posts.get(code);
+    try {
+      if (!post) throw new Error('No such post');
+      tile.photo = await copyPicture(db, get, post);
+    } catch {
+      // A tile that already has a photo keeps it.
+      if (tile.photo) continue;
+      throw fieldError(
+        `${i}.url`,
+        failure ||
+          (post
+            ? 'Instagram didn’t give this post’s photo. Upload it instead'
+            : `That post isn’t on @${row.username}’s Instagram. Upload its photo instead`),
+      );
+    }
+  }
+  return tiles;
+}

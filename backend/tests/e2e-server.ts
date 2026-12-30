@@ -11,6 +11,7 @@ import { letterEmail, waitingEmails, waitingLetters } from '../src/email.ts';
 import { createHttpServer, HttpError } from '../src/http.ts';
 import { seedCatalogue, seedDemo } from '../src/seed.ts';
 import { createWhatsApp } from '../src/whatsapp.ts';
+import { pretendInstagram } from './pretend-instagram.ts';
 import { sampleLooks, samplePosts, sampleTiles } from './sample-content.ts';
 
 const { PORT, SHOP_ORIGIN, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
@@ -51,6 +52,7 @@ const routes = routesFor({
   db,
   config: { payments: 'demo', smtpUrl: 'smtp://not-used' } as never,
   whatsapp,
+  instagramFetch: pretendInstagram().fetch,
   courier: {
     name: 'Delhivery',
     test: true,

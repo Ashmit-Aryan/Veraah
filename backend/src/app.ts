@@ -125,6 +125,12 @@ import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from
 import { forgetCustomer } from './retention.ts';
 import { getSettings, ownerPhone, saveOwnerPhone, saveSettings } from './settings.ts';
 import { decidePayment, openPayment, submitUtr } from './upi.ts';
+import {
+  connectInstagram,
+  disconnectInstagram,
+  instagramAccount,
+  withInstagramPhotos,
+} from './instagram.ts';
 import type { WhatsApp } from './whatsapp.ts';
 
 export interface AppOptions {
@@ -139,6 +145,7 @@ export interface AppOptions {
   payments?: Payments;
   courier?: Courier;
   whatsapp?: WhatsApp;
+  instagramFetch?: typeof fetch;
   waiting?: Partial<WaitingLimits>;
 }
 
@@ -169,8 +176,12 @@ export function routesFor({
   payments: given,
   courier = config.delhivery && delhivery(config.delhivery),
   whatsapp,
+  instagramFetch,
   waiting,
-}: Pick<AppOptions, 'db' | 'config' | 'payments' | 'courier' | 'whatsapp' | 'waiting'>): Routes {
+}: Pick<
+  AppOptions,
+  'db' | 'config' | 'payments' | 'courier' | 'whatsapp' | 'instagramFetch' | 'waiting'
+>): Routes {
   const bridged = () => {
     if (!whatsapp) throw new HttpError(503, 'WhatsApp can’t be used on this server.');
     return whatsapp;
@@ -372,7 +383,18 @@ export function routesFor({
     'PUT /admin/size-charts': { handle: ({ body }) => saveSizeCharts(db, body) },
     'GET /admin/lookbook': { handle: () => allLooks(db) },
     'PUT /admin/lookbook': { handle: ({ body }) => saveLooks(db, body) },
-    'PUT /admin/instagram': { handle: ({ body }) => saveInstagramTiles(db, body) },
+    'PUT /admin/instagram': {
+      handle: async ({ body }) =>
+        saveInstagramTiles(
+          db,
+          await withInstagramPhotos(db, body, instagramTiles(db), instagramFetch),
+        ),
+    },
+    'GET /admin/instagram-account': { handle: () => instagramAccount(db) },
+    'PUT /admin/instagram-account': {
+      handle: ({ body }) => connectInstagram(db, body, instagramFetch),
+    },
+    'DELETE /admin/instagram-account': { handle: () => disconnectInstagram(db) },
     'POST /admin/photos': {
       status: 201,
       bodyLimit: PHOTO_BODY_LIMIT,

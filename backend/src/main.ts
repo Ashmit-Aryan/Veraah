@@ -13,6 +13,7 @@ import { startCheckingParcels } from './parcels.ts';
 import { startDeletingOld } from './retention.ts';
 import { seedShop } from './seed.ts';
 import { startCancellingUnpaid } from './upi.ts';
+import { startRefreshingInstagram } from './instagram.ts';
 import { createWhatsApp } from './whatsapp.ts';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
@@ -55,6 +56,7 @@ const stopping = new AbortController();
 let stopDeletingOld = () => {};
 let stopCheckingParcels = () => {};
 let stopCancellingUnpaid = () => {};
+let stopRefreshingInstagram = () => {};
 const server = createApp({
   db,
   config,
@@ -86,6 +88,7 @@ server.listen(config.port, config.host, () => {
   stopDeletingOld = startDeletingOld(db);
   if (courier) stopCheckingParcels = startCheckingParcels(db, courier);
   stopCancellingUnpaid = startCancellingUnpaid(db);
+  stopRefreshingInstagram = startRefreshingInstagram(db);
 });
 
 function stop() {
@@ -94,6 +97,7 @@ function stop() {
   stopDeletingOld();
   stopCheckingParcels();
   stopCancellingUnpaid();
+  stopRefreshingInstagram();
   stopping.abort(); // pages that wait for news get their answer now, and ask the next version
   server.close(() => {
     db.close();

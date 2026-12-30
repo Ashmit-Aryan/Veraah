@@ -177,6 +177,15 @@ export const instagramTileSchema = z.object({
 });
 export type InstagramTile = z.infer<typeof instagramTileSchema>;
 
+/** Whether the shop can fetch photos from its Instagram account. The key is never sent back. */
+export const instagramAccountSchema = z.object({
+  connected: z.boolean(),
+  username: z.string().optional(),
+  /** True once the key has run out, and a new one is needed. */
+  expired: z.boolean().optional(),
+});
+export type InstagramAccount = z.infer<typeof instagramAccountSchema>;
+
 /* ==========================================================================
    Catalogue
    ========================================================================== */
