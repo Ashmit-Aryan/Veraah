@@ -1,11 +1,14 @@
 /**
- * ReturnRequestForm — cancel an order or report a problem with it. `?order=` fills the
- * order number (the account order page links here). Same pattern as ContactForm.
+ * ReturnRequestForm — cancel an order or report a problem with it. `?order=` fills the order number
+ * (the account and tracking pages link here and hand over the email). Once the number and email
+ * belong together, the item is chosen from that order.
  */
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import { RETURN_REASON_LABELS } from '@/lib/account';
-import { messageOf, submitReturnRequest } from '@/lib/api';
-import { returnRequestInputSchema } from '@/lib/schemas';
+import { messageOf, submitReturnRequest, trackOrder } from '@/lib/api';
+import { forgetOrder, handedEmail } from '@/lib/order-handoff';
+import { returnRequestInputSchema, trackOrderInputSchema, type TrackedOrder } from '@/lib/schemas';
+import { filled as withKnown, usePrefill } from './usePrefill';
 import { useUrlSearch } from './useUrlQuery';
 import { ErrorText, firstIssues, focusFirstInvalid, SentCard } from './formKit';
 
@@ -20,6 +23,11 @@ const empty: Record<FieldName, string> = {
   notes: '',
 };
 
+const WHOLE_ORDER = 'The whole order';
+/** As long as the backend takes. */
+const labelOf = ({ name, optionsLabel }: TrackedOrder['items'][number]) =>
+  [name, optionsLabel].filter(Boolean).join(' · ').slice(0, 120);
+
 export default function ReturnRequestForm() {
   const search = useUrlSearch();
   const [values, setValues] = useState(empty);
@@ -33,8 +41,40 @@ export default function ReturnRequestForm() {
   const [filled, setFilled] = useState('');
   if (fromUrl && fromUrl !== filled) {
     setFilled(fromUrl);
-    setValues((current) => ({ ...current, orderNumber: fromUrl }));
+    const email = handedEmail(fromUrl);
+    setValues((current) => ({ ...current, orderNumber: fromUrl, email: email || current.email }));
   }
+
+  // Only after it was read: at first the address isn't readable yet.
+  useEffect(() => {
+    if (filled) forgetOrder();
+  }, [filled]);
+  usePrefill(({ email }) => setValues((current) => withKnown(current, { email })));
+
+  // The items of the order that was typed in. Until it is found, the item is typed in too.
+  const { orderNumber, email } = values;
+  const typed = `${orderNumber.trim()} ${email.trim()}`;
+  const [found, setFound] = useState<{ typed: string; items: TrackedOrder['items'] } | null>(null);
+  const items = found?.typed === typed ? found.items : null;
+  useEffect(() => {
+    const parsed = trackOrderInputSchema.safeParse({ orderNumber, email: email.trim() });
+    if (!parsed.success) return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      void trackOrder(parsed.data)
+        .catch(() => null) // sending the form says what is wrong
+        .then((order) => {
+          if (gone || !order) return;
+          setFound({ typed, items: order.items });
+          const only = order.items.length === 1 ? labelOf(order.items[0]!) : '';
+          setValues((current) => ({ ...current, item: only }));
+        });
+    }, 400); // not for every letter
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [typed, orderNumber, email]);
 
   function change(field: FieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -123,12 +163,24 @@ export default function ReturnRequestForm() {
           <label htmlFor="return-item" className="field-label">
             Which item?
           </label>
-          <input
-            {...field('item')}
-            type="text"
-            placeholder="Like Velvet Oxblood, Almond · Medium · M"
-            className="field-input"
-          />
+          {items ? (
+            <select {...field('item')} className="field-input">
+              <option value="">Choose one</option>
+              {items.map((item) => (
+                <option key={item.key} value={labelOf(item)}>
+                  {labelOf(item)}
+                </option>
+              ))}
+              <option value={WHOLE_ORDER}>{WHOLE_ORDER}</option>
+            </select>
+          ) : (
+            <input
+              {...field('item')}
+              type="text"
+              placeholder="Like Velvet Oxblood, Almond · Medium · M"
+              className="field-input"
+            />
+          )}
           {error('item')}
         </div>
         <div className="sm:col-span-2">

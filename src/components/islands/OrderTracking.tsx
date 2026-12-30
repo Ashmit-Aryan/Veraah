@@ -6,6 +6,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { messageOf, trackOrder } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { rememberOrder } from '@/lib/order-handoff';
 import { trackOrderInputSchema, type TrackedOrder } from '@/lib/schemas';
 import OrderTimeline from './OrderTimeline';
 import { useUrlSearch } from './useUrlQuery';
@@ -19,6 +20,8 @@ export default function OrderTracking() {
   const [values, setValues] = useState({ orderNumber: '', email: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
+  /** The email of the order shown, whatever is typed since. */
+  const [foundWith, setFoundWith] = useState('');
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<TrackedOrder | null | undefined>(undefined);
 
@@ -50,6 +53,7 @@ export default function OrderTracking() {
     setSearching(true);
     try {
       setResult(await trackOrder(parsed.data));
+      setFoundWith(parsed.data.email);
     } catch (error) {
       setFailure(messageOf(error));
     }
@@ -171,6 +175,15 @@ export default function OrderTracking() {
               </li>
             ))}
           </ul>
+          {result.status !== 'cancelled' && result.status !== 'refunded' && (
+            <a
+              href={`/returns/?order=${result.id}`}
+              onClick={() => rememberOrder(result.id, foundWith)}
+              className="btn btn-secondary mt-lg min-h-[48px]"
+            >
+              Cancel or report a problem
+            </a>
+          )}
         </article>
       )}
     </div>

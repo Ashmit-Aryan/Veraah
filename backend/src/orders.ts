@@ -678,7 +678,14 @@ export function trackOrder(db: Db, input: unknown) {
     etaLabel,
     tracking: sentWith(order),
     timeline,
-    items: items.map(({ key, name, image, qty }) => ({ key, name, image, qty })),
+    items: items.map(({ key, kind, name, optionsLabel, image, qty }) => ({
+      key,
+      name,
+      // A gift card's says who it is for.
+      ...(kind !== 'gift-card' && optionsLabel && { optionsLabel }),
+      image,
+      qty,
+    })),
   };
 }
 

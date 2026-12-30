@@ -18,6 +18,16 @@ test('track an order from its confirmation, but only with the right email', asyn
   await expect(page.getByRole('heading', { name: `Order ${number}: Placed` })).toBeVisible();
   await expect(page.locator('#track-result')).toBeFocused(); // screen readers land on the result
   await expect(page.getByRole('list', { name: 'Order progress' })).toContainText('Order placed');
+
+  // From here, cancelling needs nothing typed but the reason.
+  await page.getByRole('link', { name: 'Cancel or report a problem' }).first().click();
+  await expect(page.getByLabel('Which item?')).toHaveValue(/^Velvet Oxblood · /);
+  await expect(page.getByLabel('Order number')).toHaveValue(number);
+  await expect(page.getByLabel('Email used for the order')).toHaveValue(new RegExp(email, 'i'));
+  expect(page.url()).not.toContain('@');
+  await page.getByLabel('What happened?').selectOption('cancel');
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('status')).toContainText(/Your reference is #RET-/);
 });
 
 test('wishlist: saved sets at today’s prices; the heart removes them', async ({ page }) => {
