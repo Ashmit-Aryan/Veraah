@@ -18,7 +18,7 @@ import {
   payLink,
   recordPayment,
   rowById,
-  rowByToken,
+  rowToPay,
   saveOrder,
   tellCustomer,
   type AdminOrder,
@@ -27,18 +27,21 @@ import {
 import { paymentIdOf, type Payments } from './payments.ts';
 import { getSettings } from './settings.ts';
 
-function pageOf(row: OrderRow, payments: Payments | null): PayPage {
+function pageOf(row: OrderRow, showsBill: boolean, payments: Payments | null): PayPage {
   const { id, status, paymentStatus, total, utr, billToken } = orderIn(row);
   return {
-    ...{ id, status, paymentStatus, total, utr, billToken },
+    ...{ id, status, paymentStatus, total, utr },
+    billToken: showsBill ? billToken : null,
     upi: payments && 'upi' in payments ? payments.upi : null,
     payBy: row.pay_by,
     refusedUtr: row.refused_utr,
   };
 }
 
-export const openPayment = (db: Db, payments: Payments | null, input: unknown) =>
-  pageOf(rowByToken(db, input), payments);
+export function openPayment(db: Db, payments: Payments | null, input: unknown): PayPage {
+  const { row, showsBill } = rowToPay(db, input);
+  return pageOf(row, showsBill, payments);
+}
 
 /** The number of the other order this UTR was sent for, if any. */
 const usedFor = (db: Db, utr: string, number: number) =>
@@ -53,9 +56,9 @@ const usedFor = (db: Db, utr: string, number: number) =>
 export function submitUtr(db: Db, payments: Payments | null, input: unknown): PayPage {
   const { utr } = z.object({ utr: utrSchema }).parse(input);
   return tx(db, () => {
-    const row = rowByToken(db, input);
+    const { row, showsBill } = rowToPay(db, input);
     const order = orderIn(row);
-    if (order.paymentStatus !== 'pending') return pageOf(row, payments);
+    if (order.paymentStatus !== 'pending') return pageOf(row, showsBill, payments);
     if (usedFor(db, utr, row.number)) {
       throw fieldError(
         'utr',
@@ -74,7 +77,7 @@ export function submitUtr(db: Db, payments: Payments | null, input: unknown): Pa
         { link: `/admin/orders/?order=${order.id}` },
       ]);
     }
-    return pageOf(rowById(db, order.id), payments);
+    return pageOf(rowById(db, order.id), showsBill, payments);
   });
 }
 
