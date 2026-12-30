@@ -1,41 +1,148 @@
 ---
 /**
- * Home split hero: image on top on mobile, Oxblood text panel left / image
- * right from `lg`. The hero image is the LCP element, so it loads eagerly.
+ * Home hero: a hand in front of a lit wall, with the announcement bar, the menu and the words on it.
+ * All of it is code. The wall is one colour (--color-hero-wall in global.css) under soft light and
+ * shade, and the hand is hero-hand.svg. "NAILS" stands around the hand as five drawn letters, cut
+ * where the raised finger and the two folded ones lie in front of them.
  */
-import Artwork from '@/components/ui/Artwork.astro';
+import hand from '@/assets/brand/hero-hand.svg?url';
 import Button from '@/components/ui/Button.astro';
 import Eyebrow from '@/components/ui/Eyebrow.astro';
+
+/** How light and shade fade out from the middle of each shape on the wall. */
+const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
+  offset,
+  opacity: ((1 - offset ** 2) ** 2).toFixed(2),
+}));
 ---
 
-<section
-  class="grid bg-deep-oxblood lg:grid-cols-2"
-  aria-labelledby="hero-title"
-  data-surface="dark"
->
-  <div class="lg:order-2">
-    <Artwork
-      name="editorial-wax-seal"
-      alt="Hand with glossy oxblood almond press-on nails and a pearl ring holding a wax-sealed Veraah letter"
-      sizes="(min-width: 64rem) 50vw, 100vw"
-      loading="eager"
-      fetchpriority="high"
-      decoding="sync"
-      class="aspect-[4/5] h-full w-full object-cover sm:aspect-[16/11] lg:aspect-auto lg:max-h-[46rem]"
-    />
+<section class="hero" aria-labelledby="hero-title" data-surface="dark">
+  <div class="hero-wall" aria-hidden="true">
+    <svg viewBox="0 0 1344 756" preserveAspectRatio="none" focusable="false">
+      <defs>
+        {['hero-light', 'hero-dark'].map((id) => (
+          <radialGradient id={id}>
+            {fade.map(({ offset, opacity }) => (
+              <stop offset={offset} stop-opacity={opacity} />
+            ))}
+          </radialGradient>
+        ))}
+      </defs>
+      <ellipse
+        rx="627"
+        ry="376"
+        transform="translate(-96 -48) rotate(348)"
+        fill="url(#hero-dark)"
+        opacity="0.52"
+      />
+      <ellipse
+        rx="589"
+        ry="196"
+        transform="translate(483 970) rotate(10)"
+        fill="url(#hero-light)"
+        opacity="0.08"
+      />
+      <ellipse
+        rx="734"
+        ry="213"
+        transform="translate(718 -101) rotate(334)"
+        fill="url(#hero-light)"
+        opacity="0.03"
+      />
+      <ellipse
+        rx="2011"
+        ry="82"
+        transform="translate(1283 227) rotate(333)"
+        fill="url(#hero-dark)"
+        opacity="0.25"
+      />
+      <ellipse
+        rx="653"
+        ry="245"
+        transform="translate(137 1011) rotate(357)"
+        fill="url(#hero-dark)"
+        opacity="0.29"
+      />
+      <ellipse
+        rx="1660"
+        ry="1738"
+        transform="translate(2042 -265) rotate(358)"
+        fill="url(#hero-light)"
+        opacity="0.25"
+      />
+      <ellipse
+        rx="1946"
+        ry="262"
+        transform="translate(1896 -243) rotate(338)"
+        fill="url(#hero-light)"
+        opacity="0.15"
+      />
+      <ellipse
+        rx="835"
+        ry="429"
+        transform="translate(12 324) rotate(336)"
+        fill="url(#hero-dark)"
+        opacity="0.57"
+      />
+      <ellipse
+        rx="988"
+        ry="291"
+        transform="translate(372 597) rotate(343)"
+        fill="url(#hero-dark)"
+        opacity="0.28"
+      />
+      <ellipse
+        rx="680"
+        ry="1268"
+        transform="translate(550 -615) rotate(349)"
+        fill="url(#hero-dark)"
+        opacity="0.65"
+      />
+      <ellipse
+        rx="1261"
+        ry="876"
+        transform="translate(118 1291) rotate(354)"
+        fill="url(#hero-dark)"
+        opacity="0.91"
+      />
+      <ellipse
+        rx="585"
+        ry="1717"
+        transform="translate(1046 892) rotate(17)"
+        fill="url(#hero-dark)"
+        opacity="0.18"
+      />
+      <ellipse
+        rx="119"
+        ry="1400"
+        transform="translate(919 917) rotate(360)"
+        fill="url(#hero-dark)"
+        opacity="0.40"
+      />
+      <ellipse
+        rx="92"
+        ry="8"
+        transform="translate(-739 201) rotate(326)"
+        fill="url(#hero-dark)"
+        opacity="0.75"
+      />
+    </svg>
   </div>
-  <div class="flex flex-col justify-center px-page-margin-mobile py-2xl sm:px-page-margin-desktop lg:order-1 lg:w-full lg:max-w-[calc(var(--container-page)/2)] lg:justify-self-end lg:pr-2xl lg:pl-page-margin-desktop lg:py-3xl">
-    <Eyebrow tone="gold">Reusable press-on nails</Eyebrow>
+
+  <div class="hero-words container-page">
+    <Eyebrow tone="gold" class="max-lg:text-parchment">
+      Reusable press-on nails
+    </Eyebrow>
     <h1
       id="hero-title"
-      class="mt-sm max-w-[16ch] font-display text-display-mobile text-parchment sm:text-display"
+      class="mt-sm max-w-[16ch] font-display text-display-mobile text-parchment sm:text-display lg:max-w-[12ch] xl:max-w-[16ch]"
     >
       Salon artistry, kept in a jewel box
     </h1>
-    <p class="mt-lg max-w-prose font-body text-body-lg text-blush-mauve">
+    <p class="mt-md max-w-[24rem] font-body text-body text-blush-mauve lg:mt-lg lg:text-body-lg">
       Hand-painted, reusable gel press-on nails crafted for effortless wear in ten minutes.
     </p>
-    <div class="mt-xl flex flex-col gap-sm sm:flex-row sm:gap-md">
+    <div class="mt-lg flex flex-col gap-sm sm:flex-row sm:gap-md lg:mt-xl">
       <Button href="/shop/" variant="on-dark" class="w-full sm:w-auto">
         Shop the set
       </Button>
@@ -44,4 +151,144 @@ import Eyebrow from '@/components/ui/Eyebrow.astro';
       </Button>
     </div>
   </div>
+
+  <div class="hero-hand">
+    <img
+      src={hand}
+      alt="A hand with long, pointed press-on nails in deep red glass with silver edges"
+      width="714"
+      height="880"
+      fetchpriority="high"
+    />
+    <svg class="hero-name" viewBox="630 48 714 708" aria-hidden="true" focusable="false">
+      <clipPath id="hero-behind-fingers">
+        <path
+          clip-rule="evenodd"
+          d="M600 0H1400V800H600ZM884 339C882.7 335.3 882 333.5 880 331C878 328.5 874.3 326.5 872 324C869.7 321.5 867.7 319.2 866 316C864.3 312.8 862.7 308.5 862 305C861.3 301.5 861.8 297.8 862 295C862.2 292.2 862.2 290.3 863 288C863.8 285.7 865.3 283.2 867 281C868.7 278.8 870.8 276.5 873 275C875.2 273.5 877.2 272.5 880 272C882.8 271.5 887 271.5 890 272C893 272.5 895.3 273.7 898 275C900.7 276.3 903.7 278.2 906 280C908.3 281.8 910 283.7 912 286C914 288.3 916 291.2 918 294C920 296.8 922.2 301.7 924 303C925.8 304.3 926.7 304.2 929 302C931.3 299.8 937.2 294 938 290C938.8 286 934.8 281.7 934 278C933.2 274.3 932.8 271.3 933 268C933.2 264.7 934.2 260.7 935 258C935.8 255.3 937.2 254.5 938 252C938.8 249.5 939 246 940 243C941 240 942.5 237 944 234C945.5 231 947.2 227.3 949 225C950.8 222.7 952.7 221.3 955 220C957.3 218.7 960 217.5 963 217C966 216.5 969.8 216.5 973 217C976.2 217.5 979.2 218.5 982 220C984.8 221.5 987.7 224 990 226C992.3 228 994.7 230 996 232C997.3 234 996.8 235.3 998 238C999.2 240.7 1001.3 244.3 1003 248C1004.7 251.7 1006.3 255.5 1008 260C1009.7 264.5 1011.2 269.7 1013 275C1014.8 280.3 1017 286.5 1019 292C1021 297.5 1022.8 302.8 1025 308C1027.2 313.2 1029.7 318.2 1032 323C1034.3 327.8 1037 332.2 1039 337C1041 341.8 1042.7 347.2 1044 352C1045.3 356.8 1045.8 361.3 1047 366C1048.2 370.7 1049.7 375.2 1051 380C1052.3 384.8 1053.8 390 1055 395C1056.2 400 1057.3 405 1058 410C1058.7 415 1058.8 421 1059 425C1059.2 429 1059.3 432.2 1059 434C1058.7 435.8 1058.2 436.3 1057 436C1055.8 435.7 1054.3 434.5 1052 432C1049.7 429.5 1046 424.8 1043 421C1040 417.2 1036.8 413 1034 409C1031.2 405 1028.7 401 1026 397C1023.3 393 1020.7 388.7 1018 385C1015.3 381.3 1012.5 377.2 1010 375C1007.5 372.8 1005.5 374.3 1003 372C1000.5 369.7 997.5 362.3 995 361C992.5 359.7 987.8 362 988 364C988.2 366 993 369.3 996 373C999 376.7 1002.7 381.8 1006 386C1009.3 390.2 1012.7 394 1016 398C1019.3 402 1023.2 406 1026 410C1028.8 414 1031.3 418.8 1033 422C1034.7 425.2 1036.8 428.2 1036 429C1035.2 429.8 1031.5 428.3 1028 427C1024.5 425.7 1019.7 423.5 1015 421C1010.3 418.5 1005 415.2 1000 412C995 408.8 989.7 405 985 402C980.3 399 976 395.3 972 394C968 392.7 965 395.2 961 394C957 392.8 952.3 389.7 948 387C943.7 384.3 939.3 379.8 935 378C930.7 376.2 926.5 376.8 922 376C917.5 375.2 912.3 374.7 908 373C903.7 371.3 899.3 369.3 896 366C892.7 362.7 890 357.5 888 353C886 348.5 885.3 342.7 884 339ZM1002 222C1002.25 220.33 1003 215.67 1003.5 212C1004 208.33 1004.5 204.5 1005 200C1005.5 195.5 1006 189.83 1006.5 185C1007 180.17 1007.33 175.33 1008 171C1008.67 166.67 1009.33 162.42 1010.5 159C1011.67 155.58 1012.75 153.33 1015 150.5C1017.25 147.67 1020.83 144.5 1024 142C1027.17 139.5 1030.67 137.22 1034 135.5C1037.33 133.78 1040.83 132.73 1044 131.7C1047.17 130.67 1050 129.75 1053 129.3C1056 128.85 1059.17 128.63 1062 129C1064.83 129.37 1067.17 129.83 1070 131.5C1072.83 133.17 1076 136.08 1079 139C1082 141.92 1085.17 145.33 1088 149C1090.83 152.67 1093.67 157 1096 161C1098.33 165 1100.33 168.83 1102 173C1103.67 177.17 1104.92 181.83 1106 186C1107.08 190.17 1107.83 194.33 1108.5 198C1109.17 201.67 1109.92 205 1110 208C1110.08 211 1109.58 214.12 1109 216C1108.42 217.88 1108 219.38 1106.5 219.3C1105 219.22 1102.58 217.55 1100 215.5C1097.42 213.45 1093.83 209.92 1091 207C1088.17 204.08 1085.17 200.53 1083 198C1080.83 195.47 1080.17 192.9 1078 191.8C1075.83 190.7 1072.83 191.73 1070 191.4C1067.17 191.07 1062.75 189.03 1061 189.8C1059.25 190.57 1060 192.63 1059.5 196C1059 199.37 1058.5 205.67 1058 210C1057.5 214.33 1056.75 220 1056.5 222Z"
+        />
+      </clipPath>
+      <g>
+        <path
+          clip-path="url(#hero-behind-fingers)"
+          d="M800.7 54.9H849.4L944.2 207.4V82C944.2 67 937.5 56.5 920.3 56.3V54.9H971V56.3C953 56.5 946.2 67 946.2 82V264H944.7L827.3 76.3V231C827.3 242.5 834 249.9 852 249.9V251.4H800.7V249.9C818 249.9 825.4 242.5 825.4 231V73.8C817.5 61 811.5 56.8 800.7 56.5ZM1049.9 78H1051.8L1120 257C1124.5 268.5 1130 281 1145 281.2V282.5H1075V281.2C1092.5 280.7 1095 267 1091.3 257.5L1036.5 116.7L973 283H970.8ZM842 275.2H912.8V276.6C896.6 276.8 891.6 288 891.6 299.5V447C891.6 459 896.6 470 912.8 470.2V471.6H842V470.2C858.2 470 863.4 459 863.4 447V299.5C863.4 288 858.2 276.8 842 276.6ZM1097.5 307H1168.2V308.4C1152 308.6 1147 320 1147 331V503.8H1182C1212 503 1231 481 1240 443.3H1241.4L1230 505.2H1097.8V503.8C1114 503.6 1119 494.5 1119 482V331C1119 319 1113.7 308.6 1097.5 308.4ZM1024.2 504C1023.5 505.17 1021.95 509.37 1020 511C1018.05 512.63 1015.5 513.63 1012.5 513.8C1009.5 513.97 1006.08 513.22 1002 512C997.92 510.78 992.67 508.22 988 506.5C983.33 504.78 978.67 502.82 974 501.7C969.33 500.58 964.67 499.93 960 499.8C955.33 499.67 950.83 499.87 946 500.9C941.17 501.93 935.67 503.82 931 506C926.33 508.18 921.75 510.5 918 514C914.25 517.5 910.67 522.17 908.5 527C906.33 531.83 905.25 537.83 905 543C904.75 548.17 905.5 553 907 558C908.5 563 910.83 568.17 914 573C917.17 577.83 921.5 582.62 926 587C930.5 591.38 935.83 595.6 941 599.3C946.17 603 951.67 605.92 957 609.2C962.33 612.48 967.83 615.65 973 619C978.17 622.35 983.5 625.63 988 629.3C992.5 632.97 996.5 636.63 1000 641C1003.5 645.37 1006.97 650.67 1009 655.5C1011.03 660.33 1012.2 664.92 1012.2 670C1012.2 675.08 1011.03 681.5 1009 686C1006.97 690.5 1003.83 694.17 1000 697C996.17 699.83 990.67 701.72 986 703C981.33 704.28 977 704.7 972 704.7C967 704.7 961.17 704.12 956 703C950.83 701.88 945.83 700.25 941 698C936.17 695.75 931.33 693.08 927 689.5C922.67 685.92 918.25 681.08 915 676.5C911.75 671.92 909.35 667.25 907.5 662C905.65 656.75 904.5 647.83 903.9 645H902.7V701.3H904C904.58 700.38 905.5 697.18 907.5 695.8C909.5 694.42 912.58 693.17 916 693C919.42 692.83 923.67 693.67 928 694.8C932.33 695.93 937.17 698.27 942 699.8C946.83 701.33 952 702.97 957 704C962 705.03 966.83 705.9 972 706C977.17 706.1 982.67 705.72 988 704.6C993.33 703.48 998.83 701.9 1004 699.3C1009.17 696.7 1014.75 693.22 1019 689C1023.25 684.78 1027.07 679.33 1029.5 674C1031.93 668.67 1033.52 662.67 1033.6 657C1033.68 651.33 1032.1 645.42 1030 640C1027.9 634.58 1024.67 629.25 1021 624.5C1017.33 619.75 1012.83 615.47 1008 611.5C1003.17 607.53 997.33 604.2 992 600.7C986.67 597.2 981.33 593.92 976 590.5C970.67 587.08 965.17 583.7 960 580.2C954.83 576.7 949.5 573.45 945 569.5C940.5 565.55 936.13 561.25 933 556.5C929.87 551.75 927.37 546.08 926.2 541C925.03 535.92 925.12 530.67 926 526C926.88 521.33 928.83 516.57 931.5 513C934.17 509.43 937.92 506.52 942 504.6C946.08 502.68 951.17 501.87 956 501.5C960.83 501.13 966.17 501.48 971 502.4C975.83 503.32 980.33 504.73 985 507C989.67 509.27 994.83 512.5 999 516C1003.17 519.5 1006.83 523.5 1010 528C1013.17 532.5 1015.92 538.42 1018 543C1020.08 547.58 1021.48 551.87 1022.5 555.5C1023.52 559.13 1023.83 563.25 1024.1 564.8H1025V504Z"
+        />
+        <path d="M1002.6 203.8H1069.8V205.3H1002Z" />
+      </g>
+    </svg>
+  </div>
 </section>
+
+<style>
+  .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    /* The first screen, less the announcement bar and the menu, which lie on the same wall. */
+    min-height: min(calc(100svh - 6.25rem), 62rem);
+    padding-top: var(--spacing-sm);
+  }
+
+  #hero-light stop {
+    stop-color: var(--color-hero-light);
+  }
+
+  #hero-dark stop {
+    stop-color: var(--color-hero-shade);
+  }
+
+  /* Reaches up behind the bar and the menu. What is above the top of the page can't be seen. */
+  .hero-wall {
+    position: absolute;
+    inset: -12rem 0 0;
+    overflow: hidden;
+    background-color: var(--color-hero-wall);
+  }
+
+  .hero-wall svg {
+    position: absolute;
+    inset: 5.625rem 0 0;
+    width: 100%;
+    height: calc(100% - 5.625rem);
+    overflow: visible;
+  }
+
+  .hero-words {
+    position: relative;
+    z-index: 1;
+    margin-bottom: auto;
+    padding-block: 0 var(--spacing-lg);
+  }
+
+  /*
+   * On a phone the hand is at the top, as large as the screen allows with the words and buttons still
+   * on it. The words lie on the arm, which fades into the wall behind them, so the two are one picture.
+   */
+  .hero-hand {
+    position: relative;
+    z-index: 1;
+    order: -1;
+    --hand-width: clamp(17rem, calc((100svh - 27rem) * 714 / 680), min(100vw, 36rem));
+
+    width: var(--hand-width);
+    aspect-ratio: 714 / 952;
+    margin: auto 0 calc(var(--hand-width) * -0.38) auto;
+  }
+
+  /* The letters start a little above the hand. */
+  .hero-hand img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: calc(72 / 714 * 100%);
+    mask-image: linear-gradient(
+      var(--color-hero-shade) 54%,
+      color-mix(in srgb, var(--color-hero-shade) 60%, transparent) 60%,
+      color-mix(in srgb, var(--color-hero-shade) 28%, transparent) 66%,
+      color-mix(in srgb, var(--color-hero-shade) 10%, transparent) 76%,
+      transparent 90%
+    );
+  }
+
+  .hero-name {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    fill: var(--color-hero-name);
+    stroke: var(--color-hero-name);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+
+  @media (min-width: 64rem) {
+    .hero {
+      min-height: clamp(36rem, calc(100svh - 6.25rem), 62rem);
+      padding-top: 0;
+      justify-content: center;
+    }
+
+    .hero-words {
+      margin-bottom: 0;
+      padding-block: var(--spacing-2xl);
+    }
+
+    /* The hand keeps its place in the picture: the right 53%, up from the bottom edge. */
+    .hero-hand {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: min(53.125%, calc((100svh - 7rem) * 714 / 708), 69rem);
+      aspect-ratio: 714 / 708;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .hero-hand img {
+      mask-image: none;
+    }
+
+    .hero-name {
+      stroke-width: 0.4;
+    }
+  }
+</style>

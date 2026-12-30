@@ -52,6 +52,12 @@
   --color-border: var(--color-blush-mauve);
   --color-sale: var(--color-rose-wax);
 
+  /* Home hero. Change the wall here: the light, the shade and the hand stay as they are. */
+  --color-hero-wall: #5e0510;
+  --color-hero-light: #fff;
+  --color-hero-shade: #000;
+  --color-hero-name: var(--color-champagne-gold); /* "NAILS" around the hand */
+
   /* ---------- Font families (Cormorant Garamond + Jost; loaded by <Font> in BaseLayout) ---------- */
   --font-*: initial;
   --font-display: var(--font-cormorant);
