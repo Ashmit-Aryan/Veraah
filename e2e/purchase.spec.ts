@@ -501,7 +501,28 @@ test.describe('content pages', () => {
     await expect(page.getByRole('dialog', { name: 'Your bag' })).toContainText('₹199');
   });
 
+  test('the apply guide on a phone shows the card, not the twelve steps', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'phones only');
+    await open(page, '/guide/apply-and-remove/');
+    const card = page.getByRole('img', { name: /instruction card/ });
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeVisible();
+    await expect
+      .poll(() => card.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    // As wide as the page's text, so its lettering is as large as the screen allows.
+    expect((await card.boundingBox())!.width).toBeGreaterThan(320);
+    // The steps take no room on the screen. Screen readers can't read a picture, so they keep them.
+    for (const steps of await page.locator('main ol.grid').all()) {
+      await expect(steps).toHaveCSS('width', '1px');
+    }
+    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(12);
+    await expect(page.getByText('Dry-fit every press-on')).toBeVisible();
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+
   test('the apply guide lists twelve steps', async ({ page }) => {
+    test.skip(test.info().project.name !== 'desktop', 'phones show only the card');
     await open(page, '/guide/apply-and-remove/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Apply in minutes');
     await expect(
