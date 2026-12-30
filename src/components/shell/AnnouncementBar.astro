@@ -8,6 +8,12 @@
 import Announcements from '@/components/islands/Announcements';
 import { formatINR } from '@/lib/format';
 
+interface Props {
+  /** Lies on the hero's wall, without a strip of its own. */
+  overHero?: boolean;
+}
+
+const { overHero = false } = Astro.props;
 const { announcement, shipping } = Astro.locals.settings;
 const shown = announcement.messages.filter((message) => !message.hidden).map(({ text }) => text);
 const texts = shown.length
@@ -16,7 +22,11 @@ const texts = shown.length
 ---
 
 {announcement.show && (
-  <aside aria-label="Announcement" class="bg-deep-oxblood text-parchment" data-surface="dark">
+  <aside
+    aria-label="Announcement"
+    class:list={['text-parchment', overHero ? 'relative z-10' : 'bg-deep-oxblood']}
+    data-surface="dark"
+  >
     <div class="container-page flex min-h-9 items-center justify-center gap-xs py-xs text-center font-body text-announce uppercase tracking-announce">
       {texts.length === 1 ? <p>{texts[0]}</p> : <Announcements client:idle texts={texts} />}
     </div>

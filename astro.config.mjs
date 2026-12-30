@@ -8,6 +8,7 @@ import { backendUrl } from './src/lib/backend-url.mjs';
 import {
   ADMIN_MENU_SCRIPT,
   ADMIN_MORE_SCRIPT,
+  HERO_HEADER_SCRIPT,
   EARLY_TAP_SCRIPT,
   PROGRESS_SCRIPT,
   REVEAL_SCRIPT,
@@ -119,6 +120,7 @@ export default defineConfig({
           REVEAL_SCRIPT,
           ADMIN_MENU_SCRIPT,
           ADMIN_MORE_SCRIPT,
+          HERO_HEADER_SCRIPT,
         ].map(scriptHash),
       },
       styleDirective: {

@@ -50,21 +50,53 @@ test('the two main fonts are preloaded and nothing loads from another site', asy
   expect([...hosts]).toEqual([new URL(page.url()).host]);
 });
 
-test('the hero and home artwork are ready-made small files the browser may keep', async ({
+test('the hero is drawn in code, and the home artwork is ready-made small files the browser may keep', async ({
   page,
 }) => {
-  const answer = page.waitForResponse(/editorial-wax-seal/);
+  const answer = page.waitForResponse(/hero-hand/);
   await open(page, '/');
-  expect((await answer).headers()['cache-control']).toContain('immutable');
-  for (const alt of [/wax-sealed Veraah letter/, /instruction card/]) {
-    const picture = page.getByAltText(alt);
-    await expect(picture).toHaveAttribute('src', /^\/_astro\/.*\.webp$/);
-    await expect(picture).toHaveAttribute('srcset', /\.webp 480w, .*\.webp \d+w$/);
-  }
-  await expect(page.getByAltText(/wax-sealed Veraah letter/)).toHaveAttribute(
-    'fetchpriority',
-    'high',
+  const drawing = await answer;
+  expect(drawing.headers()['cache-control']).toContain('immutable');
+  expect(drawing.headers()['content-type']).toContain('image/svg+xml');
+  expect(await drawing.text()).not.toMatch(/<image|data:image/); // shapes only, no photo inside
+  const hero = page.locator('section[aria-labelledby="hero-title"]');
+  await expect(hero.locator('img')).toHaveCount(1);
+  await expect(hero.locator('img')).toHaveAttribute('fetchpriority', 'high');
+  const card = page.getByAltText(/instruction card/);
+  await expect(card).toHaveAttribute('src', /^\/_astro\/.*\.webp$/);
+  await expect(card).toHaveAttribute('srcset', /\.webp 480w, .*\.webp \d+w$/);
+});
+
+test('the bar, the menu and the words lie on the hero, which fills the first screen', async ({
+  page,
+}) => {
+  await open(page, '/');
+  const hero = page.locator('section[aria-labelledby="hero-title"]');
+  const box = (await hero.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.width).toBe(width);
+  expect(box.y + box.height).toBeGreaterThanOrEqual(height - 4);
+  // The first words are on the first screen, also on a phone.
+  await expect(hero.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+  await expect(hero.getByRole('link', { name: 'Shop the set' })).toBeInViewport({ ratio: 1 });
+  // The wall has one colour, and it starts at the very top.
+  const wall = hero.locator('.hero-wall');
+  await expect(wall).toHaveCSS('background-color', 'rgb(94, 5, 16)');
+  expect((await wall.boundingBox())!.y).toBeLessThanOrEqual(0);
+  const header = page.locator('.site-header');
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header.getByRole('link', { name: /Veraah/ }).first()).toHaveCSS(
+    'color',
+    'rgb(246, 238, 226)',
   );
+  // Over the sections below, the menu has its own bar again.
+  await page.evaluate(() => scrollTo({ top: innerHeight, behavior: 'instant' }));
+  await expect(header).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // Every other page keeps its bar.
+  await open(page, '/about/');
+  await expect(page.locator('.site-header')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
 test('the bag opens at once, with its pictures', async ({ page }) => {

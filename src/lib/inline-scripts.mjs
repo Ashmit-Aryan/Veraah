@@ -147,6 +147,18 @@ export const ADMIN_MORE_SCRIPT = `(() => {
   addEventListener('pagehide', close);
 })();`;
 
+/**
+ * The home page's menu lies on the hero's wall. Once it is stuck to the top of the window, over the
+ * sections below, it gets its own bar back.
+ */
+export const HERO_HEADER_SCRIPT = `(() => {
+  const header = document.currentScript.previousElementSibling;
+  const look = () =>
+    header.toggleAttribute('data-stuck', scrollY > 0 && header.getBoundingClientRect().top <= 0);
+  look();
+  addEventListener('scroll', look, { passive: true });
+})();`;
+
 /** CSP hash of an inline script's exact text. */
 export function scriptHash(/** @type {string} */ source) {
   return /** @type {`sha256-${string}`} */ (

@@ -19,9 +19,11 @@ interface Props {
   ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
   nofollow?: boolean;
+  /** The page starts with a dark hero that reaches up behind the announcement bar and the menu. */
+  overHero?: boolean;
 }
 
-const { title, description, photo, ogType, noindex, nofollow } = Astro.props;
+const { title, description, photo, ogType, noindex, nofollow, overHero } = Astro.props;
 ---
 
 <BaseLayout
@@ -33,8 +35,8 @@ const { title, description, photo, ogType, noindex, nofollow } = Astro.props;
   nofollow={nofollow}
 >
   <div class="flex min-h-dvh flex-col bg-parchment">
-    <AnnouncementBar />
-    <Navbar />
+    <AnnouncementBar overHero={overHero} />
+    <Navbar overHero={overHero} />
     <main id="main" tabindex="-1" class="flex-1 focus:outline-none">
       <slot />
     </main>

@@ -4,18 +4,29 @@
  * hairline. The main links (without the pages that are still empty) with an active underline; mobile shows the hamburger + centred
  * wordmark; icons live in the HeaderActions island and the mobile drawer in the
  * MobileMenu island (both `client:load`).
+ *
+ * Over the home page's hero it has no bar of its own (`data-over-hero`), until the page is scrolled.
  */
 import { isNavActive, isOpenPage, PRIMARY_NAV } from '@/lib/config';
 import HeaderActions from '@/components/islands/HeaderActions';
 import MobileMenu from '@/components/islands/MobileMenu';
 import Logo from '@/components/ui/Logo.astro';
+import { HERO_HEADER_SCRIPT } from '@/lib/inline-scripts.mjs';
 
+interface Props {
+  overHero?: boolean;
+}
+
+const { overHero = false } = Astro.props;
 const { pathname } = Astro.url;
 const { settings } = Astro.locals;
 const links = PRIMARY_NAV.filter(({ href }) => isOpenPage(href, settings));
 ---
 
-<header class="sticky top-0 z-40 border-b border-champagne-gold bg-parchment/95 backdrop-blur-sm">
+<header
+  class="site-header sticky top-0 z-40 border-b border-champagne-gold bg-parchment/95 backdrop-blur-sm"
+  data-over-hero={overHero || undefined}
+>
   <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-sm lg:flex lg:justify-between">
     <div class="flex items-center justify-start lg:hidden">
       <MobileMenu
@@ -59,3 +70,26 @@ const links = PRIMARY_NAV.filter(({ href }) => isOpenPage(href, settings));
     </div>
   </div>
 </header>
+
+{overHero && <script is:inline set:html={HERO_HEADER_SCRIPT} />}
+
+<style is:global>
+  /* Without scripts nothing can tell that the page was scrolled, so the bar then stays. */
+  @media (scripting: enabled) {
+    .site-header[data-over-hero]:not([data-stuck]) {
+      border-color: color-mix(in srgb, var(--color-champagne-gold) 40%, transparent);
+      background-color: transparent;
+      backdrop-filter: none;
+
+      a,
+      button {
+        color: var(--color-parchment);
+        outline-color: var(--color-champagne-gold);
+      }
+
+      :is(a, button):hover {
+        color: var(--color-champagne-gold);
+      }
+    }
+  }
+</style>
