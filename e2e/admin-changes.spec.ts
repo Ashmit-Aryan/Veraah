@@ -428,6 +428,47 @@ test('lookbook and Instagram: add, move and remove photos', async ({ page, visit
   await expect(visitor.locator('#instagram-title')).toHaveCount(0); // no empty part on Home
 });
 
+test('Instagram: once connected, a link alone puts the photo on Home', async ({
+  page,
+  visitor,
+}) => {
+  await open(page, '/admin/lookbook/');
+  const tiles = page.getByRole('form', { name: 'Instagram on Home' });
+  await tiles.getByRole('button', { name: 'Add a photo' }).click();
+  const link = tiles.getByLabel('Link of the Instagram post').last();
+  await link.fill('https://www.instagram.com/p/ALBUM1/');
+  await tiles.getByRole('button', { name: 'Save Instagram' }).click();
+  await expect(tiles.getByText(/connect Instagram below/)).toBeVisible();
+
+  const account = page.getByRole('region', { name: 'Your Instagram account' });
+  await account.getByRole('button', { name: 'Connect' }).click();
+  await expect(account.getByText(/Paste the whole access key/)).toBeVisible();
+  await account.getByLabel('Access key').fill('pretend-instagram-access-key-1234567890');
+  await account.getByRole('button', { name: 'Connect' }).click();
+  await expect(account.getByRole('status')).toContainText('Connected: @veraahh');
+
+  await tiles.getByRole('button', { name: 'Save Instagram' }).click();
+  await says(page, 'Saved Instagram');
+  await expect(tiles.getByRole('img', { name: 'Preview' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+  expect(violations).toEqual([]);
+
+  await open(visitor, '/');
+  const posted = visitor.locator('section[aria-labelledby="instagram-title"] li a');
+  await expect(posted).toHaveAttribute('href', 'https://www.instagram.com/p/ALBUM1/');
+  await expect(posted.locator('img')).toHaveAttribute('src', /^\/photos\/[0-9a-f]{32}\.webp$/);
+  await posted.scrollIntoViewIfNeeded(); // it loads only once it is near
+  await expect(posted.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
+
+  await account.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(account.getByRole('status')).toContainText('not connected');
+  await tiles
+    .getByRole('button', { name: /^Remove photo/ })
+    .last()
+    .click();
+  await tiles.getByRole('button', { name: 'Save Instagram' }).click();
+});
+
 test('stock: many counts are saved with one button, and one a sale changed is not overwritten', async ({
   page,
   visitor,

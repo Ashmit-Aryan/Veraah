@@ -13,6 +13,7 @@ import { findProduct } from '@/lib/product-options';
 import { ErrorText, focusFirstInvalid } from '../islands/formKit';
 import { useLoad } from '../islands/useLoad';
 import AdminGate from './AdminGate';
+import AdminInstagram from './AdminInstagram';
 import { AdminSkeleton } from './AdminSkeleton';
 import { card, cardTitle, Loaded } from './parts';
 import PhotoField from './PhotoField';
@@ -73,8 +74,10 @@ function Lists() {
                 { name: 'alt', label: 'What the photo shows (left empty, the shop writes it)' },
               ]}
             >
-              Up to 6 photos. Home shows this part once there is one.
+              Up to 6 photos. Home shows this part once there is one. With your Instagram account
+              connected, paste a post’s link and save: the shop fills in its first photo.
             </PhotoList>
+            <AdminInstagram />
           </div>
         );
       }}
@@ -128,7 +131,17 @@ function PhotoList<T extends Record<keyof T, string> & { photo: string }>({
     event.preventDefault();
     const form = event.currentTarget;
     const list = rows.map(({ row }) => ({ ...row, photo: photoAddress(row.photo) }));
-    const problems = await send(() => onSave(list), `Saved ${title}`);
+    const problems = await send(async () => {
+      // What the server kept, e.g. a photo it fetched. A row changed meanwhile stays as typed.
+      const kept = await onSave(list);
+      if (!Array.isArray(kept)) return;
+      setRows((all) =>
+        all.map((r) => {
+          const i = rows.findIndex((sent) => sent.row === r.row);
+          return i < 0 ? r : { key: r.key, row: kept[i] as T };
+        }),
+      );
+    }, `Saved ${title}`);
     if (problems) focusFirstInvalid(() => setErrors(problems), form);
     else setErrors({});
   };

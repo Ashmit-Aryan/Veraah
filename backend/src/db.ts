@@ -358,6 +358,15 @@ const MIGRATIONS = [
     SELECT created_at, recipient, subject, body FROM outbox
     WHERE whatsapp IS NOT NULL AND sent_at IS NULL AND body != '';
   `,
+  `
+  -- The key to the shop's own Instagram account, while one is connected: one row or none.
+  CREATE TABLE instagram (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    token TEXT NOT NULL,
+    username TEXT NOT NULL,
+    refreshed_at TEXT NOT NULL
+  ) STRICT;
+  `,
 ];
 
 export function openDb(file: string): Db {

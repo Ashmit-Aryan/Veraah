@@ -24,6 +24,8 @@ import {
   type Collection,
   type ImageRef,
   type InstagramTile,
+  instagramAccountSchema,
+  instagramTileSchema,
   type Look,
   type Product,
   type Settings,
@@ -89,8 +91,15 @@ export const deletePost = (slug: string) => remove(`posts/${part(slug)}`);
 /** Every look, also those whose set isn't on sale. */
 export const getAdminLooks = () => admin('lookbook', z.array(lookSchema));
 export const saveLooks = (body: Look[]) => admin('lookbook', saved, { method: 'PUT', body });
+/** The answer has the photos the shop fetched from the posts. */
 export const saveInstagramTiles = (body: InstagramTile[]) =>
-  admin('instagram', saved, { method: 'PUT', body });
+  admin('instagram', z.array(instagramTileSchema), { method: 'PUT', body });
+
+export const getInstagramAccount = () => admin('instagram-account', instagramAccountSchema);
+export const connectInstagram = (token: string) =>
+  admin('instagram-account', instagramAccountSchema, { method: 'PUT', body: { token } });
+export const disconnectInstagram = () =>
+  admin('instagram-account', instagramAccountSchema, { method: 'DELETE' });
 
 export const saveSizeCharts = (body: SizeChart[]) =>
   admin('size-charts', saved, { method: 'PUT', body });

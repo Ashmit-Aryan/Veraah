@@ -37,10 +37,14 @@ export async function webpIn(input: unknown): Promise<Buffer> {
  * shortcut: photos no page uses any more stay, as old orders show them; clean up when the file grows.
  */
 export async function savePhoto(db: Db, input: unknown): Promise<{ src: string }> {
-  const bytes = await webpIn(input);
+  return { src: keepPhoto(db, await webpIn(input)) };
+}
+
+/** Keeps a WebP and gives its address. */
+export function keepPhoto(db: Db, bytes: Buffer): string {
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
   run(db, 'INSERT OR IGNORE INTO photos (id, jpeg) VALUES (?, ?)', id, bytes);
-  return { src: `/photos/${id}.webp` };
+  return `/photos/${id}.webp`;
 }
 
 export function photoBytes(db: Db, id: string): Uint8Array {
