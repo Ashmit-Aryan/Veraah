@@ -36,6 +36,8 @@ export interface WhatsApp {
   disconnect(): Promise<WhatsAppStatus>;
   /** Sends what waits, one after the other. */
   flush(): Promise<void>;
+  /** Sends a text at once, for a code somebody is waiting for. 'unavailable': it couldn't go. */
+  sendNow(number: string, text: string): Promise<'sent' | 'nobody' | 'unavailable'>;
   stop(): void;
 }
 
@@ -195,6 +197,19 @@ export function createWhatsApp(
     if (hasKeys()) begin();
     else end('Its keys aren’t on this server, for example because it is a new one.');
   }
+  async function sendNow(number: string, text: string) {
+    const { n } = one<{ n: number }>(
+      db,
+      'SELECT count(*) AS n FROM outbox WHERE whatsapp IS NOT NULL AND sent_at >= ?',
+      new Date().toISOString().slice(0, 10),
+    )!;
+    if (state !== 'open' || !bridge || n >= DAY_LIMIT) return 'unavailable' as const;
+    return bridge.send(number, text).catch((error: unknown) => {
+      console.error('A WhatsApp code wasn’t sent.', error);
+      return 'unavailable' as const;
+    });
+  }
+
   const timer = setInterval(() => void flush(), 60_000);
   timer.unref();
 
@@ -222,6 +237,7 @@ export function createWhatsApp(
       return status();
     },
     flush,
+    sendNow,
     stop() {
       stopped = true;
       clearInterval(timer);

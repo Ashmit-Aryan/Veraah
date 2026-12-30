@@ -662,7 +662,16 @@ export const signUpInputSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(80, 'Keep it to 80 characters'),
   email: emailAddress(),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  phone: indianMobile,
+  /** From WhatsApp, when the shop sent one to this number. */
+  code: z
+    .string()
+    .regex(/^\d{6}$/, 'Enter the 6 digits of the code')
+    .optional(),
 });
+
+export const phoneCodeInputSchema = z.object({ phone: indianMobile });
+export const accountPhoneInputSchema = signUpInputSchema.pick({ phone: true, code: true });
 
 export const resetPasswordInputSchema = z.object({
   email: emailAddress(),
@@ -675,6 +684,7 @@ export const authUserSchema = z.object({
   name: z.string().min(1),
   email: z.email(),
   role: z.enum(['shopper', 'admin']),
+  phone: z.string().optional(),
 });
 
 export const reviewInputSchema = z.object({

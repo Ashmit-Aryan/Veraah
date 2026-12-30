@@ -18,6 +18,7 @@ const TAKE_BACK = [
   'DROP INDEX custom_requests_user; ALTER TABLE custom_requests DROP COLUMN user_id',
   'ALTER TABLE orders DROP COLUMN parcel_cancel',
   'DROP TABLE whatsapp; ALTER TABLE outbox DROP COLUMN whatsapp',
+  'DROP TABLE phone_codes; ALTER TABLE users DROP COLUMN phone; ALTER TABLE users DROP COLUMN phone_checked',
 ];
 
 /** Leaves the database as an older version did, for tests of what the newer ones do with it. */
@@ -100,7 +101,7 @@ export async function start(t: TestContext, options: Partial<AppOptions> = {}) {
 
   /** Signs up a shopper and returns the header that makes a call theirs. */
   async function shopper(email = 'ananya@example.com') {
-    const input = { name: 'Ananya Mehta', email, password: 'correct horse' };
+    const input = { name: 'Ananya Mehta', email, password: 'correct horse', phone: '9876543210' };
     return cookieOf(await call('POST', '/auth/sign-up', input));
   }
 

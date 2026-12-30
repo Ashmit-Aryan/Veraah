@@ -6,6 +6,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import {
+  accountPhoneInputSchema,
   resetPasswordInputSchema,
   savedProfileSchema,
   signInInputSchema,
@@ -15,6 +16,8 @@ import {
 import { one, run, tx, type Db } from './db.ts';
 import { queueEmail } from './email.ts';
 import { fieldError, HttpError, type User } from './http.ts';
+import { checkCode, useCode } from './phone.ts';
+import type { WhatsApp } from './whatsapp.ts';
 
 const HOUR = 3_600_000;
 const SESSION_MS = { shopper: 30 * 24 * HOUR, admin: 12 * HOUR };
@@ -62,14 +65,19 @@ const cookieFor = (token: string, ms: number, secure: boolean) =>
 export function userFor(db: Db, cookie: string, secure: boolean): User | null {
   const token = tokenIn(cookie, secure);
   if (!token) return null;
-  const user = one<User>(
+  const user = one<User & { phone: string | null }>(
     db,
-    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.role, u.phone FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
     fingerprint(token),
     new Date().toISOString(),
   );
-  return user ?? null;
+  return user ? withPhone(user) : null;
+}
+
+/** Older accounts have no number: they come without the field. */
+function withPhone({ phone, ...user }: User & { phone?: string | null }): User {
+  return phone ? { ...user, phone } : user;
 }
 
 /** Starts a session and returns the cookie for it. */
@@ -111,40 +119,71 @@ export interface SignedIn {
   cookie: string;
 }
 
-export async function signUp(db: Db, input: unknown, secure: boolean): Promise<SignedIn> {
-  const { name, email, password } = signUpSchema.parse(input);
+const emailTaken = () =>
+  fieldError('email', 'There is already an account with this email. Sign in instead', 409);
+
+export async function signUp(
+  db: Db,
+  input: unknown,
+  secure: boolean,
+  whatsapp?: WhatsApp,
+): Promise<SignedIn> {
+  const { name, email, password, phone, code } = signUpSchema.parse(input);
+  // Said first, so that nobody types a code for an account that can't be made.
+  if (one(db, 'SELECT 1 FROM users WHERE email = ?', email)) throw emailTaken();
+  const checked = checkCode(db, whatsapp, phone, code);
   const hash = await hashPassword(password);
   return tx(db, () => {
     const user = one<User>(
       db,
-      `INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, 'shopper', ?)
-       ON CONFLICT (email) DO NOTHING RETURNING id, email, name, role`,
+      `INSERT INTO users (email, name, password_hash, role, created_at, phone, phone_checked)
+       VALUES (?, ?, ?, 'shopper', ?, ?, ?)
+       ON CONFLICT (email) DO NOTHING RETURNING id, email, name, role, phone`,
       email,
       name,
       hash,
       new Date().toISOString(),
+      phone,
+      Number(checked),
     );
-    if (!user) {
-      throw fieldError(
-        'email',
-        'There is already an account with this email. Sign in instead',
-        409,
-      );
-    }
+    if (!user) throw emailTaken();
+    useCode(db, phone);
     return { user, cookie: startSession(db, user, secure) };
   });
 }
+
+/** Adds or changes the number on an account. */
+export function changePhone(db: Db, user: User, input: unknown, whatsapp?: WhatsApp) {
+  const { phone, code } = accountPhoneInputSchema.parse(input);
+  const checked = checkCode(db, whatsapp, phone, code);
+  tx(db, () => {
+    run(
+      db,
+      'UPDATE users SET phone = ?, phone_checked = ? WHERE id = ?',
+      phone,
+      Number(checked),
+      user.id,
+    );
+    useCode(db, phone);
+  });
+  return { phone };
+}
+
+/** An account from before numbers were asked for gets the one its owner orders with. */
+export const keepPhone = (db: Db, user: User, phone: string) =>
+  run(db, 'UPDATE users SET phone = ? WHERE id = ? AND phone IS NULL', phone, user.id);
 
 export async function signIn(db: Db, input: unknown, secure: boolean): Promise<SignedIn> {
   const { email, password } = signInSchema.parse(input);
   const found = one<User & { password_hash: string }>(
     db,
-    'SELECT id, email, name, role, password_hash FROM users WHERE email = ?',
+    'SELECT id, email, name, role, phone, password_hash FROM users WHERE email = ?',
     email,
   );
   const matches = await passwordMatches(password, found?.password_hash ?? NOBODY);
   if (!found || !matches) throw new HttpError(401, 'That email and password don’t match.');
-  const { password_hash, ...user } = found;
+  const { password_hash, ...row } = found;
+  const user = withPhone(row);
   return tx(db, () => {
     // Not if the password was changed while this one was being checked.
     if (

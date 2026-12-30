@@ -3,6 +3,7 @@ import { formatDate, formatINR } from '@/lib/format';
 import { ORDER_STATUS_LABELS } from '@/lib/account';
 import { getMyOrders } from '@/lib/api';
 import { whileBusy } from '@/lib/busy-button';
+import AccountPhone from './AccountPhone';
 import { box, Line, Lines, Loading, Shape } from './Skeleton';
 import { signOut, useAccountUser } from './useAccount';
 import { LoadFailed, useLoad } from './useLoad';
@@ -73,6 +74,16 @@ export default function AccountOverview() {
           <a href="/account/orders/" className={`${link} mt-sm`}>
             {latest ? 'View order history' : 'Order history'}
           </a>
+        </section>
+
+        <section
+          aria-labelledby="phone-card"
+          className="rounded-md border border-blush-mauve bg-ivory p-lg"
+        >
+          <h2 id="phone-card" className="font-display text-h3-mobile text-burgundy sm:text-h3">
+            Mobile number
+          </h2>
+          <AccountPhone phone={user.phone} onSaved={me.reload} />
         </section>
 
         <section

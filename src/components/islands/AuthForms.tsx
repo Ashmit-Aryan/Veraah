@@ -14,14 +14,16 @@ import {
   signIn,
   signUp,
 } from '@/lib/api';
+import { toNationalMobile } from '@/lib/india';
 import { safeRedirect } from '@/lib/redirect';
 import { resetPasswordInputSchema, signInInputSchema, signUpInputSchema } from '@/lib/schemas';
 import { focusFirstInvalid } from './formKit';
+import { CodeField, usePhoneCode } from './PhoneCode';
 import { useHydrated } from './useHydrated';
 import { setQuery, useUrlSearch } from './useUrlQuery';
 
 type Mode = 'signin' | 'signup' | 'reset' | 'new';
-type Errors = Partial<Record<'name' | 'email' | 'password' | 'confirm', string>>;
+type Errors = Partial<Record<'name' | 'email' | 'phone' | 'code' | 'password' | 'confirm', string>>;
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'signin', label: 'Sign in' },
@@ -45,7 +47,15 @@ export default function AuthForms({ newPassword = false }: { newPassword?: boole
   const token = useHydrated() && newPassword ? window.location.hash.slice(1) : null;
 
   const id = useId();
-  const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [values, setValues] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    code: '',
+    password: '',
+    confirm: '',
+  });
+  const codes = usePhoneCode();
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,6 +112,8 @@ export default function AuthForms({ newPassword = false }: { newPassword?: boole
         name: values.name,
         email,
         password: values.password,
+        phone: values.phone,
+        code: values.code || undefined,
       });
       if (!parsed.success) collect(parsed.error.issues);
     } else if (mode === 'new') {
@@ -133,13 +145,19 @@ export default function AuthForms({ newPassword = false }: { newPassword?: boole
         setDone((await resetPassword(token ?? '', values.password)).message);
       } else {
         if (mode === 'signin') await signIn({ email, password: values.password });
-        else await signUp({ name: values.name, email, password: values.password });
+        else if (await codes.ready(values.phone)) {
+          const { name, password, phone } = values;
+          await signUp({ name, email, password, phone, code: values.code || undefined });
+        } else {
+          setBusy(false); // the code field has appeared
+          return;
+        }
         setSignedIn(true);
         return; // the effect above sends the shopper on; keep the button disabled
       }
     } catch (error) {
       const refused: Errors = error instanceof ApiError ? error.fields : {};
-      if (refused.name || refused.email || refused.password) {
+      if (Object.keys(refused).length > 0) {
         focusFirstInvalid(() => {
           setErrors(refused);
           setBusy(false); // a locked field can't take focus
@@ -304,6 +322,36 @@ export default function AuthForms({ newPassword = false }: { newPassword?: boole
               {err('email')}
             </div>
           )}
+          {mode === 'signup' && (
+            <div>
+              <label htmlFor={`${id}-phone`} className="field-label">
+                Mobile number
+              </label>
+              <input
+                {...attrs('phone')}
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={values.phone}
+                onChange={(event) => change('phone', toNationalMobile(event.target.value))}
+                className="field-input"
+              />
+              {err('phone')}
+            </div>
+          )}
+          {mode === 'signup' &&
+            ((codes.sentTo === values.phone && values.phone !== '') || errors.code) && (
+              <CodeField
+                id={`${id}-code`}
+                value={values.code}
+                error={errors.code}
+                disabled={busy}
+                onChange={(code) => change('code', code)}
+                onAgain={() =>
+                  void codes.again(values.phone).catch((e) => setFailure(messageOf(e)))
+                }
+              />
+            )}
           {mode !== 'reset' &&
             passwordField(
               'password',
