@@ -87,6 +87,8 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   if (width < 1024) {
     expect(title.y).toBeLessThan(hand.y + hand.height);
     expect(name.y + name.height).toBeLessThanOrEqual(words.y);
+    // The hand is in the middle of the screen, with as much room on its left as on its right.
+    expect(Math.abs(hand.x + hand.width / 2 - width / 2)).toBeLessThan(width * 0.02);
   } else expect(title.x + title.width).toBeLessThanOrEqual(hand.x);
   // And the hand is in front of the wall, not behind it.
   const front = await page.evaluate(
@@ -120,6 +122,16 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   // Every other page keeps its bar.
   await open(page, '/about/');
   await expect(page.locator('.site-header')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('on a phone with a short screen the hand is smaller, and still in the middle', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 760 }); // a tall phone, less the bars of an in-app browser
+  await open(page, '/');
+  const hand = (await page.locator('.hero-hand img').boundingBox())!;
+  expect(hand.width).toBeLessThan(380);
+  expect(Math.abs(hand.x + hand.width / 2 - 412 / 2)).toBeLessThan(412 * 0.02);
 });
 
 test('the bag opens at once, with its pictures', async ({ page }) => {
