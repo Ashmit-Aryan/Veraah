@@ -88,8 +88,9 @@ answer is 409, with a `code`:
 ### UPI by hand
 
 With `PAYMENTS=upi` an order starts unpaid (`paymentStatus: "pending"`), and the shopper pays the owner's UPI ID
-on `/pay/#<billToken>`. An email has the same link. Both of these take `{ token }`, the `billToken`, in the
-body, and give the page (`payPageSchema`):
+on `/pay/#<billToken>`. An email has the same link. The one by WhatsApp ends in a token of its own, which opens
+this page and never the bill: its `billToken` is `null`. Both of these take `{ token }`, either of the two, in
+the body, and give the page (`payPageSchema`):
 
 | Address         | Also takes, and does                                                                               |
 | --------------- | -------------------------------------------------------------------------------------------------- |
@@ -274,8 +275,8 @@ would keep the money. Refunding sends the money back first and only then says so
 
 **WhatsApp.** While a number is linked, news goes by WhatsApp as well as by email: about an order to the phone
 typed at checkout, about a custom order to the number on its form, back in stock to the `phone` of that form, and
-the shop's own news to the owner's number. A new password and the newsletter go by email only, and so do the links
-that open a bill or the page to pay on. The message is a row of its own in the outbox. It is given up when the
+the shop's own news to the owner's number. A new password and the newsletter go by email only, and so does the link
+that opens a bill. The message is a row of its own in the outbox. It is given up when the
 number isn't on WhatsApp, sending fails, the connection stays away for 10 minutes, or 60 messages went out that
 day: its email tells the same. The bridge (`src/whatsapp-bridge.ts`) runs in a process of its own and is
 unofficial: WhatsApp can end it at any time, and then the owner gets an email. The keys of the number are in

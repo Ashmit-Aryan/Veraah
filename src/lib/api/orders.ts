@@ -44,7 +44,7 @@ export const getMyCustomOrders = (): Promise<AccountCustomOrder[]> =>
 export const trackOrder = (input: TrackOrderInput): Promise<TrackedOrder | null> =>
   requestOrNull('orders/track', trackedOrderSchema, { method: 'POST', body: input });
 
-/** Where and how to pay for an order by hand. `token` is the order's `billToken`. */
+/** Where and how to pay for an order by hand. `token` is what the link holds. */
 export const getPayPage = (token: string) =>
   request('pay', payPageSchema, { method: 'POST', body: { token } });
 export const sendUtr = (token: string, utr: string) =>

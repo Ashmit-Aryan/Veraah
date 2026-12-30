@@ -89,4 +89,14 @@ describe('paying by hand', () => {
     expect(heading()).toBe('Your payment has arrived');
     expect(screen.queryByRole('textbox', { name: /UTR/ })).toBeNull();
   });
+
+  it('opens the bill from the email’s link only, and says so on the one from WhatsApp', async () => {
+    await show({ paymentStatus: 'paid' });
+    const bill = screen.getByRole('link', { name: 'Open your bill' });
+    expect(bill.getAttribute('href')).toBe(`/bill/#${token}`);
+    cleanup();
+    await show({ paymentStatus: 'paid', billToken: null });
+    expect(screen.queryByRole('link', { name: 'Open your bill' })).toBeNull();
+    expect(document.body.textContent).toContain('Your bill is in the email we sent you.');
+  });
 });

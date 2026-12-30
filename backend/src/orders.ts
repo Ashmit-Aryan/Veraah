@@ -2,7 +2,7 @@
  * Quotes and orders. The server decides every amount: prices, codes and fees come from the database,
  * and what the browser sends is only compared with them, never charged.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { findOrder } from '@/lib/account';
@@ -481,9 +481,12 @@ export function saveNewOrder(
 /** How long an unpaid order is kept, from now. */
 export const payDeadline = (now: Date) => new Date(now.getTime() + 24 * 3_600_000).toISOString();
 const payPage = ({ billToken }: Order) => `/pay/#${billToken}`;
-/** The page to pay on opens the bill too, so a mistyped phone number doesn't get its link. */
+/** Opens the page to pay on and nothing else. The bill's token can't be worked out from it. */
+const payToken = ({ id, billToken }: Order) =>
+  `${numberOf(id)}-${createHash('sha256').update(`pay:${billToken}`).digest('hex').slice(0, 32)}`;
+/** The email's link leads on to the bill, with the address. A phone number can be mistyped, so its link doesn't. */
 export const payLink = (order: Order): Line[] => [
-  { email: { link: payPage(order) }, whatsapp: 'Open the link in the email we just sent you.' },
+  { email: { link: payPage(order) }, whatsapp: { link: `/pay/#${payToken(order)}` } },
 ];
 
 /**
@@ -710,20 +713,31 @@ export function billFor(db: Db, input: unknown) {
   return { order: orderIn(rowByToken(db, input)), ...getSignature(db) };
 }
 
-export function rowByToken(db: Db, input: unknown): OrderRow {
-  const { token } = z.object({ token: z.string() }).parse(input);
+const tokenIn = (input: unknown) => z.object({ token: z.string() }).parse(input).token;
+const notFound = () =>
+  new HttpError(
+    404,
+    'We couldn’t find this order. Open the whole link from your order email, or write to us.',
+  );
+
+function rowByToken(db: Db, input: unknown): OrderRow {
   const row = one<OrderRow>(
     db,
     "SELECT * FROM orders WHERE json_extract(data, '$.billToken') = ?",
-    token,
+    tokenIn(input),
   );
-  if (!row) {
-    throw new HttpError(
-      404,
-      'We couldn’t find this order. Open the whole link from your order email, or write to us.',
-    );
-  }
+  if (!row) throw notFound();
   return row;
+}
+
+/** The order to pay for, by either link. `showsBill` is false for the one that went by WhatsApp. */
+export function rowToPay(db: Db, input: unknown): { row: OrderRow; showsBill: boolean } {
+  const token = tokenIn(input);
+  const number = /^(\d+)-/.exec(token)?.[1];
+  if (number === undefined) return { row: rowByToken(db, input), showsBill: true };
+  const row = one<OrderRow>(db, 'SELECT * FROM orders WHERE number = ?', Number(number));
+  if (!row || payToken(orderIn(row)) !== token) throw notFound();
+  return { row, showsBill: false };
 }
 
 /**
