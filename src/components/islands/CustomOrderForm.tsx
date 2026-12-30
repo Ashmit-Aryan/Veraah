@@ -137,9 +137,9 @@ export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
       </div>
       <div>
         <label htmlFor="custom-designNotes" className="field-label">
-          The set you have in mind
+          Anything else you want to add? <span className="text-charcoal-muted">(optional)</span>
         </label>
-        <textarea {...field('designNotes')} rows={5} className="field-input" />
+        <textarea {...field('designNotes')} rows={2} maxLength={1200} className="field-input" />
         {below('designNotes')}
       </div>
       <PickedPhotos
@@ -232,5 +232,4 @@ export default function CustomOrderForm({ whatsapp }: { whatsapp: boolean }) {
 const HINTS: Partial<Record<CustomOrderField, string>> = {
   measurements:
     'Nail widths in millimetres, thumb to little finger, or the size you usually wear (XS to L). Our sizing guide shows how to measure.',
-  designNotes: 'Colours, shape, length, finish and the occasion.',
 };

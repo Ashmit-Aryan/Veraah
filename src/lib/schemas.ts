@@ -544,7 +544,8 @@ export const customOrderInputSchema = z.object({
     .trim()
     .min(5, 'Add your nail widths in millimetres, or the sizes you usually wear')
     .max(400),
-  designNotes: z.string().trim().min(10, 'Describe the set you have in mind').max(1200),
+  /** Anything else to add; may be empty. Requests from before this box was optional can be long. */
+  designNotes: z.string().trim().max(1200),
   /** At most this much, in whole rupees. */
   budget: z
     .number({ error: 'Choose a budget' })

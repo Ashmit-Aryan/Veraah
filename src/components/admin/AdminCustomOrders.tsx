@@ -164,8 +164,12 @@ function Detail({
               <dd>{r.eventDate ? formatDate(r.eventDate) : 'No date given'}</dd>
               <dt className="font-medium text-burgundy">Measurements</dt>
               <dd className="break-words whitespace-pre-line">{r.measurements}</dd>
-              <dt className="font-medium text-burgundy">Design</dt>
-              <dd className="break-words whitespace-pre-line">{r.designNotes}</dd>
+              {r.designNotes && (
+                <>
+                  <dt className="font-medium text-burgundy">Design</dt>
+                  <dd className="break-words whitespace-pre-line">{r.designNotes}</dd>
+                </>
+              )}
             </dl>
             {r.order ? (
               <p className="font-body text-small">

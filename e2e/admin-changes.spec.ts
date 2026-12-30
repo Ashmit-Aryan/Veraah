@@ -754,7 +754,7 @@ test('custom orders: from the idea to the parcel, all on the website', async ({
   const email = newEmail();
   await open(visitor, '/custom-order/');
   await visitor.getByLabel('Your sizes').fill('M, thumbs L');
-  await visitor.getByLabel('The set you have in mind').fill('Oxblood with gold leaf');
+  await visitor.getByLabel('Anything else you want to add?').fill('Oxblood with gold leaf');
   await visitor.getByLabel(/^Photos of your nails/).setInputFiles('public/icon-512.png');
   await expect(visitor.getByRole('button', { name: 'Remove photo 1' })).toBeVisible();
   await visitor.getByLabel('Your budget').focus();
