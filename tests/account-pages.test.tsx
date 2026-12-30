@@ -76,6 +76,8 @@ describe('create account', () => {
     type('Confirm password', 'longenough');
     await submit();
     expect(sent.map(({ path }) => path)).not.toContain('/auth/sign-up');
+    // Under the reader's eyes, though the button they pressed is further down.
+    expect(document.activeElement).toBe(screen.getByLabelText('Code from WhatsApp'));
     type('Code from WhatsApp', '123456');
     await submit();
     expect(sent.at(-1)).toMatchObject({

@@ -1,5 +1,5 @@
 /** The code WhatsApp brings to check a mobile number: asking for it, and the field to type it in. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { requestPhoneCode } from '@/lib/api';
 import { ErrorText } from './formKit';
 
@@ -37,12 +37,21 @@ export function CodeField({
   onChange: (code: string) => void;
   onAgain: () => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  const shown = useRef(false);
+  // Once, as it appears: the button that brought it may be further down the page.
+  useEffect(() => {
+    if (shown.current || disabled) return;
+    shown.current = true;
+    input.current?.focus();
+  }, [disabled]);
   return (
     <div>
       <label htmlFor={id} className="field-label">
         Code from WhatsApp
       </label>
       <input
+        ref={input}
         id={id}
         type="text"
         inputMode="numeric"
