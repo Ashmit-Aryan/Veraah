@@ -12,8 +12,8 @@ export default function QuantityStepper({ item }: { item: CartItem }) {
       <button
         type="button"
         className={buttonClass}
-        aria-label={`Decrease quantity for ${item.name}`}
-        disabled={item.qty <= 1}
+        // At 1, one less means none: setQty takes the line out of the bag.
+        aria-label={`Decrease quantity for ${item.name}${item.qty <= 1 ? ' (removes it)' : ''}`}
         onClick={() => setQty(item.key, item.qty - 1)}
       >
         <Minus size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
