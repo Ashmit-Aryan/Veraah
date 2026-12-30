@@ -82,7 +82,7 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   // On a phone the words lie on the arm, below the fingers and the name; on a computer they are beside it.
   const hand = (await hero.locator('img').boundingBox())!;
   const words = (await hero.locator('.hero-words').boundingBox())!;
-  const name = (await hero.locator('.hero-name path').boundingBox())!;
+  const name = (await hero.locator('.hero-name g').boundingBox())!;
   const title = (await hero.getByRole('heading', { level: 1 }).boundingBox())!;
   if (width < 1024) {
     expect(title.y).toBeLessThan(hand.y + hand.height);
