@@ -18,6 +18,7 @@ import {
   bundleSchema,
   collectionSchema,
   discountSchema,
+  MAX_PRODUCT_PHOTOS,
   imageRefSchema,
   lengthSchema,
   LENGTHS,
@@ -326,7 +327,10 @@ const productInputSchema = productFormSchema.extend({
   variantPrices: z.record(z.string(), z.number().int().positive()).optional(),
   /** The crossed-out "was" price; null removes it. */
   compareAtPrice: z.number().int().positive().nullable().optional(),
-  images: z.array(photoSchema).optional(),
+  images: z
+    .array(photoSchema)
+    .max(MAX_PRODUCT_PHOTOS, `A product can have at most ${MAX_PRODUCT_PHOTOS} photos`)
+    .optional(),
   ...productSchema
     .pick({
       eyebrow: true,

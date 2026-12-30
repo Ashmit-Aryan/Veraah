@@ -165,6 +165,7 @@ test('a new tool is made, put on sale and shown in the shop', async ({ page, vis
   await page.getByLabel('Name', { exact: true }).fill('Nail File');
   await page.getByLabel('Description', { exact: true }).fill('A fine file for the edges.');
   await page.getByLabel('Google Drive link').fill('/images/products/cuticle-pusher.svg');
+  await page.getByRole('button', { name: 'Add this link' }).click();
   await page.getByLabel('What the photo shows').fill('A nail file');
   await page
     .getByRole('group', { name: 'In the shop' })
@@ -211,10 +212,15 @@ test('a pasted Google Drive link becomes the product’s photo in the shop', asy
   }
   await open(page, '/admin/products/?product=tool-cuticle-pusher');
   const photo = page.getByLabel('Google Drive link');
+  const add = page.getByRole('button', { name: 'Add this link' });
   await photo.fill(`https://drive.google.com/file/d/${id.replace('Com', 'Not')}/view`);
+  await add.click();
   await expect(page.getByRole('alert')).toContainText('This photo doesn’t open');
+  await page.getByRole('button', { name: 'Remove photo 2' }).click();
+  await page.getByRole('button', { name: 'Remove photo 1' }).click();
 
   await photo.fill(`https://drive.google.com/file/d/${id}/view?usp=sharing`);
+  await add.click();
   await expect(page.getByRole('img', { name: 'Preview' })).toHaveJSProperty('naturalWidth', 32);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Cuticle Pusher');
@@ -226,14 +232,18 @@ test('a pasted Google Drive link becomes the product’s photo in the shop', asy
 
 test('an uploaded photo is made smaller and shows in the shop', async ({ page, visitor }) => {
   await open(page, '/admin/products/?product=tool-brush-on-glue');
-  const file = page.getByLabel('Upload a photo');
+  await page.getByRole('button', { name: 'Remove photo 1' }).click();
+  const file = page.getByLabel('Upload photos');
   await file.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no') });
   await expect(page.getByRole('alert')).toContainText('can’t open that file');
 
   await file.setInputFiles('src/assets/brand/swan-painting.png');
   await says(page, 'Photo uploaded');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByLabel('Google Drive link')).toHaveValue(/^\/photos\/[0-9a-f]{32}\.webp$/);
+  await expect(page.getByRole('img', { name: 'Preview' })).toHaveAttribute(
+    'src',
+    /^\/photos\/[0-9a-f]{32}\.webp$/,
+  );
   await page.getByRole('button', { name: 'Save changes' }).click();
   await says(page, 'Saved Brush-On');
 
@@ -253,6 +263,44 @@ test('an uploaded photo is made smaller and shows in the shop', async ({ page, v
   for (const wrong of ['/photos/nope.webp', '/photos/nope.jpg', '/photos/nope/', '/photos/']) {
     expect((await visitor.request.get(wrong)).status(), wrong).toBe(404);
   }
+});
+
+test('several photos at once: in the shop the first leads, the others are a tap or a swipe away', async ({
+  page,
+  visitor,
+}) => {
+  await open(page, '/admin/products/?product=tool-cuticle-pusher');
+  await page.getByRole('button', { name: 'Remove photo 1' }).click();
+  await page
+    .getByLabel('Upload photos')
+    .setInputFiles([
+      'public/icon-512.png',
+      'src/assets/brand/swan-painting.png',
+      'public/favicon-32x32.png',
+    ]);
+  const third = page.getByRole('group', { name: 'Photo 3' });
+  await third.getByLabel('What the photo shows').fill('The tip, close up');
+  await page.getByRole('button', { name: 'Move photo 3 earlier' }).click();
+  await page.getByRole('button', { name: 'Move photo 2 earlier' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await says(page, 'Saved Cuticle Pusher');
+
+  await open(visitor, '/products/cuticle-pusher/');
+  const photos = visitor.getByRole('group', { name: 'Photos' });
+  await expect(photos.getByRole('img', { name: 'The tip, close up' })).toBeInViewport();
+  const large = photos.getByRole('list', { name: 'Swipe for more photos' });
+  const small = (n: number) => photos.getByRole('button', { name: `Show photo ${n} of 3` });
+  await expect(small(1)).toHaveAttribute('aria-current', 'true');
+  await small(3).click();
+  await expect(small(3)).toHaveAttribute('aria-current', 'true');
+  await expect(large.getByRole('listitem').nth(2)).toBeInViewport({ ratio: 0.5 });
+  await large.evaluate((list) => list.scrollTo({ left: list.clientWidth })); // as a swipe does
+  await expect(small(2)).toHaveAttribute('aria-current', 'true');
+  expect(await new AxeBuilder({ page: visitor }).analyze()).toMatchObject({ violations: [] });
+  const wide = await visitor.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(wide).toBe(0);
 });
 
 test('journal: write a post with the buttons and a photo, publish it, then hide it', async ({

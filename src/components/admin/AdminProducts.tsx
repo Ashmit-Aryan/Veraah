@@ -1,6 +1,6 @@
 /**
  * Admin products (PLAN C-43): searchable list, "New set" drafts, the colours and finishes, and an
- * editor for the details, collection, publishing, photo (a Google Drive link) and variants.
+ * editor for the details, collection, publishing, photos and variants.
  */
 import { useState, type SyntheticEvent } from 'react';
 import {
@@ -27,9 +27,9 @@ import AddVariant from './AddVariant';
 import AdminGate from './AdminGate';
 import { AdminSkeleton } from './AdminSkeleton';
 import DeleteButton from './DeleteButton';
-import { ALT_HINT, card, cardTitle, Loaded, PageAddress, td, th } from './parts';
-import PhotoField from './PhotoField';
+import { card, cardTitle, Loaded, PageAddress, td, th } from './parts';
 import ProductOptionLists from './ProductOptionLists';
+import ProductPhotos, { keyed, withPhoto } from './ProductPhotos';
 import { useSave } from './useSave';
 
 export default function AdminProducts() {
@@ -269,14 +269,7 @@ const IN_SHOP = { active: 'Published', 'sold-out': 'Sold out', draft: 'Draft' };
 const inShop = ({ status, category, soldOut }: AdminProduct): keyof typeof IN_SHOP =>
   status === 'active' && category === 'sets' && soldOut ? 'sold-out' : status;
 
-type Field =
-  | keyof ProductForm
-  | 'shortDescription'
-  | 'colorFamily'
-  | 'finish'
-  | 'photo'
-  | 'photoAlt'
-  | 'inTheBox';
+type Field = keyof ProductForm | 'shortDescription' | 'colorFamily' | 'finish' | 'inTheBox';
 
 function ProductEditor({
   product,
@@ -289,7 +282,6 @@ function ProductEditor({
   collections: Collection[];
   onSaved: () => void;
 }) {
-  const [photo, ...otherPhotos] = product.images;
   const { save: send, saving } = useSave();
   const [form, setForm] = useState<Record<Field, string>>({
     name: product.name,
@@ -300,14 +292,15 @@ function ProductEditor({
     colorFamily: product.colorFamily,
     finish: product.finish,
     shortDescription: product.shortDescription,
-    photo: photo?.src ?? '',
-    photoAlt: photo?.alt ?? '',
     inTheBox: product.details.inTheBox,
   });
   const [prices, setPrices] = useState<Record<string, string>>({}); // only those typed since the last save
   /** What will be saved, so it is what the table shows: a variant at the base price follows it. */
   const priceOf = (variant: Product['variants'][number]) =>
     prices[variant.id] ?? (variant.price === product.price ? form.price : String(variant.price));
+  const [photos, setPhotos] = useState(() => keyed(product.images));
+  const [photoLink, setPhotoLink] = useState('');
+  const [photoErrors, setPhotoErrors] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [priceError, setPriceError] = useState('');
 
@@ -350,10 +343,17 @@ function ProductEditor({
       return;
     }
     setErrors({});
+    setPhotoErrors({});
     if (badPrice) return;
-    const newPhoto = { src: photoAddress(form.photo), alt: form.photoAlt.trim() };
-    const photoChanged = newPhoto.src !== (photo?.src ?? '') || newPhoto.alt !== (photo?.alt ?? '');
-    let written = { shortDescription: '', photoAlt: '' };
+    const all = photoLink.trim() ? withPhoto(photos, photoAddress(photoLink)) : photos;
+    const images = all.map(({ src, alt }) => ({ src, alt: alt.trim() }));
+    const photosChanged =
+      images.length !== product.images.length ||
+      images.some(({ src, alt }, i) => {
+        const before = product.images[i]!;
+        return src !== before.src || alt !== before.alt;
+      });
+    let written = { shortDescription: '', images };
     const problems = await send(async () => {
       const saved = await saveAdminProduct(product.slug, {
         ...parsed.data,
@@ -367,21 +367,22 @@ function ProductEditor({
         variantPrices: Object.fromEntries(
           variantNumbers.filter(([, price]) => price !== parsed.data.price),
         ),
-        ...(photoChanged && {
-          images: newPhoto.src || newPhoto.alt ? [newPhoto, ...otherPhotos] : otherPhotos,
-        }),
+        ...(photosChanged && { images }),
       });
-      written = {
-        shortDescription: saved.shortDescription,
-        photoAlt: saved.images[0]?.alt ?? '',
-      };
+      written = saved;
     }, `Saved ${parsed.data.name}`);
     if (problems) {
-      const { images, 'images.0.src': src, 'images.0.alt': alt, ...others } = problems;
-      focusFirstInvalid(
-        () => setErrors({ ...others, photo: src ?? images, photoAlt: alt }),
-        element,
-      );
+      focusFirstInvalid(() => {
+        setErrors(problems);
+        // The backend counts the typed link as the last photo.
+        const byPhoto = Object.entries(problems).map(([name, text]) => [
+          name === 'images' || (photoLink.trim() && name === `images.${photos.length}.src`)
+            ? 'link'
+            : name.replace('images.', ''),
+          text,
+        ]);
+        setPhotoErrors(Object.fromEntries(byPhoto) as Record<string, string>);
+      }, element);
       return;
     }
     setPrices({});
@@ -389,8 +390,15 @@ function ProductEditor({
     setForm((f) => ({
       ...f,
       shortDescription: f.shortDescription.trim() ? f.shortDescription : written.shortDescription,
-      photoAlt: f.photoAlt === form.photoAlt ? written.photoAlt : f.photoAlt,
     }));
+    setPhotoLink((now) => (now === photoLink ? '' : now));
+    setPhotos((now) =>
+      now === photos
+        ? all.map((photo, i) => ({ ...photo, ...written.images[i] }))
+        : photoLink.trim()
+          ? withPhoto(now, photoAddress(photoLink))
+          : now,
+    );
     onSaved();
   };
 
@@ -491,23 +499,14 @@ function ProductEditor({
           </select>
           {error('finish')}
         </div>
-        <div>
-          <PhotoField
-            id="product-photo"
-            value={form.photo}
-            error={errors.photo}
-            onChange={(photo) => setForm((f) => ({ ...f, photo }))}
-          />
-        </div>
-        <div>
-          <label htmlFor="product-photoAlt" className="field-label">
-            What the photo shows
-          </label>
-          <input {...field('photoAlt')} className="field-input" />
-          <p className="field-hint">{ALT_HINT}</p>
-          {error('photoAlt')}
-        </div>
       </div>
+      <ProductPhotos
+        photos={photos}
+        onChange={setPhotos}
+        link={photoLink}
+        onLink={setPhotoLink}
+        errors={photoErrors}
+      />
       <fieldset>
         <legend className="field-label">In the shop</legend>
         <div className="flex flex-wrap gap-xs">
@@ -525,7 +524,6 @@ function ProductEditor({
               </button>
             ))}
         </div>
-        {!photo && <p className="field-hint">Add a photo before you put this in the shop.</p>}
       </fieldset>
 
       <div>
