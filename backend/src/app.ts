@@ -123,7 +123,7 @@ import {
 import { placeOf } from './pins.ts';
 import { deleteReview, allReviews, patchReview, shopReviews, submitReview } from './reviews.ts';
 import { forgetCustomer } from './retention.ts';
-import { getSettings, saveSettings } from './settings.ts';
+import { getSettings, ownerPhone, saveOwnerPhone, saveSettings } from './settings.ts';
 import { decidePayment, openPayment, submitUtr } from './upi.ts';
 import type { WhatsApp } from './whatsapp.ts';
 
@@ -433,6 +433,8 @@ export function routesFor({
     'GET /admin/whatsapp': { handle: () => bridged().status() },
     'POST /admin/whatsapp': { handle: () => bridged().connect() },
     'DELETE /admin/whatsapp': { handle: () => bridged().disconnect() },
+    'GET /admin/whatsapp/owner': { handle: () => ownerPhone(db) },
+    'PUT /admin/whatsapp/owner': { handle: ({ body }) => saveOwnerPhone(db, body) },
     'GET /admin/signature': { handle: () => getSignature(db) },
     'PUT /admin/signature': {
       bodyLimit: PHOTO_BODY_LIMIT,

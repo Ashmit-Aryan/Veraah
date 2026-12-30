@@ -1,4 +1,4 @@
-/** News about custom orders by WhatsApp: what goes there, and that nobody is left without news. */
+/** News by WhatsApp as well as by email: what goes there, and that nobody is left without news. */
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { bridgeIn } from '../src/bridge.ts';
-import { all, openDb, run, type Db } from '../src/db.ts';
+import { all, one, openDb, run, type Db } from '../src/db.ts';
 import { waitingEmails } from '../src/email.ts';
 import { seedCatalogue } from '../src/seed.ts';
 import { createWhatsApp, type BridgeNews } from '../src/whatsapp.ts';
@@ -31,6 +31,9 @@ const emails = (db: Db) =>
   waitingEmails(db)
     .filter(({ recipient }) => recipient === REQUEST.email)
     .map(({ subject }) => subject);
+
+const waitingOnWhatsApp = (db: Db) =>
+  all(db, 'SELECT 1 FROM outbox WHERE whatsapp IS NOT NULL AND sent_at IS NULL').length;
 
 /** A shop with a pretend WhatsApp. `news` is what WhatsApp tells the shop. */
 async function withWhatsApp(t: TestContext) {
@@ -109,11 +112,11 @@ test('the owner links a number by scanning a code, and can end it', async (t) =>
   assert.equal((await other('GET', '/admin/whatsapp')).status, 503);
 });
 
-test('news about a custom order goes by WhatsApp, and about any other by email', async (t) => {
-  const { db, call, place, owner, link, ask, sent, whatsapp } = await withWhatsApp(t);
+test('news about a custom order goes by WhatsApp and by email', async (t) => {
+  const { db, call, owner, link, ask, sent, whatsapp } = await withWhatsApp(t);
   await link();
   const { reference, token, message } = (await ask()).body;
-  assert.match(message, /WhatsApp message to 9811122233/);
+  assert.match(message, /an email to .* and a WhatsApp message to 9811122233/);
   await owner('PATCH', `/admin/custom-requests/${reference}`, {
     quote: 2800,
     makingDays: 7,
@@ -145,21 +148,111 @@ test('news about a custom order goes by WhatsApp, and about any other by email',
     assert.match(sent[i]!.text, /don’t answer here/);
   }
   assert.doesNotMatch(sent.map(({ text }) => text).join(), /drying|Ivory/, 'nothing private');
-  assert.deepEqual(emails(db), []);
+  assert.equal(emails(db).length, 5, 'the same news by email, once each');
+  assert.equal(new Set(emails(db)).size, 5);
   assert.deepEqual(
     all(db, "SELECT 1 FROM outbox WHERE whatsapp IS NOT NULL AND (sent_at IS NULL OR body != '')"),
     [],
     'the text isn’t kept once sent',
   );
-
-  await place();
-  await whatsapp.flush();
-  assert.equal(sent.length, 5);
-  assert.match(emails(db)[0]!, /^Your Veraah order/);
 });
 
-test('what can’t be sent by WhatsApp goes by email', async (t) => {
-  const { db, link, ask, bridge, sent, whatsapp, emailed } = await withWhatsApp(t);
+test('news about any order goes to the number typed at checkout too, without its private links', async (t) => {
+  const { db, place, owner, link, sent, whatsapp } = await withWhatsApp(t);
+  await link();
+  const { id, customer, billToken } = (await place()).body;
+  await owner('PATCH', `/admin/orders/${id}`, {
+    status: 'shipped',
+    courier: 'BlueDart',
+    awb: 'B1',
+  });
+  await owner('PATCH', `/admin/orders/${id}`, { status: 'delivered' });
+  await owner('PATCH', `/admin/orders/${id}`, { status: 'refunded' });
+  await whatsapp.flush();
+  await until(() => sent.length === 3);
+  assert.deepEqual(
+    sent.map(({ number }) => number),
+    Array(3).fill(customer.phone),
+  );
+  const texts = sent.map(({ text }) => text).join();
+  assert.match(texts, /is on its way.*BlueDart.*refund/s);
+  assert.doesNotMatch(texts, /\/bill\/|this email/);
+  assert.ok(!texts.includes(billToken));
+  assert.match(sent[0]!.text, /don’t answer here/);
+  assert.equal(emails(db).length, 3);
+  assert.match(waitingEmails(db)[0]!.body, /\/bill\/#/);
+  assert.doesNotMatch(waitingEmails(db)[0]!.body, /don’t answer here/);
+});
+
+test('the owner gets their news on their own number, which the shop never shows', async (t) => {
+  const { db, call, owner, link, ask, sent, whatsapp } = await withWhatsApp(t);
+  await link();
+  const mine = '/admin/whatsapp/owner';
+  assert.equal((await call('GET', mine)).status, 401);
+  assert.deepEqual((await owner('GET', mine)).body, { phone: '' });
+  assert.ok((await owner('PUT', mine, { phone: '12' })).body.fields.phone);
+  assert.deepEqual((await owner('PUT', mine, { phone: '+91 98200 11122' })).body, {
+    phone: '9820011122',
+  });
+  await ask();
+  await whatsapp.flush();
+  await until(() => sent.length === 2);
+  const told = sent.filter(({ number }) => number === '9820011122');
+  assert.equal(told.length, 1);
+  assert.match(told[0]!.text, /Someone asks for a custom set.*\/admin\/custom-orders\//s);
+  assert.equal(waitingEmails(db).length, 2, 'both by email too');
+  assert.doesNotMatch(JSON.stringify((await call('GET', '/settings')).body), /98200/);
+
+  await owner('PUT', mine, { phone: '' });
+  await ask();
+  await whatsapp.flush();
+  await until(() => sent.length === 3);
+  assert.equal(sent[2]!.number, REQUEST.whatsapp);
+});
+
+test('back in stock: to the phone too, for those who typed one', async (t) => {
+  const { db, call, owner, link, sent, whatsapp } = await withWhatsApp(t);
+  await link();
+  const tool = one<{ id: string; slug: string }>(
+    db,
+    `SELECT v.id, p.slug FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE p.slug = 'cuticle-pusher'`,
+  )!;
+  const stock = (n: number) => owner('POST', `/admin/stock/${tool.id}`, { stock: n });
+  await stock(0);
+  const alert = { productSlug: tool.slug, variantId: tool.id };
+  await call('POST', '/notify-me', { ...alert, email: 'one@example.com' });
+  const two = { ...alert, email: 'two@example.com' };
+  assert.match((await call('POST', '/notify-me', two)).body.message, /email two@example.com/);
+  // Asked again, now with a number.
+  const { message } = (await call('POST', '/notify-me', { ...two, phone: '98200 11122' })).body;
+  assert.match(message, /two@example.com and message 9820011122/);
+  await stock(4);
+  await whatsapp.flush();
+  await until(() => sent.length === 1);
+  assert.equal(sent[0]!.number, '9820011122');
+  assert.match(sent[0]!.text, /is back in stock/);
+  assert.deepEqual(
+    waitingEmails(db).map(({ recipient }) => recipient),
+    ['one@example.com', 'two@example.com'],
+  );
+});
+
+test('a new password and the newsletter stay out of WhatsApp', async (t) => {
+  const { db, call, link, sent, whatsapp } = await withWhatsApp(t);
+  const { email, phone } = checkout();
+  const me = { name: 'Ananya', email, phone, password: 'correct horse battery' };
+  assert.equal((await call('POST', '/auth/sign-up', me)).status, 201);
+  await link();
+  await call('POST', '/auth/forgot-password', { email });
+  await whatsapp.flush();
+  assert.match(emails(db).join(), /new Veraah password/);
+  assert.equal(waitingOnWhatsApp(db), 0);
+  assert.equal(sent.length, 0);
+});
+
+test('what can’t be sent by WhatsApp still arrives by email, and only once', async (t) => {
+  const { db, link, ask, bridge, sent, whatsapp } = await withWhatsApp(t);
   await ask();
   assert.equal(emails(db).length, 1, 'no number is linked yet');
   await link();
@@ -171,28 +264,30 @@ test('what can’t be sent by WhatsApp goes by email', async (t) => {
   await ask();
   await whatsapp.flush();
   await until(() => emails(db).length === 3);
-  assert.ok(emailed() >= 2, 'the emails go out at once');
+  assert.equal(waitingOnWhatsApp(db), 0, 'and it isn’t tried again');
 
   // A lost connection may come back in a moment, so it waits for a while, but not for long.
   bridge.answer = async () => 'sent';
   bridge.news({ state: 'closed' });
   await ask();
   await whatsapp.flush();
-  assert.equal(emails(db).length, 3);
+  assert.equal(emails(db).length, 4);
+  assert.equal(waitingOnWhatsApp(db), 1);
   run(
     db,
     'UPDATE outbox SET created_at = ? WHERE whatsapp IS NOT NULL AND sent_at IS NULL',
     new Date(Date.now() - 11 * 60_000).toISOString(),
   );
   await whatsapp.flush();
+  assert.equal(waitingOnWhatsApp(db), 0);
   assert.equal(emails(db).length, 4);
   await ask();
   bridge.news({ state: 'open', number: OWNER });
   await until(() => sent.length === 1);
-  assert.equal(emails(db).length, 4);
+  assert.equal(emails(db).length, 5);
 });
 
-test('a flood goes by email, so WhatsApp doesn’t take the number for spam', async (t) => {
+test('a flood goes by email only, so WhatsApp doesn’t take the number for spam', async (t) => {
   const { db, link, ask, sent, whatsapp } = await withWhatsApp(t);
   await link();
   await ask();
@@ -207,17 +302,19 @@ test('a flood goes by email, so WhatsApp doesn’t take the number for spam', as
   );
   await ask();
   await whatsapp.flush();
-  await until(() => emails(db).length === 1);
+  await until(() => waitingOnWhatsApp(db) === 0);
+  assert.equal(emails(db).length, 2);
   assert.equal(sent.length, 1);
 });
 
-test('when WhatsApp ends the link, waiting news goes by email and the owner is told', async (t) => {
+test('when WhatsApp ends the link, nothing waits for it and the owner is told', async (t) => {
   const { db, link, ask, bridge, whatsapp, call } = await withWhatsApp(t);
   await link();
   bridge.news({ state: 'closed' });
   await ask();
-  assert.equal(emails(db).length, 0);
+  assert.equal(waitingOnWhatsApp(db), 1);
   bridge.news({ state: 'unlinked' });
+  assert.equal(waitingOnWhatsApp(db), 0);
   assert.equal(emails(db).length, 1);
   assert.deepEqual(whatsapp.status(), { state: 'off' });
   assert.equal((await call('GET', '/settings')).body.whatsapp, false);

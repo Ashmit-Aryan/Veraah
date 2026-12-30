@@ -1,30 +1,46 @@
-/** Back-in-stock email signup for a sold-out variant. */
+/** Back-in-stock signup for a sold-out variant: by email, and by WhatsApp when a number is typed. */
 import { useId, useState, type SyntheticEvent } from 'react';
-import { Check, CircleAlert } from '@/lib/icons';
+import { Check } from '@/lib/icons';
 import { messageOf, notifyMe } from '@/lib/api';
 import { notifyMeInputSchema } from '@/lib/schemas';
+import { ErrorText, firstIssues, focusFirstInvalid } from './formKit';
 
 interface Props {
   productSlug: string;
   variantId: string;
+  /** The shop has WhatsApp, so a phone number may be added. */
+  whatsapp: boolean;
 }
 
-export default function NotifyMeForm({ productSlug, variantId }: Props) {
+export default function NotifyMeForm({ productSlug, variantId, whatsapp }: Props) {
   const inputId = useId();
   const errorId = `${inputId}-error`;
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const phoneId = `${inputId}-phone`;
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = notifyMeInputSchema.safeParse({ productSlug, variantId, email: email.trim() });
+    const parsed = notifyMeInputSchema.safeParse({
+      productSlug,
+      variantId,
+      email: email.trim(),
+      phone: whatsapp ? phone : undefined,
+    });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Enter a valid email address.');
+      const wrong = firstIssues<'email' | 'phone'>(parsed.error.issues);
+      focusFirstInvalid(() => {
+        setError(wrong.email ?? '');
+        setPhoneError(wrong.phone ?? '');
+      }, event.currentTarget);
       return;
     }
     setError('');
+    setPhoneError('');
     setSubmitting(true);
     try {
       setMessage((await notifyMe(parsed.data)).message);
@@ -34,6 +50,8 @@ export default function NotifyMeForm({ productSlug, variantId }: Props) {
       setSubmitting(false);
     }
   }
+
+  const emailError = <ErrorText id={errorId} alert message={error} />;
 
   if (message) {
     return (
@@ -55,7 +73,7 @@ export default function NotifyMeForm({ productSlug, variantId }: Props) {
       <label htmlFor={inputId} className="field-label">
         This combination is sold out. Email me when it&rsquo;s back
       </label>
-      <div className="flex flex-col gap-sm sm:flex-row sm:gap-0">
+      <div className={`flex flex-col ${whatsapp ? 'gap-md' : 'gap-sm sm:flex-row sm:gap-0'}`}>
         <input
           id={inputId}
           type="email"
@@ -70,22 +88,41 @@ export default function NotifyMeForm({ productSlug, variantId }: Props) {
           }}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? errorId : undefined}
-          className="field-input min-w-0 sm:rounded-r-none"
+          className={`field-input min-w-0 ${whatsapp ? '' : 'sm:rounded-r-none'}`}
         />
+        {whatsapp && emailError}
+        {whatsapp && (
+          <div>
+            <label htmlFor={phoneId} className="field-label">
+              WhatsApp number (optional, to hear it there too)
+            </label>
+            <input
+              id={phoneId}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              value={phone}
+              disabled={submitting}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                setPhoneError('');
+              }}
+              aria-invalid={phoneError ? 'true' : undefined}
+              aria-describedby={phoneError ? `${phoneId}-error` : undefined}
+              className="field-input"
+            />
+            <ErrorText id={`${phoneId}-error`} message={phoneError} />
+          </div>
+        )}
         <button
           type="submit"
           disabled={submitting}
-          className="btn btn-primary min-h-[48px] shrink-0 sm:rounded-l-none"
+          className={`btn btn-primary min-h-[48px] shrink-0 ${whatsapp ? '' : 'sm:rounded-l-none'}`}
         >
           {submitting ? 'Saving…' : 'Notify me'}
         </button>
       </div>
-      {error && (
-        <p id={errorId} role="alert" className="field-error flex items-center gap-xs">
-          <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-          {error}
-        </p>
-      )}
+      {!whatsapp && emailError}
     </form>
   );
 }

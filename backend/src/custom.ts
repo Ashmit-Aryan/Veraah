@@ -21,7 +21,7 @@ import {
 } from '@/lib/schemas';
 import { all, one, run, tx, type Db } from './db.ts';
 import { deliveryTo, type Courier } from './delivery.ts';
-import { isLinked, queueEmail } from './email.ts';
+import { ANSWER_ON_PAGE, isLinked, queueEmail } from './email.ts';
 import { reference, tellTeam } from './forms.ts';
 import { HttpError, type User } from './http.ts';
 import { withVersion } from './live.ts';
@@ -171,10 +171,10 @@ function pageOf(db: Db, row: CustomRow): CustomOrderPage {
   });
 }
 
-/** By email, or by WhatsApp while the shop has it. A request from before may have no number. */
+/** By email, and by WhatsApp while the shop has it. A request from before may have no number. */
 const tellCustomer = (db: Db, row: CustomRow, subject: string, line: string) => {
   const { email, whatsapp } = inputOf(row);
-  queueEmail(db, email, subject, [line, { link: customPage(row.token) }], whatsapp);
+  queueEmail(db, email, subject, [line, { link: customPage(row.token) }, ANSWER_ON_PAGE], whatsapp);
 };
 
 const emailTeam = (db: Db, id: string, line: string) =>
@@ -314,7 +314,7 @@ export function submitCustomOrder(db: Db, input: unknown, user: User | null = nu
   return {
     reference: id,
     token,
-    message: `We answer on your private page ${storeConfig.brand.replyTime}. When there is news, we send ${isLinked(db) ? `a WhatsApp message to ${request.whatsapp}` : `an email to ${request.email}`}.`,
+    message: `We answer on your private page ${storeConfig.brand.replyTime}. When there is news, we send an email to ${request.email}${isLinked(db) ? ` and a WhatsApp message to ${request.whatsapp}` : ''}.`,
   };
 }
 

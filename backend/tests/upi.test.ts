@@ -38,6 +38,27 @@ async function shopByHand(t: TestContext, options: Partial<AppOptions> = {}) {
   };
 }
 
+test('by WhatsApp, the news to pay leaves the private link to the email', async (t) => {
+  const { db, place, sendUtr, decide } = await shopByHand(t);
+  run(db, "INSERT INTO whatsapp (id, number, linked_at) VALUES (1, '9000000001', 'x')");
+  const { body: order } = await place({ items: [pusher()] });
+  await sendUtr(order.billToken, UTR);
+  await decide(order.id, { received: false, utr: UTR });
+  const news = all<{ body: string; whatsapp: string | null }>(
+    db,
+    'SELECT body, whatsapp FROM outbox WHERE recipient = ? ORDER BY id',
+    checkout().email,
+  );
+  assert.deepEqual(
+    news.map(({ whatsapp }) => whatsapp),
+    [null, checkout().phone, null, checkout().phone],
+  );
+  for (const { body, whatsapp } of news) {
+    assert.equal(body.includes(order.billToken), whatsapp === null);
+    assert.equal(/Open the link in the email/.test(body), whatsapp !== null);
+  }
+});
+
 test('an order waits unpaid until the owner has seen the money', async (t) => {
   const { db, call, place, owner, openPay, sendUtr, decide, stockOf } = await shopByHand(t);
   assert.deepEqual((await call('GET', '/settings')).body.payments, {

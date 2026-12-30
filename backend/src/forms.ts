@@ -13,10 +13,10 @@ import {
 } from '@/lib/schemas';
 import { addStockAlert } from './catalogue.ts';
 import { all, one, run, tx, type Db } from './db.ts';
-import { queueEmail, type Line } from './email.ts';
+import { isLinked, queueEmail, type Line } from './email.ts';
 import { HttpError } from './http.ts';
 import { trackOrder } from './orders.ts';
-import { getSettings } from './settings.ts';
+import { getSettings, ownerPhone } from './settings.ts';
 
 /** "RET-K3F9A2C": short enough to read out on the phone. */
 export const reference = (prefix: string) =>
@@ -24,9 +24,15 @@ export const reference = (prefix: string) =>
     .toString(36)
     .toUpperCase()}`;
 
-/** Tells the team, at the shop's own support address. */
+/** Tells the team, at the shop's own support address and on the owner's own number. */
 export const tellTeam = (db: Db, subject: string, lines: Line[]) =>
-  queueEmail(db, getSettings(db).contact.supportEmail, subject, lines);
+  queueEmail(
+    db,
+    getSettings(db).contact.supportEmail,
+    subject,
+    lines,
+    ownerPhone(db).phone || undefined,
+  );
 
 function saveMessage(db: Db, kind: 'contact' | 'return', id: string, data: object): void {
   run(
@@ -104,9 +110,10 @@ export function submitReturn(db: Db, input: unknown, now = new Date()) {
 }
 
 export function notifyMe(db: Db, input: unknown) {
-  const { variantId, email } = notifyMeInputSchema.parse(input);
-  addStockAlert(db, variantId, email);
-  return { message: `We’ll email ${email} as soon as this set is back in stock.` };
+  const { variantId, email, phone } = notifyMeInputSchema.parse(input);
+  addStockAlert(db, variantId, email, phone);
+  const also = phone && isLinked(db) ? ` and message ${phone}` : '';
+  return { message: `We’ll email ${email}${also} as soon as this set is back in stock.` };
 }
 
 /* The team's side ---------------------------------------------------------------------------- */

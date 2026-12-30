@@ -15,7 +15,7 @@ import {
   orderIn,
   patchOrder,
   payDeadline,
-  payPage,
+  payLink,
   recordPayment,
   rowById,
   rowByToken,
@@ -116,10 +116,10 @@ export function decidePayment(db: Db, id: string, input: unknown, now = new Date
     tellCustomer(db, order, `We couldn’t find your payment for order ${id}`, [
       `We looked for ${formatINR(order.total)} with the UTR ${utr}, and it hasn’t reached us.`,
       'If the money left your account, please don’t pay again. Check the UTR, the 12-digit number of the payment in your UPI app, and send it to us once more here:',
-      { link: payPage(order) },
+      ...payLink(order),
       row.custom_request
         ? 'Or write to us on your private page, and we look for it together.'
-        : 'Or reply to this email, and we look for it together.',
+        : 'Or reply to our email, and we look for it together.',
     ]);
   });
   return orderById(db, id);

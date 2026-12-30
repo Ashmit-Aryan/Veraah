@@ -36,7 +36,7 @@ import {
   type Variant,
 } from '@/lib/schemas';
 import { all, one, run, tx, type Db } from './db.ts';
-import { queueEmail } from './email.ts';
+import { ANSWER_BY_EMAIL, queueEmail } from './email.ts';
 import { fieldError, HttpError } from './http.ts';
 
 export type Status = 'active' | 'draft';
@@ -633,16 +633,23 @@ function tellWaiting(db: Db, variantId: string): void {
   );
   if (!back) return;
   const { name } = JSON.parse(back.data) as ProductData;
-  const waiting = all<{ email: string }>(
+  const waiting = all<{ email: string; phone: string | null }>(
     db,
-    'DELETE FROM stock_alerts WHERE variant_id = ? RETURNING email',
+    'DELETE FROM stock_alerts WHERE variant_id = ? RETURNING email, phone',
     variantId,
   );
-  for (const { email } of waiting) {
-    queueEmail(db, email, `${name} is back in stock`, [
-      `You asked us to tell you when ${name} was back. It is, in the size you wanted.`,
-      { link: `/products/${back.slug}/` },
-    ]);
+  for (const { email, phone } of waiting) {
+    queueEmail(
+      db,
+      email,
+      `${name} is back in stock`,
+      [
+        `You asked us to tell you when ${name} was back. It is, in the size you wanted.`,
+        { link: `/products/${back.slug}/` },
+        ANSWER_BY_EMAIL,
+      ],
+      phone ?? undefined,
+    );
   }
 }
 
@@ -701,16 +708,25 @@ export const lowStock = (db: Db) =>
     storeConfig.admin.lowStockThreshold,
   );
 
-export function addStockAlert(db: Db, variantId: string, email: string, now = new Date()): void {
+export function addStockAlert(
+  db: Db,
+  variantId: string,
+  email: string,
+  phone?: string,
+  now = new Date(),
+): void {
   if (!one(db, 'SELECT 1 FROM variants WHERE id = ?', variantId)) {
     throw new HttpError(404, 'That set is no longer available.');
   }
   run(
     db,
-    'INSERT INTO stock_alerts (variant_id, email, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    // Asked again: a number typed now counts, and leaving it empty takes none away.
+    `INSERT INTO stock_alerts (variant_id, email, created_at, phone) VALUES (?, ?, ?, ?)
+     ON CONFLICT DO UPDATE SET phone = coalesce(excluded.phone, phone)`,
     variantId,
     email.toLowerCase(),
     now.toISOString(),
+    phone ?? null,
   );
 }
 
