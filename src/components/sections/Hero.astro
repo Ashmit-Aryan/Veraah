@@ -129,7 +129,9 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
   </div>
 
   <div class="hero-words container-page">
-    <Eyebrow tone="gold">Reusable press-on nails</Eyebrow>
+    <Eyebrow tone="gold" class="max-lg:text-parchment">
+      Reusable press-on nails
+    </Eyebrow>
     <h1
       id="hero-title"
       class="mt-sm max-w-[16ch] font-display text-display-mobile text-parchment sm:text-display lg:max-w-[12ch] xl:max-w-[16ch]"
@@ -154,7 +156,7 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
       src={hand}
       alt="A hand with long, pointed press-on nails in deep red glass with silver edges"
       width="714"
-      height="636"
+      height="880"
       fetchpriority="high"
     />
     <svg class="hero-name" viewBox="630 120 714 636" aria-hidden="true" focusable="false">
@@ -173,6 +175,7 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
     flex-direction: column;
     /* The first screen, less the announcement bar and the menu, which lie on the same wall. */
     min-height: min(calc(100svh - 6.25rem), 62rem);
+    padding-top: var(--spacing-sm);
   }
 
   #hero-light stop {
@@ -202,21 +205,30 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
   .hero-words {
     position: relative;
     z-index: 1;
-    margin-block: auto;
+    margin-bottom: auto;
     padding-block: 0 var(--spacing-lg);
   }
 
   /*
-   * On a phone the hand is at the top and the words are under it. It is as large as the screen allows
-   * with the words and buttons still on it, and the arm fades into the wall above them.
+   * On a phone the hand is at the top, as large as the screen allows with the words and buttons still
+   * on it. The words lie on the arm, which fades into the wall behind them, so the two are one picture.
    */
   .hero-hand {
     position: relative;
     z-index: 1;
     order: -1;
-    width: clamp(15rem, calc((100svh - 32rem) * 714 / 636), min(100%, 36rem));
-    margin: var(--spacing-sm) 0 0 auto;
-    mask-image: linear-gradient(var(--color-hero-shade) 88%, transparent);
+    --hand-width: clamp(15rem, calc((100svh - 31rem) * 714 / 636), min(100vw, 36rem));
+
+    width: var(--hand-width);
+    aspect-ratio: 714 / 880;
+    margin: auto 0 calc(var(--hand-width) * -0.33) auto;
+    mask-image: linear-gradient(
+      var(--color-hero-shade) 64%,
+      color-mix(in srgb, var(--color-hero-shade) 60%, transparent) 69%,
+      color-mix(in srgb, var(--color-hero-shade) 28%, transparent) 75%,
+      color-mix(in srgb, var(--color-hero-shade) 10%, transparent) 84%,
+      transparent
+    );
   }
 
   .hero-hand img {
@@ -227,21 +239,21 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
 
   .hero-name {
     position: absolute;
-    bottom: 0;
+    top: 0;
     left: 0;
     width: 100%;
-    overflow: visible;
     fill: var(--color-hero-name);
   }
 
   @media (min-width: 64rem) {
     .hero {
       min-height: clamp(36rem, calc(100svh - 6.25rem), 62rem);
+      padding-top: 0;
       justify-content: center;
     }
 
     .hero-words {
-      margin-block: 0;
+      margin-bottom: 0;
       padding-block: var(--spacing-2xl);
     }
 
@@ -251,7 +263,9 @@ const fade = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1].map((offset) => ({
       right: 0;
       bottom: 0;
       width: min(53.125%, calc((100svh - 7rem) * 714 / 636), 69rem);
+      aspect-ratio: 714 / 636;
       margin: 0;
+      overflow: hidden;
       mask-image: none;
     }
   }

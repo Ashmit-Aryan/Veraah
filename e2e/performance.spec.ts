@@ -79,21 +79,23 @@ test('the bar, the menu and the words lie on the hero, which fills the first scr
   // The first words are on the first screen, also on a phone.
   await expect(hero.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
   await expect(hero.getByRole('link', { name: 'Shop the set' })).toBeInViewport({ ratio: 1 });
-  // On a phone the hand is at the top with the words below it; on a computer they are side by side.
+  // On a phone the words lie on the arm, below the fingers and the name; on a computer they are beside it.
   const hand = (await hero.locator('img').boundingBox())!;
   const words = (await hero.locator('.hero-words').boundingBox())!;
+  const name = (await hero.locator('.hero-name path').boundingBox())!;
   const title = (await hero.getByRole('heading', { level: 1 }).boundingBox())!;
-  if (width < 1024) expect(hand.y + hand.height).toBeLessThanOrEqual(words.y + 1);
-  else expect(title.x + title.width).toBeLessThanOrEqual(hand.x);
+  if (width < 1024) {
+    expect(title.y).toBeLessThan(hand.y + hand.height);
+    expect(name.y + name.height).toBeLessThanOrEqual(words.y);
+  } else expect(title.x + title.width).toBeLessThanOrEqual(hand.x);
   // And the hand is in front of the wall, not behind it.
   const front = await page.evaluate(
     ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.hero-hand'),
-    [hand.x + hand.width / 2, hand.y + hand.height / 2],
+    [hand.x + hand.width / 2, hand.y + hand.height / 3],
   );
   expect(front).toBe(true);
   // "Veraah" is on the wrist, below the folded fingers.
-  const name = (await hero.locator('.hero-name path').boundingBox())!;
-  expect(name.y).toBeGreaterThan(hand.y + hand.height * 0.7);
+  expect(name.y).toBeGreaterThan(hand.y + hand.height * 0.55);
   expect(name.y + name.height).toBeLessThan(hand.y + hand.height);
   // The wall has one colour, and it starts at the very top.
   const wall = hero.locator('.hero-wall');
