@@ -9,6 +9,7 @@ import { getMyCustomOrders, getMyOrders, messageOf } from '@/lib/api';
 import { whileBusy } from '@/lib/busy-button';
 import { customLabel } from '@/lib/custom-order';
 import { formatDate, formatINR } from '@/lib/format';
+import { rememberOrder } from '@/lib/order-handoff';
 import type { AccountCustomOrder, AccountOrder } from '@/lib/schemas';
 import { reorderItems, reorderMessage } from '@/stores/reorder';
 import { openCartDrawer, showToast } from '@/stores/ui';
@@ -231,7 +232,13 @@ export default function AccountOrders() {
               </button>
             )}
             {order.status !== 'cancelled' && order.status !== 'refunded' && (
-              <a href={`/returns/?order=${order.id}`} className="btn btn-secondary min-h-[48px]">
+              <a
+                href={`/returns/?order=${order.id}`}
+                onClick={() =>
+                  rememberOrder(order.id, order.customer?.email ?? me.data?.email ?? '')
+                }
+                className="btn btn-secondary min-h-[48px]"
+              >
                 Cancel or report a problem
               </a>
             )}
