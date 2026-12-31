@@ -189,7 +189,7 @@ Every address here needs an admin's cookie. Changes show in the shop's addresses
 | `PUT /admin/size-charts`                         | The whole list, 1 to 60, each shape and length once                                                                                       |
 | `PUT /admin/instagram`                           | The whole list, in order, up to 6. An empty `photo` is filled from the post. Answers with the list                                        |
 | `GET /admin/instagram-account`                   | `instagramAccountSchema`: whether an Instagram account is connected. Never the key                                                        |
-| `PUT /admin/instagram-account`                   | `{ token }`: an access key from Meta’s dashboard. Kept and renewed weekly                                                                 |
+| `PUT /admin/instagram-account`                   | `{ token }`: an access key from Meta’s dashboard. An Instagram login key is renewed weekly                                                |
 | `DELETE /admin/instagram-account`                | Forgets the key                                                                                                                           |
 | `POST /admin/photos`                             | `{ jpeg }`, a JPG in base64, up to about 2 MB → 201, `{ src }` for a product or collection                                                |
 | `GET /admin/products`                            | All products, drafts too: the shop's shape plus `status`                                                                                  |

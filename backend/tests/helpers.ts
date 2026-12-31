@@ -21,6 +21,7 @@ const TAKE_BACK = [
   'DROP TABLE phone_codes; ALTER TABLE users DROP COLUMN phone; ALTER TABLE users DROP COLUMN phone_checked',
   'DROP TABLE owner_phone; ALTER TABLE stock_alerts DROP COLUMN phone',
   'DROP TABLE instagram',
+  'ALTER TABLE instagram DROP COLUMN account_id',
 ];
 
 /** Leaves the database as an older version did, for tests of what the newer ones do with it. */

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import sharp from 'sharp';
 import { openDb } from '../src/db.ts';
-import { refreshInstagram } from '../src/instagram.ts';
+import { instagramAccount, refreshInstagram } from '../src/instagram.ts';
 import { photoBytes } from '../src/photos.ts';
 import { start } from './helpers.ts';
-import { pretendInstagram, PRETEND_KEY } from './pretend-instagram.ts';
+import { BUSINESS_KEY, pretendInstagram, PRETEND_KEY } from './pretend-instagram.ts';
 
 const tile = (code: string, photo = '') => ({
   photo,
@@ -113,6 +113,33 @@ test('pictures only come from Instagram’s own servers', async (t) => {
     assert.ok((await save(tile('BAD1'))).body.fields['0.url'], media_url);
     assert.ok(!instagram.calls.includes(media_url), media_url);
   }
+});
+
+test('a key from Meta’s Unified login page connects and fetches too', async (t) => {
+  const { as, save, colour, instagram } = await shop(t);
+  instagram.accounts.unshift({ id: '17841400000000002', username: 'another_shop' });
+  const answer = await as('PUT', '/admin/instagram-account', { token: BUSINESS_KEY });
+  // Of several accounts, the one the settings name.
+  assert.deepEqual(answer.body, { connected: true, username: 'veraahh', expired: false });
+  const [kept] = (await save(tile('PHOTO1'))).body;
+  assert.deepEqual(await colour(kept.photo), [1, 0, 0]);
+});
+
+test('a key with no Instagram account says so', async (t) => {
+  const { as, instagram } = await shop(t);
+  instagram.accounts = [];
+  const answer = await as('PUT', '/admin/instagram-account', { token: BUSINESS_KEY });
+  assert.match(answer.body.fields.token, /no Instagram account/);
+});
+
+test('a business key is left alone: Meta gives no way to renew it here', async (t) => {
+  const { as, db, instagram } = await shop(t);
+  await as('PUT', '/admin/instagram-account', { token: BUSINESS_KEY });
+  const calls = instagram.calls.length;
+  const later = new Date(Date.now() + 90 * 24 * 3_600_000);
+  await refreshInstagram(db, instagram.fetch, later);
+  assert.equal(instagram.calls.length, calls);
+  assert.equal(instagramAccount(db, later).expired, false);
 });
 
 test('the key is renewed weekly, before its 60 days end', async () => {

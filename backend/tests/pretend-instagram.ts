@@ -4,6 +4,10 @@ import sharp from 'sharp';
 export const PRETEND_KEY = 'pretend-instagram-access-key-1234567890';
 const PICTURES = 'https://scontent.cdninstagram.com';
 
+/** A key made on Meta's "Unified login" page: Instagram's own address refuses it. */
+export const BUSINESS_KEY = 'pretend-business-access-key-1234567890';
+const ACCOUNT = '17841400000000001';
+
 export interface Post {
   code: string;
   media_type: 'IMAGE' | 'VIDEO' | 'CAROUSEL_ALBUM';
@@ -37,26 +41,35 @@ export const POSTS: Post[] = [
 ];
 
 export function pretendInstagram(posts: Post[] = POSTS, pageSize = 2) {
-  const state = { key: PRETEND_KEY, posts, calls: [] as string[] };
+  const state = {
+    key: PRETEND_KEY,
+    accounts: [{ id: ACCOUNT, username: 'veraahh' }],
+    posts,
+    calls: [] as string[],
+  };
   const fetcher = async (input: string | URL | Request): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input);
     state.calls.push(url.href);
     const colour = /^\/([0-9a-f]{6})\.jpg$/.exec(url.pathname)?.[1];
-    if (url.origin !== 'https://graph.instagram.com') {
+    const business = url.origin === 'https://graph.facebook.com';
+    if (url.origin !== 'https://graph.instagram.com' && !business) {
       if (!colour) return new Response('', { status: 404 });
       const picture = sharp({
         create: { width: 1440, height: 1800, channels: 3, background: `#${colour}` },
       });
       return new Response(new Uint8Array(await picture.jpeg().toBuffer()));
     }
-    if (url.searchParams.get('access_token') !== state.key) {
+    if (url.searchParams.get('access_token') !== (business ? BUSINESS_KEY : state.key)) {
       return Response.json({ error: { code: 190, message: 'Invalid token' } }, { status: 401 });
     }
     if (url.pathname === '/refresh_access_token') {
       state.key = `${state.key}-new`;
       return Response.json({ access_token: state.key, expires_in: 5_184_000 });
     }
-    if (url.pathname.endsWith('/me/media')) {
+    if (business && url.pathname.endsWith('/me/assigned_instagram_accounts')) {
+      return Response.json({ data: state.accounts });
+    }
+    if (url.pathname.endsWith(business ? `/${ACCOUNT}/media` : '/me/media')) {
       const from = Number(url.searchParams.get('after') ?? 0);
       const next = new URL(url);
       next.searchParams.set('after', String(from + pageSize));
