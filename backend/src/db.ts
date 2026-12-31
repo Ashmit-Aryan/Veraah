@@ -367,6 +367,10 @@ const MIGRATIONS = [
     refreshed_at TEXT NOT NULL
   ) STRICT;
   `,
+  `
+  -- The account's ID, for a key from Meta's "Unified login" page. Null for an Instagram login key.
+  ALTER TABLE instagram ADD COLUMN account_id TEXT;
+  `,
 ];
 
 export function openDb(file: string): Db {

@@ -1,8 +1,11 @@
 /**
  * The shop's own Instagram account, so that a post's link is enough for Home: the shop finds the post
- * there and keeps a copy of its first photo. It uses Instagram's API with Instagram Login, which only
- * shows the connected account's own posts. The owner pastes an access key made in Meta's dashboard;
- * it lasts 60 days, and the shop renews it every week (main.ts).
+ * there and keeps a copy of its first photo. Only the connected account's own posts are visible. The
+ * owner pastes an access key made in Meta's dashboard, of either of two kinds:
+ * - "Instagram login": asked of graph.instagram.com. It lasts 60 days, and the shop renews it weekly
+ *   (main.ts).
+ * - "Unified login" (a business key): asked of graph.facebook.com, with the account's ID. It lasts as
+ *   long as Meta's configuration says, and renewing it needs the app's secret, which the shop doesn't have.
  */
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -10,8 +13,10 @@ import type { InstagramAccount } from '@/lib/schemas';
 import { one, run, type Db } from './db.ts';
 import { fieldError } from './http.ts';
 import { keepPhoto } from './photos.ts';
+import { getSettings } from './settings.ts';
 
 const API = 'https://graph.instagram.com';
+const BUSINESS_API = 'https://graph.facebook.com';
 const VERSION = 'v26.0';
 /** Instagram's picture servers. The shop fetches nothing from anywhere else. */
 const PICTURE_HOSTS = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/;
@@ -25,15 +30,18 @@ interface Linked {
   token: string;
   username: string;
   refreshed_at: string;
+  /** The account's ID, with a business key. Null with an Instagram login key. */
+  account_id: string | null;
 }
 const linked = (db: Db) =>
-  one<Linked>(db, 'SELECT token, username, refreshed_at FROM instagram WHERE id = 1');
+  one<Linked>(db, 'SELECT token, username, refreshed_at, account_id FROM instagram WHERE id = 1');
 
 /** The key itself never leaves the server again. */
 export function instagramAccount(db: Db, now = new Date()): InstagramAccount {
   const row = linked(db);
   if (!row) return { connected: false };
-  const expired = now.getTime() - Date.parse(row.refreshed_at) > 60 * DAY_MS;
+  // How long a business key lasts isn't known here: saving a tile says when Meta refuses it.
+  const expired = !row.account_id && now.getTime() - Date.parse(row.refreshed_at) > 60 * DAY_MS;
   return { connected: true, username: row.username, expired };
 }
 
@@ -56,8 +64,8 @@ async function ask<T>(get: Fetch, url: string | URL, shape: z.ZodType<T>): Promi
   return shape.parse(body);
 }
 
-const address = (path: string, params: Record<string, string>) =>
-  `${API}${path}?${new URLSearchParams(params).toString()}`;
+const address = (path: string, params: Record<string, string>, api = API) =>
+  `${api}${path}?${new URLSearchParams(params).toString()}`;
 
 const keySchema = z.object({
   token: z
@@ -66,21 +74,50 @@ const keySchema = z.object({
     .regex(/^[\w-]{20,1000}$/, 'Paste the whole access key, with nothing around it'),
 });
 
-export async function connectInstagram(db: Db, input: unknown, get: Fetch = fetch) {
-  const { token } = keySchema.parse(input);
-  let username: string;
+/** Whose key this is: asked as an Instagram login key first, then as a business key. */
+async function ownerOf(db: Db, get: Fetch, token: string) {
   try {
     const me = address(`/${VERSION}/me`, { fields: 'username', access_token: token });
-    ({ username } = await ask(get, me, z.object({ username: z.string() })));
+    const { username } = await ask(get, me, z.object({ username: z.string() }));
+    return { username, accountId: null };
+  } catch {
+    // Not that kind.
+  }
+  const assigned = address(
+    `/${VERSION}/me/assigned_instagram_accounts`,
+    { fields: 'id,username', access_token: token },
+    BUSINESS_API,
+  );
+  const account = z.object({ id: z.string().regex(/^\d+$/), username: z.string() });
+  let accounts: z.infer<typeof account>[];
+  try {
+    ({ data: accounts } = await ask(get, assigned, z.object({ data: z.array(account) })));
   } catch {
     throw fieldError('token', 'Instagram didn’t accept this key. Make a new one and paste it here');
   }
+  // Of several, the one the settings name.
+  const handle = getSettings(db).contact.instagramHandle.replace('@', '').toLowerCase();
+  const chosen = accounts.find((a) => a.username.toLowerCase() === handle) ?? accounts[0];
+  if (!chosen) {
+    throw fieldError(
+      'token',
+      'This key has no Instagram account. Add the account in Meta, then make a new key',
+    );
+  }
+  return { username: chosen.username, accountId: chosen.id };
+}
+
+export async function connectInstagram(db: Db, input: unknown, get: Fetch = fetch) {
+  const { token } = keySchema.parse(input);
+  const { username, accountId } = await ownerOf(db, get, token);
   run(
     db,
-    `INSERT OR REPLACE INTO instagram (id, token, username, refreshed_at) VALUES (1, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO instagram (id, token, username, refreshed_at, account_id)
+     VALUES (1, ?, ?, ?, ?)`,
     token,
     username,
     new Date().toISOString(),
+    accountId,
   );
   return instagramAccount(db);
 }
@@ -93,7 +130,8 @@ export function disconnectInstagram(db: Db) {
 /** A key can be renewed once it is a day old. Weekly leaves many tries before the 60 days end. */
 export async function refreshInstagram(db: Db, get: Fetch = fetch, now = new Date()) {
   const row = linked(db);
-  if (!row || now.getTime() - Date.parse(row.refreshed_at) < 7 * DAY_MS) return;
+  if (!row || row.account_id) return;
+  if (now.getTime() - Date.parse(row.refreshed_at) < 7 * DAY_MS) return;
   const renew = address('/refresh_access_token', {
     grant_type: 'ig_refresh_token',
     access_token: row.token,
@@ -140,15 +178,20 @@ const codeOf = (url: string) =>
   /instagram\.com\/(?:[\w.]+\/)?(?:p|reel|tv)\/([\w-]+)/.exec(url)?.[1];
 
 /** The account's posts with these codes. */
-async function findPosts(get: Fetch, token: string, codes: Set<string>) {
+async function findPosts(get: Fetch, { token, account_id }: Linked, codes: Set<string>) {
   const found = new Map<string, Post>();
-  let next: string | undefined = address(`/${VERSION}/me/media`, {
-    fields:
-      'permalink,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}',
-    limit: '100',
-    access_token: token,
-  });
-  for (let page = 0; next?.startsWith(`${API}/`) && page < MOST_PAGES; page += 1) {
+  const api = account_id ? BUSINESS_API : API;
+  let next: string | undefined = address(
+    `/${VERSION}/${account_id ?? 'me'}/media`,
+    {
+      fields:
+        'permalink,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}',
+      limit: '100',
+      access_token: token,
+    },
+    api,
+  );
+  for (let page = 0; next?.startsWith(`${api}/`) && page < MOST_PAGES; page += 1) {
     const { data, paging }: z.infer<typeof pageSchema> = await ask(get, next, pageSchema);
     for (const post of data) {
       const code = codeOf(post.permalink ?? '');
@@ -212,7 +255,7 @@ export async function withInstagramPhotos(
   let posts = new Map<string, Post>();
   let failure = '';
   try {
-    posts = await findPosts(get, row.token, new Set(wanted.map(({ code }) => code)));
+    posts = await findPosts(get, row, new Set(wanted.map(({ code }) => code)));
   } catch (error) {
     failure =
       error instanceof Refused && error.signedOut

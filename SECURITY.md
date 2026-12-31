@@ -36,7 +36,7 @@ made by UPI straight to the owner, or pretend: no card number is ever taken. The
   write as that number. They aren't in the backups, and disconnecting deletes them. Messages say only that there is
   news, with a link to the private page.
 - **Instagram:** the access key of the shop's account is kept in the database, so its backups hold it too. No
-  address gives it back, and disconnecting deletes it. The shop asks only Instagram with it, and takes pictures
+  address gives it back, and disconnecting deletes it. The shop asks only Instagram and Meta with it, and takes pictures
   only from Instagram's picture servers.
 
 ## Before a real launch

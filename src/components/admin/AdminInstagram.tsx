@@ -68,8 +68,8 @@ function Connection({ first }: { first: InstagramAccount }) {
           />
           <ErrorText id="instagram-key-error" message={error} />
           <p id="instagram-key-hint" className="field-hint">
-            From Meta’s developer site: your app, Instagram, then “Generate token”. Paste it only
-            here. The shop renews it by itself.
+            From Meta’s developer site: your app, Instagram, then generate a token. Paste it only
+            here.
           </p>
           <button type="submit" className="btn btn-secondary mt-sm" disabled={saving}>
             Connect
