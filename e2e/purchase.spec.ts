@@ -61,7 +61,7 @@ test('buy a set: product → bag → cart → promo → checkout (UPI) → confi
   await expect(page.getByRole('heading', { name: 'Thank you, Ananya' })).toBeVisible();
 
   await open(page, '/cart/'); // the bag was cleared by the order
-  await expect(page.getByText('Your jewel box is empty')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Girl, where are the nails?' })).toBeVisible();
 });
 
 test('a declined card shows Retry, never stores the card, and a new card succeeds', async ({
@@ -206,7 +206,7 @@ test('trying again after the answer was lost buys once', async ({ page }) => {
 
 test('empty cart, checkout and confirmation pages are friendly', async ({ page }) => {
   await open(page, '/cart/');
-  await expect(page.getByText('Your jewel box is empty')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Girl, where are the nails?' })).toBeVisible();
   await open(page, '/checkout/');
   await expect(page.getByRole('heading', { name: 'Your bag is empty' })).toBeVisible();
   await open(page, '/order-confirmation/');

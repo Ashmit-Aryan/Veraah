@@ -152,3 +152,18 @@ describe('CartPage PIN check', () => {
     expect(document.body.textContent).not.toContain('Too late.');
   });
 });
+
+describe('CartPage with an empty bag', () => {
+  afterEach(() => {
+    cleanup();
+    clearCart();
+  });
+
+  it('asks where the nails are, in capitals', () => {
+    clearCart();
+    render(<CartPage suggestions={[]} shipping={settings.shipping} />);
+    const heading = screen.getByRole('heading', { name: 'Girl, where are the nails?' });
+    expect(heading.classList).toContain('uppercase');
+    expect(screen.getByText('This cart needs a little drama!')).toBeTruthy();
+  });
+});
