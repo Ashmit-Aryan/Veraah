@@ -148,11 +148,11 @@ export default function CartDrawer({ shipping }: { shipping: ShippingSettings })
                 aria-hidden="true"
                 className="h-32 w-auto"
               />
-              <h3 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-                Your jewel box is empty
+              <h3 className="mt-md font-display text-h3-mobile text-burgundy uppercase sm:text-h3">
+                Girl, where are the nails?
               </h3>
               <p className="mt-sm max-w-prose font-body text-body text-charcoal-muted">
-                Discover hand-painted, reusable press-on sets crafted for your hands.
+                This cart needs a little drama!
               </p>
               <a href="/shop/" onClick={closeCartDrawer} className="btn btn-primary mt-lg w-full">
                 Shop all sets

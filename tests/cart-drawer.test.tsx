@@ -62,6 +62,21 @@ describe('CartDrawer free-shipping message', () => {
   });
 });
 
+describe('Empty bag message', () => {
+  afterEach(() => {
+    cleanup();
+    cartDrawerOpen.set(false);
+  });
+
+  it('asks where the nails are, in capitals', () => {
+    clearCart();
+    renderDrawer([]);
+    const heading = screen.getByRole('heading', { name: 'Girl, where are the nails?' });
+    expect(heading.classList).toContain('uppercase');
+    expect(screen.getByText('This cart needs a little drama!')).toBeTruthy();
+  });
+});
+
 describe('Minus button in the bag', () => {
   beforeEach(() => clearCart());
   afterEach(() => {

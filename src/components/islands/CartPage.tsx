@@ -77,11 +77,11 @@ export default function CartPage({
           aria-hidden="true"
           className="h-32 w-auto"
         />
-        <h2 className="mt-md font-display text-h3-mobile text-burgundy sm:text-h3">
-          Your jewel box is empty
+        <h2 className="mt-md font-display text-h3-mobile text-burgundy uppercase sm:text-h3">
+          Girl, where are the nails?
         </h2>
         <p className="mt-sm font-body text-body text-charcoal-muted">
-          Discover hand-painted, reusable press-on sets crafted for your hands.
+          This cart needs a little drama!
         </p>
         <a href="/shop/" className="btn btn-primary mt-lg">
           Shop all sets
